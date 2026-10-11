@@ -165,6 +165,7 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
     )
     price = serializers.SerializerMethodField()
     propertyStatus = serializers.SerializerMethodField()
+    rejectionReason = serializers.CharField(source="rejection_reason", read_only=True)
     consultantName = serializers.SerializerMethodField()
     consultantId = serializers.SerializerMethodField()
     consultantRole = serializers.SerializerMethodField()
@@ -190,7 +191,7 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
             "price", "area", "beds", "district", "consultant", "consultantName",
             "consultantId", "consultantRole",
             "date", "description", "images", "appraisalReport", "status",
-            "pricePerSqm", "imagesCount", "daysOnMarket", "spatialDensityRatio",
+            "rejectionReason", "pricePerSqm", "imagesCount", "daysOnMarket", "spatialDensityRatio",
             "priceDeviationIndex", "geoPrecisionFlag", "engagementHeatScore", "views",
             "propertyTypeRef", "propertyTypeName", "propertyTypeDisplay",
             "propertyUsage", "propertyUsageName",
@@ -270,6 +271,12 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
             attrs["rooms"] = 0
 
         allow_draft = bool(self.context.get("allow_draft"))
+        request = self.context.get("request")
+        consultant_create = (
+            self.instance is None
+            and request is not None
+            and getattr(request.user, "role", "") != "ADMIN"
+        )
         if self.instance is None and not allow_draft:
             missing = {}
             for field, label in (
@@ -285,6 +292,7 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
         if (
             attrs.get("status") == Property.Status.DRAFT
             and not allow_draft
+            and not consultant_create
             and (self.instance is None or self.instance.status != Property.Status.DRAFT)
         ):
             raise serializers.ValidationError(
@@ -302,7 +310,6 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
                 }
             )
 
-        request = self.context.get("request")
         if request and getattr(request.user, "role", "") == "ADMIN":
             consultant = attrs.get(
                 "consultant",

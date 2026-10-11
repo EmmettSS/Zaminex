@@ -32,8 +32,22 @@ import { PropertyLocationMap } from "../components/PropertyLocationMap";
 import { PropertyAISummary } from "../components/PropertyAISummary";
 import { formatJalali } from "../../../shared/lib/jdate";
 import { PropertyTicketModal } from "../../tickets/components/PropertyTicketModal";
-function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, onArchive, onDelete, onUpdateStatus, openPropertyEdit, onDeleteImage, onUploadImages, onReorderImages, onUploadAppraisalReport, onDeleteAppraisalReport, openPropertyReport }: PropertyDetailProps & { openPropertyReport?: (id: string) => void; }) {
+import { ReviewReasonModal } from "../../../shared/components/ReviewReasonModal";
+
+const PROPERTY_DETAIL_SECTIONS: Record<string, string> = {
+  "نمای کلی": "property-overview",
+  "گالری": "property-gallery",
+  "آگهی‌ها": "property-listings",
+  "وظایف": "property-tasks",
+  "پیگیری‌ها": "property-followups",
+  "گزارش": "property-report",
+  "گزارش کارشناسی": "property-appraisal",
+};
+
+function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, onArchive, onDelete, onUpdateStatus, onApprove, onReject, openPropertyEdit, onDeleteImage, onUploadImages, onReorderImages, onUploadAppraisalReport, onDeleteAppraisalReport, openPropertyReport }: PropertyDetailProps & { openPropertyReport?: (id: string) => void; }) {
   const [tab, setTab] = useState("نمای کلی");
+  const [showRejectModal, setShowRejectModal] = useState(false);
+  const [reviewSaving, setReviewSaving] = useState(false);
   const propertyTypeForSchema = (property as any)?.propertyTypeRef ?? (property as any)?.property_type_ref ?? (property as any)?.propertyTypeName ?? (property as any)?.propertyTypeDisplay ?? (property?.type ? String(property.type).toLowerCase() : null);
   const { schema: propertySchema } = useAttributeSchema("property", propertyTypeForSchema);
   const propertyAttributeNames = useMemo(() => new Set([...(propertySchema?.fields || []), ...(propertySchema?.facilities || [])].map((field) => field.name)), [propertySchema]);
@@ -56,7 +70,11 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   const [tasksLoading, setTasksLoading] = useState(false);
   const [followupsLoading, setFollowupsLoading] = useState(false);
 
-  const tabs = ["نمای کلی", "گالری", "آگهی‌ها", "وظایف", "پیگیری‌ها", "گزارش", "گزارش کارشناسی"];
+  const tabs = Object.keys(PROPERTY_DETAIL_SECTIONS);
+  const scrollToSection = (label: string) => {
+    setTab(label);
+    document.getElementById(PROPERTY_DETAIL_SECTIONS[label])?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const buildGallery = (images?: any[] | null) =>
     images && images.length > 0 ? images : [];
@@ -66,6 +84,30 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   const propertyId = property?.id;
   const propertyImages = property?.images;
   const propertyStatus = property?.propertyStatus;
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const sectionElements = Object.entries(PROPERTY_DETAIL_SECTIONS)
+      .map(([label, id]) => ({ label, element: document.getElementById(id) }))
+      .filter((item): item is { label: string; element: HTMLElement } => item.element instanceof HTMLElement);
+    const visibleRatios = new Map<Element, number>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) visibleRatios.set(entry.target, entry.intersectionRatio);
+          else visibleRatios.delete(entry.target);
+        });
+        const activeElement = [...visibleRatios.entries()]
+          .sort((left, right) => right[1] - left[1])[0]?.[0];
+        const current = sectionElements.find((item) => item.element === activeElement);
+        if (current) setTab(current.label);
+      },
+      { root: document.querySelector("main"), rootMargin: "-100px 0px -68% 0px", threshold: [0, 0.1, 0.25, 0.5] }
+    );
+    sectionElements.forEach(({ element }) => observer.observe(element));
+    return () => observer.disconnect();
+  }, [propertyId]);
+
   useEffect(() => {
     setGallery(buildGallery(propertyImages));
     setPropStatus(propertyStatusToUI(propertyStatus));
@@ -234,7 +276,21 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
               </span>
             </div>
           </div>
-          <div className="flex gap-2 flex-shrink-0">
+          <div className="flex flex-wrap gap-2 flex-shrink-0">
+            {role === "admin" && propStatus === "Draft" && (
+              <>
+                <Btn variant="primary" size="sm" disabled={reviewSaving || !onApprove} onClick={async () => {
+                  if (!onApprove || reviewSaving) return;
+                  setReviewSaving(true);
+                  try { await onApprove(String(property.id)); } finally { setReviewSaving(false); }
+                }}>
+                  <Check size={13} />{reviewSaving ? "در حال بررسی…" : "تأیید و انتشار"}
+                </Btn>
+                <Btn variant="outline" size="sm" disabled={reviewSaving || !onReject} onClick={() => setShowRejectModal(true)}>
+                  <X size={13} />بازگرداندن برای اصلاح
+                </Btn>
+              </>
+            )}
             <Btn variant="secondary" size="sm" disabled={!canModifyProperty} onClick={() => { if (openPropertyEdit) openPropertyEdit(String(property.id)); else navigate("edit-property"); }}>
               <Edit2 size={13} />ویرایش
             </Btn>
@@ -254,13 +310,29 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
             </Btn>
           </div>
         </div>
-        <div className="flex gap-0 mt-4 -mb-4">
+      </div>
+
+      {propStatus === "Draft" && (
+        <div className="border-b border-amber-200 bg-amber-50 px-6 py-3 text-sm text-amber-900" role="status">
+          {property.rejectionReason && role !== "admin" ? (
+            <><span className="font-semibold">برای اصلاح بازگردانده شده:</span> {property.rejectionReason} <span className="block mt-1 text-xs">پس از اصلاح، این پیش‌نویس دوباره در صف بررسی مدیر قرار می‌گیرد.</span></>
+          ) : (
+            <span>این ملک پیش‌نویس است و تا تأیید مدیر منتشر نخواهد شد.</span>
+          )}
+        </div>
+      )}
+
+      <nav aria-label="بخش‌های جزئیات ملک" className="sticky top-0 z-30 border-b border-border bg-background/95 px-3 backdrop-blur">
+        <div className="flex gap-1 overflow-x-auto">
           {tabs.map((t) => (
-            <button 
-              key={t} 
-              onClick={() => setTab(t)} 
+            <button
+              key={t}
+              type="button"
+              onClick={() => scrollToSection(t)}
+              aria-controls={PROPERTY_DETAIL_SECTIONS[t]}
+              aria-current={tab === t ? "location" : undefined}
               className={cx(
-                "px-4 py-2.5 text-xs font-medium border-b-2 transition-colors whitespace-nowrap", 
+                "whitespace-nowrap border-b-2 px-4 py-3 text-xs font-medium transition-colors",
                 tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
               )}
             >
@@ -268,10 +340,10 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
             </button>
           ))}
         </div>
-      </div>
+      </nav>
 
-      <div className="flex-1 p-6 bg-background">
-        {tab === "نمای کلی" && (
+      <div className="flex-1 space-y-8 bg-background p-6">
+        <section id={PROPERTY_DETAIL_SECTIONS["نمای کلی"]} aria-label="نمای کلی" className="scroll-mt-28">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 max-w-6xl">
                         <div className="lg:col-span-2 space-y-5">
               <Card className="p-5">
@@ -279,14 +351,14 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                   <h3 className="text-sm font-semibold">جزئیات ملک</h3>
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-muted-foreground">وضعیت:</span>
-                    {canModifyProperty ? (
+                    {canModifyProperty && propStatus !== "Draft" ? (
                       <>
-                        <select 
-                          value={propStatus} 
-                          onChange={(e) => setPropStatus(e.target.value)} 
+                        <select
+                          value={propStatus}
+                          onChange={(e) => setPropStatus(e.target.value)}
                           className="text-xs rounded-lg border border-border bg-input-background px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-ring"
                         >
-                          {statusOptions.map((st) => <option key={st} value={st} disabled={st === "Draft"}>{toPersianPropertyStatus(st)}</option>)}
+                          {statusOptions.map((st) => <option key={st} value={st}>{toPersianPropertyStatus(st)}</option>)}
                         </select>
                         <Btn variant="primary" size="xs" onClick={handleSaveStatus} disabled={statusSaving}>
                           <Check size={11} />{statusSaving ? "در حال ذخیره..." : "ذخیره"}
@@ -472,9 +544,9 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
               </Card>
             </div>
           </div>
-        )}
+        </section>
 
-        {tab === "گالری" && property && (
+        <section id={PROPERTY_DETAIL_SECTIONS["گالری"]} aria-label="گالری" className="scroll-mt-28">
           <GalleryTab
             propertyId={String(property.id)}
             gallery={gallery}
@@ -484,10 +556,10 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
             onReorderImages={onReorderImages}
             readOnly={!canModifyProperty}
           />
-        )}
+        </section>
 
-        {tab === "گزارش کارشناسی" && property && (
-          !isOwn ? (
+        <section id={PROPERTY_DETAIL_SECTIONS["گزارش کارشناسی"]} aria-label="گزارش کارشناسی" className="scroll-mt-28">
+          {!isOwn ? (
             <div className="max-w-5xl">
               <EmptyState
                 icon={<Lock size={28} />}
@@ -504,10 +576,10 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
               onUpload={onUploadAppraisalReport}
               onDelete={onDeleteAppraisalReport}
             />
-          )
-        )}
+          )}
+        </section>
 
-        {tab === "گزارش" && (
+        <section id={PROPERTY_DETAIL_SECTIONS["گزارش"]} aria-label="گزارش" className="scroll-mt-28">
           <div className="max-w-4xl space-y-4">
             <Card className="p-5">
               <div className="flex items-start justify-between gap-4 flex-wrap">
@@ -546,10 +618,10 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
             </Card>
             <PropertyAISummary property={property} />
           </div>
-        )}
+        </section>
 
-        {tab === "آگهی‌ها" && (
-          !isOwn ? (
+        <section id={PROPERTY_DETAIL_SECTIONS["آگهی‌ها"]} aria-label="آگهی‌ها" className="scroll-mt-28">
+          {!isOwn ? (
             <div className="max-w-5xl">
               <EmptyState
                 icon={<Lock size={28} />}
@@ -663,11 +735,11 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
               </div>
             )}
           </div>
-          )
-        )}
+          )}
+        </section>
 
-        {tab === "وظایف" && (
-          !isOwn ? (
+        <section id={PROPERTY_DETAIL_SECTIONS["وظایف"]} aria-label="وظایف" className="scroll-mt-28">
+          {!isOwn ? (
             <div className="max-w-5xl">
               <EmptyState
                 icon={<Lock size={28} />}
@@ -720,11 +792,11 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
               </div>
             )}
           </div>
-          )
-        )}
+          )}
+        </section>
 
-        {tab === "پیگیری‌ها" && (
-          !isOwn ? (
+        <section id={PROPERTY_DETAIL_SECTIONS["پیگیری‌ها"]} aria-label="پیگیری‌ها" className="scroll-mt-28">
+          {!isOwn ? (
             <div className="max-w-5xl">
               <EmptyState
                 icon={<Lock size={28} />}
@@ -778,20 +850,27 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
               </div>
             )}
           </div>
-          )
-        )}
-
-        {tab !== "نمای کلی" && tab !== "گالری" && tab !== "آگهی‌ها" && tab !== "وظایف" && tab !== "پیگیری‌ها" && tab !== "گزارش" && tab !== "گزارش کارشناسی" && (
-          <div className="max-w-3xl">
-            <EmptyState
-              icon={<Info size={28} />}
-              title="به‌زودی"
-              description={`بخش ${tab} در حال توسعه است و به‌زودی از بک اند تأمین خواهد شد.`}
-            />
-          </div>
-        )}
+          )}
+        </section>
       </div>
 
+      {showRejectModal && onReject && (
+        <ReviewReasonModal
+          title="بازگرداندن ملک برای اصلاح"
+          description="مشاور با این توضیح می‌تواند اطلاعات را اصلاح کند. ملک تا تأیید دوباره منتشر نمی‌شود."
+          submitLabel="بازگرداندن برای اصلاح"
+          busy={reviewSaving}
+          onCancel={() => setShowRejectModal(false)}
+          onConfirm={async (reason) => {
+            setReviewSaving(true);
+            try {
+              if (await onReject(String(property.id), reason)) setShowRejectModal(false);
+            } finally {
+              setReviewSaving(false);
+            }
+          }}
+        />
+      )}
       {showPropertyTicket && property && role === "admin" && (
         <PropertyTicketModal
           propertyId={property.id}

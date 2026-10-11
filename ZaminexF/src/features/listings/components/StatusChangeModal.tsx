@@ -24,18 +24,38 @@ import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shar
 import { toast } from "../../../shared/lib/utils";
 import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, CheckCircle2, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Circle, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, MessageSquare, Sparkles, GripVertical, MoreVertical, Building, History, Flame, Image, Filter } from "lucide-react";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, ReferenceLine, ScatterChart, Scatter, ZAxis, RadialBarChart, RadialBar } from "recharts";
-function StatusChangeModal({ listing, onClose, onApply }: { listing: Listing; onClose: () => void; onApply: (status: string) => void; }) {
-  const allowed = ["DRAFT", "ACTIVE", "PAUSED", "SOLD", "ARCHIVED"];
+function StatusChangeModal({ listing, onClose, onApply, canReject = false }: { listing: Listing; onClose: () => void; onApply: (status: string, reason?: string) => void; canReject?: boolean; }) {
+  const allowed = listing.status === "DRAFT"
+    ? (canReject ? ["ACTIVE", "DRAFT"] : ["DRAFT"])
+    : ["ACTIVE", "PAUSED", "SOLD", "ARCHIVED", ...(canReject ? ["DRAFT"] : [])];
   const [next, setNext] = useState(allowed.includes(listing.status) ? listing.status : "ACTIVE");
+  const [reason, setReason] = useState("");
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm">
       <Card className="w-full max-w-sm p-6 shadow-2xl">
         <h3 className="text-base font-semibold mb-1">تغییر وضعیت آگهی</h3>
         <p className="text-xs text-muted-foreground mb-4">وضعیت فعلی: {toPersianListingStatus(listing.status)}</p>
         <SelectField label="وضعیت جدید" value={next} onChange={(v) => setNext(v as typeof next)} options={allowed.map((s) => ({ label: toPersianListingStatus(s), value: s }))} />
+        {next === "DRAFT" && canReject && (
+          <div className="mt-4">
+            <label htmlFor="listing-rejection-reason" className="mb-1.5 block text-sm font-medium">دلیل بازگرداندن برای اصلاح</label>
+            <textarea
+              id="listing-rejection-reason"
+              value={reason}
+              onChange={(event) => setReason(event.target.value.slice(0, 1000))}
+              maxLength={1000}
+              rows={4}
+              required
+              aria-required="true"
+              className="w-full resize-y rounded-xl border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              placeholder="شرح دهید چه مواردی باید اصلاح شوند."
+            />
+            <p className="mt-1 text-xs text-muted-foreground">این توضیح برای مشاور نمایش داده می‌شود.</p>
+          </div>
+        )}
         <div className="flex gap-2 justify-end mt-4">
           <Btn variant="secondary" size="sm" onClick={onClose}>انصراف</Btn>
-          <Btn variant="primary" size="sm" onClick={() => { onApply(next); onClose(); }}><Check size={13} />اعمال</Btn>
+          <Btn variant="primary" size="sm" disabled={next === "DRAFT" && canReject && !reason.trim()} onClick={() => { onApply(next, reason.trim()); onClose(); }}><Check size={13} />اعمال</Btn>
         </div>
       </Card>
     </div>

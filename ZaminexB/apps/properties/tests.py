@@ -973,7 +973,7 @@ class PropertyDraftWorkflowApiTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Property.objects.filter(title="پیش‌نویس مشاور").exists())
 
-    def test_assigned_consultant_completes_draft_and_it_becomes_available(self):
+    def test_consultant_completes_draft_but_manager_approval_is_required(self):
         data = self.create_draft()
         property_id = data["id"]
         partial = self.agent_client.patch(
@@ -994,13 +994,105 @@ class PropertyDraftWorkflowApiTests(TestCase):
                 "ownerFirstName": "علی",
                 "ownerLastName": "رضایی",
                 "ownerPhone": "09121234567",
+                "status": "AVAILABLE",
+            },
+            format="json",
+        )
+        self.assertEqual(completed.status_code, 400, completed.content[:400])
+        property_obj = Property.objects.get(pk=property_id)
+        self.assertEqual(property_obj.status, Property.Status.DRAFT)
+
+        completed = self.agent_client.patch(
+            f"/properties/api/properties/{property_id}/",
+            {
+                "propertyTypeRef": self.property_type.id,
+                "area": 84,
+                "districtId": self.district.id,
+                "fullAddress": "خیابان نمونه، پلاک ۱۰",
+                "ownerFirstName": "علی",
+                "ownerLastName": "رضایی",
+                "ownerPhone": "09121234567",
             },
             format="json",
         )
         self.assertEqual(completed.status_code, 200, completed.content[:400])
-        self.assertEqual(completed.json()["propertyStatus"], "available")
-        property_obj = Property.objects.get(pk=property_id)
+        self.assertEqual(completed.json()["propertyStatus"], "draft")
+        self.assertFalse(Property.active_objects.filter(pk=property_id).exists())
+
+        unauthorized = self.agent_client.post(
+            f"/properties/api/properties/{property_id}/approve/"
+        )
+        self.assertEqual(unauthorized.status_code, 403)
+
+        rejected = self.admin_client.post(
+            f"/properties/api/properties/{property_id}/reject/",
+            {"reason": "تصویر و مشخصات ملک را بررسی و اصلاح کنید."},
+            format="json",
+        )
+        self.assertEqual(rejected.status_code, 200, rejected.content[:400])
+        self.assertEqual(rejected.json()["rejectionReason"], "تصویر و مشخصات ملک را بررسی و اصلاح کنید.")
+        agent_detail = self.agent_client.get(f"/properties/api/properties/{property_id}/")
+        self.assertEqual(agent_detail.json()["rejectionReason"], "تصویر و مشخصات ملک را بررسی و اصلاح کنید.")
+
+        resubmitted = self.agent_client.patch(
+            f"/properties/api/properties/{property_id}/",
+            {"description": "اطلاعات اصلاح‌شده"},
+            format="json",
+        )
+        self.assertEqual(resubmitted.status_code, 200, resubmitted.content[:400])
+        self.assertEqual(resubmitted.json()["propertyStatus"], "draft")
+        self.assertEqual(resubmitted.json()["rejectionReason"], "")
+
+        approved = self.admin_client.post(
+            f"/properties/api/properties/{property_id}/approve/"
+        )
+        self.assertEqual(approved.status_code, 200, approved.content[:400])
+        self.assertEqual(approved.json()["propertyStatus"], "available")
+        property_obj.refresh_from_db()
         self.assertEqual(property_obj.status, Property.Status.AVAILABLE)
+
+    def test_consultant_created_property_is_draft_and_scoped_to_its_owner(self):
+        response = self.agent_client.post(
+            "/properties/api/properties/",
+            {
+                "title": "ملک ثبت‌شده توسط مشاور",
+                "type": "APARTMENT",
+                "transactionType": "SALE",
+                "propertyTypeRef": self.property_type.id,
+                "area": 84,
+                "districtId": self.district.id,
+                "fullAddress": "خیابان نمونه، پلاک ۱۰",
+                "ownerFirstName": "علی",
+                "ownerLastName": "رضایی",
+                "ownerPhone": "09121234567",
+                "status": "AVAILABLE",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.content[:400])
+        property_id = response.json()["id"]
+        self.assertEqual(response.json()["propertyStatus"], "draft")
+        self.assertFalse(Property.active_objects.filter(pk=property_id).exists())
+
+        agent_ids = {
+            item["id"] for item in self.agent_client.get("/properties/api/properties/").json()["results"]
+        }
+        self.assertIn(property_id, agent_ids)
+        other = User.objects.create_user(username="draft-outsider", password="pw", role="AGENT")
+        other_client = APIClient()
+        other_client.force_authenticate(user=other)
+        other_ids = {
+            item["id"] for item in other_client.get("/properties/api/properties/").json()["results"]
+        }
+        self.assertNotIn(property_id, other_ids)
+
+    def test_incomplete_draft_cannot_be_approved(self):
+        data = self.create_draft()
+        response = self.admin_client.post(
+            f"/properties/api/properties/{data['id']}/approve/"
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Property.objects.get(pk=data["id"]).status, Property.Status.DRAFT)
 
     def test_draft_property_cannot_be_listed_before_completion(self):
         from apps.listings.models import Listing

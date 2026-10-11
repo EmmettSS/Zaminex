@@ -34,7 +34,7 @@ function ListingDetailPage({
   navigate: (p: any, id?: string | number) => void; 
   role: Role;
   listing?: Listing;
-  onAction: (action: any, id: string | number, status?: string) => void;
+  onAction: (action: any, id: string | number, status?: string, reason?: string) => void;
 }) {
   if (!listing) {
     return <div className="p-6 text-center text-sm text-muted-foreground">در حال بارگذاری جزئیات…</div>;
@@ -73,12 +73,17 @@ function ListingDetailPage({
           </div>
           <div className="flex gap-2 flex-shrink-0">
             <Btn variant="secondary" size="sm" onClick={() => navigate("edit-listing", listing.id)}><Edit2 size={13} />ویرایش</Btn>
-            <Btn variant="outline" size="sm" onClick={() => setStatusModal(true)}><RefreshCw size={13} />تغییر وضعیت</Btn>
+            <Btn variant="outline" size="sm" onClick={() => setStatusModal(true)} disabled={listing.status === "DRAFT" && !isAdmin}><RefreshCw size={13} />تغییر وضعیت</Btn>
             <Btn variant="danger" size="sm" onClick={() => onAction("delete", listing.id)}><Trash2 size={13} />حذف</Btn>
           </div>
         </div>
       </div>
 
+      {listing.status === "DRAFT" && listing.rejectionReason && role !== "admin" && (
+        <div className="border-b border-amber-200 bg-amber-50 px-6 py-3 text-sm text-amber-900" role="status">
+          <span className="font-semibold">برای اصلاح بازگردانده شده:</span> {listing.rejectionReason}
+        </div>
+      )}
       <div className="flex-1 overflow-y-auto p-6 bg-background">
         <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-5">
           <div className="lg:col-span-2 space-y-5">
@@ -271,7 +276,7 @@ function ListingDetailPage({
                 {isAdmin && listing.status === "DRAFT" && <Btn variant="primary" size="sm" fullWidth onClick={() => onAction("approve", listing.id)}><Check size={13} />تایید و انتشار</Btn>}
                 {listing.status === "ARCHIVED"
                   ? <Btn variant="secondary" size="sm" fullWidth onClick={() => onAction("unarchive", listing.id)}><CheckCircle2 size={13} />فعال کردن آگهی</Btn>
-                  : <Btn variant="secondary" size="sm" fullWidth onClick={() => onAction("archive", listing.id)}><Archive size={13} />بایگانی آگهی</Btn>}
+                  : <Btn variant="secondary" size="sm" fullWidth disabled={listing.status === "DRAFT"} onClick={() => onAction("archive", listing.id)}><Archive size={13} />بایگانی آگهی</Btn>}
               </div>
             </Card>
           </div>
@@ -279,7 +284,20 @@ function ListingDetailPage({
       </div>
 
       {statusModal && (
-        <StatusChangeModal listing={listing} onClose={() => setStatusModal(false)} onApply={(newSt) => onAction("set_status", listing.id, newSt)} />
+        <StatusChangeModal
+          listing={listing}
+          canReject={isAdmin}
+          onClose={() => setStatusModal(false)}
+          onApply={(newSt, reason) => {
+            if (newSt === "DRAFT" && isAdmin) onAction("reject", listing.id, undefined, reason);
+            else if (newSt === "ACTIVE" && listing.status === "DRAFT" && isAdmin) onAction("approve", listing.id);
+            else if (newSt === "PAUSED" && listing.status === "ACTIVE") onAction("pause", listing.id);
+            else if (newSt === "ACTIVE" && listing.status === "PAUSED") onAction("set_status", listing.id, newSt);
+            else if (newSt === "ACTIVE" && listing.status === "ARCHIVED") onAction("unarchive", listing.id);
+            else if (newSt === "ARCHIVED") onAction("archive", listing.id);
+            else if (newSt === "SOLD") onAction("sold", listing.id);
+          }}
+        />
       )}
     </div>
   );

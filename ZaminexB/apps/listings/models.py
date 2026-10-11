@@ -50,6 +50,9 @@ class Listing(models.Model):
         default=Status.ACTIVE,
         verbose_name="وضعیت",
     )
+    rejection_reason = models.TextField(
+        blank=True, default="", verbose_name="دلیل بازگرداندن برای اصلاح"
+    )
 
     publish_channel = models.CharField(
         max_length=30,

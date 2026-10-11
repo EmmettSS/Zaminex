@@ -22,6 +22,11 @@ import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shar
 import { toast } from "../../../shared/lib/utils";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, ReferenceLine, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis } from "recharts";
 import { Building2, FileText, CheckSquare, BellRing, Users, Activity, Settings, Plus, RefreshCw, Eye, Edit2, Trash2, Archive, Clock, MapPin, Check, X, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, SlidersHorizontal, ArrowUpRight, LayoutGrid, List, Download, Search, MoreVertical, Phone, Mail, Calendar, TrendingUp, Star, Shield, Lock, Key, Send, Loader2, AlertTriangle, Info, XCircle, CheckCircle2, TriangleAlert, Columns, MessageSquare, Sparkles, GripVertical, Building, History, Flame, Image, Zap, LayoutDashboard, Command, Filter, Award, BarChart3, Layers, Upload } from "lucide-react";
+
+const MAX_PROPERTY_IMAGES = 30;
+const MAX_PROPERTY_IMAGE_SIZE = 5 * 1024 * 1024;
+const PROPERTY_IMAGE_EXTENSION_PATTERN = /\.(jpe?g|png|webp)$/i;
+
 function GalleryTab({
   propertyId,
   gallery,
@@ -65,6 +70,18 @@ function GalleryTab({
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (!files.length || !onUploadImages) return;
+    if (gallery.length + files.length > MAX_PROPERTY_IMAGES) {
+      toast({ type: "error", message: `حداکثر ${MAX_PROPERTY_IMAGES.toLocaleString("fa-IR")} تصویر برای هر ملک مجاز است.` });
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+    const invalidType = files.some((file) => !PROPERTY_IMAGE_EXTENSION_PATTERN.test(file.name));
+    const tooLarge = files.some((file) => file.size > MAX_PROPERTY_IMAGE_SIZE);
+    if (invalidType || tooLarge) {
+      toast({ type: "error", message: invalidType ? "فقط تصویرهای JPG، PNG و WebP مجاز هستند." : "حجم هر تصویر نباید بیشتر از ۵ مگابایت باشد." });
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
     setUploading(true);
     try {
       const result = await onUploadImages(propertyId, files);
@@ -147,7 +164,7 @@ function GalleryTab({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp"
         multiple
         className="hidden"
         onChange={handleUpload}
@@ -198,7 +215,7 @@ function GalleryTab({
             </div>
           );
         })}
-        {!readOnly && (
+        {!readOnly && gallery.length < MAX_PROPERTY_IMAGES && (
         <div
           onClick={() => fileInputRef.current?.click()}
           className={cx(
@@ -209,7 +226,7 @@ function GalleryTab({
           {uploading ? (
             <><Loader2 size={20} className="text-primary animate-spin mb-2" /><span className="text-xs text-muted-foreground">در حال آپلود…</span></>
           ) : (
-            <><Upload size={20} className="text-muted-foreground mb-2" /><span className="text-xs text-muted-foreground">آپلود</span></>
+            <><Upload size={20} className="text-muted-foreground mb-2" /><span className="text-xs text-muted-foreground">افزودن تصویر</span></>
           )}
         </div>
         )}

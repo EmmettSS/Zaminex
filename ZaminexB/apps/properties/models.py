@@ -131,6 +131,9 @@ class Property(models.Model):
         default=Status.AVAILABLE,
         verbose_name="وضعیت",
     )
+    rejection_reason = models.TextField(
+        blank=True, default="", verbose_name="دلیل بازگرداندن برای اصلاح"
+    )
 
     is_shared = models.BooleanField(
         default=False,

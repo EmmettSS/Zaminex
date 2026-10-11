@@ -233,7 +233,15 @@ function CreateListingWizard({
 
     const res = await onSubmit(payload, isEditMode ? String(editingListing!.id) : null);
     if (res.ok) {
-      toast({ type: "success", message: isEditMode ? "آگهی با موفقیت ویرایش شد!" : "آگهی با موفقیت ثبت شد!" });
+      const isDraft = String(editingListing?.status || "").toUpperCase() === "DRAFT";
+      const message = isEditMode
+        ? role === "consultant" && isDraft
+          ? "تغییرات ذخیره شد و آگهی برای بازبینی دوباره در صف تأیید مدیر قرار گرفت."
+          : "آگهی با موفقیت ویرایش شد."
+        : role === "consultant"
+          ? "آگهی ثبت شد و برای انتشار در انتظار تأیید مدیر است."
+          : "آگهی با موفقیت ثبت شد.";
+      toast({ type: "success", message });
       navigate(role === "consultant" ? "my-listings" : "listings");
     }
   };

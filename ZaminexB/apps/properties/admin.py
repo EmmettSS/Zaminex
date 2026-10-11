@@ -22,6 +22,7 @@ class PropertyAdmin(admin.ModelAdmin):
         "deal_type",
         "price",
         "status",
+        "rejection_reason",
         "created_at",
     )
     list_filter = (
@@ -38,6 +39,7 @@ class PropertyAdmin(admin.ModelAdmin):
         "owner_first_name",
         "owner_last_name",
         "owner_phone",
+        "rejection_reason",
         "consultant__username",
     )
     ordering = ("-created_at",)

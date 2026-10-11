@@ -288,15 +288,10 @@ function EditPropertyWizard({
     if (!validateAllRequired()) return;
     const result = await onSubmit(mapFormToPayload(), propertyId);
     if (result?.ok) {
-      const becameAvailable = String(
-        result.data?.propertyStatus || result.data?.status || ""
-      ).toUpperCase() === "AVAILABLE";
       toast({
         type: "success",
         message: isDraft
-          ? becameAvailable
-            ? "اطلاعات کامل شد و ملک اکنون در دسترس است."
-            : "پیش‌نویس به‌روزرسانی شد."
+          ? "پیش‌نویس به‌روزرسانی شد و تا تأیید مدیر منتشر نمی‌شود."
           : "تغییرات با موفقیت ذخیره شد.",
       });
       navigate("property-detail");
@@ -325,7 +320,7 @@ function EditPropertyWizard({
           <div className="h-1.5 w-1.5 rounded-full bg-amber-500" />
           <span className="text-xs font-medium text-amber-700">
             {isDraft
-              ? "پیش‌نویس را تکمیل کنید؛ با ذخیره اطلاعات کامل، ملک در دسترس قرار می‌گیرد."
+              ? "پیش‌نویس را تکمیل کنید؛ پس از ذخیره در انتظار تأیید مدیر می‌ماند و عمومی نمی‌شود."
               : "در حال ویرایش رکورد موجود — تغییرات با ثبت نهایی ذخیره می‌شوند"}
           </span>
         </div>

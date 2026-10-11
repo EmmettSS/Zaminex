@@ -28,6 +28,12 @@ import { LocationSelect, useLocationTree } from "../../../shared/components/ui/L
 import { PropertyMapPicker } from "../../../shared/components/ui/PropertyMapPicker";
 import { useBasicsCatalog, useAttributeSchema } from "../../../shared/lib/useAttributeSchema";
 import { formatJalali } from "../../../shared/lib/jdate";
+
+const MAX_PROPERTY_IMAGES = 30;
+const MAX_PROPERTY_IMAGE_SIZE = 5 * 1024 * 1024;
+const PROPERTY_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const PROPERTY_IMAGE_EXTENSION_PATTERN = /\.(jpe?g|png|webp)$/i;
+
 function AddPropertyWizard({
   navigate,
   role,
@@ -54,6 +60,7 @@ function AddPropertyWizard({
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({ title: "", internalCode: "", propertyTypeRef: "", beds: "", area: "", floor: "", constructionYear: "", provinceId: "", cityId: "", districtId: "", latitude: "", longitude: "", fullAddress: "", description: "", consultant: "", ownerFirstName: "", ownerLastName: "", ownerPhone: "" });
   const [gallery, setGallery] = useState<File[]>([]);
+  const [galleryPreviews, setGalleryPreviews] = useState<{ file: File; url: string }[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const { catalog } = useBasicsCatalog(csrfToken);
@@ -64,6 +71,12 @@ function AddPropertyWizard({
     setAttributes((p) => ({ ...p, [name]: value }));
     clearFieldError(name);
   };
+
+  useEffect(() => {
+    const previews = gallery.map((file) => ({ file, url: URL.createObjectURL(file) }));
+    setGalleryPreviews(previews);
+    return () => previews.forEach(({ url }) => URL.revokeObjectURL(url));
+  }, [gallery]);
 
   useEffect(() => { setAttributes({}); }, [form.propertyTypeRef]);
 
@@ -251,16 +264,24 @@ function AddPropertyWizard({
 
     const createdId = String(result.data.id);
 
+    let imageUploadFailed = false;
     if (gallery.length > 0) {
       try {
         await onUploadImages(createdId, gallery);
-      } catch (err) {
-        console.error("Image upload failed:", err);
+      } catch {
+        imageUploadFailed = true;
       }
     }
 
-    toast({ type: "success", message: "ملک با موفقیت ثبت شد." });
-    navigate(propertiesPage);
+    toast({
+      type: imageUploadFailed ? "error" : "success",
+      message: imageUploadFailed
+        ? "ملک ذخیره شد، اما بارگذاری تصویرها کامل نشد. از گالری همین ملک دوباره تلاش کنید."
+        : role === "consultant"
+          ? "ملک با موفقیت ثبت شد و تا تأیید مدیر به‌صورت پیش‌نویس می‌ماند."
+          : "ملک با موفقیت ثبت شد.",
+    });
+    navigate(imageUploadFailed ? "property-detail" : propertiesPage);
   };
 
   const handleSaveDraft = async () => {
@@ -311,7 +332,7 @@ function AddPropertyWizard({
         ? "پیش‌نویس واگذار شد، اما بارگذاری تصاویر کامل نشد."
         : "پیش‌نویس ملک به مشاور واگذار شد.",
     });
-    navigate(propertiesPage);
+    navigate(imageUploadFailed ? "property-detail" : propertiesPage);
   };
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -320,12 +341,59 @@ function AddPropertyWizard({
     fileInputRef.current?.click();
   };
 
-  const handleFilesSelected = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files || []);
+  const addFilesToGallery = (files: File[]) => {
     if (!files.length) return;
+    const validFiles: File[] = [];
+    let invalidTypeCount = 0;
+    let tooLargeCount = 0;
+    let duplicateCount = 0;
+    const existingKeys = new Set(gallery.map((file) => `${file.name}:${file.size}:${file.lastModified}`));
 
-    setGallery((prev) => [...prev, ...files]);
+    for (const file of files) {
+      const validExtension = PROPERTY_IMAGE_EXTENSION_PATTERN.test(file.name);
+      const validMimeType = !file.type || PROPERTY_IMAGE_MIME_TYPES.has(file.type);
+      if (!validExtension || !validMimeType) {
+        invalidTypeCount += 1;
+        continue;
+      }
+      if (file.size > MAX_PROPERTY_IMAGE_SIZE) {
+        tooLargeCount += 1;
+        continue;
+      }
+      const fileKey = `${file.name}:${file.size}:${file.lastModified}`;
+      if (existingKeys.has(fileKey)) {
+        duplicateCount += 1;
+        continue;
+      }
+      existingKeys.add(fileKey);
+      validFiles.push(file);
+    }
+
+    const remainingSlots = Math.max(0, MAX_PROPERTY_IMAGES - gallery.length);
+    const acceptedFiles = validFiles.slice(0, remainingSlots);
+    const overflowCount = validFiles.length - acceptedFiles.length;
+    if (acceptedFiles.length) setGallery((current) => [...current, ...acceptedFiles]);
+
+    const messages = [
+      invalidTypeCount ? `${invalidTypeCount.toLocaleString("fa-IR")} فایل با فرمت نامعتبر` : "",
+      tooLargeCount ? `${tooLargeCount.toLocaleString("fa-IR")} تصویر بیش از ۵ مگابایت` : "",
+      duplicateCount ? `${duplicateCount.toLocaleString("fa-IR")} فایل تکراری` : "",
+      overflowCount ? `حداکثر ${MAX_PROPERTY_IMAGES.toLocaleString("fa-IR")} تصویر مجاز است` : "",
+    ].filter(Boolean);
+
+    if (messages.length) {
+      toast({ type: "error", message: messages.join("، ") });
+    }
+  };
+
+  const handleFilesSelected = (event: React.ChangeEvent<HTMLInputElement>) => {
+    addFilesToGallery(Array.from(event.target.files || []));
     event.target.value = "";
+  };
+
+  const handleImageDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    addFilesToGallery(Array.from(event.dataTransfer.files || []));
   };
 
   return (
@@ -461,19 +529,33 @@ function AddPropertyWizard({
         {step === 4 && (
           <div className="space-y-4">
             <h2 className="text-base font-semibold mb-1">آپلود رسانه</h2>
-            <div className="border-2 border-dashed border-border rounded-2xl p-10 text-center hover:border-primary hover:bg-primary/5 transition-colors cursor-pointer" onClick={handlePickImages}>
-              <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFilesSelected}/>
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="انتخاب تصویرهای ملک"
+              onClick={handlePickImages}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  handlePickImages();
+                }
+              }}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={handleImageDrop}
+              className="border-2 border-dashed border-border rounded-2xl p-10 text-center hover:border-primary hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
+            >
+              <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={handleFilesSelected}/>
               <div className="w-14 h-14 rounded-2xl bg-secondary flex items-center justify-center mx-auto mb-4"><Upload size={22} className="text-muted-foreground" /></div>
               <p className="text-sm font-semibold mb-1">تصاویر را اینجا بکشید یا برای انتخاب کلیک کنید</p>
-              <p className="text-xs text-muted-foreground">JPEG, PNG, WebP · حداکثر ۲۰ مگابایت · حداکثر ۳۰ تصویر</p>
+              <p className="text-xs text-muted-foreground">JPEG، PNG و WebP · حداکثر ۵ مگابایت برای هر تصویر · حداکثر ۳۰ تصویر</p>
             </div>
             {gallery.length > 0 && (
               <div>
-                <div className="flex items-center justify-between mb-2"><p className="text-xs font-semibold">{gallery.length.toLocaleString("fa-IR")} تصویر در صف آپلود</p><p className="text-xs text-muted-foreground">× برای حذف</p></div>
+                <div className="flex items-center justify-between mb-2"><p className="text-xs font-semibold">{gallery.length.toLocaleString("fa-IR")} از {MAX_PROPERTY_IMAGES.toLocaleString("fa-IR")} تصویر در صف آپلود</p><p className="text-xs text-muted-foreground">× برای حذف</p></div>
                 <div className="grid grid-cols-5 gap-2">
-                  {gallery.map((file, i) => (
-                    <div key={`${file.name}-${i}`} className="aspect-square rounded-lg overflow-hidden bg-secondary relative group">
-                      <img src={URL.createObjectURL(file)} alt={file.name} className="w-full h-full object-cover" />
+                  {galleryPreviews.map(({ file, url }, i) => (
+                    <div key={`${file.name}-${file.size}-${file.lastModified}`} className="aspect-square rounded-lg overflow-hidden bg-secondary relative group">
+                      <img src={url} alt={`پیش‌نمایش ${file.name}`} className="w-full h-full object-cover" />
                       <button
                         type="button"
                         onClick={() => setGallery((g) => g.filter((_, index) => index !== i))}
