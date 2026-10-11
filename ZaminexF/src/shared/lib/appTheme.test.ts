@@ -51,6 +51,27 @@ describe("applySavedThemePreference", () => {
     expect(root.style.colorScheme).toBe("dark");
   });
 
+  it("keeps public and unauthenticated surfaces light without reading saved preferences", () => {
+    const remove = vi.fn();
+    const toggle = vi.fn();
+    const getItem = vi.fn();
+    const matchMedia = vi.fn();
+    const root = { classList: { remove, toggle }, style: { colorScheme: "dark" } };
+    vi.stubGlobal("window", {
+      localStorage: { getItem },
+      matchMedia,
+    });
+    vi.stubGlobal("document", { documentElement: root });
+
+    applySavedThemePreference(false);
+
+    expect(remove).toHaveBeenCalledWith("dark");
+    expect(toggle).not.toHaveBeenCalled();
+    expect(getItem).not.toHaveBeenCalled();
+    expect(matchMedia).not.toHaveBeenCalled();
+    expect(root.style.colorScheme).toBe("light");
+  });
+
   it("falls back to the system preference when local storage is unavailable", () => {
     const toggle = vi.fn();
     const root = { classList: { toggle }, style: { colorScheme: "" } };

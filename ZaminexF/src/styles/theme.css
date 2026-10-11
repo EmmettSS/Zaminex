@@ -313,6 +313,7 @@
   }
 
   .dark .border-amber-200,
+  .dark [class~="border-amber-200/80"],
   .dark .border-amber-300 {
     border-color: color-mix(in srgb, #fbbf24 38%, var(--border)) !important;
   }
@@ -368,4 +369,59 @@
 
 .dark .leaflet-popup.zaminex-popup .leaflet-popup-content {
   color: var(--foreground);
+}
+
+.dark .leaflet-container .leaflet-control-attribution {
+  background: rgba(17, 27, 43, 0.94) !important;
+  color: var(--muted-foreground);
+}
+
+.dark .leaflet-container .leaflet-control-attribution a {
+  color: #6ee7b7;
+}
+
+.dark .leaflet-container .leaflet-bar a {
+  background-color: var(--card);
+  border-bottom-color: var(--border);
+  color: var(--foreground);
+}
+
+.dark .leaflet-container .leaflet-bar a:hover {
+  background-color: var(--secondary);
+  color: var(--foreground);
+}
+
+.dark .leaflet-container .leaflet-control-layers {
+  background-color: var(--card);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+
+.dark .leaflet-container .leaflet-control-scale-line {
+  background-color: var(--card);
+  border-color: var(--foreground);
+  color: var(--foreground);
+}
+
+.dark .recharts-default-tooltip {
+  background-color: var(--popover) !important;
+  border-color: var(--border) !important;
+  color: var(--foreground) !important;
+}
+
+.dark .recharts-tooltip-label,
+.dark .recharts-tooltip-item {
+  color: var(--foreground) !important;
+}
+
+.dark .recharts-cartesian-axis-tick-value,
+.dark .recharts-legend-item-text {
+  fill: var(--muted-foreground);
+  color: var(--muted-foreground) !important;
+}
+
+.dark .recharts-cartesian-axis-line,
+.dark .recharts-cartesian-grid-horizontal line,
+.dark .recharts-cartesian-grid-vertical line {
+  stroke: var(--border);
 }
