@@ -524,7 +524,7 @@ function ListingExplorer({
                   <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     {detail && (
                       <>
-                        <span>{toPersianChannel(detail.channel)}</span>
+                        <span>{detail.channelDisplay || toPersianChannel(detail.publishChannel)}</span>
                         <span aria-hidden="true">•</span>
                         <span>{listingPriceLabel(detail)}</span>
                       </>

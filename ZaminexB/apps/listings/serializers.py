@@ -574,10 +574,15 @@ class StaffListingCardSerializer(StaffListingOwnerMixin, PublicListingSerializer
 
 
 class StaffListingDetailSerializer(StaffListingOwnerMixin, ListingSerializer):
+    channelDisplay = serializers.CharField(
+        source="get_publish_channel_display", read_only=True
+    )
+
     class Meta(ListingSerializer.Meta):
         fields = ListingSerializer.Meta.fields + [
             "consultantId",
             "consultantName",
             "consultantAvatar",
+            "channelDisplay",
             "isMine",
         ]

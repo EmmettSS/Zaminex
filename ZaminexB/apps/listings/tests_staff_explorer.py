@@ -171,6 +171,7 @@ class StaffListingExploreTests(TestCase):
         self.assertIn("attributes", payload)
         self.assertIn("attributeDetails", payload)
         self.assertEqual(payload["consultantName"], "رضا مرادی")
+        self.assertEqual(payload["channelDisplay"], "اینستاگرام")
         self.assertFalse(payload["isMine"])
 
         own = self.agent_client.get(
