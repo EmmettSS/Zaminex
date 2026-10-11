@@ -57,20 +57,27 @@ function getTaskStatusPresentation(status: string | null | undefined): TaskStatu
   return null;
 }
 
-function TaskStatusIcon({ status, size = 13 }: { status: string; size?: number }) {
+const TASK_STATUS_MARKERS = {
+  pending: { className: "text-slate-500", strokeWidth: 2.2 },
+  inProgress: { className: "text-amber-500", strokeWidth: 2.6 },
+  completed: { className: "text-emerald-600", strokeWidth: 2.6 },
+  cancelled: { className: "text-red-600", strokeWidth: 2.6 },
+};
+
+function TaskStatusIcon({ status, size = 14 }: { status: string; size?: number }) {
   const presentation = getTaskStatusPresentation(status);
   if (!presentation) return null;
-  const className = {
-    pending: "text-slate-500",
-    inProgress: "text-amber-500",
-    completed: "text-emerald-600",
-    cancelled: "text-red-600",
-  }[presentation.icon];
-  const props = { size, className, "aria-hidden": true as const };
-  if (presentation.icon === "pending") return <Circle {...props} strokeWidth={1.8} />;
-  if (presentation.icon === "inProgress") return <Clock3 {...props} strokeWidth={2} />;
-  if (presentation.icon === "completed") return <CircleCheck {...props} strokeWidth={2} />;
-  return <XCircle {...props} strokeWidth={2} />;
+  const marker = TASK_STATUS_MARKERS[presentation.icon];
+  const props = {
+    size,
+    className: marker.className,
+    strokeWidth: marker.strokeWidth,
+    "aria-hidden": true as const,
+  };
+  if (presentation.icon === "pending") return <Circle {...props} />;
+  if (presentation.icon === "inProgress") return <Clock3 {...props} />;
+  if (presentation.icon === "completed") return <CircleCheck {...props} />;
+  return <XCircle {...props} />;
 }
 
 function statusBadge(status: string) {

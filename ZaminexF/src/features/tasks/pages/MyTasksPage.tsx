@@ -130,7 +130,7 @@ function MyTasksPage({
                 : "bg-white border border-border hover:bg-secondary"
             )}
           >
-            {s === "all" ? "همه وظایف" : <span className="inline-flex items-center gap-1.5"><TaskStatusIcon status={s} size={12} />{toPersianTaskStatus(s)}</span>}
+            {s === "all" ? "همه وظایف" : <span className="inline-flex items-center gap-1.5"><TaskStatusIcon status={s} size={14} />{toPersianTaskStatus(s)}</span>}
           </button>
         ))}
       </div>

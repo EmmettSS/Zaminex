@@ -148,7 +148,7 @@ function TasksCalendar({ tasks }: { tasks: any[] }) {
         <div className="flex flex-wrap items-center gap-2">
           {CALENDAR_LEGEND.map((item) => (
             <span key={item.key} className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-              {item.status ? <TaskStatusIcon status={item.status} size={13} /> : <span className={cx("w-2.5 h-2.5 rounded-full flex-shrink-0", item.dot)} />}
+              {item.status ? <TaskStatusIcon status={item.status} size={14} /> : <span className={cx("w-2.5 h-2.5 rounded-full flex-shrink-0", item.dot)} />}
               {item.label}
             </span>
           ))}
@@ -202,7 +202,7 @@ function TasksCalendar({ tasks }: { tasks: any[] }) {
                       key={task.id}
                       className={cx("flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-lg mb-0.5 font-medium", calendarTaskTone(task))}
                     >
-                      <TaskStatusIcon status={task.status} size={11} />
+                      <TaskStatusIcon status={task.status} size={13} />
                       <span className="truncate min-w-0 flex-1">{(task.title || "").slice(0, 16)}</span>
                       {isTaskOverdue(task) ? <span className="flex-shrink-0 font-bold leading-none">!</span> : null}
                     </div>

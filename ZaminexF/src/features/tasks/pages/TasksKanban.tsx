@@ -360,7 +360,7 @@ function TasksKanban({
       )}
 
       <div className="flex gap-1 mb-5 flex-wrap">
-        {cols.map((c) => { const count = filtered.filter((t) => t.status === c.id).length; return (<span key={c.id} className="flex items-center gap-1 px-2.5 py-1 bg-white border border-border rounded-full text-xs"><TaskStatusIcon status={c.id} size={12} />{c.label}: <strong>{count.toLocaleString("fa-IR")}</strong></span>); })}
+        {cols.map((c) => { const count = filtered.filter((t) => t.status === c.id).length; return (<span key={c.id} className="flex items-center gap-1 px-2.5 py-1 bg-white border border-border rounded-full text-xs"><TaskStatusIcon status={c.id} size={14} />{c.label}: <strong>{count.toLocaleString("fa-IR")}</strong></span>); })}
         {hasActiveFilter && <span className="flex items-center gap-1 px-2.5 py-1 bg-primary/10 border border-primary/20 rounded-full text-xs text-primary font-medium"><SlidersHorizontal size={10} />فیلتر فعال — {filtered.length.toLocaleString("fa-IR")} نتیجه</span>}
       </div>
       <div className="flex gap-4 flex-1 overflow-x-auto pb-2">

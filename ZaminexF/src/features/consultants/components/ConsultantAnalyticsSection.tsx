@@ -230,7 +230,7 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
               <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-2">
                 {tasksByStatus.map((s, i) => (
                   <span key={i} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <TaskStatusIcon status={s.status} size={12} />
+                    <TaskStatusIcon status={s.status} size={14} />
                     {s.name}: <strong className="text-foreground">{s.count.toLocaleString("fa-IR")}</strong>
                   </span>
                 ))}
