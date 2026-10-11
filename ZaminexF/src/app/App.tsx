@@ -1299,9 +1299,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     setTasksError(null);
     try {
       const params = new URLSearchParams({ page_size: "1000" });
-      if (role === "consultant" && currentConsultantId) {
-        params.set("assignedTo", String(currentConsultantId));
-      }
+      if (role === "consultant") params.set("scope", "mine");
       if (filters?.status && filters.status !== "all") params.set("status", filters.status);
       if (filters?.dueDateFrom) params.set("dueDateFrom", filters.dueDateFrom);
       if (filters?.dueDateTo) params.set("dueDateTo", filters.dueDateTo);
@@ -1803,6 +1801,24 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
           />
         );
       case "my-tasks":
+        if (role === "consultant") {
+          return (
+            <TasksKanban
+              key="consultant-my-tasks"
+              tasks={tasks}
+              loading={tasksLoading}
+              consultants={consultants}
+              properties={properties}
+              onCreate={createTask}
+              onStatusChange={updateTaskStatus}
+              onSave={saveTask}
+              onDelete={deleteTask}
+              currentUserId={currentConsultantId}
+              role={role}
+              taskTypesList={taskTypesList}
+            />
+          );
+        }
         return (
           <MyTasksPage
             tasks={tasks}

@@ -1,5 +1,6 @@
-import sys
+import hashlib
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
@@ -17,6 +18,28 @@ if not SECRET_KEY:
         SECRET_KEY = "django-insecure-dev-only-not-for-production"
     else:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set when DEBUG is False.")
+
+SECRET_ENCRYPTION_KEY = os.environ.get("SECRET_ENCRYPTION_KEY", "").strip()
+if not SECRET_ENCRYPTION_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            "SECRET_ENCRYPTION_KEY must be set when DEBUG is False."
+        )
+    SECRET_ENCRYPTION_KEY = hashlib.sha256(
+        b"zaminex:development:ai-api-key:" + SECRET_KEY.encode("utf-8")
+    ).hexdigest()
+if SECRET_ENCRYPTION_KEY:
+    try:
+        _secret_encryption_key = bytes.fromhex(SECRET_ENCRYPTION_KEY)
+    except ValueError as exc:
+        raise ImproperlyConfigured(
+            "SECRET_ENCRYPTION_KEY must contain 64 hexadecimal characters."
+        ) from exc
+    if len(_secret_encryption_key) != 32:
+        raise ImproperlyConfigured(
+            "SECRET_ENCRYPTION_KEY must contain 64 hexadecimal characters."
+        )
+    del _secret_encryption_key
 
 
 DEFAULT_LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
