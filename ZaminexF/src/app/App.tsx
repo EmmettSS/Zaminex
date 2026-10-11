@@ -1263,23 +1263,31 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     setTasksLoading(true);
     setTasksError(null);
     try {
-      const params = new URLSearchParams();
+      const params = new URLSearchParams({ page_size: "1000" });
       if (role === "consultant" && currentConsultantId) {
         params.set("assignedTo", String(currentConsultantId));
       }
       if (filters?.status && filters.status !== "all") params.set("status", filters.status);
       if (filters?.dueDateFrom) params.set("dueDateFrom", filters.dueDateFrom);
       if (filters?.dueDateTo) params.set("dueDateTo", filters.dueDateTo);
-      const qs = params.toString();
-      const res = await apiFetch(`/tasks/api/tasks/${qs ? `?${qs}` : ""}`, { method: "GET" }, initialData.csrfToken);
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(apiErrorMessage(data, "خطا در دریافت وظایف"));
+
+      const allTasks: any[] = [];
+      let pageNumber = 1;
+      while (true) {
+        params.set("page", String(pageNumber));
+        const res = await apiFetch(`/tasks/api/tasks/?${params.toString()}`, { method: "GET" }, initialData.csrfToken);
+        if (!res.ok) {
+          const data = await res.json().catch(() => null);
+          throw new Error(apiErrorMessage(data, "خطا در دریافت وظایف"));
+        }
+        const data = await res.json();
+        const items = Array.isArray(data) ? data : (data.results ?? []);
+        allTasks.push(...items);
+        if (Array.isArray(data) || !data.next || items.length === 0) break;
+        pageNumber += 1;
       }
-      const data = await res.json();
-      const items = Array.isArray(data) ? data : (data.results ?? []);
-      setTasks(items);
-      return items;
+      setTasks(allTasks);
+      return allTasks;
     } catch (err: any) {
       setTasksError(err?.message || "خطا در بارگذاری وظایف");
       return [];
@@ -1415,6 +1423,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             role={role}
             property={selectedProperty}
             currentUserId={currentConsultantId}
+            csrfToken={initialData.csrfToken}
             onArchive={archiveProperty}
             onDelete={deleteProperty}
             onUpdateStatus={updatePropertyStatus}

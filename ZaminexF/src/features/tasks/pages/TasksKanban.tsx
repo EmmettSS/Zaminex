@@ -23,9 +23,9 @@ import { MultiPropertyCombobox } from "../../../shared/components/ui/MultiProper
 import { MultiConsultantCombobox } from "../../../shared/components/ui/MultiConsultantCombobox";
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
 import { toast } from "../../../shared/lib/utils";
-import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, CheckCircle2, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Circle, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, MessageSquare, Sparkles, GripVertical, MoreVertical, Building, History, Flame, Image, Filter } from "lucide-react";
+import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, CheckCircle2, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, MessageSquare, Sparkles, GripVertical, MoreVertical, Building, History, Flame, Image, Filter } from "lucide-react";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, ReferenceLine, ScatterChart, Scatter, ZAxis, RadialBarChart, RadialBar } from "recharts";
-import { statusBadge } from "../../../shared/components/ui/StatusBadge";
+import { statusBadge, TaskStatusIcon } from "../../../shared/components/ui/StatusBadge";
 import { TaskDetailModal } from "../../../shared/components/TaskDetailModal";
 import { JalaliDateInput } from "../../../shared/components/ui/JalaliDateInput";
 import { formatJalali } from "../../../shared/lib/jdate";
@@ -58,7 +58,7 @@ function TasksKanban({
   initialCreateOpen?: boolean;
   onCreateDismiss?: () => void;
 }) {
-  const [createOpen, setCreateOpen] = useState(initialCreateOpen);
+  const [createOpen, setCreateOpen] = useState(initialCreateOpen && role === "admin");
   const closeCreate = () => {
     setCreateOpen(false);
     onCreateDismiss?.();
@@ -129,10 +129,10 @@ function TasksKanban({
   }, [tasks, search, taskFilters]);
 
   const cols = [
-    { id: "PENDING", label: "برای انجام", color: "bg-slate-400" },
-    { id: "IN_PROGRESS", label: "در حال انجام", color: "bg-blue-500" },
-    { id: "COMPLETED", label: "انجام‌شده", color: "bg-emerald-500" },
-    { id: "CANCELLED", label: "لغوشده", color: "bg-red-400" },
+    { id: "PENDING", label: "برای انجام" },
+    { id: "IN_PROGRESS", label: "در حال انجام" },
+    { id: "COMPLETED", label: "انجام‌شده" },
+    { id: "CANCELLED", label: "لغوشده" },
   ];
   const move = async (tid: string, status: string) => { 
     try {
@@ -204,9 +204,9 @@ function TasksKanban({
     <div className="p-6 h-full flex flex-col">
       <div className="flex items-center gap-2 mb-5">
         <div className="flex-1">
-          <h1 className="text-xl font-bold">مدیریت وظایف</h1>
+          <h1 className="text-xl font-bold">{role === "admin" ? "مدیریت وظایف" : "تخته وظایف من"}</h1>
           <p className="text-sm text-muted-foreground">
-            {filtered.length.toLocaleString("fa-IR")} وظیفه در همه مشاوران
+            {filtered.length.toLocaleString("fa-IR")} {role === "admin" ? "وظیفه در همه مشاوران" : "وظیفه واگذارشده به شما"}
           </p>
         </div>
 
@@ -254,10 +254,12 @@ function TasksKanban({
           </button>
         )}
 
-        <Btn variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
-          <Plus size={13} />
-          وظیفه جدید
-        </Btn>
+        {role === "admin" && (
+          <Btn variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
+            <Plus size={13} />
+            وظیفه جدید
+          </Btn>
+        )}
       </div>
 
       {showFilter && (
@@ -297,14 +299,16 @@ function TasksKanban({
               </select>
             </div>
 
-            <div>
-              <label className="block text-[10px] font-medium text-muted-foreground mb-1">مسئول</label>
-              <MultiConsultantCombobox
-                values={taskFilters.assignees || []}
-                onChange={(selectedIds) => setTaskFilters((p) => ({ ...p, assignees: selectedIds }))}
-                consultants={consultants}
-              />
-            </div>
+            {role === "admin" && (
+              <div>
+                <label className="block text-[10px] font-medium text-muted-foreground mb-1">مسئول</label>
+                <MultiConsultantCombobox
+                  values={taskFilters.assignees || []}
+                  onChange={(selectedIds) => setTaskFilters((p) => ({ ...p, assignees: selectedIds }))}
+                  consultants={consultants}
+                />
+              </div>
+            )}
 
             <div>
               <label className="block text-[10px] font-medium text-muted-foreground mb-1">ملک مرتبط</label>
@@ -354,7 +358,7 @@ function TasksKanban({
       )}
 
       <div className="flex gap-1 mb-5 flex-wrap">
-        {cols.map((c) => { const count = filtered.filter((t) => t.status === c.id).length; return (<span key={c.id} className="flex items-center gap-1 px-2.5 py-1 bg-white border border-border rounded-full text-xs"><span className={cx("w-1.5 h-1.5 rounded-full", c.color)} />{c.label}: <strong>{count.toLocaleString("fa-IR")}</strong></span>); })}
+        {cols.map((c) => { const count = filtered.filter((t) => t.status === c.id).length; return (<span key={c.id} className="flex items-center gap-1 px-2.5 py-1 bg-white border border-border rounded-full text-xs"><TaskStatusIcon status={c.id} size={12} />{c.label}: <strong>{count.toLocaleString("fa-IR")}</strong></span>); })}
         {hasActiveFilter && <span className="flex items-center gap-1 px-2.5 py-1 bg-primary/10 border border-primary/20 rounded-full text-xs text-primary font-medium"><SlidersHorizontal size={10} />فیلتر فعال — {filtered.length.toLocaleString("fa-IR")} نتیجه</span>}
       </div>
       <div className="flex gap-4 flex-1 overflow-x-auto pb-2">
@@ -365,12 +369,12 @@ function TasksKanban({
             const colTasks = filtered.filter((t) => t.status === col.id);
             return (
               <div key={col.id} className="flex-shrink-0 w-72 flex flex-col">
-                <div className="flex items-center gap-2 mb-3 px-1"><div className={cx("w-2.5 h-2.5 rounded-full", col.color)} /><span className="text-sm font-semibold">{col.label}</span><span className="ml-auto text-xs text-muted-foreground bg-white border border-border px-2 py-0.5 rounded-full font-semibold">{colTasks.length.toLocaleString("fa-IR")}</span></div>
+                <div className="flex items-center gap-2 mb-3 px-1"><TaskStatusIcon status={col.id} size={15} /><span className="text-sm font-semibold">{col.label}</span><span className="ml-auto text-xs text-muted-foreground bg-white border border-border px-2 py-0.5 rounded-full font-semibold">{colTasks.length.toLocaleString("fa-IR")}</span></div>
                 <div className="flex flex-col gap-2.5 flex-1">
                   {colTasks.map((task) => (
                     <Card key={task.id} className="p-3.5 cursor-pointer" onClick={() => setSelectedTask(task)}>
                       <div className="flex items-start justify-between gap-2 mb-2"><p className="text-xs font-semibold leading-snug flex-1">{task.title}</p><div onClick={(e) => e.stopPropagation()}><ActionMenu actions={taskActions(task)} /></div></div>
-                      <div className="flex items-center gap-1.5 mb-2 flex-wrap">{statusBadge(task.priority)}{task.taskType && <Badge label={task.taskType} variant="muted" />}{isTaskOverdue(task) && <Badge label="از تاریخ گذشته" variant="danger" />}</div>
+                      <div className="flex items-center gap-1.5 mb-2 flex-wrap">{statusBadge(task.status)}{statusBadge(task.priority)}{task.taskType && <Badge label={task.taskType} variant="muted" />}{isTaskOverdue(task) && <Badge label="از تاریخ گذشته" variant="danger" />}</div>
                       {task.description && <p className="text-xs text-muted-foreground mb-2.5 line-clamp-2">{task.description}</p>}
                       <div className="flex items-center justify-between text-xs text-muted-foreground"><div className="flex items-center gap-1"><Clock size={10} />{formatJalali(task.due)}</div><ProfileAvatar imageUrl={task.assigned_to_detail?.profile_image} initials={(task.assignee || "?").split(" ").map((w: string) => w[0]).join("").slice(0, 2)} size="xs" /></div>
                       {col.id !== "COMPLETED" && col.id !== "CANCELLED" && (
@@ -380,7 +384,7 @@ function TasksKanban({
                       )}
                     </Card>
                   ))}
-                  <button onClick={() => setCreateOpen(true)} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground px-2 py-2 rounded-xl hover:bg-secondary transition-colors border border-dashed border-border"><Plus size={12} />افزودن وظیفه</button>
+                  {role === "admin" && <button onClick={() => setCreateOpen(true)} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground px-2 py-2 rounded-xl hover:bg-secondary transition-colors border border-dashed border-border"><Plus size={12} />افزودن وظیفه</button>}
                 </div>
               </div>
             );

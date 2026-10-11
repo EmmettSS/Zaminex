@@ -25,7 +25,7 @@ import { toast } from "../../../shared/lib/utils";
 import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, CheckCircle2, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Circle, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, MessageSquare, Sparkles, GripVertical, MoreVertical, Building, History, Flame, Image, Filter } from "lucide-react";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, ReferenceLine, ScatterChart, Scatter, ZAxis, RadialBarChart, RadialBar } from "recharts";
 import { WEEKDAYS } from "../../../shared/lib/constants";
-import { statusBadge } from "../../../shared/components/ui/StatusBadge";
+import { statusBadge, TaskStatusIcon } from "../../../shared/components/ui/StatusBadge";
 import {
   gregorianToJalali,
   todayJalali,
@@ -39,18 +39,18 @@ const faNum = (n: number) => n.toLocaleString("fa-IR", { useGrouping: false });
 
 const CALENDAR_TONES = {
   completed: "bg-emerald-100 text-emerald-700",
-  inProgress: "bg-blue-100 text-blue-700",
+  inProgress: "bg-amber-100 text-amber-800",
   pending: "bg-slate-100 text-slate-700",
   overdue: "bg-red-100 text-red-700",
-  cancelled: "bg-slate-200 text-slate-500",
+  cancelled: "bg-red-100 text-red-700",
 } as const;
 
-const CALENDAR_LEGEND: { key: keyof typeof CALENDAR_TONES; label: string; dot: string }[] = [
-  { key: "pending", label: "در انتظار انجام", dot: "bg-slate-400" },
-  { key: "inProgress", label: "در حال انجام", dot: "bg-blue-500" },
-  { key: "completed", label: "تکمیل‌شده", dot: "bg-emerald-500" },
+const CALENDAR_LEGEND: { key: keyof typeof CALENDAR_TONES; label: string; status?: string; dot?: string }[] = [
+  { key: "pending", label: "در انتظار انجام", status: "PENDING" },
+  { key: "inProgress", label: "در حال انجام", status: "IN_PROGRESS" },
+  { key: "completed", label: "تکمیل‌شده", status: "COMPLETED" },
   { key: "overdue", label: "از تاریخ گذشته", dot: "bg-red-500" },
-  { key: "cancelled", label: "لغوشده", dot: "bg-slate-500" },
+  { key: "cancelled", label: "لغوشده", status: "CANCELLED" },
 ];
 
 function calendarTaskTone(task: { status?: string; isOverdue?: boolean; due?: string; due_date?: string }): string {
@@ -148,7 +148,7 @@ function TasksCalendar({ tasks }: { tasks: any[] }) {
         <div className="flex flex-wrap items-center gap-2">
           {CALENDAR_LEGEND.map((item) => (
             <span key={item.key} className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-              <span className={cx("w-2.5 h-2.5 rounded-full flex-shrink-0", item.dot)} />
+              {item.status ? <TaskStatusIcon status={item.status} size={13} /> : <span className={cx("w-2.5 h-2.5 rounded-full flex-shrink-0", item.dot)} />}
               {item.label}
             </span>
           ))}
@@ -202,6 +202,7 @@ function TasksCalendar({ tasks }: { tasks: any[] }) {
                       key={task.id}
                       className={cx("flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-lg mb-0.5 font-medium", calendarTaskTone(task))}
                     >
+                      <TaskStatusIcon status={task.status} size={11} />
                       <span className="truncate min-w-0 flex-1">{(task.title || "").slice(0, 16)}</span>
                       {isTaskOverdue(task) ? <span className="flex-shrink-0 font-bold leading-none">!</span> : null}
                     </div>

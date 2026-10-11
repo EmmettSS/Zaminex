@@ -751,6 +751,14 @@ class TicketSubjectOptionsView(APIView):
             return Response(
                 {"type": "نوع موضوع معتبر نیست."}, status=status.HTTP_400_BAD_REQUEST
             )
+        if (
+            subject_type == TicketSubject.PROPERTY
+            and getattr(request.user, "role", "") != "ADMIN"
+        ):
+            return Response(
+                {"detail": "تیکت مرتبط با ملک فقط برای مدیران در دسترس است."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         queryset = subject_queryset_for_user(request.user, subject_type)
         q = (request.query_params.get("q") or "").strip()

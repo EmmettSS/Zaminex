@@ -100,7 +100,7 @@ class TicketSecurityTests(TestCase):
         payload.update(overrides)
         return payload
 
-    def test_property_subject_options_hide_shared_properties_of_other_consultants(self):
+    def test_property_subject_options_are_admin_only(self):
         own = Property.objects.create(
             title="ملک خودم",
             internal_code="TICKET-OWN",
@@ -111,7 +111,7 @@ class TicketSecurityTests(TestCase):
             address="تهران",
         )
         foreign = Property.objects.create(
-            title="ملک اشتراکی مشاور دیگر",
+            title="ملک مشاور دیگر",
             internal_code="TICKET-FOREIGN",
             consultant=self.recipient,
             property_type="APARTMENT",
@@ -121,11 +121,68 @@ class TicketSecurityTests(TestCase):
             is_shared=True,
         )
         self._auth(self.owner)
+        denied = self.client.get("/tickets/api/subjects/?type=PROPERTY")
+        self.assertEqual(denied.status_code, 403)
+
+        self._auth(self.admin)
         response = self.client.get("/tickets/api/subjects/?type=PROPERTY")
         self.assertEqual(response.status_code, 200)
         ids = {row["id"] for row in response.json()["results"]}
         self.assertIn(own.id, ids)
-        self.assertNotIn(foreign.id, ids)
+        self.assertIn(foreign.id, ids)
+
+    def test_property_tickets_are_admin_only_and_auto_route_to_the_responsible_consultant(
+        self,
+    ):
+        property_for_ticket = Property.objects.create(
+            title="ملک مقصد تیکت",
+            internal_code="TICKET-PROPERTY-ROUTE",
+            consultant=self.recipient,
+            property_type="APARTMENT",
+            deal_type="SALE",
+            area=90,
+            address="تهران",
+        )
+        payload = {
+            "ticketType": "REQUEST",
+            "priority": "NORMAL",
+            "subjectType": "PROPERTY",
+            "subjectId": property_for_ticket.id,
+            "message": "لطفاً این ملک را بررسی کنید.",
+        }
+
+        self._auth(self.owner)
+        denied = self.client.post("/tickets/api/tickets/", payload, format="json")
+        self.assertEqual(denied.status_code, 400, denied.content)
+        self.assertEqual(Ticket.objects.count(), 0)
+
+        self._auth(self.admin)
+        response = self.client.post("/tickets/api/tickets/", payload, format="json")
+        self.assertEqual(response.status_code, 201, response.content)
+        ticket = Ticket.objects.get()
+        self.assertEqual(ticket.property_id, property_for_ticket.id)
+        self.assertEqual(ticket.created_by_id, self.admin.id)
+        self.assertEqual(
+            list(
+                ticket.participants.filter(role=TicketParticipantRole.RECIPIENT)
+                .values_list("user_id", flat=True)
+            ),
+            [self.recipient.id],
+        )
+
+        override_payload = {**payload, "recipientIds": [self.other_recipient.id]}
+        override = self.client.post(
+            "/tickets/api/tickets/", override_payload, format="json"
+        )
+        self.assertEqual(override.status_code, 201, override.content)
+        second_ticket = Ticket.objects.exclude(pk=ticket.pk).get()
+        self.assertEqual(
+            list(
+                second_ticket.participants.filter(role=TicketParticipantRole.RECIPIENT)
+                .values_list("user_id", flat=True)
+            ),
+            [self.recipient.id],
+        )
 
     def test_public_listing_inquiry_requires_login_and_routes_to_listing_consultant(self):
         property_for_listing = Property.objects.create(

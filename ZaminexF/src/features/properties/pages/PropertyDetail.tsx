@@ -21,7 +21,7 @@ import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
 import { toast, formatPriceDeviation } from "../../../shared/lib/utils";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, ReferenceLine, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis } from "recharts";
-import { Building2, FileText, CheckSquare, BellRing, User, Users, Activity, Settings, Plus, RefreshCw, Eye, Edit2, Trash2, Archive, Clock, MapPin, Check, X, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, SlidersHorizontal, ArrowUpRight, LayoutGrid, List, Download, Search, MoreVertical, Phone, Mail, Calendar, TrendingUp, Star, Shield, Lock, Key, Send, Loader2, AlertTriangle, Info, XCircle, CheckCircle2, TriangleAlert, Columns, MessageSquare, Sparkles, GripVertical, Building, History, Flame, Image, Zap, LayoutDashboard, Command, Filter, Award, BarChart3, Layers, Circle } from "lucide-react";
+import { Building2, FileText, CheckSquare, BellRing, User, Users, Activity, Settings, Plus, RefreshCw, Eye, Edit2, Trash2, Archive, Clock, MapPin, Check, X, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, SlidersHorizontal, ArrowUpRight, LayoutGrid, List, Download, Search, MoreVertical, Phone, Mail, Calendar, TrendingUp, Star, Shield, Lock, Key, Send, Loader2, AlertTriangle, Info, XCircle, TriangleAlert, Columns, MessageSquare, Sparkles, GripVertical, Building, History, Flame, Image, Zap, LayoutDashboard, Command, Filter, Award, BarChart3, Layers } from "lucide-react";
 import { PROPERTY_STATUS_TO_BACKEND, PROPERTY_STATUSES } from "../../../shared/lib/constants";
 import { useAttributeSchema } from "../../../shared/lib/useAttributeSchema";
 import { statusBadge } from "../../../shared/components/ui/StatusBadge";
@@ -31,7 +31,8 @@ import { AppraisalReportTab } from "../components/AppraisalReportTab";
 import { PropertyLocationMap } from "../components/PropertyLocationMap";
 import { PropertyAISummary } from "../components/PropertyAISummary";
 import { formatJalali } from "../../../shared/lib/jdate";
-function PropertyDetail({ navigate, role, property, currentUserId, onArchive, onDelete, onUpdateStatus, openPropertyEdit, onDeleteImage, onUploadImages, onReorderImages, onUploadAppraisalReport, onDeleteAppraisalReport, openPropertyReport }: PropertyDetailProps & { openPropertyReport?: (id: string) => void; }) {
+import { PropertyTicketModal } from "../../tickets/components/PropertyTicketModal";
+function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, onArchive, onDelete, onUpdateStatus, openPropertyEdit, onDeleteImage, onUploadImages, onReorderImages, onUploadAppraisalReport, onDeleteAppraisalReport, openPropertyReport }: PropertyDetailProps & { openPropertyReport?: (id: string) => void; }) {
   const [tab, setTab] = useState("نمای کلی");
   const propertyTypeForSchema = (property as any)?.propertyTypeRef ?? (property as any)?.property_type_ref ?? (property as any)?.propertyTypeName ?? (property as any)?.propertyTypeDisplay ?? (property?.type ? String(property.type).toLowerCase() : null);
   const { schema: propertySchema } = useAttributeSchema("property", propertyTypeForSchema);
@@ -47,6 +48,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, onArchive, on
   const [statusSaving, setStatusSaving] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showPropertyTicket, setShowPropertyTicket] = useState(false);
   const [propertyListings, setPropertyListings] = useState<Listing[]>([]);
   const [propertyTasks, setPropertyTasks] = useState<any[]>([]);
   const [propertyFollowups, setPropertyFollowups] = useState<FollowUp[]>([]);
@@ -236,6 +238,11 @@ function PropertyDetail({ navigate, role, property, currentUserId, onArchive, on
             <Btn variant="secondary" size="sm" disabled={!canModifyProperty} onClick={() => { if (openPropertyEdit) openPropertyEdit(String(property.id)); else navigate("edit-property"); }}>
               <Edit2 size={13} />ویرایش
             </Btn>
+            {role === "admin" && (
+              <Btn variant="secondary" size="sm" onClick={() => setShowPropertyTicket(true)}>
+                <MessageSquare size={13} />ثبت تیکت
+              </Btn>
+            )}
             <Btn variant="secondary" size="sm" disabled={!canManageProperty} onClick={() => setConfirmArchive(true)}>
               <Archive size={13} />بایگانی
             </Btn>
@@ -691,11 +698,11 @@ function PropertyDetail({ navigate, role, property, currentUserId, onArchive, on
               <div className="space-y-3">
                 {propertyTasks.map((t) => (
                   <Card key={t.id} className="p-4 flex items-start gap-3">
-                    <div className="mt-0.5 flex-shrink-0">{t.status === "COMPLETED" ? <CheckCircle2 size={16} className="text-emerald-500" /> : <Circle size={16} className="text-muted-foreground" />}</div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold">{t.title}</p>
                       {t.description && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{t.description}</p>}
                       <div className="flex items-center gap-3 mt-2 flex-wrap">
+                        {statusBadge(t.status)}
                         {statusBadge(t.priority)}
                         <Badge label={t.taskType || toPersianTaskType(t.task_type)} variant="muted" />
                         {isTaskOverdue(t) && <Badge label="از تاریخ گذشته" variant="danger" />}
@@ -785,8 +792,16 @@ function PropertyDetail({ navigate, role, property, currentUserId, onArchive, on
         )}
       </div>
 
+      {showPropertyTicket && property && role === "admin" && (
+        <PropertyTicketModal
+          propertyId={property.id}
+          propertyTitle={property.title}
+          csrfToken={csrfToken}
+          onClose={() => setShowPropertyTicket(false)}
+        />
+      )}
       <ConfirmModal 
-        open={confirmArchive} 
+        open={confirmArchive}
         title="بایگانی ملک؟" 
         message="این ملک بایگانی شده و از آگهی‌های فعال مخفی می‌شود. بعداً قابل بازیابی است." 
         onConfirm={() => { 

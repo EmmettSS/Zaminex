@@ -110,7 +110,7 @@ function TaskDetailModal({ task, onClose, onSave, onDelete }: { task: any; onClo
       <Card className="w-full max-w-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
         <div className="flex items-start justify-between gap-4 p-5 border-b border-border flex-shrink-0">
           <div>
-            <div className="flex items-center gap-2 mb-1 flex-wrap">{statusBadge(task.priority)}{task.taskType && <Badge label={task.taskType} variant="muted" />}{isTaskOverdue(task) && <Badge label="از تاریخ گذشته" variant="danger" />}</div>
+            <div className="flex items-center gap-2 mb-1 flex-wrap">{statusBadge(status)}{statusBadge(task.priority)}{task.taskType && <Badge label={task.taskType} variant="muted" />}{isTaskOverdue(task) && <Badge label="از تاریخ گذشته" variant="danger" />}</div>
             <h2 className="text-base font-bold">{task.title}</h2>
             <p className="text-xs text-muted-foreground mt-1">ایجاد توسط {task.creator || "—"}{task.due ? ` · سررسید ${formatJalali(task.due)}` : ""}</p>
           </div>

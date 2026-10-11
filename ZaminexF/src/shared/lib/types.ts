@@ -365,6 +365,7 @@ interface PropertyDetailProps {
   onDelete: (id: string) => void;
   onUpdateStatus?: (id: string, status: string) => Promise<boolean>;
   openPropertyEdit?: (id: string) => void;
+  csrfToken?: string;
   onDeleteImage?: (propertyId: string, imageId: string) => Promise<void>;
   onUploadImages?: (propertyId: string, files: File[]) => Promise<any>;
   onReorderImages?: (propertyId: string, order: { id: string | number; sort_order: number }[]) => Promise<void>;

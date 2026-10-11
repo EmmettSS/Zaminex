@@ -1,9 +1,8 @@
 import React from "react";
 import { cx } from "../../lib/utils";
-import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, CheckCircle2, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Circle, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, MessageSquare, Sparkles, GripVertical, MoreVertical, Building, History, Flame, Image } from "lucide-react";
-import { BadgeV } from "../../lib/types";
+import type { BadgeV } from "../../lib/types";
 
-function Badge({ label, variant = "default", dot }: { label: string; variant?: BadgeV; dot?: boolean }) {
+function Badge({ label, variant = "default", dot, leadingIcon }: { label: string; variant?: BadgeV; dot?: boolean; leadingIcon?: React.ReactNode }) {
   const s: Record<BadgeV, string> = {
     default: "bg-secondary text-foreground",
     success: "bg-emerald-50 text-emerald-700 border border-emerald-200",
@@ -17,7 +16,7 @@ function Badge({ label, variant = "default", dot }: { label: string; variant?: B
   const dc: Record<BadgeV, string> = { default: "bg-foreground", success: "bg-emerald-500", warning: "bg-amber-500", danger: "bg-red-500", info: "bg-blue-500", purple: "bg-purple-500", muted: "bg-muted-foreground", teal: "bg-emerald-500" };
   return (
     <span className={cx("inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap", s[variant])}>
-      {dot && <span className={cx("w-1.5 h-1.5 rounded-full flex-shrink-0", dc[variant])} />}
+      {leadingIcon ? <span className="inline-flex flex-shrink-0">{leadingIcon}</span> : dot && <span className={cx("w-1.5 h-1.5 rounded-full flex-shrink-0", dc[variant])} />}
       {label}
     </span>
   );
@@ -125,91 +124,5 @@ export const toPersianChannel = (ch?: string | null): string => {
   };
   return map[String(ch || "").trim()] || ch || "—";
 };
-
-function statusBadge(status: string) {
-  const map: Record<string, { label: string; variant: BadgeV }> = {
-    "Available": { label: "آماده واگذاری", variant: "success" },
-    "AVAILABLE": { label: "آماده واگذاری", variant: "success" },
-    "available": { label: "آماده واگذاری", variant: "success" },
-    "Reserved": { label: "رزرو شده", variant: "info" },
-    "RESERVED": { label: "رزرو شده", variant: "info" },
-    "reserved": { label: "رزرو شده", variant: "info" },
-    "Sold": { label: "فروخته‌/واگذارشده", variant: "muted" },
-    "SOLD": { label: "فروخته‌/واگذارشده", variant: "muted" },
-    "sold": { label: "فروخته‌/واگذارشده", variant: "muted" },
-    "Rented": { label: "اجاره‌داده‌شده", variant: "purple" },
-    "RENTED": { label: "اجاره‌داده‌شده", variant: "purple" },
-    "rented": { label: "اجاره‌داده‌شده", variant: "purple" },
-    "Inactive": { label: "بایگانی‌شده", variant: "muted" },
-    "INACTIVE": { label: "بایگانی‌شده", variant: "muted" },
-    "inactive": { label: "بایگانی‌شده", variant: "muted" },
-
-    "Published": { label: "منتشرشده (فعال)", variant: "success" },
-    "PUBLISHED": { label: "منتشرشده (فعال)", variant: "success" },
-    "ACTIVE": { label: "منتشرشده (فعال)", variant: "success" },
-    "active": { label: "منتشرشده (فعال)", variant: "success" },
-    "Pending Approval": { label: "در انتظار تایید", variant: "warning" },
-    "PENDING APPROVAL": { label: "در انتظار تایید", variant: "warning" },
-    "PENDING_APPROVAL": { label: "در انتظار تایید", variant: "warning" },
-    "Draft": { label: "پیش‌نویس", variant: "muted" },
-    "DRAFT": { label: "پیش‌نویس", variant: "muted" },
-    "draft": { label: "پیش‌نویس", variant: "muted" },
-    "Paused": { label: "متوقف‌شده", variant: "warning" },
-    "PAUSED": { label: "متوقف‌شده", variant: "warning" },
-    "paused": { label: "متوقف‌شده", variant: "warning" },
-    "Expired": { label: "منقضی‌شده", variant: "danger" },
-    "EXPIRED": { label: "منقضی‌شده", variant: "danger" },
-    "expired": { label: "منقضی‌شده", variant: "danger" },
-    "ARCHIVED": { label: "بایگانی‌شده", variant: "muted" },
-    "Archived": { label: "بایگانی‌شده", variant: "muted" },
-
-    "Pending": { label: "در انتظار انجام", variant: "muted" },
-    "PENDING": { label: "در انتظار انجام", variant: "muted" },
-    "In Progress": { label: "در حال انجام", variant: "info" },
-    "IN_PROGRESS": { label: "در حال انجام", variant: "info" },
-    "IN PROGRESS": { label: "در حال انجام", variant: "info" },
-    "in_progress": { label: "در حال انجام", variant: "info" },
-    "Completed": { label: "تکمیل‌شده", variant: "success" },
-    "COMPLETED": { label: "تکمیل‌شده", variant: "success" },
-    "completed": { label: "تکمیل‌شده", variant: "success" },
-    "Cancelled": { label: "لغوشده", variant: "danger" },
-    "CANCELLED": { label: "لغوشده", variant: "danger" },
-    "cancelled": { label: "لغوشده", variant: "danger" },
-
-    "urgent": { label: "اولویت فوری", variant: "danger" },
-    "URGENT": { label: "اولویت فوری", variant: "danger" },
-    "high": { label: "اولویت بالا", variant: "warning" },
-    "HIGH": { label: "اولویت بالا", variant: "warning" },
-    "medium": { label: "اولویت عادی", variant: "info" },
-    "MEDIUM": { label: "اولویت عادی", variant: "info" },
-    "low": { label: "اولویت کم", variant: "muted" },
-    "LOW": { label: "اولویت کم", variant: "muted" },
-
-    "Call": { label: "تماس تلفنی", variant: "info" },
-    "CALL": { label: "تماس تلفنی", variant: "info" },
-    "call": { label: "تماس تلفنی", variant: "info" },
-    "Meeting": { label: "جلسه حضوری", variant: "purple" },
-    "MEETING": { label: "جلسه حضوری", variant: "purple" },
-    "meeting": { label: "جلسه حضوری", variant: "purple" },
-    "Email": { label: "ارسال پیام/ایمیل", variant: "muted" },
-    "EMAIL": { label: "ارسال پیام/ایمیل", variant: "muted" },
-    "email": { label: "ارسال پیام/ایمیل", variant: "muted" },
-    "Site Visit": { label: "بازدید میدانی ملک", variant: "teal" },
-    "SITE VISIT": { label: "بازدید میدانی ملک", variant: "teal" },
-    "SITE_VISIT": { label: "بازدید میدانی ملک", variant: "teal" },
-    "scheduled": { label: "برنامه‌ریزی‌شده", variant: "purple" },
-    "SCHEDULED": { label: "برنامه‌ریزی‌شده", variant: "purple" },
-    "update": { label: "بروزرسانی", variant: "info" },
-    "create": { label: "ایجاد", variant: "success" },
-    "submit": { label: "ارسال", variant: "purple" },
-    "complete": { label: "تکمیل", variant: "success" },
-    "export": { label: "خروجی", variant: "muted" },
-    "archive": { label: "بایگانی", variant: "warning" },
-    "system": { label: "سیستمی", variant: "muted" },
-  };
-  const normalized = status ? status.charAt(0).toUpperCase() + status.slice(1).toLowerCase() : status;
-  const cfg = map[status] ?? map[normalized] ?? { label: status, variant: "default" as BadgeV };
-  return <Badge label={cfg.label} variant={cfg.variant} dot />;
-}
 
 export { Badge };
