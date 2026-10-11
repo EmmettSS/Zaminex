@@ -641,22 +641,18 @@ class AIModelAdminRequiredTests(TestCase):
     def _form(self, **overrides):
         from django.contrib.admin.sites import AdminSite
 
-        from apps.common.admin import CompanySettingsAdmin
+        from apps.common.admin import AIConfigurationAdmin
+        from apps.common.models import AIConfiguration
 
         obj = CompanySettings.get_solo()
         data = {
-            "company_name": obj.company_name,
-            "license_number": obj.license_number,
-            "email": obj.email,
-            "phone": obj.phone,
-            "address": obj.address,
             "ai_enabled": False,
             "ai_api_base_url": "",
             "ai_api_key": "",
             "ai_model": "gpt-4o-mini",
         }
         data.update(overrides)
-        return CompanySettingsAdmin(CompanySettings, AdminSite()).get_form(None)(
+        return AIConfigurationAdmin(AIConfiguration, AdminSite()).get_form(None)(
             instance=obj, data=data
         )
 

@@ -7,13 +7,13 @@ from django.contrib.admin.sites import AdminSite
 from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase, override_settings
 
-from apps.common.admin import CompanySettingsAdmin
+from apps.common.admin import AIConfigurationAdmin
 from apps.common.crypto import (
     SecretDecryptionError,
     decrypt_secret,
     encrypt_secret,
 )
-from apps.common.models import CompanySettings
+from apps.common.models import AIConfiguration, CompanySettings
 
 
 def _legacy_ciphertext(plaintext, secret):
@@ -66,9 +66,9 @@ class SecretEncryptionTests(SimpleTestCase):
             encrypt_secret("sk-example-secret")
 
 
-class CompanySettingsAdminFormTests(SimpleTestCase):
+class AIConfigurationAdminFormTests(SimpleTestCase):
     def setUp(self):
-        self.instance = CompanySettings(
+        self.instance = AIConfiguration(
             pk=1,
             company_name="زمینکس",
             ai_enabled=False,
@@ -76,15 +76,10 @@ class CompanySettingsAdminFormTests(SimpleTestCase):
             ai_api_key=encrypt_secret("sk-existing-secret"),
             ai_model="gpt-4o-mini",
         )
-        self.admin_form = CompanySettingsAdmin(CompanySettings, AdminSite())
+        self.admin_form = AIConfigurationAdmin(AIConfiguration, AdminSite())
 
     def _form(self, **overrides):
         data = {
-            "company_name": self.instance.company_name,
-            "license_number": "",
-            "email": "",
-            "phone": "",
-            "address": "",
             "ai_enabled": False,
             "ai_api_base_url": "",
             "ai_api_key": "",
