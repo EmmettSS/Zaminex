@@ -82,6 +82,9 @@ type Property = {
   internalCode?: string;
   title: string;
   type?: string;
+  propertyTypeRef?: string | number | null;
+  propertyTypeName?: string | null;
+  propertyTypeDisplay?: string | null;
   transactionType?: string;
   floor?: number;
   constructionYear?: number;

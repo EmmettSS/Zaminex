@@ -21,6 +21,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.activity.activity import log_activity
+from apps.listings.models import Listing
 from apps.common.date_filters import (
     apply_datetime_field_range,
     parse_gregorian_date,
@@ -79,6 +80,76 @@ def cached_ticket_unread_count(user) -> int:
     count = user.ticket_participations.filter(is_read=False).count()
     cache_utils.cache_set(key, count, TICKET_UNREAD_POLL_TTL)
     return count
+
+
+class PublicListingInquiryView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        raw_listing_id = request.data.get("listingId", request.data.get("listing_id"))
+        try:
+            listing_id = int(raw_listing_id)
+        except (TypeError, ValueError):
+            return Response(
+                {"listingId": "شناسه آگهی معتبر نیست."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        listing = get_object_or_404(
+            Listing.objects.select_related("property", "assigned_to").filter(
+                status=Listing.Status.ACTIVE,
+                publish_channel=Listing.PublishChannel.WEBSITE,
+            ),
+            pk=listing_id,
+        )
+        recipient = listing.assigned_to
+        if recipient is None or not active_recipient_queryset().filter(
+            pk=recipient.pk
+        ).exists():
+            recipient = listing.property.consultant
+
+        if recipient is not None and recipient.pk == request.user.pk:
+            recipient = None
+        if recipient is not None:
+            recipient = active_recipient_queryset().filter(pk=recipient.pk).first()
+        if recipient is None:
+            recipient = active_recipient_queryset(request.user).filter(
+                role="ADMIN"
+            ).first()
+        if recipient is None:
+            return Response(
+                {"detail": "برای این درخواست گیرنده فعالی در سامانه پیدا نشد."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        serializer = TicketCreateSerializer(
+            data={
+                "ticket_type": TicketType.REQUEST,
+                "priority": TicketPriority.NORMAL,
+                "subject_type": TicketSubject.LISTING,
+                "subject_id": listing.pk,
+                "recipient_ids": [recipient.pk],
+                "message": request.data.get("message", ""),
+            },
+            context={"request": request, "allow_public_listing": True},
+        )
+        serializer.is_valid(raise_exception=True)
+        try:
+            ticket = create_ticket(
+                actor=request.user, validated_data=serializer.validated_data
+            )
+        except (ValueError, DjangoValidationError) as exc:
+            detail = (
+                getattr(exc, "message_dict", None)
+                or getattr(exc, "messages", None)
+                or str(exc)
+            )
+            raise serializers.ValidationError(detail) from exc
+
+        return Response(
+            {"ticketNumber": ticket.ticket_number},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class TicketViewSet(viewsets.ModelViewSet):

@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import App from "./app/App.tsx";
 import { PublicListingsPage } from "./features/listings/pages/PublicListingsPage.tsx";
+import { PublicListingDetailPage } from "./features/listings/pages/PublicListingDetailPage.tsx";
 import { setSessionAuthenticated } from "./shared/lib/apiClient";
 import "./styles/index.css";
 

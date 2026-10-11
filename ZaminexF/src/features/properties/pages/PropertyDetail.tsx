@@ -23,6 +23,7 @@ import { toast, formatPriceDeviation } from "../../../shared/lib/utils";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, ReferenceLine, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis } from "recharts";
 import { Building2, FileText, CheckSquare, BellRing, User, Users, Activity, Settings, Plus, RefreshCw, Eye, Edit2, Trash2, Archive, Clock, MapPin, Check, X, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, SlidersHorizontal, ArrowUpRight, LayoutGrid, List, Download, Search, MoreVertical, Phone, Mail, Calendar, TrendingUp, Star, Shield, Lock, Key, Send, Loader2, AlertTriangle, Info, XCircle, CheckCircle2, TriangleAlert, Columns, MessageSquare, Sparkles, GripVertical, Building, History, Flame, Image, Zap, LayoutDashboard, Command, Filter, Award, BarChart3, Layers, Circle } from "lucide-react";
 import { PROPERTY_STATUS_TO_BACKEND, PROPERTY_STATUSES } from "../../../shared/lib/constants";
+import { useAttributeSchema } from "../../../shared/lib/useAttributeSchema";
 import { statusBadge } from "../../../shared/components/ui/StatusBadge";
 import { Avatar } from "../../../shared/components/ui/Avatar";
 import { GalleryTab } from "../components/GalleryTab";
@@ -32,6 +33,16 @@ import { PropertyAISummary } from "../components/PropertyAISummary";
 import { formatJalali } from "../../../shared/lib/jdate";
 function PropertyDetail({ navigate, role, property, currentUserId, onArchive, onDelete, onUpdateStatus, openPropertyEdit, onDeleteImage, onUploadImages, onReorderImages, onUploadAppraisalReport, onDeleteAppraisalReport, openPropertyReport }: PropertyDetailProps & { openPropertyReport?: (id: string) => void; }) {
   const [tab, setTab] = useState("نمای کلی");
+  const propertyTypeForSchema = (property as any)?.propertyTypeRef ?? (property as any)?.property_type_ref ?? (property as any)?.propertyTypeName ?? (property as any)?.propertyTypeDisplay ?? (property?.type ? String(property.type).toLowerCase() : null);
+  const { schema: propertySchema } = useAttributeSchema("property", propertyTypeForSchema);
+  const propertyAttributeNames = useMemo(() => new Set([...(propertySchema?.fields || []), ...(propertySchema?.facilities || [])].map((field) => field.name)), [propertySchema]);
+  const hasPropertyAttribute = (name: string) => propertyAttributeNames.has(name);
+  const rawPropertyAttributeDetails = (property as any)?.attributeDetails || (property as any)?.attribute_details || [];
+  const visiblePropertyAttributeDetails = useMemo(() => Array.isArray(rawPropertyAttributeDetails) ? rawPropertyAttributeDetails.filter((attribute: any) => attribute?.name && attribute.name !== "area" && propertyAttributeNames.has(attribute.name)) : [], [rawPropertyAttributeDetails, propertyAttributeNames]);
+  const visiblePropertyAttributeEntries = useMemo(() => {
+    if (Array.isArray(rawPropertyAttributeDetails) && rawPropertyAttributeDetails.length) return [];
+    return Object.entries((property as any)?.attributes || {}).filter(([name, value]) => name !== "area" && propertyAttributeNames.has(name) && value !== null && value !== undefined && value !== "");
+  }, [property, propertyAttributeNames, rawPropertyAttributeDetails]);
   const [propStatus, setPropStatus] = useState(() => propertyStatusToUI(property?.propertyStatus));
   const [statusSaving, setStatusSaving] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
@@ -217,7 +228,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, onArchive, on
                 {(property as any).locationPath || [(property as any).provinceName, (property as any).cityName, property.district || property.neighborhood].filter(Boolean).join(" / ") || property.district || 'نامشخص'}
               </span>
               <span className="text-xs text-muted-foreground">
-                {property.floor != null ? ` · طبقه ${property.floor}` : ''}{property.constructionYear != null ? ` · ساخت ${property.constructionYear}` : ''}
+                {hasPropertyAttribute("floor") && property.floor != null ? ` · طبقه ${property.floor}` : ''}{hasPropertyAttribute("built_year") && property.constructionYear != null ? ` · ساخت ${property.constructionYear}` : ''}
               </span>
             </div>
           </div>
@@ -287,9 +298,9 @@ function PropertyDetail({ navigate, role, property, currentUserId, onArchive, on
                     ["کاربری", (property as any).propertyUsageName || (property as any).propertyUsage?.displayName || (property as any).property_usage?.displayName || (property as any).usage || null],
                     ["نوع معامله", (property.transactionType || (property as any).deal_type) ? toPersianDeal(property.transactionType || (property as any).deal_type) : null],
                     ["مساحت", property.area ? `${(property.area as number).toLocaleString("fa-IR")} متر مربع` : null],
-                    ["تعداد خواب", (property.beds || (property as any).rooms) ? String(property.beds || (property as any).rooms) : null],
-                    ["طبقه", property.floor != null ? String(property.floor) : null],
-                    ["سال ساخت", (property.constructionYear || (property as any).built_year) ? String(property.constructionYear || (property as any).built_year) : null],
+                    ...(hasPropertyAttribute("rooms") ? [["تعداد خواب", (property.beds ?? (property as any).rooms) != null ? String(property.beds ?? (property as any).rooms) : null]] : []),
+                    ...(hasPropertyAttribute("floor") ? [["طبقه", property.floor != null ? String(property.floor) : null]] : []),
+                    ...(hasPropertyAttribute("built_year") ? [["سال ساخت", (property.constructionYear || (property as any).built_year) ? String(property.constructionYear || (property as any).built_year) : null]] : []),
                     ["استان", (property as any).provinceName || (property as any).province?.displayName || (property as any).province?.display_name || (property as any).locationPath?.split(" / ")?.[0] || null],
                     ["شهر", (property as any).cityName || (property as any).city?.displayName || (property as any).city?.display_name || (property as any).locationPath?.split(" / ")?.[1] || null],
                     ["محله", (property as any).district || property.neighborhood || (typeof (property as any).district === 'object' ? ((property as any).district?.displayName || (property as any).district?.display_name || (property as any).district?.name) : null) || (property as any).locationPath?.split(" / ")?.slice(-1)?.[0] || null],
@@ -308,43 +319,37 @@ function PropertyDetail({ navigate, role, property, currentUserId, onArchive, on
                   </div>
                 )}
               </Card>
-              {((property as any).attributeDetails?.length || (property as any).attribute_details?.length || (property.attributes && Object.values(property.attributes).some((v) => v !== null && v !== undefined && v !== ''))) && (
+              {(visiblePropertyAttributeDetails.length > 0 || visiblePropertyAttributeEntries.length > 0) && (
                 <Card className="p-5">
                   <h3 className="text-sm font-semibold mb-3">ویژگی‌های تکمیلی</h3>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {( (property as any).attributeDetails || (property as any).attribute_details )?.length ? (
-                      ((property as any).attributeDetails || (property as any).attribute_details).map((attr: any) => {
-                        const label = attr.displayName || attr.display_name || attr.name;
-                        const val = attr.displayValue || attr.display_value || attr.value;
-                        const unit = attr.unit ? ` ${attr.unit}` : '';
-                        if (val === null || val === undefined || val === '' || (Array.isArray(val) && val.length===0)) return null;
-                        const dataType = attr.dataType || attr.data_type;
-                        const isoDate = typeof val === "string" && /^\d{4}-\d{2}-\d{2}/.test(val) ? formatJalali(val.slice(0, 10)) : "";
-                        const asDate = dataType === "date" || isoDate;
-                        const displayText = Array.isArray(val) ? val.join("، ") : (asDate && isoDate ? isoDate : `${val}${unit}`);
-                        const finalText = typeof displayText === 'boolean' ? (displayText ? 'بله' : 'خیر') : displayText;
-                        return (
-                          <div key={attr.name || label} className="p-3 bg-secondary rounded-xl">
-                            <p className="text-xs text-muted-foreground mb-1">{label}</p>
-                            <p className="text-sm font-semibold">{finalText}</p>
-                          </div>
-                        );
-                      }).filter(Boolean)
-                    ) : (
-                      Object.entries(property.attributes || {})
-                        .map(([k, v]) => {
-                          if (v === null || v === undefined || v === '') return null;
-                          const display = v === true || v === 'true' ? 'بله' : v === false || v === 'false' ? 'خیر' : String(v);
-                          return [k, display] as const;
-                        })
-                        .filter((item): item is [string, string] => item !== null)
-                        .map(([k, v]) => (
-                          <div key={k} className="p-3 bg-secondary rounded-xl">
-                            <p className="text-xs text-muted-foreground mb-1">{k}</p>
-                            <p className="text-sm font-semibold">{v}</p>
-                          </div>
-                        ))
-                    )}
+                    {visiblePropertyAttributeDetails.map((attr: any) => {
+                      const label = attr.displayName || attr.display_name || attr.name;
+                      const val = attr.displayValue ?? attr.display_value ?? attr.value;
+                      const unit = attr.unit ? ` ${attr.unit}` : '';
+                      if (val === null || val === undefined || val === '' || (Array.isArray(val) && val.length === 0)) return null;
+                      const dataType = attr.dataType || attr.data_type;
+                      const isoDate = typeof val === "string" && /^\d{4}-\d{2}-\d{2}/.test(val) ? formatJalali(val.slice(0, 10)) : "";
+                      const asDate = dataType === "date" || isoDate;
+                      const displayText = Array.isArray(val) ? val.join("، ") : (asDate && isoDate ? isoDate : `${val}${unit}`);
+                      const finalText = typeof displayText === 'boolean' ? (displayText ? 'بله' : 'خیر') : displayText;
+                      return (
+                        <div key={attr.name || label} className="p-3 bg-secondary rounded-xl">
+                          <p className="text-xs text-muted-foreground mb-1">{label}</p>
+                          <p className="text-sm font-semibold">{finalText}</p>
+                        </div>
+                      );
+                    })}
+                    {visiblePropertyAttributeEntries.map(([name, value]) => {
+                      const field = [...(propertySchema?.fields || []), ...(propertySchema?.facilities || [])].find((item) => item.name === name);
+                      const display = value === true || value === 'true' ? 'بله' : value === false || value === 'false' ? 'خیر' : Array.isArray(value) ? value.join("، ") : String(value);
+                      return (
+                        <div key={name} className="p-3 bg-secondary rounded-xl">
+                          <p className="text-xs text-muted-foreground mb-1">{field?.displayName || name}</p>
+                          <p className="text-sm font-semibold">{display}{field?.unit ? ` ${field.unit}` : ''}</p>
+                        </div>
+                      );
+                    })}
                   </div>
                 </Card>
               )}

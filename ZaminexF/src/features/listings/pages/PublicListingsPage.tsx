@@ -252,6 +252,10 @@ function PublicListingsPage() {
                       <p className="text-sm font-extrabold text-emerald-800">{price.primary}</p>
                       {price.secondary && <p className="mt-1 text-xs font-medium text-slate-500">{price.secondary}</p>}
                     </div>
+                    <a href={`/listings/${listing.id}/`} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-3.5 py-2 text-sm font-bold text-emerald-800 transition hover:bg-emerald-100">
+                      مشاهده جزئیات
+                      <ArrowUpRight size={15} />
+                    </a>
                   </div>
                 </article>
               );

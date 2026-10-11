@@ -1,3 +1,5 @@
+from decimal import Decimal, InvalidOperation
+
 from django.db import transaction
 from rest_framework import serializers
 
@@ -323,3 +325,189 @@ class PublicListingSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         url = image.image.url
         return request.build_absolute_uri(url) if request else url
+
+
+class PublicListingDetailSerializer(PublicListingSerializer):
+    priceDetails = serializers.JSONField(source="price_details", read_only=True)
+    images = serializers.SerializerMethodField()
+    listingAttributes = serializers.SerializerMethodField()
+    listingAttributeDetails = serializers.SerializerMethodField()
+    propertyAttributes = serializers.SerializerMethodField()
+    propertyAttributeDetails = serializers.SerializerMethodField()
+
+    class Meta(PublicListingSerializer.Meta):
+        fields = PublicListingSerializer.Meta.fields + [
+            "priceDetails",
+            "images",
+            "listingAttributes",
+            "listingAttributeDetails",
+            "propertyAttributes",
+            "propertyAttributeDetails",
+        ]
+
+    @staticmethod
+    def _is_public_name(name):
+        normalized = "".join(
+            character for character in str(name).lower() if character.isalnum()
+        )
+        private_terms = (
+            "owner",
+            "consultant",
+            "staff",
+            "internal",
+            "phone",
+            "telephone",
+            "mobile",
+            "whatsapp",
+            "telegram",
+            "fax",
+            "email",
+            "contact",
+            "address",
+            "latitude",
+            "longitude",
+            "coordinate",
+            "gps",
+        )
+        return not any(term in normalized for term in private_terms)
+
+    @staticmethod
+    def _is_public_attribute(attribute):
+        return PublicListingDetailSerializer._is_public_name(attribute.name)
+
+    def get_priceDetails(self, obj):
+        if not isinstance(obj.price_details, dict):
+            return {}
+        price_terms = (
+            "price",
+            "deposit",
+            "rent",
+            "mortgage",
+            "amount",
+            "payment",
+            "installment",
+            "fee",
+        )
+        public_prices = {}
+        for key, value in obj.price_details.items():
+            if not self._is_public_name(key):
+                continue
+            if not any(term in str(key).lower() for term in price_terms):
+                continue
+            if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+                continue
+            normalized_value = str(value).replace(",", "").replace(" ", "")
+            try:
+                amount = Decimal(normalized_value)
+            except (InvalidOperation, TypeError, ValueError):
+                continue
+            if amount.is_finite() and amount > 0:
+                public_prices[str(key)] = value
+        return public_prices
+
+    def _attribute_links(self, obj, owner_type):
+        if owner_type == "property":
+            property_type = obj.property.property_type_ref
+            if property_type is None:
+                return []
+            return list(
+                property_type.attribute_links.filter(
+                    is_active=True, attribute__is_active=True
+                )
+                .select_related("attribute")
+                .order_by("sort_order", "attribute__sort_order")
+            )
+        if obj.deal_type_id is None:
+            return []
+        return list(
+            obj.deal_type.attribute_links.filter(
+                is_active=True, attribute__is_active=True
+            )
+            .select_related("attribute")
+            .order_by("sort_order", "attribute__sort_order")
+        )
+
+    def _attribute_payload_for_listing(self, obj, owner_type):
+        cache = getattr(self, "_public_attribute_payload_cache", None)
+        if cache is None:
+            cache = {}
+            self._public_attribute_payload_cache = cache
+        key = (obj.pk, owner_type)
+        if key not in cache:
+            owner = obj.property if owner_type == "property" else obj
+            cache[key] = self._attribute_payload(
+                owner, self._attribute_links(obj, owner_type), owner_type
+            )
+        return cache[key]
+
+    @staticmethod
+    def _attribute_payload(owner, links, owner_type):
+        values_by_id = {
+            value.attribute_id: value
+            for value in owner.attribute_values.filter(
+                attribute_id__in=[link.attribute_id for link in links]
+            ).select_related("attribute")
+        }
+        values = {}
+        details = []
+        for link in links:
+            attribute = link.attribute
+            if not PublicListingDetailSerializer._is_public_attribute(attribute):
+                continue
+            if owner_type == "property" and attribute.is_core:
+                if attribute.name == "area":
+                    continue
+                raw_value = getattr(owner, attribute.core_field, None)
+                display_value = str(raw_value) if raw_value is not None else ""
+            else:
+                stored_value = values_by_id.get(attribute.pk)
+                if stored_value is None:
+                    continue
+                raw_value = stored_value.value
+                display_value = stored_value.display_value
+            if raw_value is None or raw_value == "" or raw_value == []:
+                continue
+            values[attribute.name] = raw_value
+            details.append(
+                {
+                    "name": attribute.name,
+                    "displayName": attribute.display_name,
+                    "dataType": attribute.data_type,
+                    "unit": attribute.unit,
+                    "isFacility": attribute.is_facility,
+                    "value": raw_value,
+                    "displayValue": display_value,
+                }
+            )
+        return values, details
+
+    def get_images(self, obj):
+        request = self.context.get("request")
+        result = []
+        for image in obj.property.images.all():
+            if not image.image:
+                continue
+            url = image.image.url
+            result.append(
+                {
+                    "id": image.pk,
+                    "url": request.build_absolute_uri(url) if request else url,
+                }
+            )
+        return result
+
+    def get_listingAttributes(self, obj):
+        values, _ = self._attribute_payload_for_listing(obj, "listing")
+        return values
+
+    def get_listingAttributeDetails(self, obj):
+        _, details = self._attribute_payload_for_listing(obj, "listing")
+        return details
+
+    def get_propertyAttributes(self, obj):
+        values, _ = self._attribute_payload_for_listing(obj, "property")
+        return values
+
+    def get_propertyAttributeDetails(self, obj):
+        _, details = self._attribute_payload_for_listing(obj, "property")
+        return details

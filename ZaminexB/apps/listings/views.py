@@ -1,4 +1,5 @@
 from django.shortcuts import render, get_object_or_404, redirect
+from django.middleware.csrf import get_token
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Q
@@ -17,6 +18,7 @@ from .serializers import (
     ListingListSerializer,
     ListingSerializer,
     PublicListingSerializer,
+    PublicListingDetailSerializer,
 )
 
 
@@ -143,8 +145,49 @@ class PublicListingExploreView(generics.ListAPIView):
         )
 
 
+class PublicListingDetailView(generics.RetrieveAPIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    serializer_class = PublicListingDetailSerializer
+
+    def get_queryset(self):
+        return (
+            Listing.objects.filter(
+                status=Listing.Status.ACTIVE,
+                publish_channel=Listing.PublishChannel.WEBSITE,
+            )
+            .select_related(
+                "deal_type",
+                "property",
+                "property__property_type_ref",
+                "property__district__city",
+            )
+            .prefetch_related("property__images")
+        )
+
+
 def public_listing_explorer(request):
     return render(request, "listings/explore.html")
+
+
+def public_listing_detail(request, pk):
+    listing = get_object_or_404(
+        Listing.objects.filter(
+            status=Listing.Status.ACTIVE,
+            publish_channel=Listing.PublishChannel.WEBSITE,
+        ).select_related("property"),
+        pk=pk,
+    )
+    user = request.user
+    initial_data = {
+        "isAuthenticated": bool(user.is_authenticated),
+        "csrfToken": get_token(request),
+    }
+    return render(
+        request,
+        "listings/detail.html",
+        {"listing": listing, "initial_data": initial_data},
+    )
 
 
 class ListingViewSet(viewsets.ModelViewSet):

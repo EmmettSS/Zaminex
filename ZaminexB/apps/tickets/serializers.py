@@ -494,7 +494,20 @@ class TicketCreateSerializer(serializers.Serializer):
     def validate(self, attrs):
         request = self.context.get("request")
         user = getattr(request, "user", None)
-        subject = get_subject_for_user(user, attrs["subject_type"], attrs["subject_id"])
+        if self.context.get("allow_public_listing"):
+            from apps.listings.models import Listing
+
+            subject = None
+            if attrs["subject_type"] == TicketSubject.LISTING:
+                subject = Listing.objects.filter(
+                    pk=attrs["subject_id"],
+                    status=Listing.Status.ACTIVE,
+                    publish_channel=Listing.PublishChannel.WEBSITE,
+                ).first()
+        else:
+            subject = get_subject_for_user(
+                user, attrs["subject_type"], attrs["subject_id"]
+            )
         if subject is None:
             raise serializers.ValidationError(
                 {"subject_id": "به موضوع انتخاب‌شده دسترسی ندارید یا وجود ندارد."}
