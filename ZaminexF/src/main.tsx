@@ -4,6 +4,10 @@ import { PublicListingsPage } from "./features/listings/pages/PublicListingsPage
 import { PublicListingDetailPage } from "./features/listings/pages/PublicListingDetailPage.tsx";
 import { setSessionAuthenticated } from "./shared/lib/apiClient";
 import "./styles/index.css";
+import { AppThemeProvider } from "./shared/components/AppThemeProvider";
+import { applySavedThemePreference } from "./shared/lib/appTheme";
+
+applySavedThemePreference();
 
 const initialDataElement = document.getElementById("initial-data");
 const initialData = initialDataElement
@@ -13,9 +17,26 @@ const initialData = initialDataElement
 setSessionAuthenticated(Boolean(initialData.isAuthenticated));
 
 const publicListingsRoot = document.getElementById("public-listings-root");
+const publicListingDetailRoot = document.getElementById("public-listing-detail-root");
 if (publicListingsRoot) {
-  createRoot(publicListingsRoot).render(<PublicListingsPage />);
+  createRoot(publicListingsRoot).render(
+    <AppThemeProvider>
+      <PublicListingsPage />
+    </AppThemeProvider>
+  );
+} else if (publicListingDetailRoot) {
+  createRoot(publicListingDetailRoot).render(
+    <AppThemeProvider>
+      <PublicListingDetailPage isAuthenticated={Boolean(initialData.isAuthenticated)} />
+    </AppThemeProvider>
+  );
 } else {
   const appRoot = document.getElementById("root");
-  if (appRoot) createRoot(appRoot).render(<App initialData={initialData} />);
+  if (appRoot) {
+    createRoot(appRoot).render(
+      <AppThemeProvider>
+        <App initialData={initialData} />
+      </AppThemeProvider>
+    );
+  }
 }

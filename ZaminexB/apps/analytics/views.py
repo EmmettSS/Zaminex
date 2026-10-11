@@ -860,7 +860,11 @@ class AIInsightView(APIView):
     throttle_scope = "ai"
 
     def post(self, request, entity, pk):
-        from apps.analytics.ai_service import AIError, get_cached_description
+        from apps.analytics.ai_service import (
+            AIError,
+            ai_provider_disclosure,
+            get_cached_description,
+        )
 
         if entity == "consultant":
             profile = (
@@ -905,4 +909,4 @@ class AIInsightView(APIView):
                 {"detail": "خطا در ارتباط با هوش مصنوعی: " + str(e)}, status=502
             )
 
-        return Response(description)
+        return Response({**description, "provider": ai_provider_disclosure()})

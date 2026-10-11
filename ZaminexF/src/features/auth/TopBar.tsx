@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { useTheme } from "next-themes";
 import { cx } from "../../shared/lib/utils";
 import { BadgeV } from "../../shared/lib/types";
-import { LayoutDashboard, Building2, FileText, CheckSquare, BellRing, Calendar, Users, User, Activity, Settings, LogOut, Zap, Plus, ArrowUpRight, Lock, Mail, Search, Command, Bell } from "lucide-react";
+import { LayoutDashboard, Building2, FileText, CheckSquare, BellRing, Calendar, Users, User, Activity, Settings, LogOut, Zap, Plus, ArrowUpRight, Lock, Mail, Search, Command, Bell, Moon, Sun } from "lucide-react";
 import { Badge } from "../../shared/components/ui/Badge";
 import { Btn } from "../../shared/components/ui/Btn";
 import { Input } from "../../shared/components/ui/Input";
@@ -14,6 +15,9 @@ import { toast } from "../../shared/lib/utils";
 import { PasswordResetModal } from "../../shared/components/PasswordResetModal";
 import { Page, Role } from "../../shared/lib/types";
 function TopBar({ userName, userImageUrl, role, onCmd, onNotif, notifOpen, unreadCount = 0 }: { userName: string; userImageUrl?: string | null; role: Role; onCmd: () => void; onNotif: () => void; notifOpen: boolean; unreadCount?: number }) {
+  const { resolvedTheme, setTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+
   return (
     <header className="h-14 bg-white border-b border-border flex items-center gap-3 px-5 flex-shrink-0" style={{ boxShadow: "0 1px 0 rgba(0,0,0,0.05)" }}>
       <button onClick={onCmd} className="flex items-center gap-2 flex-1 max-w-xs text-sm text-muted-foreground bg-secondary hover:bg-muted rounded-xl px-3.5 py-2 transition-colors">
@@ -21,6 +25,16 @@ function TopBar({ userName, userImageUrl, role, onCmd, onNotif, notifOpen, unrea
         <div className="flex items-center gap-0.5"><kbd className="text-xs bg-white border border-border rounded-md px-1.5 py-0.5"><Command size={9} /></kbd><kbd className="text-xs bg-white border border-border rounded-md px-1.5 py-0.5">K</kbd></div>
       </button>
       <div className="flex items-center gap-2 ml-auto">
+        <button
+          type="button"
+          onClick={() => setTheme(isDark ? "light" : "dark")}
+          aria-label={isDark ? "فعال کردن حالت روشن" : "فعال کردن حالت تاریک"}
+          aria-pressed={isDark}
+          title={isDark ? "حالت روشن" : "حالت تاریک"}
+          className="w-9 h-9 rounded-xl border border-border bg-secondary text-muted-foreground hover:bg-muted hover:text-foreground flex items-center justify-center transition-colors"
+        >
+          {isDark ? <Sun size={15} /> : <Moon size={15} />}
+        </button>
         <div className="relative">
           <button onClick={onNotif} className="relative w-9 h-9 rounded-xl hover:bg-secondary flex items-center justify-center text-muted-foreground transition-colors">
             <Bell size={16} />

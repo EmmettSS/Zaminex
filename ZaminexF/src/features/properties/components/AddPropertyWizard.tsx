@@ -87,8 +87,8 @@ function AddPropertyWizard({
     return () => { cancelled = true; };
   }, [csrfToken]);
 
-  const total = 5;
-  const labels = ["اطلاعات پایه", "جزئیات", "موقعیت", "رسانه", "بررسی نهایی"];
+  const total = 4;
+  const labels = ["اطلاعات پایه", "جزئیات", "موقعیت", "رسانه و بررسی نهایی"];
   const propertiesPage = role === "admin" ? "properties" : "my-properties";
 
   const REQUIRED_LABELS: Record<string, string> = {
@@ -488,8 +488,8 @@ function AddPropertyWizard({
             )}
           </div>
         )}
-        {step === 5 && (
-          <div className="space-y-4">
+        {step === 4 && (
+          <div className="space-y-4 border-t border-border pt-5 mt-5">
             <h2 className="text-base font-semibold mb-1">بررسی نهایی</h2>
             <div className="rounded-xl bg-secondary p-4 space-y-3">
               {[

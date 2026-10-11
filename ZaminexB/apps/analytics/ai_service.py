@@ -6,6 +6,7 @@ import re
 import urllib.error
 import urllib.request
 from typing import Any
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.utils import timezone
@@ -27,6 +28,67 @@ class AIError(Exception):
 
 def ai_config() -> CompanySettings:
     return CompanySettings.get_solo()
+
+
+def identify_ai_provider(base_url: str | None, model: str | None) -> str:
+    try:
+        host = (urlsplit((base_url or "").strip()).hostname or "").lower().rstrip(".")
+    except ValueError:
+        host = ""
+    model_name = (model or "").strip().lower()
+
+    if host.endswith(".openai.azure.com"):
+        return "Azure OpenAI"
+    if host == "api.openai.com" or host.endswith(".openai.com"):
+        return "OpenAI"
+    if host == "api.deepseek.com" or host.endswith(".deepseek.com"):
+        return "DeepSeek"
+    if "generativelanguage" in host or "aiplatform" in host:
+        return "Google Gemini"
+    if host == "api.anthropic.com" or host.endswith(".anthropic.com"):
+        return "Anthropic Claude"
+    if host == "api.mistral.ai" or host.endswith(".mistral.ai"):
+        return "Mistral AI"
+    if host == "api.groq.com" or host.endswith(".groq.com"):
+        return "Groq"
+    if host == "api.together.xyz" or host.endswith(".together.xyz"):
+        return "Together AI"
+    if host == "api.fireworks.ai" or host.endswith(".fireworks.ai"):
+        return "Fireworks AI"
+    if host == "api.cohere.com" or host.endswith(".cohere.com"):
+        return "Cohere"
+    if host == "openrouter.ai" or host.endswith(".openrouter.ai"):
+        return "OpenRouter"
+    if host == "api.x.ai" or host.endswith(".x.ai"):
+        return "xAI"
+
+    if model_name.startswith(("gpt-", "chatgpt-", "o1-", "o3-", "o4-")) or model_name in {
+        "o1",
+        "o3",
+        "o4",
+    }:
+        return "OpenAI"
+    if model_name.startswith("deepseek-"):
+        return "DeepSeek"
+    if model_name.startswith("gemini-"):
+        return "Google Gemini"
+    if model_name.startswith("claude-"):
+        return "Anthropic Claude"
+    if model_name.startswith(("mistral-", "mixtral-")):
+        return "Mistral AI"
+    if model_name.startswith("command-"):
+        return "Cohere"
+    if model_name.startswith("grok-"):
+        return "xAI"
+    return "سرویس سفارشی سازگار با OpenAI"
+
+
+def ai_provider_disclosure() -> dict[str, str]:
+    settings = ai_config()
+    return {
+        "name": identify_ai_provider(settings.ai_api_base_url, settings.ai_model),
+        "model": (settings.ai_model or "").strip() or "نامشخص",
+    }
 
 
 def is_ai_configured() -> bool:
