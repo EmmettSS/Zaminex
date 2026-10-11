@@ -14,6 +14,7 @@ import { toast } from "../../shared/lib/utils";
 import { PasswordResetModal } from "../../shared/components/PasswordResetModal";
 import { Page } from "../../shared/lib/types";
 import { getCsrfToken, apiFetch, readJson, apiErrorMessage } from "../../shared/lib/apiClient";
+import { ThemeModeSwitch } from "../../shared/components/ThemeModeSwitch";
 function LoginPage({ 
     initialData, 
     navigate 
@@ -140,21 +141,24 @@ function LoginPage({
     };
 
   return (
-    <div className="min-h-screen flex bg-background">
-      <div className="hidden lg:flex lg:w-1/2 bg-[#0D1829] relative overflow-hidden flex-col justify-between p-12">
-        <div className="absolute inset-0 opacity-5" style={{ backgroundImage: "radial-gradient(circle at 20% 50%, #0BB68A 0%, transparent 60%), radial-gradient(circle at 80% 20%, #3B82F6 0%, transparent 50%)" }} />
+    <div className="min-h-screen flex bg-background relative">
+      <div className="absolute top-5 left-5 z-20">
+        <ThemeModeSwitch />
+      </div>
+      <div className="hidden lg:flex lg:w-1/2 bg-sidebar dark:border-l dark:border-border-strong relative overflow-hidden flex-col justify-between p-12">
+        <div className="absolute inset-0 opacity-5" style={{ backgroundImage: "radial-gradient(circle at 20% 50%, var(--primary) 0%, transparent 60%), radial-gradient(circle at 80% 20%, var(--chart-2) 0%, transparent 50%)" }} />
         <div className="relative z-10">
           <div className="flex items-center gap-2.5 mb-16">
             <div className="w-9 h-9 bg-primary rounded-xl flex items-center justify-center">
-              <Zap size={18} className="text-white" />
+              <Zap size={18} className="text-primary-foreground" />
             </div>
             <div>
               <span className="text-white font-bold text-lg tracking-tight">Zaminex</span>
-              <p className="text-white/40 text-xs">سیستم‌عامل املاک</p>
+              <p className="text-white/55 text-xs">سیستم‌عامل املاک</p>
             </div>
           </div>
           <h1 className="text-5xl font-bold text-white leading-tight mb-4">سیستم<br />مدیریت املاک<br /><span className="text-primary">حرفه‌ای</span><br />و یکپارچه</h1>
-          <p className="text-white/60 text-base max-w-xs leading-relaxed mb-10">کل کسب‌وکار ملکی خود را از یک مرکز هوشمند مدیریت کنید.</p>
+          <p className="text-white/75 text-base max-w-xs leading-relaxed mb-10">کل کسب‌وکار ملکی خود را از یک مرکز هوشمند مدیریت کنید.</p>
           <div className="grid grid-cols-2 gap-3 mb-10">
             {[
               [stats ? stats.totalProperties.toLocaleString("fa-IR") : "—", "ملک مدیریت‌شده"],
@@ -164,19 +168,19 @@ function LoginPage({
             ].map(([v, l]) => (
               <div key={l} className="bg-white/5 border border-white/10 rounded-xl p-4">
                 <div className="text-2xl font-bold text-white mb-0.5">{v}</div>
-                <div className="text-white/50 text-xs">{l}</div>
+                <div className="text-white/65 text-xs">{l}</div>
               </div>
             ))}
           </div>
         </div>
-        <p className="relative z-10 text-white/25 text-xs">© Designed and Developed by Emmett Group 2026</p>
+        <p className="relative z-10 text-white/45 text-xs">© Designed and Developed by Emmett Group 2026</p>
       </div>
 
-      <div className="flex-1 flex items-center justify-center p-8 bg-white">
+      <div className="flex-1 flex items-center justify-center p-8 bg-card">
         <div className="w-full max-w-sm">
           <div className="flex items-center gap-2.5 mb-8 lg:hidden">
             <div className="w-8 h-8 bg-primary rounded-xl flex items-center justify-center">
-              <Zap size={16} className="text-white" />
+              <Zap size={16} className="text-primary-foreground" />
             </div>
             <span className="font-bold text-base">Zaminex</span>
           </div>
@@ -187,7 +191,7 @@ function LoginPage({
               ? "کد تأیید یک‌بارمصرف به شماره موبایل شما پیامک می‌شود."
               : "برای ورود به داشبورد سازمانی، اطلاعات حساب خود را وارد کنید"}
           </p>
-          <a href="/listings/explore/" className="mb-6 inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm font-semibold text-emerald-800 transition hover:border-emerald-300 hover:bg-emerald-100" aria-label="Explore Listings">
+          <a href="/listings/explore/" className="mb-6 inline-flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-500/12 px-3.5 py-2 text-sm font-semibold text-emerald-800 dark:text-emerald-300 transition hover:border-emerald-300 dark:hover:border-emerald-500/35 hover:bg-emerald-100 dark:hover:bg-emerald-500/18" aria-label="Explore Listings">
             <Search size={15} />
             مشاهده آگهی‌های وب‌سایت
             <ArrowUpRight size={13} />
@@ -196,7 +200,7 @@ function LoginPage({
           {loginMethod === "sms" ? (
             <div className="space-y-4">
               {(smsError || (errors.__all__ && errors.__all__.length > 0)) && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
+                <div className="rounded-xl border border-red-200 dark:border-red-500/35 bg-red-50 dark:bg-red-500/12 px-3 py-2 text-xs text-red-600 dark:text-red-300">
                   {smsError || errors.__all__[0]}
                 </div>
               )}
@@ -286,7 +290,7 @@ function LoginPage({
 
               <div className="space-y-4">
                 {errors.__all__ && errors.__all__.length > 0 && (
-                  <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
+                  <div className="rounded-xl border border-red-200 dark:border-red-500/35 bg-red-50 dark:bg-red-500/12 px-3 py-2 text-xs text-red-600 dark:text-red-300">
                     {errors.__all__[0]}
                   </div>
                 )}
@@ -301,7 +305,7 @@ function LoginPage({
                     icon={<Mail size={14} />}
                   />
                   {errors.username && errors.username.length > 0 && (
-                    <p className="mt-1 text-xs text-red-600">{errors.username[0]}</p>
+                    <p className="mt-1 text-xs text-red-600 dark:text-red-300">{errors.username[0]}</p>
                   )}
                 </div>
 
@@ -315,7 +319,7 @@ function LoginPage({
                     icon={<Lock size={14} />}
                   />
                   {errors.password && errors.password.length > 0 && (
-                    <p className="mt-1 text-xs text-red-600">{errors.password[0]}</p>
+                    <p className="mt-1 text-xs text-red-600 dark:text-red-300">{errors.password[0]}</p>
                   )}
 
                   <div className="flex justify-end mt-1.5">

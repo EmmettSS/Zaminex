@@ -84,7 +84,7 @@ function ActionMenu({ actions }: { actions: { label: string; icon: React.ReactNo
               onClick={(e) => { e.stopPropagation(); a.onClick(); setOpen(false); }}
               className={cx(
                 "w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-medium text-right transition-colors",
-                a.danger ? "text-destructive hover:bg-red-50" : "text-foreground hover:bg-secondary"
+                a.danger ? "text-destructive hover:bg-red-50 dark:hover:bg-red-500/12" : "text-foreground hover:bg-secondary"
               )}
             >
               <span className="flex-1 text-right">{a.label}</span>{a.icon}

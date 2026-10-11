@@ -225,7 +225,7 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
             onClick={() => setLevel(key)}
             className={cx(
               "px-4 py-2 text-xs font-medium rounded-lg transition-colors",
-              level === key ? "bg-white text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+              level === key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
             )}
           >
             {LABELS[key].tab}
@@ -277,7 +277,7 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={`جستجوی ${LABELS[level].one}...`}
-                className="w-full pl-3 pr-8 py-2 text-xs rounded-xl border border-border bg-white outline-none focus:ring-2 focus:ring-ring"
+                className="w-full pl-3 pr-8 py-2 text-xs rounded-xl border border-border bg-card outline-none focus:ring-2 focus:ring-ring"
               />
             </div>
           </div>
@@ -299,11 +299,11 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
             {filtered.map((row) => (
               <div key={row.id} className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-secondary/20 transition-colors">
                 <div className="flex items-center gap-3 flex-1 min-w-0">
-                  <div className={cx("w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0", row.isActive ? "bg-emerald-100 text-emerald-600" : "bg-gray-100 text-gray-400")}>
+                  <div className={cx("w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0", row.isActive ? "bg-emerald-100 dark:bg-emerald-500/18 text-emerald-600 dark:text-emerald-300" : "bg-surface-muted text-muted-foreground")}>
                     {level === "province" ? <Layers size={14} /> : level === "city" ? <Building size={14} /> : <MapPin size={14} />}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className={cx("text-sm font-semibold truncate", !row.isActive && "text-gray-400")}>{row.displayName}</p>
+                    <p className={cx("text-sm font-semibold truncate", !row.isActive && "text-muted-foreground")}>{row.displayName}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">{subtitleFor(row)}</p>
                   </div>
                 </div>
@@ -321,7 +321,7 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
                     variant="ghost"
                     size="xs"
                     onClick={() => handleDelete(row)}
-                    className="!text-red-500 hover:!bg-red-50"
+                    className="!text-red-500 dark:text-red-300 hover:!bg-red-50 dark:bg-red-500/12"
                     title="حذف"
                   >
                     <Trash2 size={12} />

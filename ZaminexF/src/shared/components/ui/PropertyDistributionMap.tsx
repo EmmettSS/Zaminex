@@ -93,10 +93,10 @@ function PropertyDistributionMap({
             );
           })}
         </MapContainer>
-        <div className="pointer-events-none absolute bottom-2 left-2 bg-white/95 backdrop-blur rounded-lg px-2.5 py-1.5 text-[11px] text-muted-foreground shadow-sm font-mono">
+        <div className="pointer-events-none absolute bottom-2 left-2 bg-card/95 backdrop-blur rounded-lg px-2.5 py-1.5 text-[11px] text-muted-foreground shadow-sm font-mono">
           {points.length.toLocaleString("fa-IR")} موقعیت ثبت‌شده
         </div>
-        <div className="pointer-events-none absolute top-2 right-2 bg-white/95 rounded-lg px-2 py-1 text-[11px] text-emerald-700 font-semibold flex items-center gap-1 shadow-sm">
+        <div className="pointer-events-none absolute top-2 right-2 bg-card/95 rounded-lg px-2 py-1 text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-1 shadow-sm">
           <MapPin size={11} />{badgeLabel}
         </div>
       </div>

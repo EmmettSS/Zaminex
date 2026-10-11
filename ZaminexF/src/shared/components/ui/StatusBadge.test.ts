@@ -14,7 +14,7 @@ describe("task status presentation", () => {
       icon: "pending",
     });
     const icon = renderIcon("PENDING");
-    expect(icon).toContain("text-slate-500");
+    expect(icon).toContain("text-muted-foreground");
     expect(icon).toContain("lucide-circle");
     expect(icon).toContain('stroke-width="2.2"');
   });
@@ -26,7 +26,7 @@ describe("task status presentation", () => {
       icon: "inProgress",
     });
     const icon = renderIcon("IN_PROGRESS");
-    expect(icon).toContain("text-amber-500");
+    expect(icon).toContain("text-amber-500 dark:text-amber-300");
     expect(icon).toContain("lucide-clock-3");
     expect(icon).toContain('stroke-width="2.6"');
   });
@@ -38,7 +38,7 @@ describe("task status presentation", () => {
       icon: "completed",
     });
     const icon = renderIcon("COMPLETED");
-    expect(icon).toContain("text-emerald-600");
+    expect(icon).toContain("text-emerald-600 dark:text-emerald-300");
     expect(icon).toContain("lucide-circle-check");
     expect(icon).toContain("<path");
   });
@@ -50,7 +50,7 @@ describe("task status presentation", () => {
       icon: "cancelled",
     });
     const icon = renderIcon("CANCELLED");
-    expect(icon).toContain("text-red-600");
+    expect(icon).toContain("text-red-600 dark:text-red-300");
     expect(icon).toContain("lucide-circle-x");
     expect(icon).toContain('stroke-width="2.6"');
     expect(icon).toContain("<path");

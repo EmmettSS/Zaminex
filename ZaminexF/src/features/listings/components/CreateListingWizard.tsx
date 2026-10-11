@@ -259,10 +259,10 @@ function CreateListingWizard({
           return (
             <div key={label} className="flex items-center flex-1 last:flex-none">
               <div className="flex flex-col items-center">
-                <div className={cx("w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all", done ? "bg-emerald-500 text-white" : active ? "bg-primary text-white shadow-md shadow-primary/30" : "bg-secondary text-muted-foreground border border-border")}>
+                <div className={cx("w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all", done ? "bg-emerald-500 text-white" : active ? "bg-primary text-primary-foreground shadow-md shadow-primary/30" : "bg-secondary text-muted-foreground border border-border")}>
                   {done ? <Check size={14} /> : n}
                 </div>
-                <span className={cx("text-xs mt-1 whitespace-nowrap font-medium", active ? "text-primary" : done ? "text-emerald-600" : "text-muted-foreground")}>{label}</span>
+                <span className={cx("text-xs mt-1 whitespace-nowrap font-medium", active ? "text-primary" : done ? "text-emerald-600 dark:text-emerald-300" : "text-muted-foreground")}>{label}</span>
               </div>
               {i < labels.length - 1 && <div className={cx("flex-1 h-0.5 mx-2 mb-4 rounded-full", done ? "bg-emerald-400" : "bg-border")} />}
             </div>
@@ -270,7 +270,7 @@ function CreateListingWizard({
         })}
       </div>
 
-      {submitError && <div className="p-3 mb-4 rounded-xl bg-red-50 text-xs text-red-600 border border-red-200">{submitError}</div>}
+      {submitError && <div className="p-3 mb-4 rounded-xl bg-red-50 dark:bg-red-500/12 text-xs text-red-600 dark:text-red-300 border border-red-200 dark:border-red-500/35">{submitError}</div>}
 
       <Card className="p-6">
         {step === 1 && (

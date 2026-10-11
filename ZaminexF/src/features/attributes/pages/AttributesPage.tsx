@@ -583,7 +583,7 @@ function AttributesPage({ csrfToken }: { csrfToken: string }) {
             onClick={() => setTab(key)}
             className={cx(
               "px-4 py-2 text-xs font-medium rounded-lg transition-colors",
-              tab === key ? "bg-white text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+              tab === key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
             )}
           >
             {label}
@@ -681,7 +681,7 @@ function AttributesPage({ csrfToken }: { csrfToken: string }) {
                   <select
                     value={entityFilter}
                     onChange={(e) => setEntityFilter(e.target.value)}
-                    className="px-2.5 py-2 text-xs rounded-xl border border-border bg-white outline-none focus:ring-2 focus:ring-ring"
+                    className="px-2.5 py-2 text-xs rounded-xl border border-border bg-card outline-none focus:ring-2 focus:ring-ring"
                   >
                     <option value="">همه</option>
                     <option value="property">ملک</option>
@@ -693,7 +693,7 @@ function AttributesPage({ csrfToken }: { csrfToken: string }) {
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
                       placeholder="جستجوی ویژگی..."
-                      className="w-full pl-3 pr-8 py-2 text-xs rounded-xl border border-border bg-white outline-none focus:ring-2 focus:ring-ring"
+                      className="w-full pl-3 pr-8 py-2 text-xs rounded-xl border border-border bg-card outline-none focus:ring-2 focus:ring-ring"
                     />
                   </div>
                 </div>
@@ -717,11 +717,11 @@ function AttributesPage({ csrfToken }: { csrfToken: string }) {
                   <div key={a.id}>
                     <div className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-secondary/20 transition-colors">
                       <div className="flex items-center gap-3 flex-1 min-w-0">
-                        <div className={cx("w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0", a.isActive ? "bg-emerald-100 text-emerald-600" : "bg-gray-100 text-gray-400")}>
+                        <div className={cx("w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0", a.isActive ? "bg-emerald-100 dark:bg-emerald-500/18 text-emerald-600 dark:text-emerald-300" : "bg-surface-muted text-muted-foreground")}>
                           {a.isFacility ? <Zap size={14} /> : <SlidersHorizontal size={14} />}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className={cx("text-sm font-semibold truncate", !a.isActive && "text-gray-400")}>{a.displayName}</p>
+                          <p className={cx("text-sm font-semibold truncate", !a.isActive && "text-muted-foreground")}>{a.displayName}</p>
                           <p className="text-xs text-muted-foreground mt-0.5">{subtitleFor(a)}</p>
                         </div>
                       </div>
@@ -742,7 +742,7 @@ function AttributesPage({ csrfToken }: { csrfToken: string }) {
                           {a.isActive ? <Archive size={12} /> : <CheckCircle2 size={12} />}
                         </Btn>
                         {!a.isCore && (
-                          <Btn variant="ghost" size="xs" onClick={() => handleDelete(a)} className="!text-red-500 hover:!bg-red-50" title="حذف">
+                          <Btn variant="ghost" size="xs" onClick={() => handleDelete(a)} className="!text-red-500 dark:text-red-300 hover:!bg-red-50 dark:bg-red-500/12" title="حذف">
                             <Trash2 size={12} />
                           </Btn>
                         )}
@@ -756,9 +756,9 @@ function AttributesPage({ csrfToken }: { csrfToken: string }) {
                             <p className="text-xs text-muted-foreground">هنوز گزینه‌ای تعریف نشده است.</p>
                           ) : (
                             a.options.map((o) => (
-                              <span key={o.id} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs bg-white border border-border">
+                              <span key={o.id} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs bg-card border border-border">
                                 {o.displayName}
-                                <button type="button" onClick={() => handleDeleteOption(a, o)} className="text-muted-foreground hover:text-red-500" title="حذف گزینه">
+                                <button type="button" onClick={() => handleDeleteOption(a, o)} className="text-muted-foreground hover:text-red-500 dark:hover:text-red-300" title="حذف گزینه">
                                   <X size={10} />
                                 </button>
                               </span>
@@ -771,7 +771,7 @@ function AttributesPage({ csrfToken }: { csrfToken: string }) {
                             onChange={(e) => setOptionDrafts((p) => ({ ...p, [a.id]: e.target.value }))}
                             onKeyDown={(e) => { if (e.key === "Enter") handleAddOption(a); }}
                             placeholder="نام گزینه جدید…"
-                            className="flex-1 px-3 py-2 text-xs rounded-xl border border-border bg-white outline-none focus:ring-2 focus:ring-ring"
+                            className="flex-1 px-3 py-2 text-xs rounded-xl border border-border bg-card outline-none focus:ring-2 focus:ring-ring"
                           />
                           <Btn variant="secondary" size="xs" onClick={() => handleAddOption(a)} disabled={!(optionDrafts[a.id] || "").trim()}>
                             <Plus size={12} />افزودن گزینه
@@ -854,11 +854,11 @@ function AttributesPage({ csrfToken }: { csrfToken: string }) {
                           <ChevronDown size={12} />
                         </button>
                       </div>
-                      <div className={cx("w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0", b.isActive ? "bg-emerald-100 text-emerald-600" : "bg-gray-100 text-gray-400")}>
+                      <div className={cx("w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0", b.isActive ? "bg-emerald-100 dark:bg-emerald-500/18 text-emerald-600 dark:text-emerald-300" : "bg-surface-muted text-muted-foreground")}>
                         <SlidersHorizontal size={14} />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className={cx("text-sm font-semibold truncate", !b.isActive && "text-gray-400")}>{b.attributeDetail.displayName}</p>
+                        <p className={cx("text-sm font-semibold truncate", !b.isActive && "text-muted-foreground")}>{b.attributeDetail.displayName}</p>
                         <p className="text-xs text-muted-foreground mt-0.5">
                           {DATA_TYPE_LABEL[b.attributeDetail.dataType] ?? b.attributeDetail.dataType}
                           {b.attributeDetail.isCore ? " · فیلد ثابت" : ""}
@@ -878,7 +878,7 @@ function AttributesPage({ csrfToken }: { csrfToken: string }) {
                       <Btn variant="ghost" size="xs" onClick={() => patchBinding(b, { isActive: !b.isActive })} title={b.isActive ? "غیرفعال کردن" : "فعال کردن"}>
                         {b.isActive ? <Archive size={12} /> : <CheckCircle2 size={12} />}
                       </Btn>
-                      <Btn variant="ghost" size="xs" onClick={() => handleUnbind(b)} className="!text-red-500 hover:!bg-red-50" title="حذف اتصال">
+                      <Btn variant="ghost" size="xs" onClick={() => handleUnbind(b)} className="!text-red-500 dark:text-red-300 hover:!bg-red-50 dark:bg-red-500/12" title="حذف اتصال">
                         <Trash2 size={12} />
                       </Btn>
                     </div>
@@ -942,13 +942,13 @@ function AttributesPage({ csrfToken }: { csrfToken: string }) {
                     >
                       <span
                         className={cx(
-                          "w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 bg-white border transition-colors",
+                          "w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 bg-card border transition-colors",
                           isOpen ? "border-primary/30 text-primary" : "border-border text-muted-foreground"
                         )}
                       >
                         {isOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                       </span>
-                      <span className={cx("text-sm font-semibold truncate", !category.isActive && "text-gray-400")}>
+                      <span className={cx("text-sm font-semibold truncate", !category.isActive && "text-muted-foreground")}>
                         {category.displayName}
                       </span>
                       <span
@@ -968,7 +968,7 @@ function AttributesPage({ csrfToken }: { csrfToken: string }) {
                       variant="ghost"
                       size="xs"
                       onClick={() => setPendingCategoryDelete({ category, count: items.length })}
-                      className="!text-red-500 hover:!bg-red-50 flex-shrink-0"
+                      className="!text-red-500 dark:text-red-300 hover:!bg-red-50 dark:bg-red-500/12 flex-shrink-0"
                       title="حذف دسته‌بندی"
                     >
                       <Trash2 size={12} />
@@ -991,13 +991,13 @@ function AttributesPage({ csrfToken }: { csrfToken: string }) {
                               <div
                                 className={cx(
                                   "w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0",
-                                  a.isActive ? "bg-emerald-100 text-emerald-600" : "bg-gray-100 text-gray-400"
+                                  a.isActive ? "bg-emerald-100 dark:bg-emerald-500/18 text-emerald-600 dark:text-emerald-300" : "bg-surface-muted text-muted-foreground"
                                 )}
                               >
                                 {a.isFacility ? <Zap size={14} /> : <SlidersHorizontal size={14} />}
                               </div>
                               <div className="min-w-0 flex-1">
-                                <p className={cx("text-sm font-semibold truncate", !a.isActive && "text-gray-400")}>
+                                <p className={cx("text-sm font-semibold truncate", !a.isActive && "text-muted-foreground")}>
                                   {a.displayName}
                                 </p>
                                 <p className="text-xs text-muted-foreground mt-0.5">{subtitleFor(a)}</p>
@@ -1064,8 +1064,8 @@ function AttributesPage({ csrfToken }: { csrfToken: string }) {
       {pendingMove !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm">
           <Card className="w-full max-w-sm p-6 shadow-2xl">
-            <div className="w-11 h-11 rounded-xl flex items-center justify-center mb-4 bg-amber-50">
-              <TriangleAlert size={20} className="text-amber-600" />
+            <div className="w-11 h-11 rounded-xl flex items-center justify-center mb-4 bg-amber-50 dark:bg-amber-500/12">
+              <TriangleAlert size={20} className="text-amber-600 dark:text-amber-300" />
             </div>
             <h3 className="text-base font-semibold mb-1">حذف از دسته‌بندی</h3>
             <p className="text-sm text-muted-foreground mb-4">

@@ -189,7 +189,7 @@ function JalaliDateInput({
                   className={cx(
                     "h-9 w-9 mx-auto rounded-xl text-[13px] font-medium tabular-nums flex items-center justify-center transition-colors",
                     isSelected
-                      ? "bg-primary text-white font-bold shadow-sm"
+                      ? "bg-primary text-primary-foreground font-bold shadow-sm"
                       : isToday
                       ? "bg-primary/10 text-primary font-semibold"
                       : "hover:bg-secondary text-foreground"

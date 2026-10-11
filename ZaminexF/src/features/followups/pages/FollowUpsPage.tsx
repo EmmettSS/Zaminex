@@ -179,8 +179,8 @@ function FollowUpsPage({
             className={cx(
               "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors",
               typeFilter === t
-                ? "bg-primary text-white shadow-sm"
-                : "bg-white border border-border hover:bg-secondary"
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "bg-card border border-border hover:bg-secondary"
             )}
           >
             {t === "all" ? "همه انواع" : toPersianFollowupType(t)}
@@ -281,7 +281,7 @@ function FollowUpsPage({
                           : fu.type === "Meeting"
                           ? "bg-purple-500"
                           : fu.type === "Email"
-                          ? "bg-slate-400"
+                          ? "bg-slate-600"
                           : "bg-emerald-500"
                       )}
                     >

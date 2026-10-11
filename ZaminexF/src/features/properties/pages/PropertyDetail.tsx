@@ -277,7 +277,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
 
   if (!property) {
     return (
-      <div className="flex flex-col items-center justify-center h-full p-12 text-slate-500 bg-background">
+      <div className="flex flex-col items-center justify-center h-full p-12 text-muted-foreground bg-background">
         <Search className="w-16 h-16 mb-4 opacity-20" />
         <p className="text-sm font-medium">داده‌های ملک بارگذاری نشد.</p>
         <button
@@ -292,7 +292,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
 
   return (
     <div className="flex flex-col">
-      <div className="border-b border-border bg-white px-6 py-4">
+      <div className="border-b border-border bg-card px-6 py-4">
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-1.5 mb-2 text-xs text-muted-foreground">
@@ -358,7 +358,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
       </div>
 
       {propStatus === "Draft" && (
-        <div className="border-b border-amber-200 bg-amber-50 px-6 py-3 text-sm text-amber-900" role="status">
+        <div className="border-b border-amber-200 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-500/12 px-6 py-3 text-sm text-amber-900 dark:text-amber-300" role="status">
           {property.rejectionReason && role !== "admin" ? (
             <><span className="font-semibold">برای اصلاح بازگردانده شده:</span> {property.rejectionReason} <span className="block mt-1 text-xs">پس از اصلاح، این پیش‌نویس دوباره در صف بررسی مدیر قرار می‌گیرد.</span></>
           ) : (
@@ -885,7 +885,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                   {propertyFollowups.map((fu) => (
                     <div key={fu.id} className="flex gap-4">
                       <div className="relative z-10 flex-shrink-0">
-                        <div className={cx("w-10 h-10 rounded-xl flex items-center justify-center text-white", fu.type === "Call" ? "bg-blue-500" : fu.type === "Meeting" ? "bg-purple-500" : fu.type === "Email" ? "bg-slate-400" : "bg-emerald-500")}>
+                        <div className={cx("w-10 h-10 rounded-xl flex items-center justify-center text-white", fu.type === "Call" ? "bg-blue-500" : fu.type === "Meeting" ? "bg-purple-500" : fu.type === "Email" ? "bg-slate-600" : "bg-emerald-500")}>
                           {fu.type === "Call" ? <Phone size={14} /> : fu.type === "Meeting" ? <Users size={14} /> : fu.type === "Email" ? <Mail size={14} /> : <MapPin size={14} />}
                         </div>
                       </div>

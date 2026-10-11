@@ -211,7 +211,7 @@ function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigat
                       {[row.admin, row.consultant].map((allowed, i) => (
                         <td key={i} className="px-4 py-3 text-center">
                           {allowed
-                            ? <CheckCircle2 size={14} className="text-emerald-500 mx-auto" />
+                            ? <CheckCircle2 size={14} className="text-emerald-500 dark:text-emerald-300 mx-auto" />
                             : <XCircle size={14} className="text-muted-foreground/30 mx-auto" />}
                         </td>
                       ))}
@@ -245,7 +245,7 @@ function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigat
                 ))}
               </div>
               {selectedMethod === "sms" && !smsConfigured && (
-                <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-700 leading-relaxed">تنظیمات سرویس پیامک (کلید API و شناسه قالب) هنوز تکمیل نشده است؛ تا وقتی این مقادیر وارد نشوند، ارسال کد تأیید ممکن نیست.</div>
+                <div className="rounded-xl bg-amber-50 dark:bg-amber-500/12 border border-amber-200 dark:border-amber-500/35 p-4 text-xs text-amber-700 dark:text-amber-300 leading-relaxed">تنظیمات سرویس پیامک (کلید API و شناسه قالب) هنوز تکمیل نشده است؛ تا وقتی این مقادیر وارد نشوند، ارسال کد تأیید ممکن نیست.</div>
               )}
               <div className="flex items-center justify-between gap-2 pt-3 border-t border-border">
                 <span className="text-xs text-muted-foreground">روش ورود فعال: {loginMethod === "sms" ? "کد پیامکی" : "رمز عبور"}</span>

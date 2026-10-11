@@ -91,7 +91,7 @@ function PropertyTicketForm({
           maxLength={10000}
           required
           aria-invalid={Boolean(error)}
-          className="w-full resize-y rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none transition focus:ring-2 focus:ring-primary/30"
+          className="w-full resize-y rounded-xl border border-border bg-card px-3 py-2.5 text-sm outline-none transition focus:ring-2 focus:ring-primary/30"
           placeholder="درخواست خود درباره این ملک را بنویسید…"
         />
         <span className="text-left text-[11px] text-muted-foreground">{message.length.toLocaleString("fa-IR")} / ۱۰٬۰۰۰</span>

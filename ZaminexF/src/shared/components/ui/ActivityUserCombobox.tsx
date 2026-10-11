@@ -88,7 +88,7 @@ function ActivityUserCombobox({
         type="button"
         onClick={() => setOpen(!open)}
         className={cx(
-          "w-full px-3 py-2 rounded-xl border border-border bg-white text-right text-xs font-medium flex items-center justify-between transition-colors hover:border-primary/30"
+          "w-full px-3 py-2 rounded-xl border border-border bg-card text-right text-xs font-medium flex items-center justify-between transition-colors hover:border-primary/30"
         )}
       >
         <span className={cx("flex-1 truncate", selected?.system && "flex items-center gap-1.5")}>

@@ -211,7 +211,7 @@ function MultiConsultantCombobox({
                         type="checkbox"
                         checked={isSelected}
                         readOnly
-                        className="rounded border-gray-300 text-primary focus:ring-primary h-3.5 w-3.5"
+                        className="rounded border-border-strong text-primary focus:ring-primary h-3.5 w-3.5"
                       />
                       <User
                         className="w-5 h-5 rounded-full object-cover"

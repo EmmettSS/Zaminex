@@ -16,20 +16,25 @@ setSessionAuthenticated(Boolean(initialData.isAuthenticated));
 
 const publicListingsRoot = document.getElementById("public-listings-root");
 const publicListingDetailRoot = document.getElementById("public-listing-detail-root");
-const isInternalCRM = !publicListingsRoot && !publicListingDetailRoot;
-applySavedThemePreference(isInternalCRM && Boolean(initialData.isAuthenticated));
+applySavedThemePreference();
 
 if (publicListingsRoot) {
-  createRoot(publicListingsRoot).render(<PublicListingsPage />);
+  createRoot(publicListingsRoot).render(
+    <AppThemeProvider>
+      <PublicListingsPage />
+    </AppThemeProvider>
+  );
 } else if (publicListingDetailRoot) {
   createRoot(publicListingDetailRoot).render(
-    <PublicListingDetailPage isAuthenticated={Boolean(initialData.isAuthenticated)} />
+    <AppThemeProvider>
+      <PublicListingDetailPage isAuthenticated={Boolean(initialData.isAuthenticated)} />
+    </AppThemeProvider>
   );
 } else {
   const appRoot = document.getElementById("root");
   if (appRoot) {
     createRoot(appRoot).render(
-      <AppThemeProvider forcedTheme={initialData.isAuthenticated ? undefined : "light"}>
+      <AppThemeProvider>
         <App initialData={initialData} />
       </AppThemeProvider>
     );

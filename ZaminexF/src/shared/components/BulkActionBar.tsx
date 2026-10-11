@@ -16,7 +16,7 @@ import { createPortal } from "react-dom";
 function BulkActionBar({ count, onArchive, onDelete, onClear }: { count: number; onArchive: () => void; onDelete: () => void; onClear: () => void }) {
   if (count === 0) return null;
   return (
-    <div className="flex items-center gap-3 px-4 py-2.5 bg-primary text-white rounded-xl shadow-lg text-sm">
+    <div className="flex items-center gap-3 px-4 py-2.5 bg-primary text-primary-foreground rounded-xl shadow-lg text-sm">
       <span className="font-semibold">{count} مورد انتخاب شد</span>
       <div className="flex items-center gap-2 mr-2">
         <Btn variant="secondary" size="xs" onClick={onArchive} className="!bg-white/15 !text-white !border-white/20 hover:!bg-white/25"><Archive size={12} />بایگانی</Btn>

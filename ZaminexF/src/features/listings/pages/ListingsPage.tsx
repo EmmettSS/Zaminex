@@ -345,14 +345,14 @@ function ListingsPage({
 
   const statusBadge = (st: string) => {
     const map: Record<string, string> = {
-      ACTIVE: "bg-emerald-100 text-emerald-800",
-      DRAFT: "bg-gray-100 text-gray-800",
-      PAUSED: "bg-amber-100 text-amber-800",
-      SOLD: "bg-purple-100 text-purple-800",
-      EXPIRED: "bg-red-100 text-red-800",
-      ARCHIVED: "bg-blue-100 text-blue-800",
+      ACTIVE: "bg-emerald-100 dark:bg-emerald-500/18 text-emerald-800 dark:text-emerald-300",
+      DRAFT: "bg-surface-muted text-foreground",
+      PAUSED: "bg-amber-100 dark:bg-amber-500/18 text-amber-800 dark:text-amber-300",
+      SOLD: "bg-purple-100 dark:bg-purple-500/18 text-purple-800 dark:text-purple-300",
+      EXPIRED: "bg-red-100 dark:bg-red-500/18 text-red-800 dark:text-red-300",
+      ARCHIVED: "bg-blue-100 dark:bg-blue-500/18 text-blue-800 dark:text-blue-300",
     };
-    return <span className={`px-2 py-0.5 rounded text-xs font-semibold ${map[st] || "bg-gray-100"}`}>{toPersianListingStatus(st)}</span>;
+    return <span className={`px-2 py-0.5 rounded text-xs font-semibold ${map[st] || "bg-surface-muted"}`}>{toPersianListingStatus(st)}</span>;
   };
 
   const isLoading = initialLoading || serverLoading;
@@ -372,7 +372,7 @@ function ListingsPage({
               <Sparkles size={13} />
               جست‌وجو برای مشتری
             </Btn>
-            <label className="flex items-center gap-2 text-xs font-medium cursor-pointer bg-amber-50 hover:bg-amber-100/80 text-amber-900 border border-amber-200/80 px-3 py-1.5 rounded-xl transition-colors select-none">
+            <label className="flex items-center gap-2 text-xs font-medium cursor-pointer bg-amber-50 dark:bg-amber-500/12 hover:bg-amber-100/80 dark:hover:bg-amber-500/20 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-500/35 px-3 py-1.5 rounded-xl transition-colors select-none">
               <input
                 type="checkbox"
                 checked={showSoldOnly}
@@ -381,7 +381,7 @@ function ListingsPage({
                   setCurrentPage(1);
                   setSelected(new Set());
                 }}
-                className="w-3.5 h-3.5 rounded text-amber-600 focus:ring-amber-500 border-amber-300"
+                className="w-3.5 h-3.5 rounded text-amber-600 dark:text-amber-300 focus:ring-amber-500 border-amber-300 dark:border-amber-500/35"
               />
               <span>نمایش آگهی‌های فروخته‌شده</span>
             </label>
@@ -433,7 +433,7 @@ function ListingsPage({
                   value={matchCriteria.q}
                   onChange={(event) => setMatchCriteria((criteria) => ({ ...criteria, q: event.target.value }))}
                   placeholder="عنوان، شهر یا محله"
-                  className="mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                  className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
                 />
               </label>
               <label className="text-xs font-medium text-muted-foreground">
@@ -441,7 +441,7 @@ function ListingsPage({
                 <select
                   value={matchCriteria.dealType}
                   onChange={(event) => setMatchCriteria((criteria) => ({ ...criteria, dealType: event.target.value }))}
-                  className="mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                  className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
                 >
                   <option value="">همه انواع معامله</option>
                   {(catalog?.dealTypes || []).map((dealType) => (
@@ -455,7 +455,7 @@ function ListingsPage({
                   value={matchCriteria.city}
                   onChange={(event) => setMatchCriteria((criteria) => ({ ...criteria, city: event.target.value }))}
                   placeholder="نام شهر"
-                  className="mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                  className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
                 />
               </label>
               <label className="text-xs font-medium text-muted-foreground">
@@ -464,7 +464,7 @@ function ListingsPage({
                   value={matchCriteria.district}
                   onChange={(event) => setMatchCriteria((criteria) => ({ ...criteria, district: event.target.value }))}
                   placeholder="نام محله"
-                  className="mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                  className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
                 />
               </label>
               <label className="text-xs font-medium text-muted-foreground">
@@ -472,7 +472,7 @@ function ListingsPage({
                 <select
                   value={matchCriteria.propertyTypeRef}
                   onChange={(event) => setMatchCriteria((criteria) => ({ ...criteria, propertyTypeRef: event.target.value }))}
-                  className="mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                  className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
                 >
                   <option value="">همه انواع ملک</option>
                   {(catalog?.propertyTypes || []).map((propertyType) => (
@@ -487,7 +487,7 @@ function ListingsPage({
                   min="0"
                   value={matchCriteria.areaMin}
                   onChange={(event) => setMatchCriteria((criteria) => ({ ...criteria, areaMin: event.target.value }))}
-                  className="mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                  className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
                 />
               </label>
               <label className="text-xs font-medium text-muted-foreground">
@@ -497,7 +497,7 @@ function ListingsPage({
                   min="0"
                   value={matchCriteria.areaMax}
                   onChange={(event) => setMatchCriteria((criteria) => ({ ...criteria, areaMax: event.target.value }))}
-                  className="mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                  className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
                 />
               </label>
               <div className="flex items-end">
@@ -519,7 +519,7 @@ function ListingsPage({
                   </p>
                 </div>
               </div>
-              {matchError && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{matchError}</div>}
+              {matchError && <div role="alert" className="mb-4 rounded-xl border border-red-200 dark:border-red-500/35 bg-red-50 dark:bg-red-500/12 px-3 py-2 text-sm text-red-700 dark:text-red-300">{matchError}</div>}
               {matchLoading ? (
                 <div className="py-8 text-center text-sm text-muted-foreground">در حال دریافت پیشنهادها…</div>
               ) : matchResults.length ? (
@@ -593,7 +593,7 @@ function ListingsPage({
               setCurrentPage(1);
             }}
             placeholder="جستجوی آگهی…"
-            className="w-full pl-10 pr-3 py-2 text-sm rounded-xl border border-border bg-white outline-none focus:ring-2 focus:ring-ring"
+            className="w-full pl-10 pr-3 py-2 text-sm rounded-xl border border-border bg-card outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
         <div className="flex gap-1 flex-wrap">
@@ -603,7 +603,7 @@ function ListingsPage({
               onClick={() => setFilter("status", s)}
               className={cx(
                 "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1",
-                filters.status === s ? "bg-primary text-white shadow-sm" : "bg-white border border-border hover:bg-secondary"
+                filters.status === s ? "bg-primary text-primary-foreground shadow-sm" : "bg-card border border-border hover:bg-secondary"
               )}
             >
               {s ? toPersianListingStatus(s) : "همه"}
@@ -614,13 +614,13 @@ function ListingsPage({
           onClick={() => setShowFilters(!showFilters)}
           className={cx(
             "flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition-colors",
-            showFilters || hasAdvancedFilters ? "border-primary bg-primary/5 text-primary" : "border-border bg-white hover:bg-secondary"
+            showFilters || hasAdvancedFilters ? "border-primary bg-primary/5 text-primary" : "border-border bg-card hover:bg-secondary"
           )}
         >
           <SlidersHorizontal size={12} />
           فیلترها
           {advancedCount > 0 && (
-            <span className="w-4 h-4 rounded-full bg-primary text-white text-xs flex items-center justify-center">{advancedCount}</span>
+            <span className="w-4 h-4 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">{advancedCount}</span>
           )}
         </button>
         <button
@@ -648,17 +648,17 @@ function ListingsPage({
         >
           پاک کردن فیلتر
         </button>
-        <div className="ml-auto flex items-center border border-border rounded-xl overflow-hidden bg-white">
+        <div className="ml-auto flex items-center border border-border rounded-xl overflow-hidden bg-card">
           <button
             onClick={() => setView("table")}
-            className={cx("px-2.5 py-1.5 transition-colors", view === "table" ? "bg-primary text-white" : "hover:bg-secondary text-muted-foreground")}
+            className={cx("px-2.5 py-1.5 transition-colors", view === "table" ? "bg-primary text-primary-foreground" : "hover:bg-secondary text-muted-foreground")}
             title="نمای جدولی"
           >
             <List size={14} />
           </button>
           <button
             onClick={() => setView("card")}
-            className={cx("px-2.5 py-1.5 transition-colors", view === "card" ? "bg-primary text-white" : "hover:bg-secondary text-muted-foreground")}
+            className={cx("px-2.5 py-1.5 transition-colors", view === "card" ? "bg-primary text-primary-foreground" : "hover:bg-secondary text-muted-foreground")}
             title="نمای کارتی"
           >
             <LayoutGrid size={14} />
@@ -749,20 +749,20 @@ function ListingsPage({
               value={formattedTotalViews}
               sub={`${totalViews.toLocaleString("fa-IR")} بازدید ثبت‌شده`}
               icon={<Eye size={16} />}
-              color="bg-blue-50 text-blue-600"
+              color="bg-blue-50 dark:bg-blue-500/12 text-blue-600 dark:text-blue-300"
             />
             <KpiCard
               label="میانگین امتیاز کیفیت"
               value={`${avgQualityScore.toLocaleString("fa-IR")}/۱۰۰`}
               sub="سنجش هوشمند محتوا و تصاویر"
               icon={<Award size={16} />}
-              color="bg-purple-50 text-purple-600"
+              color="bg-purple-50 dark:bg-purple-500/12 text-purple-600 dark:text-purple-300"
             />
             <KpiCard
               label="کل آگهی‌ها"
               value={totalCount.toLocaleString("fa-IR")}
               icon={<Layers size={16} />}
-              color="bg-emerald-50 text-emerald-600"
+              color="bg-emerald-50 dark:bg-emerald-500/12 text-emerald-600 dark:text-emerald-300"
             />
           </div>
 
@@ -1005,7 +1005,7 @@ function ListingsPage({
                   </tbody>
                 </table>
               </div>
-              <div className="px-4 py-3 border-t border-border bg-white">
+              <div className="px-4 py-3 border-t border-border bg-card">
                 <Pagination
                   page={currentPage}
                   total={totalCount}

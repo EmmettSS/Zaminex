@@ -64,8 +64,8 @@ function PasswordResetModal({ open, onClose, csrfToken }: { open: boolean; onClo
       <Card className="w-full max-w-md p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center flex-shrink-0">
-              <Lock size={18} className="text-amber-600" />
+            <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-500/18 flex items-center justify-center flex-shrink-0">
+              <Lock size={18} className="text-amber-600 dark:text-amber-300" />
             </div>
             <div>
               <h3 className="text-base font-bold">فراموشی رمز عبور</h3>
@@ -78,10 +78,10 @@ function PasswordResetModal({ open, onClose, csrfToken }: { open: boolean; onClo
         </div>
 
         {success ? (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-center">
-            <CheckCircle2 size={32} className="text-emerald-600 mx-auto mb-2" />
-            <p className="text-sm font-semibold text-emerald-700">درخواست شما با موفقیت ثبت شد</p>
-            <p className="text-xs text-emerald-600 mt-1">مدیران سیستم به زودی با شما تماس خواهند گرفت</p>
+          <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-500/12 p-4 text-center">
+            <CheckCircle2 size={32} className="text-emerald-600 dark:text-emerald-300 mx-auto mb-2" />
+            <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">درخواست شما با موفقیت ثبت شد</p>
+            <p className="text-xs text-emerald-600 dark:text-emerald-300 mt-1">مدیران سیستم به زودی با شما تماس خواهند گرفت</p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -105,8 +105,8 @@ function PasswordResetModal({ open, onClose, csrfToken }: { open: boolean; onClo
               {error && <p className="mt-1.5 text-xs text-destructive">{error}</p>}
             </div>
 
-            <div className="rounded-xl bg-blue-50 border border-blue-200 p-3">
-              <p className="text-xs text-blue-700 leading-relaxed">
+            <div className="rounded-xl bg-blue-50 dark:bg-blue-500/12 border border-blue-200 dark:border-blue-500/35 p-3">
+              <p className="text-xs text-blue-700 dark:text-blue-300 leading-relaxed">
                 <strong>توجه:</strong> پس از ارسال درخواست، مدیران سیستم رمز عبور جدیدی برای شما تنظیم خواهند کرد.
               </p>
             </div>

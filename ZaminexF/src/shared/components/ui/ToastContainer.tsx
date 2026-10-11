@@ -15,10 +15,10 @@ function ToastContainer() {
   useEffect(() => subscribeToToasts(add), [add]);
 
   const styles = {
-    success: "border-emerald-200 text-emerald-700 bg-white",
-    error: "border-red-200 text-red-700 bg-white",
-    warning: "border-amber-200 text-amber-700 bg-white",
-    info: "border-blue-200 text-blue-700 bg-white",
+    success: "border-emerald-200 dark:border-emerald-500/35 text-emerald-700 dark:text-emerald-300 bg-card",
+    error: "border-red-200 dark:border-red-500/35 text-red-700 dark:text-red-300 bg-card",
+    warning: "border-amber-200 dark:border-amber-500/35 text-amber-700 dark:text-amber-300 bg-card",
+    info: "border-blue-200 dark:border-blue-500/35 text-blue-700 dark:text-blue-300 bg-card",
   };
   const icons = {
     success: <CircleCheck size={15} />,

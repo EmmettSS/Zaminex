@@ -26,21 +26,21 @@ function NotifDrawer({ open, onClose, notifications = [], csrfToken, onOpenTicke
   if (!open) return null;
   
   const cm: Record<string, string> = { 
-    password_reset_request: "bg-amber-100 text-amber-600", 
-    password_changed: "bg-red-100 text-red-600",
-    task_assigned: "bg-blue-100 text-blue-600", 
-    task_status_changed: "bg-blue-100 text-blue-600",
-    followup_created: "bg-emerald-100 text-emerald-600",
-    property_assigned: "bg-purple-100 text-purple-600",
-    property_pending_review: "bg-amber-100 text-amber-600",
-    property_approved: "bg-emerald-100 text-emerald-600",
-    property_rejected: "bg-red-100 text-red-600",
-    listing_pending_review: "bg-amber-100 text-amber-600",
-    listing_approved: "bg-emerald-100 text-emerald-600",
-    listing_rejected: "bg-red-100 text-red-600",
-    ticket_created: "bg-violet-100 text-violet-600",
-    ticket_reply: "bg-blue-100 text-blue-600",
-    ticket_status_changed: "bg-amber-100 text-amber-600",
+    password_reset_request: "bg-amber-100 dark:bg-amber-500/18 text-amber-600 dark:text-amber-300", 
+    password_changed: "bg-red-100 dark:bg-red-500/18 text-red-600 dark:text-red-300",
+    task_assigned: "bg-blue-100 dark:bg-blue-500/18 text-blue-600 dark:text-blue-300", 
+    task_status_changed: "bg-blue-100 dark:bg-blue-500/18 text-blue-600 dark:text-blue-300",
+    followup_created: "bg-emerald-100 dark:bg-emerald-500/18 text-emerald-600 dark:text-emerald-300",
+    property_assigned: "bg-purple-100 dark:bg-purple-500/18 text-purple-600 dark:text-purple-300",
+    property_pending_review: "bg-amber-100 dark:bg-amber-500/18 text-amber-600 dark:text-amber-300",
+    property_approved: "bg-emerald-100 dark:bg-emerald-500/18 text-emerald-600 dark:text-emerald-300",
+    property_rejected: "bg-red-100 dark:bg-red-500/18 text-red-600 dark:text-red-300",
+    listing_pending_review: "bg-amber-100 dark:bg-amber-500/18 text-amber-600 dark:text-amber-300",
+    listing_approved: "bg-emerald-100 dark:bg-emerald-500/18 text-emerald-600 dark:text-emerald-300",
+    listing_rejected: "bg-red-100 dark:bg-red-500/18 text-red-600 dark:text-red-300",
+    ticket_created: "bg-violet-100 dark:bg-violet-500/18 text-violet-600 dark:text-violet-300",
+    ticket_reply: "bg-blue-100 dark:bg-blue-500/18 text-blue-600 dark:text-blue-300",
+    ticket_status_changed: "bg-amber-100 dark:bg-amber-500/18 text-amber-600 dark:text-amber-300",
   };
   
   const getIcon = (type: string) => {

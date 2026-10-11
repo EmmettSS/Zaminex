@@ -38,7 +38,7 @@ function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, user
   return (
     <aside className={cx("flex flex-col h-full bg-sidebar transition-all duration-200 flex-shrink-0", collapsed ? "w-16" : "w-56")}>
       <div className="flex items-center gap-2.5 px-4 py-4 border-b border-sidebar-border h-14">
-        <div className="w-7 h-7 bg-primary rounded-lg flex items-center justify-center flex-shrink-0"><Zap size={14} className="text-white" /></div>
+        <div className="w-7 h-7 bg-primary rounded-lg flex items-center justify-center flex-shrink-0"><Zap size={14} className="text-primary-foreground" /></div>
         {!collapsed && <div className="flex-1 min-w-0"><span className="text-white font-bold text-sm tracking-tight">Zaminex</span><p className="text-white/35 text-xs leading-none">سیستم‌عامل املاک</p></div>}
         <button onClick={() => setCollapsed(!collapsed)} className="mr-auto text-white/30 hover:text-white transition-colors">{collapsed ? <ChevronLeft size={13} /> : <ChevronRight size={13} />}</button>
       </div>
@@ -59,7 +59,7 @@ function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, user
                     className={cx("w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-right transition-all text-sm", active ? "bg-white/10 text-white" : "text-white/55 hover:bg-white/5 hover:text-white/90")}
                     title={collapsed ? item.label : undefined}>
                     <span className="flex-shrink-0">{item.icon}</span>
-                    {!collapsed && (<><span className="flex-1 font-medium text-right">{item.label}</span>{item.badge && !open && <span className="text-xs bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded-full">{item.badge}</span>}{item.children && <span className="text-white/30">{open ? <ChevronDown size={12} /> : <ChevronLeft size={12} />}</span>}</>)}
+                    {!collapsed && (<><span className="flex-1 font-medium text-right">{item.label}</span>{item.badge && !open && <span className="text-xs bg-amber-500/20 text-amber-400 dark:text-amber-400 px-1.5 py-0.5 rounded-full">{item.badge}</span>}{item.children && <span className="text-white/30">{open ? <ChevronDown size={12} /> : <ChevronLeft size={12} />}</span>}</>)}
                   </button>
                   {!collapsed && item.children && open && (
                     <div className="ml-5 mt-0.5 flex flex-col gap-0.5 border-l border-white/10 pl-3">

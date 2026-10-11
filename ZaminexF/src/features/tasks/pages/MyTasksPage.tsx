@@ -126,8 +126,8 @@ function MyTasksPage({
             className={cx(
               "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors",
               statusFilter === s
-                ? "bg-primary text-white shadow-sm"
-                : "bg-white border border-border hover:bg-secondary"
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "bg-card border border-border hover:bg-secondary"
             )}
           >
             {s === "all" ? "همه وظایف" : <span className="inline-flex items-center gap-1.5"><TaskStatusIcon status={s} size={14} />{toPersianTaskStatus(s)}</span>}
@@ -206,7 +206,7 @@ function MyTasksPage({
                     <Clock size={10} />سررسید {formatJalali(t.due as string | null | undefined)}
                   </span>
                   {t.completionDate && (
-                    <span className="text-xs text-emerald-600 flex items-center gap-1">
+                    <span className="text-xs text-emerald-600 dark:text-emerald-300 flex items-center gap-1">
                       <CheckCircle2 size={10} />تکمیل {formatJalali(t.completionDate)}
                     </span>
                   )}

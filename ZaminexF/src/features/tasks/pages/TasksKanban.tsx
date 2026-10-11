@@ -221,7 +221,7 @@ function TasksKanban({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="جستجوی وظایف…"
-            className="w-full pl-10 pr-3 py-2 text-sm rounded-xl border border-border bg-white outline-none focus:ring-2 focus:ring-ring"
+            className="w-full pl-10 pr-3 py-2 text-sm rounded-xl border border-border bg-card outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
 
@@ -234,7 +234,7 @@ function TasksKanban({
           <SlidersHorizontal size={13} />
           فیلتر
           {hasActiveFilter && (
-            <span className="w-4 h-4 rounded-full bg-primary text-white text-xs flex items-center justify-center">
+            <span className="w-4 h-4 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">
               {[
                 taskFilters.statuses.length,
                 taskFilters.priorities.length,
@@ -250,7 +250,7 @@ function TasksKanban({
           <button
             type="button"
             onClick={clearFilters}
-            className="px-2.5 py-1 text-[10px] rounded-lg border text-red-500 border-red-200 bg-red-200 hover:bg-secondary hover:text-foreground transition-colors"
+            className="px-2.5 py-1 text-[10px] rounded-lg border text-red-500 dark:text-red-300 border-red-200 dark:border-red-500/35 bg-red-200 dark:bg-red-500/26 hover:bg-secondary hover:text-foreground transition-colors"
           >
             پاک کردن فیلترها
           </button>
@@ -276,7 +276,7 @@ function TasksKanban({
               <select 
                 value={taskFilters.statuses[0] || ""} 
                 onChange={(e) => setTaskFilters(p => ({ ...p, statuses: e.target.value ? [e.target.value] : [] }))}
-                className="w-full px-3 py-1.5 rounded-xl border border-border bg-white text-xs outline-none focus:ring-1 focus:ring-primary"
+                className="w-full px-3 py-1.5 rounded-xl border border-border bg-card text-xs outline-none focus:ring-1 focus:ring-primary"
               >
                 <option value="">همه وضعیت‌ها</option>
                 <option value="PENDING">در انتظار انجام</option>
@@ -291,7 +291,7 @@ function TasksKanban({
               <select 
                 value={taskFilters.priorities[0] || ""} 
                 onChange={(e) => setTaskFilters(p => ({ ...p, priorities: e.target.value ? [e.target.value] : [] }))}
-                className="w-full px-3 py-1.5 rounded-xl border border-border bg-white text-xs outline-none focus:ring-1 focus:ring-primary"
+                className="w-full px-3 py-1.5 rounded-xl border border-border bg-card text-xs outline-none focus:ring-1 focus:ring-primary"
               >
                 <option value="">همه اولویت‌ها</option>
                 <option value="LOW">اولویت کم</option>
@@ -326,7 +326,7 @@ function TasksKanban({
               <select 
                 value={taskFilters.taskTypes[0] || ""} 
                 onChange={(e) => setTaskFilters(p => ({ ...p, taskTypes: e.target.value ? [e.target.value] : [] }))}
-                className="w-full px-3 py-1.5 rounded-xl border border-border bg-white text-xs outline-none focus:ring-1 focus:ring-primary"
+                className="w-full px-3 py-1.5 rounded-xl border border-border bg-card text-xs outline-none focus:ring-1 focus:ring-primary"
               >
                 <option value="">همه انواع</option>
                 {taskTypesList.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
@@ -338,7 +338,7 @@ function TasksKanban({
               <select 
                 value={taskFilters.completionStatus} 
                 onChange={(e) => setTaskFilters(p => ({ ...p, completionStatus: e.target.value }))}
-                className="w-full px-3 py-1.5 rounded-xl border border-border bg-white text-xs outline-none focus:ring-1 focus:ring-primary"
+                className="w-full px-3 py-1.5 rounded-xl border border-border bg-card text-xs outline-none focus:ring-1 focus:ring-primary"
               >
                 <option value="">همه وظایف</option>
                 <option value="open">وظایف باز</option>
@@ -360,7 +360,7 @@ function TasksKanban({
       )}
 
       <div className="flex gap-1 mb-5 flex-wrap">
-        {cols.map((c) => { const count = filtered.filter((t) => t.status === c.id).length; return (<span key={c.id} className="flex items-center gap-1 px-2.5 py-1 bg-white border border-border rounded-full text-xs"><TaskStatusIcon status={c.id} size={14} />{c.label}: <strong>{count.toLocaleString("fa-IR")}</strong></span>); })}
+        {cols.map((c) => { const count = filtered.filter((t) => t.status === c.id).length; return (<span key={c.id} className="flex items-center gap-1 px-2.5 py-1 bg-card border border-border rounded-full text-xs"><TaskStatusIcon status={c.id} size={14} />{c.label}: <strong>{count.toLocaleString("fa-IR")}</strong></span>); })}
         {hasActiveFilter && <span className="flex items-center gap-1 px-2.5 py-1 bg-primary/10 border border-primary/20 rounded-full text-xs text-primary font-medium"><SlidersHorizontal size={10} />فیلتر فعال — {filtered.length.toLocaleString("fa-IR")} نتیجه</span>}
       </div>
       <div className="flex gap-4 flex-1 overflow-x-auto pb-2">
@@ -371,7 +371,7 @@ function TasksKanban({
             const colTasks = filtered.filter((t) => t.status === col.id);
             return (
               <div key={col.id} className="flex-shrink-0 w-72 flex flex-col">
-                <div className="flex items-center gap-2 mb-3 px-1"><TaskStatusIcon status={col.id} size={15} /><span className="text-sm font-semibold">{col.label}</span><span className="ml-auto text-xs text-muted-foreground bg-white border border-border px-2 py-0.5 rounded-full font-semibold">{colTasks.length.toLocaleString("fa-IR")}</span></div>
+                <div className="flex items-center gap-2 mb-3 px-1"><TaskStatusIcon status={col.id} size={15} /><span className="text-sm font-semibold">{col.label}</span><span className="ml-auto text-xs text-muted-foreground bg-card border border-border px-2 py-0.5 rounded-full font-semibold">{colTasks.length.toLocaleString("fa-IR")}</span></div>
                 <div className="flex flex-col gap-2.5 flex-1">
                   {colTasks.map((task) => (
                     <Card key={task.id} className="p-3.5 cursor-pointer" onClick={() => setSelectedTask(task)}>

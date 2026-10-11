@@ -58,10 +58,10 @@ function getTaskStatusPresentation(status: string | null | undefined): TaskStatu
 }
 
 const TASK_STATUS_MARKERS = {
-  pending: { className: "text-slate-500", strokeWidth: 2.2 },
-  inProgress: { className: "text-amber-500", strokeWidth: 2.6 },
-  completed: { className: "text-emerald-600", strokeWidth: 2.6 },
-  cancelled: { className: "text-red-600", strokeWidth: 2.6 },
+  pending: { className: "text-muted-foreground", strokeWidth: 2.2 },
+  inProgress: { className: "text-amber-500 dark:text-amber-300", strokeWidth: 2.6 },
+  completed: { className: "text-emerald-600 dark:text-emerald-300", strokeWidth: 2.6 },
+  cancelled: { className: "text-red-600 dark:text-red-300", strokeWidth: 2.6 },
 };
 
 function TaskStatusIcon({ status, size = 14 }: { status: string; size?: number }) {

@@ -1,19 +1,45 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { applySavedThemePreference } from "./appTheme";
+import {
+  THEME_MODES,
+  THEME_STORAGE_KEY,
+  applySavedThemePreference,
+  applyThemeMode,
+  isThemeMode,
+  nextThemeMode,
+  readStoredThemeMode,
+} from "./appTheme";
 
-describe("applySavedThemePreference", () => {
+function stubDocument() {
+  const toggle = vi.fn();
+  const root = { classList: { toggle }, style: { colorScheme: "" } };
+  vi.stubGlobal("document", { documentElement: root });
+  return { toggle, root };
+}
+
+function stubWindow(savedTheme: string | null, prefersDark: boolean) {
+  const getItem = vi.fn(() => savedTheme);
+  vi.stubGlobal("window", {
+    localStorage: { getItem },
+    matchMedia: vi.fn(() => ({ matches: prefersDark })),
+  });
+  return { getItem };
+}
+
+describe("theme preference", () => {
+  const storageKey = "zaminex-theme";
+
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("uses the system preference when no theme has been saved", () => {
-    const toggle = vi.fn();
-    const root = { classList: { toggle }, style: { colorScheme: "" } };
-    vi.stubGlobal("window", {
-      localStorage: { getItem: vi.fn(() => null) },
-      matchMedia: vi.fn(() => ({ matches: true })),
-    });
-    vi.stubGlobal("document", { documentElement: root });
+  it("exposes the three selectable modes", () => {
+    expect(THEME_MODES).toEqual(["light", "dark", "system"]);
+    expect(THEME_STORAGE_KEY).toBe(storageKey);
+  });
+
+  it("uses the system preference when nothing has been saved yet", () => {
+    const { toggle, root } = stubDocument();
+    stubWindow(null, true);
 
     applySavedThemePreference();
 
@@ -22,13 +48,8 @@ describe("applySavedThemePreference", () => {
   });
 
   it("keeps a saved light preference when the system is dark", () => {
-    const toggle = vi.fn();
-    const root = { classList: { toggle }, style: { colorScheme: "" } };
-    vi.stubGlobal("window", {
-      localStorage: { getItem: vi.fn(() => "light") },
-      matchMedia: vi.fn(() => ({ matches: true })),
-    });
-    vi.stubGlobal("document", { documentElement: root });
+    const { toggle, root } = stubDocument();
+    stubWindow("light", true);
 
     applySavedThemePreference();
 
@@ -37,13 +58,8 @@ describe("applySavedThemePreference", () => {
   });
 
   it("keeps a saved dark preference when the system is light", () => {
-    const toggle = vi.fn();
-    const root = { classList: { toggle }, style: { colorScheme: "" } };
-    vi.stubGlobal("window", {
-      localStorage: { getItem: vi.fn(() => "dark") },
-      matchMedia: vi.fn(() => ({ matches: false })),
-    });
-    vi.stubGlobal("document", { documentElement: root });
+    const { toggle, root } = stubDocument();
+    stubWindow("dark", false);
 
     applySavedThemePreference();
 
@@ -51,43 +67,75 @@ describe("applySavedThemePreference", () => {
     expect(root.style.colorScheme).toBe("dark");
   });
 
-  it("keeps public and unauthenticated surfaces light without reading saved preferences", () => {
-    const remove = vi.fn();
-    const toggle = vi.fn();
-    const getItem = vi.fn();
-    const matchMedia = vi.fn();
-    const root = { classList: { remove, toggle }, style: { colorScheme: "dark" } };
-    vi.stubGlobal("window", {
-      localStorage: { getItem },
-      matchMedia,
-    });
-    vi.stubGlobal("document", { documentElement: root });
+  it("follows the system when the saved preference is the system mode", () => {
+    const { toggle } = stubDocument();
+    stubWindow("system", true);
 
-    applySavedThemePreference(false);
+    applySavedThemePreference();
 
-    expect(remove).toHaveBeenCalledWith("dark");
-    expect(toggle).not.toHaveBeenCalled();
-    expect(getItem).not.toHaveBeenCalled();
-    expect(matchMedia).not.toHaveBeenCalled();
-    expect(root.style.colorScheme).toBe("light");
+    expect(toggle).toHaveBeenCalledWith("dark", true);
+  });
+
+  it("ignores an unknown saved value and falls back to the system mode", () => {
+    const { toggle } = stubDocument();
+    stubWindow("midnight", false);
+
+    applySavedThemePreference();
+
+    expect(toggle).toHaveBeenCalledWith("dark", false);
   });
 
   it("falls back to the system preference when local storage is unavailable", () => {
-    const toggle = vi.fn();
-    const root = { classList: { toggle }, style: { colorScheme: "" } };
+    const { toggle } = stubDocument();
     vi.stubGlobal("window", {
       localStorage: {
         getItem: vi.fn(() => {
           throw new Error("Storage access denied");
         }),
       },
-      matchMedia: vi.fn(() => ({ matches: false })),
+      matchMedia: vi.fn(() => ({ matches: true })),
     });
-    vi.stubGlobal("document", { documentElement: root });
+
+    expect(readStoredThemeMode()).toBe("system");
 
     applySavedThemePreference();
 
+    expect(toggle).toHaveBeenCalledWith("dark", true);
+  });
+
+  it("survives a missing matchMedia implementation", () => {
+    const { toggle, root } = stubDocument();
+    vi.stubGlobal("window", {
+      localStorage: { getItem: vi.fn(() => "system") },
+    });
+
+    expect(() => applySavedThemePreference()).not.toThrow();
+
     expect(toggle).toHaveBeenCalledWith("dark", false);
     expect(root.style.colorScheme).toBe("light");
+  });
+
+  it("applies an explicit mode without touching storage", () => {
+    const { toggle, root } = stubDocument();
+    stubWindow("light", false);
+
+    applyThemeMode("dark");
+
+    expect(toggle).toHaveBeenCalledWith("dark", true);
+    expect(root.style.colorScheme).toBe("dark");
+  });
+
+  it("cycles through the modes for compact controls", () => {
+    expect(nextThemeMode("light")).toBe("dark");
+    expect(nextThemeMode("dark")).toBe("system");
+    expect(nextThemeMode("system")).toBe("light");
+  });
+
+  it("validates stored values", () => {
+    expect(isThemeMode("light")).toBe(true);
+    expect(isThemeMode("dark")).toBe(true);
+    expect(isThemeMode("system")).toBe(true);
+    expect(isThemeMode("auto")).toBe(false);
+    expect(isThemeMode(null)).toBe(false);
   });
 });

@@ -303,7 +303,7 @@ function EditPropertyWizard({
 
   if (!existing) {
     return (
-      <div className="p-6 text-sm text-slate-500">
+      <div className="p-6 text-sm text-muted-foreground">
         در حال بارگذاری اطلاعات ملک…
       </div>
     );
@@ -319,9 +319,9 @@ function EditPropertyWizard({
 
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-lg font-bold">ویرایش ملک</h1>
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5">
+        <div className="flex items-center gap-2 rounded-xl border border-amber-200 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-500/12 px-3 py-1.5">
           <div className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-          <span className="text-xs font-medium text-amber-700">
+          <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
             {isDraft
               ? "پیش‌نویس را تکمیل کنید؛ پس از ذخیره در انتظار تأیید مدیر می‌ماند و عمومی نمی‌شود."
               : "در حال ویرایش رکورد موجود — تغییرات با ثبت نهایی ذخیره می‌شوند"}
@@ -335,10 +335,10 @@ function EditPropertyWizard({
           return (
             <div key={label} className="flex items-center flex-1 last:flex-none">
               <div className="flex flex-col items-center">
-                <div className={cx("w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all", done ? "bg-emerald-500 text-white" : active ? "bg-primary text-white shadow-md shadow-primary/30" : "bg-secondary text-muted-foreground border border-border")}>
+                <div className={cx("w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all", done ? "bg-emerald-500 text-white" : active ? "bg-primary text-primary-foreground shadow-md shadow-primary/30" : "bg-secondary text-muted-foreground border border-border")}>
                   {done ? <Check size={14} /> : n}
                 </div>
-                <span className={cx("text-xs mt-1 whitespace-nowrap font-medium", active ? "text-primary" : done ? "text-emerald-600" : "text-muted-foreground")}>{label}</span>
+                <span className={cx("text-xs mt-1 whitespace-nowrap font-medium", active ? "text-primary" : done ? "text-emerald-600 dark:text-emerald-300" : "text-muted-foreground")}>{label}</span>
               </div>
               {i < labels.length - 1 && <div className={cx("flex-1 h-0.5 mx-2 mb-4 rounded-full", done ? "bg-emerald-400" : "bg-border")} />}
             </div>
@@ -370,9 +370,9 @@ function EditPropertyWizard({
               <Input label="کاربری" value={selectedUsageLabel} onChange={() => {}} readOnly />
               <Input label="تعداد خواب" type="number" value={form.beds} onChange={(v) => set("beds", v)} />
             </div>
-            <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl flex items-start gap-2.5">
-              <Info size={14} className="text-blue-600 flex-shrink-0 mt-0.5" />
-              <p className="text-xs text-blue-700">قیمت و نوع معامله در آگهی‌های این ملک ثبت می‌شوند.</p>
+            <div className="p-3 bg-blue-50 dark:bg-blue-500/12 border border-blue-200 dark:border-blue-500/35 rounded-xl flex items-start gap-2.5">
+              <Info size={14} className="text-blue-600 dark:text-blue-300 flex-shrink-0 mt-0.5" />
+              <p className="text-xs text-blue-700 dark:text-blue-300">قیمت و نوع معامله در آگهی‌های این ملک ثبت می‌شوند.</p>
             </div>
             {role === "admin" && <ConsultantCombobox label="مشاور واگذارشده" value={String(form.consultant ?? "")} onChange={(v) => set("consultant", v)} error={fieldErrors.consultant} required consultants={consultants}/>}
 
@@ -461,14 +461,14 @@ function EditPropertyWizard({
                 </div>
               ))}
             </div>
-            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-2.5">
-              <Check size={14} className="text-emerald-600 flex-shrink-0 mt-0.5" /><p className="text-xs text-emerald-700">تغییرات بلافاصله ذخیره می‌شوند. وضعیت و آگهی‌های ملک بدون تغییر باقی می‌مانند.</p>
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/12 border border-emerald-200 dark:border-emerald-500/35 flex items-start gap-2.5">
+              <Check size={14} className="text-emerald-600 dark:text-emerald-300 flex-shrink-0 mt-0.5" /><p className="text-xs text-emerald-700 dark:text-emerald-300">تغییرات بلافاصله ذخیره می‌شوند. وضعیت و آگهی‌های ملک بدون تغییر باقی می‌مانند.</p>
             </div>
           </div>
         )}
       </Card>
 
-      {submitError && <div className="mt-3 text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl p-3">{submitError}</div>}
+      {submitError && <div className="mt-3 text-sm text-red-600 dark:text-red-300 bg-red-50 dark:bg-red-500/12 border border-red-200 dark:border-red-500/35 rounded-xl p-3">{submitError}</div>}
 
       <div className="flex justify-between mt-4">
         <Btn variant="secondary" onClick={() => step > 1 ? setStep(step - 1) : navigate("property-detail")}><ChevronRight size={14} />{step > 1 ? "قبلی" : "انصراف"}</Btn>
