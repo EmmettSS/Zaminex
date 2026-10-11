@@ -10,6 +10,8 @@ admin.site.index_title = "مدیریت زمینکس"
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("", views.dashboard, name="dashboard"),
+    path("app/", views.dashboard, name="app-shell"),
+    path("app/<path:app_path>/", views.dashboard, name="app-route"),
     path("accounts/", include("apps.accounts.urls")),
     path("properties/", include("apps.properties.urls")),
     path("listings/", include("apps.listings.urls")),

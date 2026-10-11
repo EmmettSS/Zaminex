@@ -31,7 +31,7 @@ import { FollowUpsPage } from "../features/followups/pages/FollowUpsPage";
 import { CreateFollowUp } from "../features/followups/components/CreateFollowUp";
 import { TicketsPage } from "../features/tickets/pages/TicketsPage";
 import { MyProfilePage } from "../features/profile/pages/MyProfilePage";
-import { MyPropertiesPage, AllPropertiesPage } from "../features/properties/pages/MyPropertiesPage";
+import { MyPropertiesPage } from "../features/properties/pages/MyPropertiesPage";
 import { MyTasksPage } from "../features/tasks/pages/MyTasksPage";
 import { DistrictsPage } from "../features/districts/pages/DistrictsPage";
 import { AttributesPage } from "../features/attributes/pages/AttributesPage";
@@ -50,6 +50,7 @@ import type { Page, Role, Property, PropertyReportPayload, BadgeV, TaskHistoryEn
 import { PAGE_SIZE, TRANSACTION_TYPES, PROPERTY_STATUSES, PROPERTY_STATUS_TO_BACKEND, LISTING_STATUSES, TASK_TYPES, TASK_STATUSES, TASK_PRIORITIES, DASH_AREA, CHANNEL_PIE, PIE_COLORS, SKILL_RADAR, CHART_COLORS, DELEGATION_COLORS } from "../shared/lib/constants";
 import { fmtShort, cx, requiredFieldMsg, propertyStatusToUI, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianListingStatus, toPersianTaskType, toPersianTaskStatus, toPersianPriority, toPersianFollowupType, toPersianChannel, formatPriceDeviation, delegationLabel, toast, isFollowUpOverdue } from "../shared/lib/utils";
 import { apiFetch, readJson, apiErrorMessage, onSessionExpired, beginIntentionalLogout, SESSION_EXPIRED_MESSAGE } from "../shared/lib/apiClient";
+import { buildAppPath, getPageTitle, parseAppLocation } from "../shared/lib/appRouting";
 
 export type { Page, Role, Property, PropertyReportPayload, BadgeV };
 
@@ -66,6 +67,7 @@ type InitialData = {
   pageProps?: {
     properties?: Property[];
     property?: Property;
+    propertyData?: { id?: string | number };
     consultants?: any[];
     items?: any[];
     pagination?: {
@@ -80,20 +82,21 @@ type InitialData = {
 };
 
 export default function AppRouter({ initialData }: { initialData: InitialData }) {
+  const fallbackPage: Page = initialData.initialPage && initialData.initialPage !== "login"
+    ? initialData.initialPage === "dashboard"
+      ? initialData.role === "admin" ? "admin-dashboard" : "consultant-dashboard"
+      : initialData.initialPage as Page
+    : initialData.isAuthenticated
+      ? initialData.role === "admin" ? "admin-dashboard" : "consultant-dashboard"
+      : "login";
+  const initialRoute = parseAppLocation(window.location.pathname, window.location.search, fallbackPage);
+  const legacyPropertyId = initialData.pageProps?.property?.id != null
+    ? String(initialData.pageProps.property.id)
+    : initialData.pageProps?.propertyData?.id != null
+      ? String(initialData.pageProps.propertyData.id)
+      : null;
 
-  // ── Page routing state ───────────────────────────────────────────────
-  const [page, setPage] = useState<Page>(() => {
-    if (initialData.initialPage && initialData.initialPage !== "login") {
-      if (initialData.initialPage === "dashboard") {
-        return initialData.role === "admin" ? "admin-dashboard" : "consultant-dashboard";
-      }
-      return initialData.initialPage as Page;
-    }
-    if (initialData.isAuthenticated) {
-      return initialData.role === "admin" ? "admin-dashboard" : "consultant-dashboard";
-    }
-    return "login";
-  });
+  const [page, setPage] = useState<Page>(initialRoute.page);
 
   // ── Identity / session state ─────────────────────────────────────────
   const [currentConsultantId, setCurrentConsultantId] = useState<string | null>(
@@ -107,7 +110,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   // ── Consultant form state ────────────────────────────────────────────
   const [consultantFormSubmitting, setConsultantFormSubmitting] = useState(false);
   const [consultantFormError, setConsultantFormError] = useState<string | null>(null);
-  const [selectedConsultantId, setSelectedConsultantId] = useState<string | null>(null);
+  const [selectedConsultantId, setSelectedConsultantId] = useState<string | null>(initialRoute.consultantId ?? null);
 
   // ── Properties state ─────────────────────────────────────────────────
   const [properties, setProperties] = useState<Property[]>(
@@ -115,18 +118,26 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   const [propertiesLoading, setPropertiesLoading] = useState(false);
   const [propertiesError, setPropertiesError] = useState<string | null>(null);
   const [locatedProperties, setLocatedProperties] = useState<Property[]>([]);
-  const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>(null);
+  const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>(
+    initialRoute.propertyId ?? initialRoute.preselectedPropertyId ?? legacyPropertyId
+  );
   const [selectedProperty, setSelectedProperty] = useState<Property | undefined>(
     initialData.pageProps?.property
   );
-  const [selectedPropertyIdForReport, setSelectedPropertyIdForReport] = useState<string | null>(null);
+  const [propertyDetailLoading, setPropertyDetailLoading] = useState(false);
+  const [propertyDetailError, setPropertyDetailError] = useState<string | null>(null);
+  const [selectedPropertyIdForReport, setSelectedPropertyIdForReport] = useState<string | null>(initialRoute.propertyReportId ?? null);
   const [propertyFormSubmitting, setPropertyFormSubmitting] = useState(false);
   const [propertyFormError, setPropertyFormError] = useState<string | null>(null);
-  const [editingPropertyId, setEditingPropertyId] = useState<string | null>(null);
+  const [editingPropertyId, setEditingPropertyId] = useState<string | null>(
+    initialRoute.page === "edit-property" ? initialRoute.propertyId ?? legacyPropertyId : null
+  );
 
   const [listings, setListings] = useState<Listing[]>([]);
-  const [selectedListingId, setSelectedListingId] = useState<string | null>(null);
+  const [selectedListingId, setSelectedListingId] = useState<string | null>(initialRoute.listingId ?? null);
   const [selectedListing, setSelectedListing] = useState<Listing | undefined>(undefined);
+  const [listingDetailLoading, setListingDetailLoading] = useState(false);
+  const [listingDetailError, setListingDetailError] = useState<string | null>(null);
   const [listingFormSubmitting, setListingFormSubmitting] = useState(false);
   const [listingFormError, setListingFormError] = useState<string | null>(null);
 
@@ -144,7 +155,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   const [followups, setFollowups] = useState<FollowUp[]>([]);
   const [followupsLoading, setFollowupsLoading] = useState(false);
   const [followupsError, setFollowupsError] = useState<string | null>(null);
-  const [selectedFollowupId, setSelectedFollowupId] = useState<string | null>(null);
+  const [selectedFollowupId, setSelectedFollowupId] = useState<string | null>(initialRoute.followupId ?? null);
   const [selectedFollowup, setSelectedFollowup] = useState<FollowUp | undefined>(undefined);
 
   // ── Tasks state ──────────────────────────────────────────────────────
@@ -176,7 +187,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [ticketUnreadCount, setTicketUnreadCount] = useState(0);
-  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
+  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(initialRoute.ticketId ?? null);
 
   // ── UI state ─────────────────────────────────────────────────────────
   const [collapsed, setCollapsed] = useState(false);
@@ -187,42 +198,86 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   // ── Navigation helper ────────────────────────────────────────────────
   const navigate = useCallback(
     (p: Page, paramId?: string | number) => {
-      if (p === "create-listing") {
-        if (paramId) {
-          setSelectedPropertyId(String(paramId));
-        } else {
-          setSelectedPropertyId(null);
-        }
-      } else if (p === "edit-listing" || p === "listing-detail") {
-        if (paramId) {
-          setSelectedListingId(String(paramId));
-        }
-      } else if (p === "property-detail" || p === "edit-property") {
-        if (paramId) {
-          setSelectedPropertyId(String(paramId));
-          if (p === "edit-property") setEditingPropertyId(String(paramId));
-        }
-      } else if (p === "edit-followup") {
-        if (paramId) {
-          setSelectedFollowupId(String(paramId));
-        }
-      } else if (p === "tickets-sent" || p === "tickets-received" || p === "tickets-all") {
-        setSelectedTicketId(paramId ? String(paramId) : null);
-      } else if (p === "create-ticket") {
-        setSelectedTicketId(null);
-      } else if (p === "consultants") {
-        setSelectedConsultantId(paramId ? String(paramId) : null);
-      } else if (p === "edit-consultant") {
-        if (paramId) {
-          setSelectedConsultantId(String(paramId));
-        }
+      const rawId = paramId == null ? "" : String(paramId).trim();
+      const id = /^[1-9]\d{0,19}$/.test(rawId) ? rawId : undefined;
+      let nextPage = p;
+      if (!id) {
+        if (p === "property-detail" || p === "edit-property" || p === "property-reports") nextPage = "properties";
+        if (p === "listing-detail" || p === "edit-listing") nextPage = "listings";
+        if (p === "edit-consultant") nextPage = "consultants";
+        if (p === "edit-followup") nextPage = "follow-ups";
       }
-      setPage(p);
+
+      if (nextPage === "create-listing") {
+        setSelectedPropertyId(id ?? null);
+      } else if (nextPage === "edit-listing" || nextPage === "listing-detail") {
+        setSelectedListingId(id ?? null);
+        setSelectedListing((current) => current && String(current.id) === id ? current : undefined);
+      } else if (nextPage === "property-detail" || nextPage === "edit-property") {
+        setSelectedPropertyId(id ?? null);
+        setSelectedProperty((current) => current && String(current.id) === id ? current : undefined);
+        setEditingPropertyId(nextPage === "edit-property" ? id ?? null : null);
+      } else if (nextPage === "property-reports") {
+        setSelectedPropertyIdForReport(id ?? null);
+      } else if (nextPage === "edit-followup") {
+        setSelectedFollowupId(id ?? null);
+        setSelectedFollowup(undefined);
+      } else if (nextPage === "tickets-sent" || nextPage === "tickets-received" || nextPage === "tickets-all") {
+        setSelectedTicketId(id ?? null);
+      } else if (nextPage === "create-ticket") {
+        setSelectedTicketId(null);
+      } else if (nextPage === "consultants") {
+        setSelectedConsultantId(id ?? null);
+      } else if (nextPage === "edit-consultant") {
+        setSelectedConsultantId(id ?? null);
+      }
+
+      const destination = buildAppPath(nextPage, id);
+      const currentLocation = `${window.location.pathname}${window.location.search}`;
+      if (currentLocation !== destination) {
+        window.history.pushState({ page: nextPage }, "", destination);
+      }
+      setPage(nextPage);
       setNotifOpen(false);
       setCmdOpen(false);
     },
     []
   );
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const nextRoute = parseAppLocation(window.location.pathname, window.location.search, fallbackPage);
+      setPage(nextRoute.page);
+      setSelectedPropertyId(nextRoute.propertyId ?? nextRoute.preselectedPropertyId ?? null);
+      setSelectedPropertyIdForReport(nextRoute.propertyReportId ?? null);
+      setEditingPropertyId(nextRoute.page === "edit-property" ? nextRoute.propertyId ?? null : null);
+      setSelectedProperty((current) =>
+        nextRoute.propertyId && current && String(current.id) === nextRoute.propertyId ? current : undefined
+      );
+      setSelectedListingId(nextRoute.listingId ?? null);
+      setSelectedListing((current) =>
+        nextRoute.listingId && current && String(current.id) === nextRoute.listingId ? current : undefined
+      );
+      setSelectedConsultantId(nextRoute.consultantId ?? null);
+      setSelectedFollowupId(nextRoute.followupId ?? null);
+      setSelectedFollowup(undefined);
+      setSelectedTicketId(nextRoute.ticketId ?? null);
+      setNotifOpen(false);
+      setCmdOpen(false);
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [fallbackPage]);
+
+  useEffect(() => {
+    const detailTitle = page === "property-detail" || page === "edit-property"
+      ? selectedProperty?.title
+      : page === "listing-detail" || page === "edit-listing"
+        ? selectedListing?.title
+        : undefined;
+    document.title = getPageTitle(page, detailTitle);
+  }, [page, selectedProperty?.title, selectedListing?.title]);
 
   useEffect(() => {
     if (!initialData.isAuthenticated) return;
@@ -334,26 +389,36 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   const listingsError: string | null = null;
 
   useEffect(() => {
-    if (page !== "listing-detail" || !selectedListingId) return;
-
-    setSelectedListing((prev) =>
-      prev && String(prev.id) === String(selectedListingId) ? prev : undefined
-    );
+    if ((page !== "listing-detail" && page !== "edit-listing") || !selectedListingId) return;
 
     const controller = new AbortController();
+    setListingDetailLoading(true);
+    setListingDetailError(null);
+    setSelectedListing((current) =>
+      current && String(current.id) === String(selectedListingId) ? current : undefined
+    );
+
     async function loadListingDetail() {
       try {
-        const res = await apiFetch(`/listings/api/listings/${selectedListingId}/`, { method: "GET", signal: controller.signal }, initialData.csrfToken);
-        if (res.ok) {
-          const data = await res.json();
-          setSelectedListing(data);
+        const res = await apiFetch(
+          `/listings/api/listings/${selectedListingId}/`,
+          { method: "GET", signal: controller.signal, cache: "no-store" },
+          initialData.csrfToken
+        );
+        const data = await readJson(res);
+        if (!res.ok) throw new Error(apiErrorMessage(data, "خطا در دریافت جزئیات آگهی"));
+        setSelectedListing(data);
+      } catch (error: any) {
+        if (!controller.signal.aborted) {
+          setSelectedListing(undefined);
+          setListingDetailError(error?.message || "خطا در دریافت جزئیات آگهی");
         }
-      } catch (err) {
-        console.error("Error fetching listing detail:", err);
+      } finally {
+        if (!controller.signal.aborted) setListingDetailLoading(false);
       }
     }
 
-    loadListingDetail();
+    void loadListingDetail();
     return () => controller.abort();
   }, [page, selectedListingId, initialData.csrfToken]);
 
@@ -476,7 +541,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             setSelectedListingId(null);
           }
           toast({ type: "success", message: "آگهی با موفقیت حذف شد." });
-          setPage("listings");
+          navigate("listings");
         } else {
           const updated = await res.json();
           setListings((prev) => prev.map((l) => (String(l.id) === String(listingId) ? updated : l)));
@@ -490,7 +555,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         toast({ type: "error", message: err.message || "خطایی رخ داد" });
       }
     },
-    [initialData.csrfToken, selectedListingId, refreshDashboard]
+    [initialData.csrfToken, selectedListingId, refreshDashboard, navigate]
   );
 
   // ── Follow-ups API integration ───────────────────────────────────────
@@ -645,13 +710,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   }, [createFollowup, updateFollowup]);
 
   const editFollowup = useCallback((id: string) => {
-    setSelectedFollowupId(id);
-    const existing = followups.find((f) => String(f.id) === String(id));
-    setSelectedFollowup(existing);
-    setPage("edit-followup");
-    setNotifOpen(false);
-    setCmdOpen(false);
-  }, [followups]);
+    navigate("edit-followup", id);
+  }, [navigate]);
 
   useEffect(() => {
     if (page !== "consultant-dashboard" && page !== "admin-dashboard") return;
@@ -746,11 +806,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   }, [initialData.csrfToken, fetchConsultants]);
 
   const editConsultant = useCallback((id: string) => {
-    setSelectedConsultantId(id);
-    setPage("edit-consultant");
-    setNotifOpen(false);
-    setCmdOpen(false);
-  }, []);
+    navigate("edit-consultant", id);
+  }, [navigate]);
 
   const submitConsultantUpdate = useCallback(
     async (id: string, payload: Record<string, any>) => {
@@ -813,19 +870,12 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
 
   // ── Properties API integration ───────────────────────────────────────
   const openPropertyDetail = useCallback((id: string) => {
-    setSelectedPropertyId(id);
-    setPage("property-detail");
-    setNotifOpen(false);
-    setCmdOpen(false);
-  }, []);
+    navigate("property-detail", id);
+  }, [navigate]);
 
   const openPropertyEdit = useCallback((id: string) => {
-    setEditingPropertyId(id);
-    setSelectedPropertyId(id);
-    setPage("edit-property");
-    setNotifOpen(false);
-    setCmdOpen(false);
-  }, []);
+    navigate("edit-property", id);
+  }, [navigate]);
 
   const fetchProperties = useCallback(async () => {
     setPropertiesLoading(true);
@@ -876,25 +926,36 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       : selectedPropertyId;
     if ((page !== "property-detail" && page !== "edit-property") || !wantedId) return;
 
-    if (selectedProperty && String(selectedProperty.id) === String(wantedId)) return;
-
     const controller = new AbortController();
+    setPropertyDetailLoading(true);
+    setPropertyDetailError(null);
+    setSelectedProperty((current) =>
+      current && String(current.id) === String(wantedId) ? current : undefined
+    );
+
     async function loadDetail() {
       try {
-        const scope = role === "consultant" ? "?scope=all" : "";
-        const res = await apiFetch(`/properties/api/properties/${wantedId}/${scope}`, { method: "GET", signal: controller.signal }, initialData.csrfToken);
-        if (res.ok) {
-          const data = await res.json();
-          setSelectedProperty(data);
+        const res = await apiFetch(
+          `/properties/api/properties/${wantedId}/`,
+          { method: "GET", signal: controller.signal, cache: "no-store" },
+          initialData.csrfToken
+        );
+        const data = await readJson(res);
+        if (!res.ok) throw new Error(apiErrorMessage(data, "خطا در دریافت جزئیات ملک"));
+        setSelectedProperty(data);
+      } catch (error: any) {
+        if (!controller.signal.aborted) {
+          setSelectedProperty(undefined);
+          setPropertyDetailError(error?.message || "خطا در دریافت جزئیات ملک");
         }
-      } catch (err) {
-        console.error("Error fetching property detail:", err);
+      } finally {
+        if (!controller.signal.aborted) setPropertyDetailLoading(false);
       }
     }
 
-    loadDetail();
+    void loadDetail();
     return () => controller.abort();
-  }, [page, selectedPropertyId, editingPropertyId, selectedProperty, initialData.csrfToken]);
+  }, [page, selectedPropertyId, editingPropertyId, initialData.csrfToken]);
 
   const submitProperty = useCallback(
     async (payload: Record<string, any>, propertyId?: string | null) => {
@@ -1068,11 +1129,11 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       if (!res.ok) throw new Error("خطا در بایگانی ملک");
       toast({ type: "success", message: "ملک بایگانی شد." });
       await fetchProperties();
-      setPage("properties");
+      navigate("properties");
     } catch (err: any) {
       toast({ type: "error", message: err?.message || "خطای ناشناخته" });
     }
-  }, [initialData.csrfToken, fetchProperties]);
+  }, [initialData.csrfToken, fetchProperties, navigate]);
 
   const deleteProperty = useCallback(async (id: string): Promise<boolean> => {
     try {
@@ -1084,13 +1145,13 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       toast({ type: "success", message: "ملک حذف شد." });
       setProperties((prev) => prev.filter((p) => String(p.id) !== String(id)));
       await fetchProperties();
-      setPage("properties");
+      navigate("properties");
       return true;
     } catch (err: any) {
       toast({ type: "error", message: err?.message || "خطای ناشناخته" });
       return false;
     }
-  }, [initialData.csrfToken, fetchProperties]);
+  }, [initialData.csrfToken, fetchProperties, navigate]);
 
   const updatePropertyStatus = useCallback(async (id: string, status: string): Promise<boolean> => {
     try {
@@ -1107,23 +1168,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       return true;
     } catch (err: any) {
       toast({ type: "error", message: err?.message || "خطا در تغییر وضعیت ملک" });
-      return false;
-    }
-  }, [initialData.csrfToken]);
-
-  const togglePropertyShared = useCallback(async (id: string): Promise<boolean> => {
-    try {
-      const res = await apiFetch(`/properties/api/properties/${id}/toggle-shared/`, {
-        method: "POST",
-      }, initialData.csrfToken);
-      const data = await readJson(res);
-      if (!res.ok) throw new Error(apiErrorMessage(data, "خطا در تغییر وضعیت اشتراک‌گذاری"));
-      setSelectedProperty(data);
-      setProperties((prev) => prev.map((p) => (String(p.id) === String(id) ? data : p)));
-      toast({ type: "success", message: data.isShared ? "ملک برای همه مشاوران قابل مشاهده شد." : "ملک فقط برای مشاور مربوطه قابل مشاهده شد." });
-      return true;
-    } catch (err: any) {
-      toast({ type: "error", message: err?.message || "خطای ناشناخته" });
       return false;
     }
   }, [initialData.csrfToken]);
@@ -1345,7 +1389,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             openPropertyEdit={openPropertyEdit}
             onArchive={archiveProperty}
             onDelete={deleteProperty}
-            onToggleShared={togglePropertyShared}
             consultants={consultants}
             districtsList={districtsList}
             csrfToken={initialData.csrfToken}
@@ -1353,6 +1396,16 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         );
 
       case "property-detail":
+        if (!selectedProperty || String(selectedProperty.id) !== String(selectedPropertyId)) {
+          return (
+            <div className="flex min-h-full items-center justify-center p-8" role={propertyDetailError ? "alert" : "status"} aria-live="polite">
+              <div className="text-center">
+                <p className="text-sm text-muted-foreground">{propertyDetailError || (propertyDetailLoading || selectedPropertyId ? "در حال دریافت اطلاعات ملک…" : "شناسه ملک معتبر نیست.")}</p>
+                {propertyDetailError && <button type="button" onClick={() => navigate("properties")} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">بازگشت به املاک</button>}
+              </div>
+            </div>
+          );
+        }
         return (
           <PropertyDetail
             navigate={navigate}
@@ -1362,9 +1415,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             onArchive={archiveProperty}
             onDelete={deleteProperty}
             onUpdateStatus={updatePropertyStatus}
-            onToggleShared={togglePropertyShared}
             openPropertyEdit={openPropertyEdit}
-            openPropertyReport={(id) => { setSelectedPropertyIdForReport(id); setPage("property-reports"); }}
+            openPropertyReport={(id) => navigate("property-reports", id)}
             onDeleteImage={deletePropertyImage}
             onUploadImages={uploadPropertyImages}
             onReorderImages={reorderPropertyImages}
@@ -1381,7 +1433,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             propertyId={pid ? String(pid) : null}
             propertyPreview={prop}
             onBack={() => {
-              if (pid) { setSelectedPropertyId(pid); setPage("property-detail"); } else { setPage("properties"); }
+              if (pid) navigate("property-detail", pid); else navigate("properties");
             }}
           />
         );
@@ -1403,11 +1455,21 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         );
       case "edit-property": {
         const editTargetId = editingPropertyId || selectedPropertyId;
+        if (!selectedProperty || String(selectedProperty.id) !== String(editTargetId)) {
+          return (
+            <div className="flex min-h-full items-center justify-center p-8" role={propertyDetailError ? "alert" : "status"} aria-live="polite">
+              <div className="text-center">
+                <p className="text-sm text-muted-foreground">{propertyDetailError || (propertyDetailLoading || selectedPropertyId ? "در حال دریافت اطلاعات ملک…" : "شناسه ملک معتبر نیست.")}</p>
+                {propertyDetailError && <button type="button" onClick={() => navigate("properties")} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">بازگشت به املاک</button>}
+              </div>
+            </div>
+          );
+        }
         return (
           <EditPropertyWizard
-            navigate={navigate}
+            navigate={(targetPage) => navigate(targetPage, targetPage === "property-detail" || targetPage === "edit-property" ? editTargetId ?? undefined : undefined)}
             role={role}
-            property={selectedProperty && String(selectedProperty.id) === String(editTargetId) ? selectedProperty : undefined}
+            property={selectedProperty}
             propertyId={editTargetId}
             onSubmit={submitProperty}
             isSubmitting={propertyFormSubmitting}
@@ -1422,13 +1484,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       case "listings":
         return (
           <ListingsPage
-            navigate={(p, id) => {
-              if (id) {
-                if (p === "listing-detail") setSelectedListingId(String(id));
-                if (p === "edit-listing") setSelectedListingId(String(id));
-              }
-              navigate(p as Page);
-            }}
+            navigate={(p, id) => navigate(p as Page, id)}
             role={role}
             currentConsultantId={currentConsultantId}
             consultants={consultants}
@@ -1441,13 +1497,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       case "my-listings":
         return (
           <ListingsPage
-            navigate={(p, id) => {
-              if (id) {
-                if (p === "listing-detail") setSelectedListingId(String(id));
-                if (p === "edit-listing") setSelectedListingId(String(id));
-              }
-              navigate(p as Page);
-            }}
+            navigate={(p, id) => navigate(p as Page, id)}
             role={role}
             currentConsultantId={currentConsultantId}
             consultants={consultants}
@@ -1474,8 +1524,19 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
           />
         );
       case "edit-listing":
+        if (!selectedListing || String(selectedListing.id) !== String(selectedListingId)) {
+          return (
+            <div className="flex min-h-full items-center justify-center p-8" role={listingDetailError ? "alert" : "status"} aria-live="polite">
+              <div className="text-center">
+                <p className="text-sm text-muted-foreground">{listingDetailError || (listingDetailLoading || selectedListingId ? "در حال دریافت اطلاعات آگهی…" : "شناسه آگهی معتبر نیست.")}</p>
+                {listingDetailError && <button type="button" onClick={() => navigate("listings")} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">بازگشت به آگهی‌ها</button>}
+              </div>
+            </div>
+          );
+        }
         return (
           <CreateListingWizard
+            key={`edit-listing-${selectedListing.id}`}
             navigate={navigate}
             role={role}
             editingListing={selectedListing}
@@ -1490,22 +1551,19 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
           />
         );
       case "listing-detail":
+        if (!selectedListing || String(selectedListing.id) !== String(selectedListingId)) {
+          return (
+            <div className="flex min-h-full items-center justify-center p-8" role={listingDetailError ? "alert" : "status"} aria-live="polite">
+              <div className="text-center">
+                <p className="text-sm text-muted-foreground">{listingDetailError || (listingDetailLoading || selectedListingId ? "در حال دریافت جزئیات آگهی…" : "شناسه آگهی معتبر نیست.")}</p>
+                {listingDetailError && <button type="button" onClick={() => navigate("listings")} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">بازگشت به آگهی‌ها</button>}
+              </div>
+            </div>
+          );
+        }
         return (
           <ListingDetailPage
-            navigate={(p, id) => {
-              if (id) {
-                if (p === "edit-listing" || p === "listing-detail") {
-                  setSelectedListingId(String(id));
-                }
-                if (p === "property-detail" || p === "edit-property") {
-                  setSelectedPropertyId(String(id));
-                  if (p === "edit-property") {
-                    setEditingPropertyId(String(id));
-                  }
-                }
-              }
-              navigate(p as Page);
-            }}
+            navigate={(p, id) => navigate(p as Page, id)}
             role={role}
             listing={selectedListing}
             onAction={handleListingAction}
@@ -1684,7 +1742,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         );
       case "all-properties":
         return (
-          <AllPropertiesPage
+          <MyPropertiesPage
             navigate={navigate}
             consultants={consultants}
             consultantId={currentConsultantId}

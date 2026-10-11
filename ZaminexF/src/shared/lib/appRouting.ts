@@ -1,0 +1,256 @@
+import type { Page } from "./types";
+
+export type AppRoute = {
+  page: Page;
+  propertyId?: string;
+  propertyReportId?: string;
+  preselectedPropertyId?: string;
+  listingId?: string;
+  consultantId?: string;
+  followupId?: string;
+  ticketId?: string;
+};
+
+const PAGE_TITLES: Record<Page, string> = {
+  login: "ورود",
+  forgot: "بازیابی رمز عبور",
+  "admin-dashboard": "داشبورد مدیریت",
+  properties: "همه املاک",
+  "property-detail": "جزئیات ملک",
+  "add-property": "ثبت ملک جدید",
+  "edit-property": "ویرایش ملک",
+  listings: "همه آگهی‌ها",
+  "create-listing": "ثبت آگهی",
+  "listing-detail": "جزئیات آگهی",
+  "edit-listing": "ویرایش آگهی",
+  "tasks-kanban": "تخته وظایف",
+  "tasks-calendar": "تقویم وظایف",
+  "create-task": "افزودن وظیفه",
+  consultants: "مشاوران",
+  "add-consultant": "افزودن مشاور",
+  "edit-consultant": "ویرایش مشاور",
+  "follow-ups": "پیگیری‌ها",
+  "create-followup": "ایجاد پیگیری",
+  "edit-followup": "ویرایش پیگیری",
+  "tickets-sent": "تیکت‌های ارسالی",
+  "tickets-received": "تیکت‌های دریافتی",
+  "tickets-all": "همه تیکت‌ها",
+  "create-ticket": "ثبت تیکت",
+  "property-reports": "گزارش ملک",
+  activity: "گزارش فعالیت",
+  "settings-workspace": "تنظیمات فضای کاری",
+  "settings-users": "کاربران",
+  "settings-permissions": "دسترسی‌ها",
+  "settings-login-options": "گزینه‌های ورود",
+  "manage-districts": "مدیریت مناطق",
+  districts: "مناطق",
+  "manage-attributes": "مدیریت ویژگی‌ها",
+  "consultant-dashboard": "داشبورد مشاور",
+  "my-properties": "املاک من",
+  "all-properties": "املاک من",
+  "my-listings": "آگهی‌های من",
+  "my-tasks": "وظایف من",
+  "my-followups": "پیگیری‌های من",
+  "my-profile": "پروفایل من",
+  "my-profile-edit": "ویرایش پروفایل",
+  "my-profile-security": "امنیت حساب",
+};
+
+const validId = (value: string | number | undefined): string | undefined => {
+  if (value == null) return undefined;
+  const id = String(value).trim();
+  return /^[1-9]\d{0,19}$/.test(id) ? id : undefined;
+};
+
+const decodeId = (value: string | undefined): string | undefined => {
+  if (!value) return undefined;
+  try {
+    return validId(decodeURIComponent(value));
+  } catch {
+    return undefined;
+  }
+};
+
+const route = (page: Page, ids: Omit<AppRoute, "page"> = {}): AppRoute => ({ page, ...ids });
+
+export function parseAppLocation(pathname: string, search: string, fallbackPage: Page): AppRoute {
+  const segments = pathname.split("/").filter(Boolean);
+  if (segments[0] !== "app") return route(fallbackPage);
+
+  const parts = segments.slice(1);
+  const query = new URLSearchParams(search);
+  const first = parts[0];
+  const second = parts[1];
+  const third = parts[2];
+
+  if (first === "admin" && second === "dashboard" && parts.length === 2) return route("admin-dashboard");
+  if (first === "consultant" && second === "dashboard" && parts.length === 2) return route("consultant-dashboard");
+  if (first === "properties") {
+    if (parts.length === 1) return route("properties");
+    if (second === "new" && parts.length === 2) return route("add-property");
+    const propertyId = decodeId(second);
+    if (!propertyId) return route("properties");
+    if (parts.length === 2) return route("property-detail", { propertyId });
+    if (third === "edit" && parts.length === 3) return route("edit-property", { propertyId });
+    if (third === "reports" && parts.length === 3) return route("property-reports", { propertyId, propertyReportId: propertyId });
+    return route("properties");
+  }
+  if (first === "listings") {
+    if (parts.length === 1) return route("listings");
+    if (second === "new" && parts.length === 2) {
+      const propertyId = decodeId(query.get("property") || undefined);
+      return route("create-listing", propertyId ? { preselectedPropertyId: propertyId } : {});
+    }
+    const listingId = decodeId(second);
+    if (!listingId) return route("listings");
+    if (parts.length === 2) return route("listing-detail", { listingId });
+    if (third === "edit" && parts.length === 3) return route("edit-listing", { listingId });
+    return route("listings");
+  }
+  if (first === "consultants") {
+    if (parts.length === 1) return route("consultants");
+    if (second === "new" && parts.length === 2) return route("add-consultant");
+    const consultantId = decodeId(second);
+    if (!consultantId) return route("consultants");
+    if (parts.length === 2) return route("consultants", { consultantId });
+    if (third === "edit" && parts.length === 3) return route("edit-consultant", { consultantId });
+    return route("consultants");
+  }
+  if (first === "follow-ups") {
+    if (parts.length === 1) return route("follow-ups");
+    if (second === "new" && parts.length === 2) return route("create-followup");
+    const followupId = decodeId(second);
+    if (followupId && third === "edit" && parts.length === 3) return route("edit-followup", { followupId });
+    return route("follow-ups");
+  }
+  if (first === "tickets") {
+    if (second === "new" && parts.length === 2) return route("create-ticket");
+    const ticketPage = second === "sent" ? "tickets-sent" : second === "received" ? "tickets-received" : second === "all" ? "tickets-all" : null;
+    if (ticketPage && parts.length === 2) return route(ticketPage);
+    const ticketId = decodeId(third);
+    if (ticketPage && ticketId && parts.length === 3) return route(ticketPage, { ticketId });
+  }
+
+  const staticRoutes: Record<string, Page> = {
+    "my-properties": "my-properties",
+    "all-properties": "all-properties",
+    "my-listings": "my-listings",
+    "my-tasks": "my-tasks",
+    "my-follow-ups": "my-followups",
+    "tasks/board": "tasks-kanban",
+    "tasks/calendar": "tasks-calendar",
+    "tasks/new": "create-task",
+    "follow-ups/mine": "my-followups",
+    activity: "activity",
+    "settings/workspace": "settings-workspace",
+    "settings/users": "settings-users",
+    "settings/permissions": "settings-permissions",
+    "settings/login-options": "settings-login-options",
+    districts: "manage-districts",
+    "districts/list": "districts",
+    attributes: "manage-attributes",
+    "profile": "my-profile",
+    "profile/edit": "my-profile-edit",
+    "profile/security": "my-profile-security",
+    forgot: "forgot",
+  };
+  const staticPage = staticRoutes[parts.join("/")];
+  return staticPage ? route(staticPage) : route(fallbackPage);
+}
+
+export function buildAppPath(page: Page, paramId?: string | number): string {
+  const id = validId(paramId);
+  switch (page) {
+    case "admin-dashboard":
+      return "/app/admin/dashboard/";
+    case "consultant-dashboard":
+      return "/app/consultant/dashboard/";
+    case "properties":
+      return "/app/properties/";
+    case "my-properties":
+      return "/app/my-properties/";
+    case "all-properties":
+      return "/app/all-properties/";
+    case "add-property":
+      return "/app/properties/new/";
+    case "property-detail":
+      return id ? `/app/properties/${id}/` : "/app/properties/";
+    case "edit-property":
+      return id ? `/app/properties/${id}/edit/` : "/app/properties/";
+    case "property-reports":
+      return id ? `/app/properties/${id}/reports/` : "/app/properties/";
+    case "listings":
+      return "/app/listings/";
+    case "my-listings":
+      return "/app/my-listings/";
+    case "create-listing":
+      return `/app/listings/new/${id ? `?property=${encodeURIComponent(id)}` : ""}`;
+    case "listing-detail":
+      return id ? `/app/listings/${id}/` : "/app/listings/";
+    case "edit-listing":
+      return id ? `/app/listings/${id}/edit/` : "/app/listings/";
+    case "tasks-kanban":
+      return "/app/tasks/board/";
+    case "tasks-calendar":
+      return "/app/tasks/calendar/";
+    case "create-task":
+      return "/app/tasks/new/";
+    case "my-tasks":
+      return "/app/my-tasks/";
+    case "consultants":
+      return id ? `/app/consultants/${id}/` : "/app/consultants/";
+    case "add-consultant":
+      return "/app/consultants/new/";
+    case "edit-consultant":
+      return id ? `/app/consultants/${id}/edit/` : "/app/consultants/";
+    case "follow-ups":
+      return "/app/follow-ups/";
+    case "my-followups":
+      return "/app/my-follow-ups/";
+    case "create-followup":
+      return "/app/follow-ups/new/";
+    case "edit-followup":
+      return id ? `/app/follow-ups/${id}/edit/` : "/app/follow-ups/";
+    case "tickets-sent":
+      return id ? `/app/tickets/sent/${id}/` : "/app/tickets/sent/";
+    case "tickets-received":
+      return id ? `/app/tickets/received/${id}/` : "/app/tickets/received/";
+    case "tickets-all":
+      return id ? `/app/tickets/all/${id}/` : "/app/tickets/all/";
+    case "create-ticket":
+      return "/app/tickets/new/";
+    case "activity":
+      return "/app/activity/";
+    case "settings-workspace":
+      return "/app/settings/workspace/";
+    case "settings-users":
+      return "/app/settings/users/";
+    case "settings-permissions":
+      return "/app/settings/permissions/";
+    case "settings-login-options":
+      return "/app/settings/login-options/";
+    case "manage-districts":
+      return "/app/districts/";
+    case "districts":
+      return "/app/districts/list/";
+    case "manage-attributes":
+      return "/app/attributes/";
+    case "my-profile":
+      return "/app/profile/";
+    case "my-profile-edit":
+      return "/app/profile/edit/";
+    case "my-profile-security":
+      return "/app/profile/security/";
+    case "forgot":
+      return "/app/forgot/";
+    case "login":
+      return "/accounts/login/";
+    default:
+      return "/app/";
+  }
+}
+
+export function getPageTitle(page: Page, detailTitle?: string | null): string {
+  const title = detailTitle?.trim() || PAGE_TITLES[page];
+  return `${title} | زمینکس`;
+}
