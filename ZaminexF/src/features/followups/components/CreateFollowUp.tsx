@@ -86,7 +86,7 @@ function CreateFollowUp({
   const consultantProperties = useMemo(() => {
     const selectedId = form.propertyId ? String(form.propertyId) : "";
     const matchesConsultant = (p: Property) =>
-      String(p.consultantId ?? p.consultant ?? "") === String(form.consultantId) || (p as any).isShared === true;
+      String(p.consultantId ?? p.consultant ?? "") === String(form.consultantId);
     if (!form.consultantId) return properties;
     return properties.filter((p) => matchesConsultant(p) || (selectedId && String(p.id) === selectedId));
   }, [properties, form.consultantId, form.propertyId]);

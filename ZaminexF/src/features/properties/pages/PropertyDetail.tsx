@@ -30,7 +30,7 @@ import { AppraisalReportTab } from "../components/AppraisalReportTab";
 import { PropertyLocationMap } from "../components/PropertyLocationMap";
 import { PropertyAISummary } from "../components/PropertyAISummary";
 import { formatJalali } from "../../../shared/lib/jdate";
-function PropertyDetail({ navigate, role, property, currentUserId, onArchive, onDelete, onUpdateStatus, onToggleShared, openPropertyEdit, onDeleteImage, onUploadImages, onReorderImages, onUploadAppraisalReport, onDeleteAppraisalReport, openPropertyReport }: PropertyDetailProps & { openPropertyReport?: (id: string) => void; }) {
+function PropertyDetail({ navigate, role, property, currentUserId, onArchive, onDelete, onUpdateStatus, openPropertyEdit, onDeleteImage, onUploadImages, onReorderImages, onUploadAppraisalReport, onDeleteAppraisalReport, openPropertyReport }: PropertyDetailProps & { openPropertyReport?: (id: string) => void; }) {
   const [tab, setTab] = useState("نمای کلی");
   const [propStatus, setPropStatus] = useState(() => propertyStatusToUI(property?.propertyStatus));
   const [statusSaving, setStatusSaving] = useState(false);
@@ -42,7 +42,6 @@ function PropertyDetail({ navigate, role, property, currentUserId, onArchive, on
   const [listingsLoading, setListingsLoading] = useState(false);
   const [tasksLoading, setTasksLoading] = useState(false);
   const [followupsLoading, setFollowupsLoading] = useState(false);
-  const [sharedSaving, setSharedSaving] = useState(false);
 
   const tabs = ["نمای کلی", "گالری", "آگهی‌ها", "وظایف", "پیگیری‌ها", "گزارش", "گزارش کارشناسی"];
 
@@ -149,7 +148,6 @@ function PropertyDetail({ navigate, role, property, currentUserId, onArchive, on
     if (raw === "AGENT") return "مشاور";
     return consultantRef ? "مشاور" : "";
   })();
-  const isSharedProperty = Boolean((property as any)?.isShared);
   const isOwnerProperty =
     role === "consultant" &&
     currentUserId != null &&
@@ -159,7 +157,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, onArchive, on
     role === "admin" ||
     (currentUserId != null &&
       String(property?.consultantId ?? property?.consultant ?? "") === String(currentUserId));
-  const canModifyProperty = role === "admin" || isOwnerProperty || isSharedProperty;
+  const canModifyProperty = role === "admin" || isOwnerProperty;
   const canManageProperty = role === "admin" || isOwnerProperty;
   const canViewPrivateInfo = canModifyProperty;
   const statusOptions = canManageProperty
@@ -172,7 +170,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, onArchive, on
       property?.consultantId != null &&
       String(property.consultantId) === String(currentUserId));
 
-  const canDownloadAppraisal = canManageAppraisal || isSharedProperty;
+  const canDownloadAppraisal = canManageAppraisal;
   const showConsultantDetails = Boolean(consultantRef && isOwn);
   const openConsultantDetails = () => {
     if (!showConsultantDetails) return;
@@ -211,7 +209,6 @@ function PropertyDetail({ navigate, role, property, currentUserId, onArchive, on
             <div className="flex items-center gap-2 mt-1">
               {statusBadge(propStatus)}
               <Badge label={toPersianDeal(property.transactionType || 'sale')} variant="muted" />
-              {(property as any).isShared && <Badge label="همه مشاوران" variant="info" />}
               <span className="text-xs text-muted-foreground flex items-center gap-1">
                 <MapPin size={10} />
                 {(property as any).locationPath || [(property as any).provinceName, (property as any).cityName, property.district || property.neighborhood].filter(Boolean).join(" / ") || property.district || 'نامشخص'}
@@ -234,24 +231,6 @@ function PropertyDetail({ navigate, role, property, currentUserId, onArchive, on
             <Btn variant="primary" size="sm" disabled={!canModifyProperty} onClick={() => navigate("create-listing", property.id)}>
               <Plus size={13} />ساخت آگهی
             </Btn>
-            {role === "admin" && onToggleShared && (
-              <Btn
-                variant={(property as any).isShared ? "danger" : "secondary"}
-                size="sm"
-                onClick={async () => {
-                  setSharedSaving(true);
-                  try {
-                    await onToggleShared(String(property.id));
-                  } finally {
-                    setSharedSaving(false);
-                  }
-                }}
-                disabled={sharedSaving}
-              >
-                {(property as any).isShared ? <User size={13} /> : <Users size={13} />}
-                {sharedSaving ? "در حال ذخیره..." : ((property as any).isShared ? "فقط مشاور مسئول" : "اشتراک‌گذاری با همه")}
-              </Btn>
-            )}
           </div>
         </div>
         <div className="flex gap-0 mt-4 -mb-4">

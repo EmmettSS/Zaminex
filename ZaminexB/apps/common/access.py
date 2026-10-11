@@ -12,7 +12,7 @@ def can_access_property(user, prop) -> bool:
         return False
     if user_is_admin(user):
         return True
-    return prop.consultant_id == user.pk or bool(getattr(prop, "is_shared", False))
+    return prop.consultant_id == user.pk
 
 
 def can_manage_property(user, prop) -> bool:
@@ -28,4 +28,4 @@ def can_manage_property(user, prop) -> bool:
 def accessible_properties_q(user):
     if user_is_admin(user):
         return Q()
-    return Q(consultant=user) | Q(is_shared=True)
+    return Q(consultant=user)

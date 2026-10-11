@@ -141,7 +141,7 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
         required=False,
         allow_null=True,
     )
-    isShared = serializers.BooleanField(source="is_shared", required=False)
+    isShared = serializers.SerializerMethodField()
 
     ownerFirstName = serializers.CharField(
         source="owner_first_name", required=False, allow_blank=True
@@ -200,6 +200,9 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
             "isShared",
             "ownerFirstName", "ownerLastName", "ownerPhone",
         ]
+
+    def get_isShared(self, obj):
+        return False
 
     def get_price(self, obj):
         from apps.analytics.metrics import effective_sale_price
@@ -290,14 +293,15 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
             )
 
         request = self.context.get("request")
-        if request and getattr(request.user, "role", "") != "ADMIN":
-            attrs.pop("is_shared", None)
-            if (
-                self.instance is not None
-                and getattr(self.instance, "is_shared", False)
-                and "consultant" in attrs
-            ):
-                attrs.pop("consultant")
+        if request and getattr(request.user, "role", "") == "ADMIN":
+            consultant = attrs.get(
+                "consultant",
+                self.instance.consultant if self.instance is not None else None,
+            )
+            if consultant is None:
+                raise serializers.ValidationError(
+                    {"consultant": "انتخاب مشاور مسئول الزامی است."}
+                )
 
         district = attrs.get("district")
         if district is not None:

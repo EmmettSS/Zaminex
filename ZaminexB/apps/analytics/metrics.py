@@ -337,7 +337,7 @@ def consultant_closed_deals_count(user, *, since=None) -> int:
         since = timezone.now() - datetime.timedelta(days=CLOSED_DEALS_WINDOW_DAYS)
     return (
         Listing.objects.filter(
-            Q(created_by=user) | Q(assigned_to=user),
+            assigned_to=user,
             status=Listing.Status.SOLD,
             updated_at__gte=since,
         )

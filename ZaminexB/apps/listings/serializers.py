@@ -65,6 +65,11 @@ class ListingSerializer(AttributeValuesMixin, serializers.ModelSerializer):
 
     attributes = serializers.SerializerMethodField()
     attributeDetails = serializers.SerializerMethodField()
+    assigned_to = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.filter(role="AGENT"),
+        required=False,
+        allow_null=True,
+    )
 
     dealType = serializers.PrimaryKeyRelatedField(
         source="deal_type",
@@ -184,6 +189,12 @@ class ListingSerializer(AttributeValuesMixin, serializers.ModelSerializer):
             prop = self.instance.property
         if user and prop is not None and not can_access_property(user, prop):
             raise serializers.ValidationError({"property": "شما به این ملک دسترسی ندارید."})
+        if user and getattr(user, "role", "") != "ADMIN":
+            assigned_to = attrs.get("assigned_to")
+            if assigned_to is not None and assigned_to.pk != user.pk:
+                raise serializers.ValidationError(
+                    {"assigned_to": "مشاور نمی‌تواند آگهی را به مشاور دیگری واگذار کند."}
+                )
         return attrs
 
     @transaction.atomic

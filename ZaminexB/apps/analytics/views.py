@@ -306,7 +306,7 @@ def consultant_detail_report(profile) -> dict:
         status=Task.Status.CANCELLED
     )
     followups_qs = FollowUp.objects.filter(consultant=user, is_archived=False)
-    listings_qs = Listing.objects.filter(Q(created_by=user) | Q(assigned_to=user))
+    listings_qs = Listing.objects.filter(assigned_to=user)
     properties_qs = Property.objects.filter(consultant=user)
     properties_count = properties_qs.count()
 
@@ -563,7 +563,7 @@ def _analytics_listing_queryset(user):
         "property__images", "property__followups", "property__tasks"
     )
     if getattr(user, "role", "") != "ADMIN":
-        qs = qs.filter(Q(created_by=user) | Q(assigned_to=user))
+        qs = qs.filter(assigned_to=user)
     return qs.order_by("-created_at")
 
 
@@ -589,7 +589,7 @@ _CHANNEL_SUMMARY_ONLY = (
 def _channel_summary_for(user) -> list[dict]:
     qs = Listing.objects.select_related("property").order_by("-created_at")
     if getattr(user, "role", "") != "ADMIN":
-        qs = qs.filter(Q(created_by=user) | Q(assigned_to=user))
+        qs = qs.filter(assigned_to=user)
     listings = list(qs.only(*_CHANNEL_SUMMARY_ONLY))
     property_ids = [lst.property_id for lst in listings]
     return channel_marketing_summary(
@@ -654,8 +654,8 @@ def _dashboard_kpis(user) -> dict:
         scheduled_at__gte=timezone.now(),
     )
     if not is_admin:
-        props = props.filter(Q(consultant=user) | Q(is_shared=True))
-        listings = listings.filter(Q(created_by=user) | Q(assigned_to=user))
+        props = props.filter(Q(consultant=user))
+        listings = listings.filter(assigned_to=user)
         tasks = tasks.filter(Q(assigned_to=user) | Q(created_by=user))
         followups = followups.filter(consultant=user)
     consultants = ConsultantProfile.objects.filter(user__role=UserRole.AGENT)
@@ -695,7 +695,7 @@ def _hot_property_rows(properties: list[dict]) -> list[dict]:
 def _located_property_rows(user, is_admin: bool) -> list[dict]:
     qs = Property.objects.filter(latitude__isnull=False, longitude__isnull=False)
     if not is_admin:
-        qs = qs.filter(Q(consultant=user) | Q(is_shared=True))
+        qs = qs.filter(Q(consultant=user))
     rows = (
         qs.values(
             "id",
@@ -772,7 +772,7 @@ class AnalyticsDashboardView(APIView):
             composition_qs = Property.active_objects.all()
         else:
             composition_qs = Property.active_objects.filter(
-                Q(consultant=user) | Q(is_shared=True)
+                Q(consultant=user)
             )
 
         my_report = None
@@ -885,9 +885,8 @@ class AIInsightView(APIView):
                 return Response({"detail": "ملک یافت نشد."}, status=404)
             user = request.user
             if getattr(user, "role", "") != "ADMIN":
-                from django.db.models import Q
                 if not PropModel.objects.filter(
-                    Q(pk=pk), Q(consultant=user) | Q(is_shared=True)
+                    pk=pk, consultant=user
                 ).exists():
                     return Response({"detail": "دسترسی مجاز نیست."}, status=403)
             data = _property_ai_data(prop)

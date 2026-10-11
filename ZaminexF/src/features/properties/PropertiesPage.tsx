@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { cx } from "../../shared/lib/utils";
 import { Page, Role, Property, PropertiesPageProps } from "../../shared/lib/types";
 import { toPersianType, toPersianDeal, toPersianPropertyStatus } from "../../shared/lib/utils";
-import { Badge } from "../../shared/components/ui/Badge";
 import { Btn } from "../../shared/components/ui/Btn";
 import { Card } from "../../shared/components/ui/Card";
 import { SelectField } from "../../shared/components/ui/SelectField";
@@ -19,7 +18,7 @@ import { CityCombobox } from "../../shared/components/ui/CityCombobox";
 import { useLocationTree } from "../../shared/components/ui/LocationSelect";
 import { apiFetch } from "../../shared/lib/apiClient";
 import { consultantLabel } from "../../shared/lib/utils";
-import { Building2, Eye, Edit2, Trash2, Archive, MapPin, Search, SlidersHorizontal, LayoutGrid, List, Plus, User, Users } from "lucide-react";
+import { Building2, Eye, Edit2, Trash2, Archive, MapPin, Search, SlidersHorizontal, LayoutGrid, List, Plus } from "lucide-react";
 import { TRANSACTION_TYPES, PROPERTY_STATUSES } from "../../shared/lib/constants";
 import { DynamicSearchFilters, useSearchSchema, buildAttributeParams } from "../../shared/components/ui/DynamicSearchFilters";
 import { useBasicsCatalog } from "../../shared/lib/useAttributeSchema";
@@ -34,7 +33,6 @@ function PropertiesPage({
   openPropertyEdit,
   onArchive,
   onDelete,
-  onToggleShared,
   consultants,
   districtsList = [],
   csrfToken,
@@ -221,17 +219,6 @@ function PropertiesPage({
       icon: <Edit2 size={12} />,
       onClick: () => openPropertyEdit(String(p.id)),
     },
-    ...(role === "admin" && onToggleShared
-      ? [
-          {
-            label: (p as any).isShared
-              ? `قابل مشاهده فقط برای ${p.consultantName || "مشاور مربوطه"}`
-              : "نمایش ملک برای همه مشاوران",
-            icon: (p as any).isShared ? <User size={12} /> : <Users size={12} />,
-            onClick: () => onToggleShared(String(p.id)),
-          },
-        ]
-      : []),
     { label: "بایگانی", icon: <Archive size={12} />, onClick: () => setConfirmArchive(String(p.id)) },
     { label: "حذف", icon: <Trash2 size={12} />, onClick: () => setConfirmDelete(String(p.id)), danger: true },
   ];
@@ -376,7 +363,6 @@ function PropertiesPage({
                     <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
                     <div className="absolute top-3 left-3 flex gap-1.5 flex-wrap z-10">
                       {statusBadge(p.propertyStatus || "available")}
-                      {(p as any).isShared && <Badge label="همه مشاوران" variant="info" />}
                     </div>
                     <div className="absolute top-3 right-3 z-10" onClick={(e) => e.stopPropagation()}>
                       <ActionMenu actions={rowActions(p)} />

@@ -25,7 +25,7 @@ from .models import (
 
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from apps.common.access import can_access_property, can_manage_property
@@ -77,12 +77,8 @@ class PropertyViewSet(viewsets.ModelViewSet):
                 "attribute_values__attribute",
             )
 
-        scope_all = (
-            self.request.method == "GET"
-            and self.request.query_params.get("scope") == "all"
-        )
-        if django_role != "ADMIN" and not scope_all:
-            qs = qs.filter(Q(consultant=user) | Q(is_shared=True))
+        if django_role != "ADMIN":
+            qs = qs.filter(consultant=user)
 
         search_query = self.request.query_params.get("q")
         fuzzy_search_active = bool(search_query and search_query.strip())
@@ -149,7 +145,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
             qs = self._filter_by_price(qs, price_min, price_max)
 
         consultant_id = self.request.query_params.get("consultantId")
-        if consultant_id and (django_role == "ADMIN" or scope_all):
+        if consultant_id and django_role == "ADMIN":
             qs = qs.filter(consultant_id=consultant_id)
 
         qs = apply_attribute_filters(
@@ -192,11 +188,13 @@ class PropertyViewSet(viewsets.ModelViewSet):
         django_role = getattr(user, "role", "")
 
         if django_role == "ADMIN":
-            consultant = serializer.validated_data.get("consultant") or user
+            consultant = serializer.validated_data.get("consultant")
+            if consultant is None:
+                raise ValidationError({"consultant": "انتخاب مشاور مسئول الزامی است."})
         else:
             consultant = user
 
-        serializer.save(consultant=consultant)
+        serializer.save(consultant=consultant, is_shared=False)
 
     def perform_update(self, serializer):
         user = self.request.user
@@ -210,12 +208,11 @@ class PropertyViewSet(viewsets.ModelViewSet):
 
         if django_role == "ADMIN":
             consultant = serializer.validated_data.get("consultant", serializer.instance.consultant)
-            serializer.save(consultant=consultant)
+            if consultant is None:
+                raise ValidationError({"consultant": "انتخاب مشاور مسئول الزامی است."})
+            serializer.save(consultant=consultant, is_shared=False)
         else:
-            if serializer.instance.is_shared:
-                serializer.save()
-            else:
-                serializer.save(consultant=user)
+            serializer.save(consultant=user, is_shared=False)
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
@@ -245,7 +242,6 @@ class PropertyViewSet(viewsets.ModelViewSet):
                 "latitude",
                 "longitude",
                 "price",
-                "is_shared",
                 "consultant_id",
                 "consultant__first_name",
                 "consultant__last_name",
@@ -277,7 +273,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
                     "area": row["area"],
                     "latitude": row["latitude"],
                     "longitude": row["longitude"],
-                    "isShared": bool(row["is_shared"]),
+                    "isShared": False,
                     "consultantId": row["consultant_id"],
                     "consultantName": (
                         (full_name or row["consultant__username"] or "نامشخص")
@@ -290,12 +286,10 @@ class PropertyViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"], url_path="toggle-shared")
     def toggle_shared(self, request, pk=None):
-        if getattr(request.user, "role", "") != "ADMIN":
-            return Response({"detail": "فقط مدیران می‌توانند این تنظیم را تغییر دهند."}, status=403)
-        prop = self.get_object()
-        prop.is_shared = not prop.is_shared
-        prop.save(update_fields=["is_shared"])
-        return Response(PropertySerializer(prop, context={"request": request}).data)
+        return Response(
+            {"detail": "اشتراک‌گذاری ملک بین مشاوران غیرفعال است."},
+            status=status.HTTP_410_GONE,
+        )
 
     @action(detail=True, methods=["post"], url_path="images")
     def upload_images(self, request, pk=None):
@@ -501,8 +495,7 @@ def property_list(request):
     if frontend_role == "admin":
         properties_qs = Property.objects.all()
     else:
-        from django.db.models import Q
-        properties_qs = Property.objects.filter(Q(consultant=user) | Q(is_shared=True))
+        properties_qs = Property.objects.filter(consultant=user)
 
     search_query = request.GET.get("q")
     
@@ -651,7 +644,7 @@ def property_create_view(request):
 def property_edit_view(request, pk):
     property_obj = get_object_or_404(Property, pk=pk)
     
-    if request.user.role != "ADMIN" and property_obj.consultant != request.user and not property_obj.is_shared:
+    if not can_manage_property(request.user, property_obj):
         return redirect("dashboard")
 
     data = get_common_initial_data(request, "edit-property")
@@ -685,6 +678,7 @@ def property_detail(request, pk):
         property_obj = get_object_or_404(
             Property.objects.prefetch_related("images"),
             pk=pk,
+            consultant=user,
         )
 
     appraisal = (

@@ -72,9 +72,9 @@ class ListingViewSet(viewsets.ModelViewSet):
                 'property', 'created_by', 'assigned_to', 'deal_type'
             )
         else:
-            qs = Listing.objects.filter(
-                Q(created_by=user) | Q(assigned_to=user)
-            ).select_related('property', 'created_by', 'assigned_to', 'deal_type')
+            qs = Listing.objects.filter(assigned_to=user).select_related(
+                'property', 'created_by', 'assigned_to', 'deal_type'
+            )
 
         if self.action == "list":
             qs = qs.select_related(
@@ -188,7 +188,18 @@ class ListingViewSet(viewsets.ModelViewSet):
         return qs.order_by("-created_at")
 
     def perform_create(self, serializer):
-        serializer.save(created_by=self.request.user)
+        user = self.request.user
+        if user.role == "ADMIN":
+            serializer.save(created_by=user)
+        else:
+            serializer.save(created_by=user, assigned_to=user)
+
+    def perform_update(self, serializer):
+        user = self.request.user
+        if user.role == "ADMIN":
+            serializer.save()
+        else:
+            serializer.save(assigned_to=user)
 
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):
@@ -211,7 +222,7 @@ class ListingViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def pause(self, request, pk=None):
         listing = self.get_object()
-        if request.user.role != "ADMIN" and listing.created_by != request.user:
+        if request.user.role != "ADMIN" and listing.assigned_to_id != request.user.pk:
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
             
         if listing.status == Listing.Status.ACTIVE:
@@ -227,7 +238,7 @@ class ListingViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def archive(self, request, pk=None):
         listing = self.get_object()
-        if request.user.role != "ADMIN" and listing.created_by != request.user:
+        if request.user.role != "ADMIN" and listing.assigned_to_id != request.user.pk:
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         listing.status = Listing.Status.ARCHIVED
         listing.save(update_fields=['status', 'updated_at'])
@@ -236,7 +247,7 @@ class ListingViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def unarchive(self, request, pk=None):
         listing = self.get_object()
-        if request.user.role != "ADMIN" and listing.created_by != request.user:
+        if request.user.role != "ADMIN" and listing.assigned_to_id != request.user.pk:
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         if listing.status != Listing.Status.ARCHIVED:
             return Response({"detail": "آگهی باید بایگانی‌شده باشد."}, status=status.HTTP_400_BAD_REQUEST)
@@ -247,7 +258,7 @@ class ListingViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def sold(self, request, pk=None):
         listing = self.get_object()
-        if request.user.role != "ADMIN" and listing.created_by != request.user and listing.assigned_to != request.user:
+        if request.user.role != "ADMIN" and listing.assigned_to_id != request.user.pk:
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         listing.status = Listing.Status.SOLD
         listing.save(update_fields=['status', 'updated_at'])
@@ -258,7 +269,7 @@ class ListingViewSet(viewsets.ModelViewSet):
     def set_status(self, request, pk=None):
         listing = self.get_object()
         user = request.user
-        if user.role != "ADMIN" and listing.created_by != user and listing.assigned_to != user:
+        if user.role != "ADMIN" and listing.assigned_to_id != user.pk:
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
 
         new_status = request.data.get("status") or request.query_params.get("status")

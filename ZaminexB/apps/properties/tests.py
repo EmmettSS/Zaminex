@@ -241,6 +241,9 @@ class PropertyOwnerFieldsApiTests(TestCase):
         self.admin = User.objects.create_user(
             username="owner-admin", password="pw", role="ADMIN"
         )
+        self.agent = User.objects.create_user(
+            username="owner-agent", password="pw", role="AGENT"
+        )
         self.client = APIClient()
         self.client.force_authenticate(user=self.admin)
 
@@ -262,6 +265,25 @@ class PropertyOwnerFieldsApiTests(TestCase):
         self.assertIn("owner_last_name", body)
         self.assertIn("owner_phone", body)
 
+    def test_admin_must_assign_a_responsible_consultant(self):
+        resp = self.client.post(
+            "/properties/api/properties/",
+            {
+                "title": "ملک بدون مشاور",
+                "type": "APARTMENT",
+                "transactionType": "SALE",
+                "area": 80,
+                "fullAddress": "تهران",
+                "ownerFirstName": "علی",
+                "ownerLastName": "رضایی",
+                "ownerPhone": "09121234567",
+            },
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400, resp.content[:400])
+        self.assertIn("consultant", resp.json())
+        self.assertFalse(Property.objects.filter(title="ملک بدون مشاور").exists())
+
     def test_create_and_read_owner_info(self):
         resp = self.client.post(
             "/properties/api/properties/",
@@ -271,6 +293,7 @@ class PropertyOwnerFieldsApiTests(TestCase):
                 "transactionType": "SALE",
                 "area": 80,
                 "fullAddress": "تهران",
+                "consultant": self.agent.id,
                 "ownerFirstName": "علی",
                 "ownerLastName": "رضایی",
                 "ownerPhone": "09121234567",
@@ -282,16 +305,40 @@ class PropertyOwnerFieldsApiTests(TestCase):
         self.assertEqual(created["ownerFirstName"], "علی")
         self.assertEqual(created["ownerLastName"], "رضایی")
         self.assertEqual(created["ownerPhone"], "09121234567")
+        self.assertEqual(created["consultant"], self.agent.id)
 
         detail = self.client.get(f"/properties/api/properties/{created['id']}/")
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(detail.json()["ownerFirstName"], "علی")
+        self.assertEqual(detail.json()["consultant"], self.agent.id)
+
+    def test_admin_can_change_responsible_consultant(self):
+        replacement = User.objects.create_user(
+            username="owner-agent-replacement", password="pw", role="AGENT"
+        )
+        prop = Property.objects.create(
+            title="ملک واگذارشدنی",
+            internal_code="ZF_9303",
+            consultant=self.agent,
+            property_type="APARTMENT",
+            deal_type="SALE",
+            area=80,
+            address="تهران",
+        )
+        response = self.client.patch(
+            f"/properties/api/properties/{prop.id}/",
+            {"consultant": replacement.id},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        prop.refresh_from_db()
+        self.assertEqual(prop.consultant_id, replacement.id)
 
     def test_update_can_fill_owner_info(self):
         prop = Property.objects.create(
             title="ملک بدون مالک",
             internal_code="ZF_9301",
-            consultant=self.admin,
+            consultant=self.agent,
             property_type="APARTMENT",
             deal_type="SALE",
             area=80,
@@ -321,6 +368,7 @@ class PropertyOwnerFieldsApiTests(TestCase):
                     "transactionType": "SALE",
                     "area": 80,
                     "fullAddress": "تهران",
+                    "consultant": self.agent.id,
                     "ownerFirstName": "علی",
                     "ownerLastName": "رضایی",
                     "ownerPhone": bad,
@@ -336,7 +384,7 @@ class PropertyOwnerFieldsApiTests(TestCase):
         prop = Property.objects.create(
             title="ملک بدون موبایل",
             internal_code="ZF_9302",
-            consultant=self.admin,
+            consultant=self.agent,
             property_type="APARTMENT",
             deal_type="SALE",
             area=80,
@@ -385,6 +433,29 @@ class PropertyScopeAllAccessTests(TestCase):
         self.client = APIClient()
         self.client.force_authenticate(user=self.agent1)
 
+    def test_admin_can_view_and_edit_every_consultants_properties(self):
+        admin = User.objects.create_user(
+            username="scope-admin", password="pw", role="ADMIN"
+        )
+        client = APIClient()
+        client.force_authenticate(user=admin)
+
+        response = client.get("/properties/api/properties/?page_size=100")
+        self.assertEqual(response.status_code, 200)
+        rows = response.json()["results"]
+        self.assertEqual(
+            {row["id"] for row in rows}, {self.mine.id, self.other.id}
+        )
+
+        detail = client.patch(
+            f"/properties/api/properties/{self.other.id}/",
+            {"title": "ویرایش مدیر"},
+            format="json",
+        )
+        self.assertEqual(detail.status_code, 200, detail.content[:400])
+        self.other.refresh_from_db()
+        self.assertEqual(self.other.title, "ویرایش مدیر")
+
     def test_list_without_scope_is_restricted_to_own(self):
         resp = self.client.get("/properties/api/properties/")
         self.assertEqual(resp.status_code, 200)
@@ -394,26 +465,26 @@ class PropertyScopeAllAccessTests(TestCase):
         self.assertIn("ZF_9101", codes)
         self.assertNotIn("ZF_9102", codes)
 
-    def test_list_with_scope_all_shows_everything(self):
+    def test_list_with_scope_all_stays_restricted_to_own(self):
         resp = self.client.get("/properties/api/properties/?scope=all")
         self.assertEqual(resp.status_code, 200)
         payload = resp.json()
         rows = payload["results"] if isinstance(payload, dict) else payload
         codes = {r["internalCode"] for r in rows}
         self.assertIn("ZF_9101", codes)
-        self.assertIn("ZF_9102", codes)
+        self.assertNotIn("ZF_9102", codes)
 
-    def test_consultant_can_read_other_detail_with_scope_all(self):
+    def test_scope_all_cannot_read_another_consultants_detail(self):
         resp = self.client.get(
             f"/properties/api/properties/{self.other.id}/?scope=all"
         )
-        self.assertEqual(resp.status_code, 200, resp.content[:400])
+        self.assertEqual(resp.status_code, 404)
 
     def test_consultant_cannot_read_other_detail_without_scope(self):
         resp = self.client.get(f"/properties/api/properties/{self.other.id}/")
         self.assertEqual(resp.status_code, 404)
 
-    def test_consultant_cannot_update_other_non_shared(self):
+    def test_consultant_cannot_update_another_consultants_property_even_with_scope_all(self):
         resp = self.client.patch(
             f"/properties/api/properties/{self.other.id}/?scope=all",
             {"title": "تغییر غیرمجاز"},
@@ -611,9 +682,9 @@ class PropertyAppraisalReportApiTests(TestCase):
     def test_stranger_cannot_download_non_shared(self):
         self._upload(self.owner)
         resp = self._download(self.stranger, scope="all")
-        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.status_code, 404)
 
-    def test_shared_property_download_by_any_consultant(self):
+    def test_shared_property_download_is_hidden_from_other_consultants(self):
         shared = Property.objects.create(
             title="ملک اشتراکی",
             internal_code="APPR-2",
@@ -626,7 +697,7 @@ class PropertyAppraisalReportApiTests(TestCase):
         )
         self._upload(self.owner, prop=shared)
         resp = self._download(self.stranger, prop=shared, scope="all")
-        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.status_code, 404)
 
     def test_property_detail_serializer_exposes_report(self):
         self._upload(self.owner)
@@ -688,6 +759,7 @@ class NextInternalCodePreviewTests(TestCase):
                 "transactionType": "SALE",
                 "area": 80,
                 "fullAddress": "ساری",
+                "consultant": self.agent.id,
                 "ownerFirstName": "علی",
                 "ownerLastName": "رضایی",
                 "ownerPhone": "09121234567",
@@ -749,11 +821,19 @@ class DuplicateLocationApiTests(TestCase):
         self.admin = User.objects.create_user(
             username="duploc-admin", password="pw", role="ADMIN"
         )
+        self.agent = User.objects.create_user(
+            username="duploc-agent", password="pw", role="AGENT"
+        )
         self.client = APIClient()
         self.client.force_authenticate(user=self.admin)
 
     def _create(self, **extra):
-        payload = {"title": "ملک موقعیت", **self.BASE, **extra}
+        payload = {
+            "title": "ملک موقعیت",
+            "consultant": self.agent.id,
+            **self.BASE,
+            **extra,
+        }
         return self.client.post("/properties/api/properties/", payload, format="json")
 
     def test_duplicate_location_is_rejected_on_create(self):

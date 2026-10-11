@@ -7,6 +7,8 @@ from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from apps.accounts.models import UserRole
+from apps.listings.models import Listing
+from apps.properties.models import Property
 from apps.tasks.models import Task
 
 from .models import (
@@ -97,6 +99,64 @@ class TicketSecurityTests(TestCase):
         }
         payload.update(overrides)
         return payload
+
+    def test_property_subject_options_hide_shared_properties_of_other_consultants(self):
+        own = Property.objects.create(
+            title="ملک خودم",
+            internal_code="TICKET-OWN",
+            consultant=self.owner,
+            property_type="APARTMENT",
+            deal_type="SALE",
+            area=80,
+            address="تهران",
+        )
+        foreign = Property.objects.create(
+            title="ملک اشتراکی مشاور دیگر",
+            internal_code="TICKET-FOREIGN",
+            consultant=self.recipient,
+            property_type="APARTMENT",
+            deal_type="SALE",
+            area=90,
+            address="تهران",
+            is_shared=True,
+        )
+        self._auth(self.owner)
+        response = self.client.get("/tickets/api/subjects/?type=PROPERTY")
+        self.assertEqual(response.status_code, 200)
+        ids = {row["id"] for row in response.json()["results"]}
+        self.assertIn(own.id, ids)
+        self.assertNotIn(foreign.id, ids)
+
+    def test_listing_subject_options_use_assigned_consultant(self):
+        property_owned_by_other = Property.objects.create(
+            title="ملک دیگر",
+            internal_code="TICKET-LISTING",
+            consultant=self.recipient,
+            property_type="APARTMENT",
+            deal_type="SALE",
+            area=90,
+            address="تهران",
+        )
+        assigned_to_me = Listing.objects.create(
+            property=property_owned_by_other,
+            title="آگهی مسئول من",
+            publish_channel=Listing.PublishChannel.WEBSITE,
+            created_by=self.recipient,
+            assigned_to=self.owner,
+        )
+        created_by_me = Listing.objects.create(
+            property=property_owned_by_other,
+            title="آگهی مسئول همکار",
+            publish_channel=Listing.PublishChannel.WEBSITE,
+            created_by=self.owner,
+            assigned_to=self.recipient,
+        )
+        self._auth(self.owner)
+        response = self.client.get("/tickets/api/subjects/?type=LISTING")
+        self.assertEqual(response.status_code, 200)
+        ids = {row["id"] for row in response.json()["results"]}
+        self.assertIn(assigned_to_me.id, ids)
+        self.assertNotIn(created_by_me.id, ids)
 
     def test_multipart_create_accepts_browser_json_recipient_ids_and_string_subject_id(self):
         self._auth(self.owner)

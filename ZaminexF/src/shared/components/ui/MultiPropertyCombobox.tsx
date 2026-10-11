@@ -1,6 +1,5 @@
 import { ChevronDown, Search, Check, ChevronUp, MoreVertical, X } from "lucide-react";
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { Badge } from "./Badge";
 import { Input } from "./Input";
 import { cx } from "../../lib/utils";
 import { fuzzyFilter } from "../../lib/fuzzySearch";
@@ -42,7 +41,6 @@ function MultiPropertyCombobox({
     internalCode: p.internalCode || "",
     district: p.district || "",
     price: typeof p.price === "string" ? Number(p.price) || 0 : p.price || 0,
-    isShared: (p as any).isShared === true,
     gradient: gradientClasses[index % gradientClasses.length],
   }));
 
@@ -213,9 +211,6 @@ function MultiPropertyCombobox({
                         )}
                       />
                       <span className="flex-1 truncate">{hl(p.title)}</span>
-                      {p.isShared && (
-                        <Badge label="اشتراکی" variant="info" />
-                      )}
                     </button>
                   );
                 })

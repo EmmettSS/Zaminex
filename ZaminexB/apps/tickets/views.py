@@ -276,14 +276,6 @@ class TicketViewSet(viewsets.ModelViewSet):
                         property__consultant_id=user.pk,
                     )
                     | Q(
-                        subject_type=TicketSubject.PROPERTY,
-                        property__is_shared=True,
-                    )
-                    | Q(
-                        subject_type=TicketSubject.LISTING,
-                        listing__created_by_id=user.pk,
-                    )
-                    | Q(
                         subject_type=TicketSubject.LISTING,
                         listing__assigned_to_id=user.pk,
                     )

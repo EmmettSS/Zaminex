@@ -160,16 +160,11 @@ class OptionsAgreementTests(_OptionsBase):
             self._option("قیمت‌دار")["internalCode"], self.priced.internal_code
         )
 
-    def test_is_shared_matches_the_list_serializer(self):
+    def test_legacy_sharing_is_not_exposed(self):
         Property.objects.filter(pk=self.priced.pk).update(is_shared=True)
-        self.assertIs(self._option("قیمت‌دار")["isShared"], True)
-        self.assertIs(self._option("بدون آگهی")["isShared"], False)
         for title in ("قیمت‌دار", "بدون آگهی"):
-            self.assertEqual(
-                self._option(title)["isShared"],
-                self._list_row(title)["isShared"],
-                f"isShared diverged for {title}",
-            )
+            self.assertIs(self._option(title)["isShared"], False)
+            self.assertIs(self._list_row(title)["isShared"], False)
 
 
 class OptionsAccessTests(_OptionsBase):
@@ -186,18 +181,18 @@ class OptionsAccessTests(_OptionsBase):
         client.force_authenticate(user=self.agent)
         self.assertEqual(self._titles(client), {"مال من"})
 
-    def test_consultant_also_sees_shared_properties_of_others(self):
+    def test_consultant_cannot_see_shared_properties_of_others(self):
         _make_property(self.other, title="اشتراکی دیگری", is_shared=True)
         client = APIClient()
         client.force_authenticate(user=self.agent)
-        self.assertEqual(self._titles(client), {"مال من", "اشتراکی دیگری"})
+        self.assertEqual(self._titles(client), {"مال من"})
 
     def test_admin_sees_everything(self):
         client = APIClient()
         client.force_authenticate(user=self.admin)
         self.assertEqual(self._titles(client), {"مال من", "مال دیگری"})
 
-    def test_scope_all_matches_the_list_endpoint(self):
+    def test_scope_all_does_not_bypass_consultant_scope(self):
         client = APIClient()
         client.force_authenticate(user=self.agent)
 
@@ -206,7 +201,7 @@ class OptionsAccessTests(_OptionsBase):
         listed = client.get("/properties/api/properties/?scope=all&page_size=100").json()
         rows = listed["results"] if isinstance(listed, dict) else listed
         self.assertEqual(options, {r["title"] for r in rows})
-        self.assertEqual(options, {"مال من", "مال دیگری"})
+        self.assertEqual(options, {"مال من"})
 
     def test_filters_are_honoured(self):
         client = APIClient()

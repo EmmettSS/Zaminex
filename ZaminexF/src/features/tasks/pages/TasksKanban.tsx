@@ -163,7 +163,7 @@ function TasksKanban({
   const assigneeProperties = useMemo(() => {
     if (!newTask.assignee) return properties;
     return properties.filter(
-      (p) => String(p.consultantId ?? p.consultant ?? "") === String(newTask.assignee) || (p as any).isShared === true
+      (p) => String(p.consultantId ?? p.consultant ?? "") === String(newTask.assignee)
     );
   }, [properties, newTask.assignee]);
 

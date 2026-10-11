@@ -139,11 +139,10 @@ function CreateListingWizard({
   const consultantProperties = useMemo(() => {
     if (role !== "consultant") return properties;
     const uid = String(currentConsultant?.user?.id ?? currentConsultant?.id ?? currentConsultantId ?? "");
-    return properties.filter((p) => {
-      const pid = String(p.consultantId ?? p.consultant ?? "");
-      const isShared = (p as any).isShared === true;
-      return isShared || !uid || !pid || pid === uid;
-    });
+    if (!uid) return [];
+    return properties.filter(
+      (p) => String(p.consultantId ?? p.consultant ?? "") === uid
+    );
   }, [role, properties, currentConsultant, currentConsultantId]);
 
   const listableProperties = useMemo(() => {
@@ -227,14 +226,14 @@ function CreateListingWizard({
     const res = await onSubmit(payload, isEditMode ? String(editingListing!.id) : null);
     if (res.ok) {
       toast({ type: "success", message: isEditMode ? "آگهی با موفقیت ویرایش شد!" : "آگهی با موفقیت ثبت شد!" });
-      navigate("listings");
+      navigate(role === "consultant" ? "my-listings" : "listings");
     }
   };
 
   return (
     <div className="p-6 max-w-2xl mx-auto">
       <div className="flex items-center gap-1.5 mb-6 text-xs text-muted-foreground">
-        <button onClick={() => navigate("listings")} className="hover:text-foreground">آگهی‌ها</button>
+        <button onClick={() => navigate(role === "consultant" ? "my-listings" : "listings")} className="hover:text-foreground">آگهی‌ها</button>
         <ChevronRight size={12} /><span className="text-foreground font-medium">{isEditMode ? "ویرایش آگهی" : "ساخت آگهی"}</span>
       </div>
 
@@ -374,7 +373,7 @@ function CreateListingWizard({
       </Card>
 
       <div className="flex justify-between mt-4">
-        <Btn variant="secondary" onClick={() => step > 1 ? setStep(step - 1) : navigate("listings")}><ChevronRight size={14} />{step > 1 ? "قبلی" : "انصراف"}</Btn>
+        <Btn variant="secondary" onClick={() => step > 1 ? setStep(step - 1) : navigate(role === "consultant" ? "my-listings" : "listings")}><ChevronRight size={14} />{step > 1 ? "قبلی" : "انصراف"}</Btn>
         {step < total
           ? <Btn variant="primary" onClick={goNextStep}>ادامه <ChevronLeft size={14} /></Btn>
           : <Btn variant="primary" disabled={isSubmitting} onClick={handleFinish}>{isSubmitting ? "در حال ثبت…" : "ثبت آگهی"}</Btn>

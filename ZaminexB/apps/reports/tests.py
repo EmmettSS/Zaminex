@@ -315,10 +315,10 @@ class PropertyReportPrintTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res["Content-Type"], "text/html; charset=utf-8")
 
-    def test_shared_property_printable_by_other_consultant(self):
+    def test_shared_property_is_not_printable_by_another_consultant(self):
         self.client.force_login(self.stranger)
         res = self.client.get(f"/reports/properties/{self.shared.pk}/print/")
-        self.assertEqual(res.status_code, 200, self._html(res)[:200])
+        self.assertEqual(res.status_code, 403)
 
     def test_stranger_cannot_print_non_shared(self):
         self.client.force_login(self.stranger)
@@ -748,10 +748,10 @@ class PropertyReportAccessMatrixTests(TestCase):
             (self.a, self.p2, 200),
             (self.a, self.p3, 403),
             (self.b, self.p1, 403),
-            (self.b, self.p2, 200),
+            (self.b, self.p2, 403),
             (self.b, self.p3, 200),
             (self.c, self.p1, 403),
-            (self.c, self.p2, 200),
+            (self.c, self.p2, 403),
             (self.c, self.p3, 403),
         ]
         for user, prop, expected in matrix:

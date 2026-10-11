@@ -37,6 +37,7 @@ class ListingSoldAndRevenueTests(TestCase):
             title="فروش آپارتمان نیاوران",
             publish_channel="WEBSITE",
             created_by=self.agent,
+            assigned_to=self.agent,
             status=Listing.Status.ACTIVE,
             sale_price=Decimal("5000000000"),
         )
@@ -46,6 +47,7 @@ class ListingSoldAndRevenueTests(TestCase):
             title="اجاره آپارتمان نیاوران",
             publish_channel="WEBSITE",
             created_by=self.agent,
+            assigned_to=self.agent,
             status=Listing.Status.ACTIVE,
             deposit=Decimal("500000000"),
             monthly_rent=Decimal("10000000"),
@@ -172,6 +174,63 @@ class ListingSoldAndRevenueTests(TestCase):
         resp = agent.delete(f"/listings/api/listings/{listing_id}/")
         self.assertIn(resp.status_code, (200, 204))
         self.assertFalse(Listing.objects.filter(pk=listing_id).exists())
+
+    def test_consultant_listing_scope_uses_assignee_not_creator(self):
+        other_agent = User.objects.create_user(
+            username="assigned-agent", password="pw", role="AGENT"
+        )
+        assigned_to_me = Listing.objects.create(
+            property=self.property,
+            title="مسئولیت من",
+            publish_channel=Listing.PublishChannel.WEBSITE,
+            created_by=other_agent,
+            assigned_to=self.agent,
+        )
+        created_by_me = Listing.objects.create(
+            property=self.property,
+            title="مسئولیت دیگری",
+            publish_channel=Listing.PublishChannel.WEBSITE,
+            created_by=self.agent,
+            assigned_to=other_agent,
+        )
+        agent = APIClient()
+        agent.force_authenticate(user=self.agent)
+        response = agent.get("/listings/api/listings/?include_sold=true&page_size=100")
+        self.assertEqual(response.status_code, 200)
+        ids = {row["id"] for row in response.json()["results"]}
+        self.assertIn(assigned_to_me.id, ids)
+        self.assertNotIn(created_by_me.id, ids)
+
+    def test_consultant_create_assigns_listing_to_self(self):
+        agent = APIClient()
+        agent.force_authenticate(user=self.agent)
+        response = agent.post(
+            "/listings/api/listings/",
+            {
+                "title": "آگهی مسئول خودم",
+                "property": self.property.id,
+                "publishChannel": "WEBSITE",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.content[:400])
+        self.assertEqual(response.json()["assigned_to"], self.agent.id)
+        self.assertEqual(response.json()["created_by"], self.agent.id)
+
+    def test_consultant_cannot_reassign_listing(self):
+        other_agent = User.objects.create_user(
+            username="reassign-agent", password="pw", role="AGENT"
+        )
+        agent = APIClient()
+        agent.force_authenticate(user=self.agent)
+        response = agent.patch(
+            f"/listings/api/listings/{self.listing_sale.id}/",
+            {"assigned_to": other_agent.id},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400, response.content[:400])
+        self.listing_sale.refresh_from_db()
+        self.assertEqual(self.listing_sale.assigned_to_id, self.agent.id)
 
     def test_property_filter_returns_all_pages_for_that_property(self):
         other = Property.objects.create(

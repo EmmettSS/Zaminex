@@ -37,7 +37,7 @@ const ADMIN_PAGES: NavPageItem[] = [
 
 const CONSULTANT_PAGES: NavPageItem[] = [
   { page: "consultant-dashboard", label: "داشبورد", section: "ناوبری" },
-  { page: "my-properties", label: "املاک من", section: "املاک", keywords: "همه املاک" },
+  { page: "my-properties", label: "املاک من", section: "املاک", keywords: "املاک مسئول من" },
   { page: "add-property", label: "افزودن ملک", section: "املاک" },
   { page: "my-listings", label: "آگهی‌های من", section: "آگهی‌ها" },
   { page: "my-tasks", label: "وظایف من", section: "عملیات", keywords: "وظایف" },

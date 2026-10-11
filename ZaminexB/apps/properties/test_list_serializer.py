@@ -159,6 +159,7 @@ class PropertyListSerializerShapeTests(TestCase):
             {
                 "title": "ملک جدید تست",
                 "internal_code": "ZF_1009",
+                "consultant": self.agent.id,
                 "area": 90,
                 "address": "تهران",
                 "ownerFirstName": "مالک",
@@ -286,7 +287,7 @@ class PropertyListConsultantScopeAllFilterTests(TestCase):
             self.agent_b, title="ملک مشاور بی", internal_code="ZF_3002"
         )
 
-    def test_consultant_scope_all_can_filter_by_consultant(self):
+    def test_consultant_scope_all_cannot_filter_into_another_consultants_properties(self):
         client = APIClient()
         client.force_authenticate(user=self.agent_a)
         res = client.get(
@@ -295,7 +296,7 @@ class PropertyListConsultantScopeAllFilterTests(TestCase):
         )
         self.assertEqual(res.status_code, 200)
         rows = res.json()["results"]
-        self.assertEqual([r["id"] for r in rows], [self.prop_b.id])
+        self.assertEqual([r["id"] for r in rows], [self.prop_a.id])
 
     def test_consultant_without_scope_all_still_ignores_consultant_id(self):
         client = APIClient()

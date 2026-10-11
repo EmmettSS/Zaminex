@@ -37,16 +37,19 @@ def _can_access_media(user, rel_path: str) -> bool:
         report = (
             PropertyAppraisalReport.objects.select_related("property")
             .filter(file=rel_path)
-            .only("property__consultant_id", "property__is_shared")
+            .only("property__consultant_id")
             .first()
         )
-        if report is None:
-            return False
-        prop = report.property
-        return bool(prop and (prop.consultant_id == user.pk or prop.is_shared))
+        return bool(report and report.property and report.property.consultant_id == user.pk)
     
     if parts[0] == "properties":
-        return PropertyImage.objects.filter(image=rel_path).exists()
+        image = (
+            PropertyImage.objects.select_related("property")
+            .filter(image=rel_path)
+            .only("property__consultant_id")
+            .first()
+        )
+        return bool(image and image.property and image.property.consultant_id == user.pk)
     
     if parts[0] == "consultants":
         return ConsultantProfile.objects.filter(user=user, profile_image=rel_path).exists()

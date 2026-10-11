@@ -27,7 +27,6 @@ function ListingsPage({
   currentConsultantId,
   consultants,
   properties,
-  listings: initialListings,
   onAction,
   loading: initialLoading,
 }: {
@@ -224,9 +223,7 @@ function ListingsPage({
     { label: "حذف", icon: <Trash2 size={12} />, onClick: () => setConfirmDelete(String(l.id)), danger: true },
   ];
 
-  const currentListings = useMemo(() => {
-    return serverListings.length > 0 ? serverListings : initialListings;
-  }, [serverListings, initialListings]);
+  const currentListings = serverListings;
 
   const totalViews = useMemo(() => {
     return currentListings.reduce((sum, l) => {
