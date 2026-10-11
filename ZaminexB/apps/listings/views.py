@@ -1,3 +1,4 @@
+from django.http import Http404
 from django.shortcuts import render, get_object_or_404, redirect
 from django.middleware.csrf import get_token
 from django.contrib.auth.decorators import login_required
@@ -27,6 +28,8 @@ from .serializers import (
     ListingSerializer,
     PublicListingSerializer,
     PublicListingDetailSerializer,
+    StaffListingCardSerializer,
+    StaffListingDetailSerializer,
 )
 
 
@@ -176,6 +179,10 @@ def _apply_listing_search_filters(queryset, params):
                 | Q(property__property_type_ref__display_name__icontains=property_type)
             )
 
+    channel = (params.get("channel") or "").strip()
+    if channel and channel.lower() != "all":
+        queryset = queryset.filter(publish_channel__iexact=channel)
+
     for parameter, operator in (("areaMin", "gte"), ("areaMax", "lte")):
         raw_value = (params.get(parameter) or "").strip()
         if not raw_value:
@@ -189,6 +196,26 @@ def _apply_listing_search_filters(queryset, params):
         queryset = queryset.filter(**{f"property__area__{operator}": area})
 
     return queryset
+
+
+def _active_listing_queryset(user=None, params=None):
+    queryset = Listing.objects.filter(
+        status=Listing.Status.ACTIVE,
+        property__status__in=(Property.Status.AVAILABLE, Property.Status.RESERVED),
+    )
+    scope = ((params or {}).get("scope") or "").strip().lower()
+    if user is not None and getattr(user, "role", None) != "ADMIN" and scope == "mine":
+        queryset = queryset.filter(assigned_to=user)
+    return queryset.select_related(
+        "deal_type",
+        "property",
+        "property__property_type_ref",
+        "property__district__city",
+        "property__consultant",
+        "assigned_to",
+        "assigned_to__consultant_profile",
+        "assigned_to__admin_profile",
+    ).prefetch_related("property__images")
 
 
 class PublicListingExploreView(generics.ListAPIView):
@@ -408,30 +435,45 @@ class ListingViewSet(viewsets.ModelViewSet):
             return qs
         return qs.order_by("-created_at")
 
-    @action(detail=False, methods=["get"], url_path="recommendations")
-    def recommendations(self, request):
-        queryset = (
-            self.get_queryset()
-            .filter(
-                status=Listing.Status.ACTIVE,
-                property__status__in=(Property.Status.AVAILABLE, Property.Status.RESERVED),
-            )
-            .select_related(
-                "deal_type",
-                "property__property_type_ref",
-                "property__district__city",
-            )
-            .prefetch_related("property__images")
-        )
-        queryset = _apply_listing_search_filters(queryset, request.query_params)
-        queryset = queryset.order_by("-created_at", "-id")
+    @action(detail=False, methods=["get"], url_path="explore")
+    def explore(self, request):
+        queryset = _apply_listing_search_filters(
+            _active_listing_queryset(), request.query_params
+        ).order_by("-created_at", "-id")
         page = self.paginate_queryset(queryset)
         if page is not None:
-            serializer = PublicListingSerializer(
+            serializer = StaffListingCardSerializer(
                 page, many=True, context=self.get_serializer_context()
             )
             return self.get_paginated_response(serializer.data)
-        serializer = PublicListingSerializer(
+        serializer = StaffListingCardSerializer(
+            queryset, many=True, context=self.get_serializer_context()
+        )
+        return Response(serializer.data)
+
+    @action(detail=False, methods=["get"], url_path=r"explore/(?P<pk>[^/.]+)")
+    def explore_detail(self, request, pk=None):
+        if not str(pk).isdigit():
+            raise Http404
+        listing = get_object_or_404(_active_listing_queryset(), pk=pk)
+        serializer = StaffListingDetailSerializer(
+            listing, context=self.get_serializer_context()
+        )
+        return Response(serializer.data)
+
+    @action(detail=False, methods=["get"], url_path="recommendations")
+    def recommendations(self, request):
+        queryset = _apply_listing_search_filters(
+            _active_listing_queryset(request.user, request.query_params),
+            request.query_params,
+        ).order_by("-created_at", "-id")
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = StaffListingCardSerializer(
+                page, many=True, context=self.get_serializer_context()
+            )
+            return self.get_paginated_response(serializer.data)
+        serializer = StaffListingCardSerializer(
             queryset, many=True, context=self.get_serializer_context()
         )
         return Response(serializer.data)

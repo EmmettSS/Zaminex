@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
 import { Page, Role, Property, Listing, ConsultantItem } from "../../../shared/lib/types";
-import { fmtShort, toPersianDeal, toPersianListingStatus, toPersianChannel } from "../../../shared/lib/utils";
+import { fmtShort, toPersianDeal, toPersianListingStatus, toPersianChannel, toast } from "../../../shared/lib/utils";
 import { Badge } from "../../../shared/components/ui/Badge";
 import { Btn } from "../../../shared/components/ui/Btn";
 import { Card } from "../../../shared/components/ui/Card";
@@ -18,9 +18,15 @@ import { PriceRangeFilter } from "../../../shared/components/ui/PriceRangeFilter
 import { DealTypeCombobox } from "../../../shared/components/ui/DealTypeCombobox";
 import { useBasicsCatalog } from "../../../shared/lib/useAttributeSchema";
 import { apiFetch } from "../../../shared/lib/apiClient";
-import { FileText, Eye, Search, SlidersHorizontal, LayoutGrid, List, Plus, CheckCircle2, Archive, Trash2, Edit2, RefreshCw, Check, Award, Layers, Sparkles, MapPin, Target, X } from "lucide-react";
+import { FileText, Eye, Search, SlidersHorizontal, LayoutGrid, List, Plus, CheckCircle2, Archive, Trash2, Edit2, RefreshCw, Check, Award, Layers, Sparkles, MapPin, Target, X, Compass } from "lucide-react";
 import { StatusChangeModal } from "../components/StatusChangeModal";
-
+import { ListingExplorer } from "../components/ListingExplorer";
+import {
+  EMPTY_LISTING_MATCH_CRITERIA,
+  buildListingMatchParams,
+  consultantInitials,
+} from "../../../shared/lib/listingExplore";
+import type { ListingMatchCriteria } from "../../../shared/lib/listingExplore";
 type ListingRecommendation = {
   id: number;
   title: string;
@@ -37,27 +43,13 @@ type ListingRecommendation = {
   district: string;
   city: string;
   imageUrl: string | null;
+  consultantName: string;
+  consultantAvatar: string | null;
+  isMine: boolean;
+  channel: string;
+  channelDisplay: string;
 };
 
-type CustomerMatchCriteria = {
-  q: string;
-  dealType: string;
-  city: string;
-  district: string;
-  propertyTypeRef: string;
-  areaMin: string;
-  areaMax: string;
-};
-
-const EMPTY_CUSTOMER_MATCH_CRITERIA: CustomerMatchCriteria = {
-  q: "",
-  dealType: "",
-  city: "",
-  district: "",
-  propertyTypeRef: "",
-  areaMin: "",
-  areaMax: "",
-};
 
 function ListingsPage({
   navigate,
@@ -78,6 +70,7 @@ function ListingsPage({
   loading: boolean;
 }) {
   const isAdmin = role === "admin";
+  const [activeTab, setActiveTab] = useState<"mine" | "explore">("mine");
   const [view, setView] = useState<"table" | "card">("card");
   const [search, setSearch] = useState("");
   const [showSoldOnly, setShowSoldOnly] = useState(false);
@@ -108,8 +101,9 @@ function ListingsPage({
   const [activeCount, setActiveCount] = useState(0);
   const [serverLoading, setServerLoading] = useState(false);
   const [showCustomerMatches, setShowCustomerMatches] = useState(false);
-  const [matchCriteria, setMatchCriteria] = useState<CustomerMatchCriteria>(EMPTY_CUSTOMER_MATCH_CRITERIA);
-  const [submittedMatchCriteria, setSubmittedMatchCriteria] = useState<CustomerMatchCriteria | null>(null);
+  const [matchCriteria, setMatchCriteria] = useState<ListingMatchCriteria>(EMPTY_LISTING_MATCH_CRITERIA);
+  const [submittedMatchCriteria, setSubmittedMatchCriteria] = useState<ListingMatchCriteria | null>(null);
+  const [onlyMyListings, setOnlyMyListings] = useState(false);
   const [matchSearchRevision, setMatchSearchRevision] = useState(0);
   const [matchPage, setMatchPage] = useState(1);
   const [matchResults, setMatchResults] = useState<ListingRecommendation[]>([]);
@@ -120,10 +114,12 @@ function ListingsPage({
   useEffect(() => {
     if (!submittedMatchCriteria) return;
     const controller = new AbortController();
-    const params = new URLSearchParams({ page: String(matchPage), page_size: "12" });
-    Object.entries(submittedMatchCriteria).forEach(([key, value]) => {
-      if (value.trim()) params.set(key, value.trim());
-    });
+    const params = buildListingMatchParams(
+      submittedMatchCriteria,
+      matchPage,
+      12,
+      onlyMyListings
+    );
 
     setMatchLoading(true);
     setMatchError(null);
@@ -152,7 +148,7 @@ function ListingsPage({
       });
 
     return () => controller.abort();
-  }, [submittedMatchCriteria, matchPage, matchSearchRevision]);
+  }, [submittedMatchCriteria, matchPage, matchSearchRevision, onlyMyListings]);
 
   const setFilter = (k: string, v: string) => {
     setFilters((p) => ({ ...p, [k]: v }));
@@ -372,26 +368,60 @@ function ListingsPage({
               <Sparkles size={13} />
               جست‌وجو برای مشتری
             </Btn>
-            <label className="flex items-center gap-2 text-xs font-medium cursor-pointer bg-amber-50 dark:bg-amber-500/12 hover:bg-amber-100/80 dark:hover:bg-amber-500/20 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-500/35 px-3 py-1.5 rounded-xl transition-colors select-none">
-              <input
-                type="checkbox"
-                checked={showSoldOnly}
-                onChange={(e) => {
-                  setShowSoldOnly(e.target.checked);
-                  setCurrentPage(1);
-                  setSelected(new Set());
-                }}
-                className="w-3.5 h-3.5 rounded text-amber-600 dark:text-amber-300 focus:ring-amber-500 border-amber-300 dark:border-amber-500/35"
-              />
-              <span>نمایش آگهی‌های فروخته‌شده</span>
-            </label>
-            <Btn variant="primary" size="sm" onClick={() => navigate("create-listing")}>
-              <Plus size={13} />
-              آگهی جدید
-            </Btn>
+            {activeTab === "mine" && (
+              <>
+                <label className="flex items-center gap-2 text-xs font-medium cursor-pointer bg-amber-50 dark:bg-amber-500/12 hover:bg-amber-100/80 dark:hover:bg-amber-500/20 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-500/35 px-3 py-1.5 rounded-xl transition-colors select-none">
+                  <input
+                    type="checkbox"
+                    checked={showSoldOnly}
+                    onChange={(e) => {
+                      setShowSoldOnly(e.target.checked);
+                      setCurrentPage(1);
+                      setSelected(new Set());
+                    }}
+                    className="w-3.5 h-3.5 rounded text-amber-600 dark:text-amber-300 focus:ring-amber-500 border-amber-300 dark:border-amber-500/35"
+                  />
+                  <span>نمایش آگهی‌های فروخته‌شده</span>
+                </label>
+                <Btn variant="primary" size="sm" onClick={() => navigate("create-listing")}>
+                  <Plus size={13} />
+                  آگهی جدید
+                </Btn>
+              </>
+            )}
           </div>
         }
       />
+
+      <div
+        role="tablist"
+        aria-label="بخش آگهی‌ها"
+        className="mb-5 inline-flex items-center gap-1 rounded-xl border border-border bg-card p-1"
+      >
+        {[
+          { id: "mine" as const, label: "آگهی‌های من", icon: <FileText size={14} /> },
+          { id: "explore" as const, label: "اکسپلور آگهی‌ها", icon: <Compass size={14} /> },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            id={`listings-tab-${tab.id}`}
+            aria-selected={activeTab === tab.id}
+            aria-controls={`listings-panel-${tab.id}`}
+            onClick={() => setActiveTab(tab.id)}
+            className={cx(
+              "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors",
+              activeTab === tab.id
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+            )}
+          >
+            {tab.icon}
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
       {showCustomerMatches && (
         <Card className="mb-5 overflow-hidden border-primary/20">
@@ -412,10 +442,25 @@ function ListingsPage({
                 <div>
                   <h2 className="text-sm font-bold">پیشنهاد آگهی بر اساس نیاز مشتری</h2>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    فقط آگهی‌های فعال بررسی می‌شوند؛ نوع معامله از خود آگهی خوانده می‌شود و کانال انتشار محدودکننده نیست.
+                    آگهی‌های فعال همهٔ کارشناسان بررسی می‌شوند؛ نوع معامله از خود آگهی خوانده می‌شود و کانال انتشار محدودکننده نیست.
+                    برای دیدن آگهی‌های خودتان گزینهٔ «فقط آگهی‌های خودم» را روشن کنید.
                   </p>
                 </div>
               </div>
+              <div className="flex items-center gap-2">
+                <label className="flex items-center gap-2 text-xs font-medium cursor-pointer rounded-xl border border-border bg-card px-3 py-1.5 transition-colors select-none">
+                  <input
+                    type="checkbox"
+                    checked={onlyMyListings}
+                    onChange={(event) => {
+                      setOnlyMyListings(event.target.checked);
+                      setMatchPage(1);
+                      setMatchSearchRevision((revision) => revision + 1);
+                    }}
+                    className="w-3.5 h-3.5 rounded"
+                  />
+                  <span>فقط آگهی‌های خودم</span>
+                </label>
               <button
                 type="button"
                 onClick={() => setShowCustomerMatches(false)}
@@ -424,6 +469,7 @@ function ListingsPage({
               >
                 <X size={16} />
               </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -560,6 +606,21 @@ function ListingsPage({
                               {listing.propertyType && <span>{listing.propertyType}</span>}
                             </span>
                             <span className="mt-2 block truncate text-xs font-bold text-primary">{price}</span>
+                            <span className="mt-2 flex items-center gap-2 border-t border-border pt-2 text-[11px] text-muted-foreground">
+                              <ProfileAvatar
+                                imageUrl={listing.consultantAvatar}
+                                initials={consultantInitials(listing.consultantName)}
+                                size="xs"
+                              />
+                              <span className="min-w-0 flex-1 truncate">
+                                {listing.consultantName || "مشاور ثبت نشده"}
+                              </span>
+                              {listing.isMine && (
+                                <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                                  آگهی من
+                                </span>
+                              )}
+                            </span>
                           </span>
                         </button>
                       );
@@ -583,399 +644,281 @@ function ListingsPage({
         </Card>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 mb-3">
-        <div className="relative min-w-48 flex-1 max-w-64">
-          <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setCurrentPage(1);
-            }}
-            placeholder="جستجوی آگهی…"
-            className="w-full pl-10 pr-3 py-2 text-sm rounded-xl border border-border bg-card outline-none focus:ring-2 focus:ring-ring"
-          />
-        </div>
-        <div className="flex gap-1 flex-wrap">
-          {["", "ACTIVE", "DRAFT", "PAUSED", "ARCHIVED"].map((s) => (
+      {activeTab === "explore" ? (
+        <ListingExplorer navigate={navigate} />
+      ) : (
+        <div role="tabpanel" id="listings-panel-mine" aria-labelledby="listings-tab-mine">
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            <div className="relative min-w-48 flex-1 max-w-64">
+              <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setCurrentPage(1);
+                }}
+                placeholder="جستجوی آگهی…"
+                className="w-full pl-10 pr-3 py-2 text-sm rounded-xl border border-border bg-card outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+            <div className="flex gap-1 flex-wrap">
+              {["", "ACTIVE", "DRAFT", "PAUSED", "ARCHIVED"].map((s) => (
+                <button
+                  key={s || "all"}
+                  onClick={() => setFilter("status", s)}
+                  className={cx(
+                    "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1",
+                    filters.status === s ? "bg-primary text-primary-foreground shadow-sm" : "bg-card border border-border hover:bg-secondary"
+                  )}
+                >
+                  {s ? toPersianListingStatus(s) : "همه"}
+                </button>
+              ))}
+            </div>
             <button
-              key={s || "all"}
-              onClick={() => setFilter("status", s)}
+              onClick={() => setShowFilters(!showFilters)}
               className={cx(
-                "px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1",
-                filters.status === s ? "bg-primary text-primary-foreground shadow-sm" : "bg-card border border-border hover:bg-secondary"
+                "flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition-colors",
+                showFilters || hasAdvancedFilters ? "border-primary bg-primary/5 text-primary" : "border-border bg-card hover:bg-secondary"
               )}
             >
-              {s ? toPersianListingStatus(s) : "همه"}
-            </button>
-          ))}
-        </div>
-        <button
-          onClick={() => setShowFilters(!showFilters)}
-          className={cx(
-            "flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition-colors",
-            showFilters || hasAdvancedFilters ? "border-primary bg-primary/5 text-primary" : "border-border bg-card hover:bg-secondary"
-          )}
-        >
-          <SlidersHorizontal size={12} />
-          فیلترها
-          {advancedCount > 0 && (
-            <span className="w-4 h-4 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">{advancedCount}</span>
-          )}
-        </button>
-        <button
-          onClick={() => {
-            setFilters((prev: any) => ({
-              ...prev,
-              consultant: "",
-              property: "",
-              dealType: "",
-              rentMin: "",
-              rentMax: "",
-              depositMin: "",
-              depositMax: "",
-              saleMin: "",
-              saleMax: "",
-            }));
-            setCurrentPage(1);
-            setSelected(new Set());
-          }}
-          disabled={!hasAdvancedFilters}
-          className={cx(
-            "text-xs whitespace-nowrap transition-colors",
-            hasAdvancedFilters ? "text-destructive hover:underline" : "text-muted-foreground/50 cursor-not-allowed"
-          )}
-        >
-          پاک کردن فیلتر
-        </button>
-        <div className="ml-auto flex items-center border border-border rounded-xl overflow-hidden bg-card">
-          <button
-            onClick={() => setView("table")}
-            className={cx("px-2.5 py-1.5 transition-colors", view === "table" ? "bg-primary text-primary-foreground" : "hover:bg-secondary text-muted-foreground")}
-            title="نمای جدولی"
-          >
-            <List size={14} />
-          </button>
-          <button
-            onClick={() => setView("card")}
-            className={cx("px-2.5 py-1.5 transition-colors", view === "card" ? "bg-primary text-primary-foreground" : "hover:bg-secondary text-muted-foreground")}
-            title="نمای کارتی"
-          >
-            <LayoutGrid size={14} />
-          </button>
-        </div>
-      </div>
-
-      {showFilters && (
-        <Card className="p-4 mb-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 items-end">
-            {isAdmin && <ConsultantCombobox value={filters.consultant} onChange={(v) => setFilter("consultant", v)} consultants={consultants} />}
-            <PropertyCombobox value={filters.property} onChange={(v) => setFilter("property", v)} properties={properties} />
-            <DealTypeCombobox
-              value={filters.dealType}
-              onChange={(v) => setFilter("dealType", v)}
-              dealTypes={(catalog?.dealTypes || []).map((d: any) => ({ id: d.id, displayName: d.displayName, name: d.name }))}
-            />
-            <PriceRangeFilter
-              label="قیمت اجاره"
-              placeholder="قیمت اجاره"
-              value={{ min: filters.rentMin, max: filters.rentMax }}
-              onChange={(v) => {
-                setFilters((prev: any) => ({ ...prev, rentMin: v.min, rentMax: v.max }));
-                setCurrentPage(1);
-              }}
-            />
-            <PriceRangeFilter
-              label="قیمت ودیعه"
-              placeholder="قیمت ودیعه"
-              value={{ min: filters.depositMin, max: filters.depositMax }}
-              onChange={(v) => {
-                setFilters((prev: any) => ({ ...prev, depositMin: v.min, depositMax: v.max }));
-                setCurrentPage(1);
-              }}
-            />
-            <PriceRangeFilter
-              label="قیمت فروش/رهن"
-              placeholder="قیمت فروش/رهن"
-              value={{ min: filters.saleMin, max: filters.saleMax }}
-              onChange={(v) => {
-                setFilters((prev: any) => ({ ...prev, saleMin: v.min, saleMax: v.max }));
-                setCurrentPage(1);
-              }}
-            />
-          </div>
-        </Card>
-      )}
-
-      {selected.size > 0 && (
-        <div className="mb-3">
-          <BulkActionBar
-            count={selected.size}
-            onArchive={() => {
-              const rows = currentListings.filter((row) => selected.has(String(row.id)));
-              const archiveable = rows.filter((row) => row.status !== "DRAFT");
-              const skipped = rows.length - archiveable.length;
-              archiveable.forEach((row) => runAction("archive", row.id));
-              if (skipped > 0) {
-                toast({
-                  type: "error",
-                  message: "آگهی پیش‌نویس تا تأیید مدیر قابل بایگانی نیست و از این عملیات کنار گذاشته شد.",
-                });
-              }
-              setSelected(new Set());
-            }}
-            onDelete={() => {
-              selected.forEach((id) => runAction("delete", id));
-              setSelected(new Set());
-            }}
-            onClear={() => setSelected(new Set())}
-          />
-        </div>
-      )}
-
-      {isLoading ? (
-        <div className="text-center py-12 text-sm text-muted-foreground">در حال بارگذاری آگهی‌ها…</div>
-      ) : (
-        <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-            <KpiCard
-              label="آگهی‌های فعال"
-              value={activeCount.toLocaleString("fa-IR")}
-              icon={<FileText size={16} />}
-              color="bg-primary/10 text-primary"
-            />
-            <KpiCard
-              label="کل بازدیدها"
-              value={formattedTotalViews}
-              sub={`${totalViews.toLocaleString("fa-IR")} بازدید ثبت‌شده`}
-              icon={<Eye size={16} />}
-              color="bg-blue-50 dark:bg-blue-500/12 text-blue-600 dark:text-blue-300"
-            />
-            <KpiCard
-              label="میانگین امتیاز کیفیت"
-              value={`${avgQualityScore.toLocaleString("fa-IR")}/۱۰۰`}
-              sub="سنجش هوشمند محتوا و تصاویر"
-              icon={<Award size={16} />}
-              color="bg-purple-50 dark:bg-purple-500/12 text-purple-600 dark:text-purple-300"
-            />
-            <KpiCard
-              label="کل آگهی‌ها"
-              value={totalCount.toLocaleString("fa-IR")}
-              icon={<Layers size={16} />}
-              color="bg-emerald-50 dark:bg-emerald-500/12 text-emerald-600 dark:text-emerald-300"
-            />
-          </div>
-
-          {/* Card view */}
-          {view === "card" && (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {paginated.length === 0 ? (
-                  <div className="col-span-full py-16 text-center flex flex-col items-center gap-3">
-                    <div className="w-12 h-12 rounded-xl bg-secondary flex items-center justify-center">
-                      <FileText size={20} className="text-muted-foreground" />
-                    </div>
-                    <p className="text-sm font-medium">آگهی‌ای یافت نشد</p>
-                    <Btn variant="primary" size="sm" onClick={() => navigate("create-listing")}>
-                      <Plus size={13} />
-                      اولین آگهی را بسازید
-                    </Btn>
-                  </div>
-                ) : (
-                  paginated.map((l) => {
-                    const consultantName = l.assigned_to_detail?.name || "نامشخص";
-                    return (
-                      <Card key={l.id} hover onClick={() => navigate("listing-detail", l.id)} className="overflow-hidden">
-                        <div
-                          className="h-28 relative flex items-end p-4 bg-gradient-to-br from-slate-400 to-slate-600"
-                          style={
-                            l.property_detail?.image_url
-                              ? { backgroundImage: `url(${l.property_detail.image_url})`, backgroundSize: "cover", backgroundPosition: "center" }
-                              : undefined
-                          }
-                        >
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
-                          <div className="absolute top-3 left-3 z-10 flex items-center gap-1.5 flex-wrap">
-                            {statusBadge(l.status)}
-                            <Badge label={(l as any).dealTypeDisplay || toPersianDeal((l as any).dealTypeName) || "—"} variant="muted" />
-                          </div>
-                          <div className="absolute top-3 right-3 z-10" onClick={(e) => e.stopPropagation()}>
-                            <ActionMenu actions={rowActions(l)} />
-                          </div>
-                        </div>
-                        <div className="p-4">
-                          <h3 className="text-sm font-semibold mb-1 truncate">{l.title}</h3>
-                          <p className="text-xs text-muted-foreground mb-2">
-                            کد: {l.id} | ملک: {l.property_detail?.title || "—"}
-                          </p>
-                          <div className="flex flex-wrap gap-1 mb-3">
-                            {l.channels.map((c) => (
-                              <Badge key={c} label={toPersianChannel(c)} variant="muted" />
-                            ))}
-                          </div>
-                          <div className="space-y-1.5">
-                            {(() => {
-                              const salePrice = (l as any).salePrice ?? (l as any).sale_price;
-                              const deposit = (l as any).deposit;
-                              const monthlyRent = (l as any).monthlyRent ?? (l as any).monthly_rent;
-                              const dealDisplay = (l as any).dealTypeDisplay || toPersianDeal((l as any).dealTypeName) || "";
-                              const rows: { label: string; value: any }[] = [];
-                              if (monthlyRent != null) {
-                                rows.push({ label: "اجاره ماهانه", value: monthlyRent });
-                              }
-                              if (deposit != null) {
-                                let label = "ودیعه";
-                                if (dealDisplay.includes("رهن") && !dealDisplay.includes("اجاره")) {
-                                  label = "برای رهن";
-                                } else if (monthlyRent != null) {
-                                  label = "ودیعه";
-                                } else {
-                                  label = dealDisplay ? `برای ${dealDisplay}` : "ودیعه";
-                                }
-                                rows.push({ label, value: deposit });
-                              }
-                              if (salePrice != null) {
-                                let label = "قیمت فروش";
-                                if (dealDisplay.includes("فروش")) label = "قیمت فروش";
-                                else if (dealDisplay.includes("پیش")) label = "پیش‌فروش";
-                                else if (dealDisplay) label = `برای ${dealDisplay}`;
-                                else label = "قیمت";
-                                rows.push({ label, value: salePrice });
-                              }
-                              if (rows.length === 0) {
-                                return <span className="text-xs text-muted-foreground">بدون قیمت • توافقی</span>;
-                              }
-                              return rows.map((r, idx) => (
-                                <div key={idx} className="flex justify-between items-center text-xs">
-                                  <span className="text-muted-foreground">{r.label}</span>
-                                  <span className="font-semibold font-mono">{fmtShort(Number(r.value) || 0)}</span>
-                                </div>
-                              ));
-                            })()}
-                          </div>
-                          <div className="flex items-center gap-2 mt-3 pt-3 border-t border-border">
-                            <ProfileAvatar
-                              imageUrl={consultants.find((c) => String(c.user?.id || c.id) === String(l.assigned_to))?.profile_image}
-                              initials={consultantName
-                                .split(" ")
-                                .map((w) => w[0])
-                                .join("")}
-                              size="xs"
-                            />
-                            <span className="text-xs text-muted-foreground truncate flex-1">{consultantName}</span>
-                            {l.status === "DRAFT" && isAdmin && (
-                              <Btn
-                                variant="primary"
-                                size="xs"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  runAction("approve", l.id);
-                                }}
-                              >
-                                <Check size={11} />
-                                تایید
-                              </Btn>
-                            )}
-                          </div>
-                        </div>
-                      </Card>
-                    );
-                  })
-                )}
-              </div>
-              {paginated.length > 0 && (
-                <div className="mt-4 px-1">
-                  <Pagination
-                    page={currentPage}
-                    total={totalCount}
-                    pageSize={pageSize}
-                    onPageChange={setCurrentPage}
-                    onPageSizeChange={(s) => {
-                      setPageSize(s);
-                      setCurrentPage(1);
-                    }}
-                  />
-                </div>
+              <SlidersHorizontal size={12} />
+              فیلترها
+              {advancedCount > 0 && (
+                <span className="w-4 h-4 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">{advancedCount}</span>
               )}
-            </>
+            </button>
+            <button
+              onClick={() => {
+                setFilters((prev: any) => ({
+                  ...prev,
+                  consultant: "",
+                  property: "",
+                  dealType: "",
+                  rentMin: "",
+                  rentMax: "",
+                  depositMin: "",
+                  depositMax: "",
+                  saleMin: "",
+                  saleMax: "",
+                }));
+                setCurrentPage(1);
+                setSelected(new Set());
+              }}
+              disabled={!hasAdvancedFilters}
+              className={cx(
+                "text-xs whitespace-nowrap transition-colors",
+                hasAdvancedFilters ? "text-destructive hover:underline" : "text-muted-foreground/50 cursor-not-allowed"
+              )}
+            >
+              پاک کردن فیلتر
+            </button>
+            <div className="ml-auto flex items-center border border-border rounded-xl overflow-hidden bg-card">
+              <button
+                onClick={() => setView("table")}
+                className={cx("px-2.5 py-1.5 transition-colors", view === "table" ? "bg-primary text-primary-foreground" : "hover:bg-secondary text-muted-foreground")}
+                title="نمای جدولی"
+              >
+                <List size={14} />
+              </button>
+              <button
+                onClick={() => setView("card")}
+                className={cx("px-2.5 py-1.5 transition-colors", view === "card" ? "bg-primary text-primary-foreground" : "hover:bg-secondary text-muted-foreground")}
+                title="نمای کارتی"
+              >
+                <LayoutGrid size={14} />
+              </button>
+            </div>
+          </div>
+
+          {showFilters && (
+            <Card className="p-4 mb-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 items-end">
+                {isAdmin && <ConsultantCombobox value={filters.consultant} onChange={(v) => setFilter("consultant", v)} consultants={consultants} />}
+                <PropertyCombobox value={filters.property} onChange={(v) => setFilter("property", v)} properties={properties} />
+                <DealTypeCombobox
+                  value={filters.dealType}
+                  onChange={(v) => setFilter("dealType", v)}
+                  dealTypes={(catalog?.dealTypes || []).map((d: any) => ({ id: d.id, displayName: d.displayName, name: d.name }))}
+                />
+                <PriceRangeFilter
+                  label="قیمت اجاره"
+                  placeholder="قیمت اجاره"
+                  value={{ min: filters.rentMin, max: filters.rentMax }}
+                  onChange={(v) => {
+                    setFilters((prev: any) => ({ ...prev, rentMin: v.min, rentMax: v.max }));
+                    setCurrentPage(1);
+                  }}
+                />
+                <PriceRangeFilter
+                  label="قیمت ودیعه"
+                  placeholder="قیمت ودیعه"
+                  value={{ min: filters.depositMin, max: filters.depositMax }}
+                  onChange={(v) => {
+                    setFilters((prev: any) => ({ ...prev, depositMin: v.min, depositMax: v.max }));
+                    setCurrentPage(1);
+                  }}
+                />
+                <PriceRangeFilter
+                  label="قیمت فروش/رهن"
+                  placeholder="قیمت فروش/رهن"
+                  value={{ min: filters.saleMin, max: filters.saleMax }}
+                  onChange={(v) => {
+                    setFilters((prev: any) => ({ ...prev, saleMin: v.min, saleMax: v.max }));
+                    setCurrentPage(1);
+                  }}
+                />
+              </div>
+            </Card>
           )}
 
-          {view === "table" && (
-            <Card className="overflow-hidden">
-              <div className="overflow-hidden">
-                <table className="w-full text-sm">
-                  <thead className="border-b border-border bg-secondary/50 sticky top-0 z-10">
-                    <tr>
-                      <th className="px-4 py-3 w-10">
-                        <input
-                          type="checkbox"
-                          checked={paginated.length > 0 && paginated.every((l) => selected.has(String(l.id)))}
-                          onChange={toggleAll}
-                          className="rounded"
-                        />
-                      </th>
-                      {[
-                        ["status", "وضعیت"],
-                        ["title", "عنوان"],
-                        ["dealType", "نوع معامله"],
-                        ["channels", "کانال‌ها"],
-                        ["created_at", "تاریخ ایجاد"],
-                        ["consultant", "مشاور"],
-                      ].map(([col, label]) => (
-                        <th
-                          key={col}
-                          className="text-right px-4 py-3 text-xs font-semibold text-muted-foreground whitespace-nowrap cursor-pointer hover:text-foreground select-none"
-                          onClick={() => toggleSort(col)}
-                        >
-                          {label}
-                          <SortIcon col={col} />
-                        </th>
-                      ))}
-                      <th className="px-4 py-3 text-xs font-semibold text-muted-foreground">عملیات</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
+          {selected.size > 0 && (
+            <div className="mb-3">
+              <BulkActionBar
+                count={selected.size}
+                onArchive={() => {
+                  const rows = currentListings.filter((row) => selected.has(String(row.id)));
+                  const archiveable = rows.filter((row) => row.status !== "DRAFT");
+                  const skipped = rows.length - archiveable.length;
+                  archiveable.forEach((row) => runAction("archive", row.id));
+                  if (skipped > 0) {
+                    toast({
+                      type: "error",
+                      message: "آگهی پیش‌نویس تا تأیید مدیر قابل بایگانی نیست و از این عملیات کنار گذاشته شد.",
+                    });
+                  }
+                  setSelected(new Set());
+                }}
+                onDelete={() => {
+                  selected.forEach((id) => runAction("delete", id));
+                  setSelected(new Set());
+                }}
+                onClear={() => setSelected(new Set())}
+              />
+            </div>
+          )}
+
+          {isLoading ? (
+            <div className="text-center py-12 text-sm text-muted-foreground">در حال بارگذاری آگهی‌ها…</div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+                <KpiCard
+                  label="آگهی‌های فعال"
+                  value={activeCount.toLocaleString("fa-IR")}
+                  icon={<FileText size={16} />}
+                  color="bg-primary/10 text-primary"
+                />
+                <KpiCard
+                  label="کل بازدیدها"
+                  value={formattedTotalViews}
+                  sub={`${totalViews.toLocaleString("fa-IR")} بازدید ثبت‌شده`}
+                  icon={<Eye size={16} />}
+                  color="bg-blue-50 dark:bg-blue-500/12 text-blue-600 dark:text-blue-300"
+                />
+                <KpiCard
+                  label="میانگین امتیاز کیفیت"
+                  value={`${avgQualityScore.toLocaleString("fa-IR")}/۱۰۰`}
+                  sub="سنجش هوشمند محتوا و تصاویر"
+                  icon={<Award size={16} />}
+                  color="bg-purple-50 dark:bg-purple-500/12 text-purple-600 dark:text-purple-300"
+                />
+                <KpiCard
+                  label="کل آگهی‌ها"
+                  value={totalCount.toLocaleString("fa-IR")}
+                  icon={<Layers size={16} />}
+                  color="bg-emerald-50 dark:bg-emerald-500/12 text-emerald-600 dark:text-emerald-300"
+                />
+              </div>
+
+              {/* Card view */}
+              {view === "card" && (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {paginated.length === 0 ? (
-                      <tr>
-                        <td colSpan={8} className="px-4 py-16 text-center">
-                          <div className="flex flex-col items-center gap-3">
-                            <div className="w-12 h-12 rounded-xl bg-secondary flex items-center justify-center">
-                              <FileText size={20} className="text-muted-foreground" />
-                            </div>
-                            <p className="text-sm font-medium">آگهی‌ای یافت نشد</p>
-                            <Btn variant="primary" size="sm" onClick={() => navigate("create-listing")}>
-                              <Plus size={13} />
-                              اولین آگهی را بسازید
-                            </Btn>
-                          </div>
-                        </td>
-                      </tr>
+                      <div className="col-span-full py-16 text-center flex flex-col items-center gap-3">
+                        <div className="w-12 h-12 rounded-xl bg-secondary flex items-center justify-center">
+                          <FileText size={20} className="text-muted-foreground" />
+                        </div>
+                        <p className="text-sm font-medium">آگهی‌ای یافت نشد</p>
+                        <Btn variant="primary" size="sm" onClick={() => navigate("create-listing")}>
+                          <Plus size={13} />
+                          اولین آگهی را بسازید
+                        </Btn>
+                      </div>
                     ) : (
                       paginated.map((l) => {
-                        const consultantName = l.assigned_to_detail?.name || "—";
+                        const consultantName = l.assigned_to_detail?.name || "نامشخص";
                         return (
-                          <tr key={l.id} className={cx("hover:bg-secondary/30 transition-colors", selected.has(String(l.id)) && "bg-primary/5")}>
-                            <td className="px-4 py-3">
-                              <input type="checkbox" checked={selected.has(String(l.id))} onChange={() => toggleSelect(String(l.id))} className="rounded" />
-                            </td>
-                            <td className="px-4 py-3">{statusBadge(l.status)}</td>
-                            <td className="px-4 py-3">
-                              <p className="text-xs font-semibold max-w-44 truncate">{l.title}</p>
-                              <p className="text-xs text-muted-foreground">ملک: {l.property_detail?.title || "—"}</p>
-                            </td>
-                            <td className="px-4 py-3">
-                              <Badge label={(l as any).dealTypeDisplay || toPersianDeal((l as any).dealTypeName) || "—"} variant="muted" />
-                            </td>
-                            <td className="px-4 py-3">
-                              <div className="flex flex-wrap gap-1">
+                          <Card key={l.id} hover onClick={() => navigate("listing-detail", l.id)} className="overflow-hidden">
+                            <div
+                              className="h-28 relative flex items-end p-4 bg-gradient-to-br from-slate-400 to-slate-600"
+                              style={
+                                l.property_detail?.image_url
+                                  ? { backgroundImage: `url(${l.property_detail.image_url})`, backgroundSize: "cover", backgroundPosition: "center" }
+                                  : undefined
+                              }
+                            >
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
+                              <div className="absolute top-3 left-3 z-10 flex items-center gap-1.5 flex-wrap">
+                                {statusBadge(l.status)}
+                                <Badge label={(l as any).dealTypeDisplay || toPersianDeal((l as any).dealTypeName) || "—"} variant="muted" />
+                              </div>
+                              <div className="absolute top-3 right-3 z-10" onClick={(e) => e.stopPropagation()}>
+                                <ActionMenu actions={rowActions(l)} />
+                              </div>
+                            </div>
+                            <div className="p-4">
+                              <h3 className="text-sm font-semibold mb-1 truncate">{l.title}</h3>
+                              <p className="text-xs text-muted-foreground mb-2">
+                                کد: {l.id} | ملک: {l.property_detail?.title || "—"}
+                              </p>
+                              <div className="flex flex-wrap gap-1 mb-3">
                                 {l.channels.map((c) => (
                                   <Badge key={c} label={toPersianChannel(c)} variant="muted" />
                                 ))}
                               </div>
-                            </td>
-                            <td className="px-4 py-3 text-xs text-muted-foreground font-mono">{new Date(l.created_at).toLocaleDateString("fa-IR")}</td>
-                            <td className="px-4 py-3">
-                              <div className="flex items-center gap-2">
+                              <div className="space-y-1.5">
+                                {(() => {
+                                  const salePrice = (l as any).salePrice ?? (l as any).sale_price;
+                                  const deposit = (l as any).deposit;
+                                  const monthlyRent = (l as any).monthlyRent ?? (l as any).monthly_rent;
+                                  const dealDisplay = (l as any).dealTypeDisplay || toPersianDeal((l as any).dealTypeName) || "";
+                                  const rows: { label: string; value: any }[] = [];
+                                  if (monthlyRent != null) {
+                                    rows.push({ label: "اجاره ماهانه", value: monthlyRent });
+                                  }
+                                  if (deposit != null) {
+                                    let label = "ودیعه";
+                                    if (dealDisplay.includes("رهن") && !dealDisplay.includes("اجاره")) {
+                                      label = "برای رهن";
+                                    } else if (monthlyRent != null) {
+                                      label = "ودیعه";
+                                    } else {
+                                      label = dealDisplay ? `برای ${dealDisplay}` : "ودیعه";
+                                    }
+                                    rows.push({ label, value: deposit });
+                                  }
+                                  if (salePrice != null) {
+                                    let label = "قیمت فروش";
+                                    if (dealDisplay.includes("فروش")) label = "قیمت فروش";
+                                    else if (dealDisplay.includes("پیش")) label = "پیش‌فروش";
+                                    else if (dealDisplay) label = `برای ${dealDisplay}`;
+                                    else label = "قیمت";
+                                    rows.push({ label, value: salePrice });
+                                  }
+                                  if (rows.length === 0) {
+                                    return <span className="text-xs text-muted-foreground">بدون قیمت • توافقی</span>;
+                                  }
+                                  return rows.map((r, idx) => (
+                                    <div key={idx} className="flex justify-between items-center text-xs">
+                                      <span className="text-muted-foreground">{r.label}</span>
+                                      <span className="font-semibold font-mono">{fmtShort(Number(r.value) || 0)}</span>
+                                    </div>
+                                  ));
+                                })()}
+                              </div>
+                              <div className="flex items-center gap-2 mt-3 pt-3 border-t border-border">
                                 <ProfileAvatar
                                   imageUrl={consultants.find((c) => String(c.user?.id || c.id) === String(l.assigned_to))?.profile_image}
                                   initials={consultantName
@@ -984,42 +927,166 @@ function ListingsPage({
                                     .join("")}
                                   size="xs"
                                 />
-                                <span className="text-xs">{consultantName}</span>
-                              </div>
-                            </td>
-                            <td className="px-4 py-3">
-                              <div className="flex items-center gap-0.5">
+                                <span className="text-xs text-muted-foreground truncate flex-1">{consultantName}</span>
                                 {l.status === "DRAFT" && isAdmin && (
-                                  <Btn variant="primary" size="xs" onClick={() => runAction("approve", l.id)}>
+                                  <Btn
+                                    variant="primary"
+                                    size="xs"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      runAction("approve", l.id);
+                                    }}
+                                  >
                                     <Check size={11} />
                                     تایید
                                   </Btn>
                                 )}
-                                <ActionMenu actions={rowActions(l)} />
                               </div>
-                            </td>
-                          </tr>
+                            </div>
+                          </Card>
                         );
                       })
                     )}
-                  </tbody>
-                </table>
-              </div>
-              <div className="px-4 py-3 border-t border-border bg-card">
-                <Pagination
-                  page={currentPage}
-                  total={totalCount}
-                  pageSize={pageSize}
-                  onPageChange={setCurrentPage}
-                  onPageSizeChange={(s) => {
-                    setPageSize(s);
-                    setCurrentPage(1);
-                  }}
-                />
-              </div>
-            </Card>
+                  </div>
+                  {paginated.length > 0 && (
+                    <div className="mt-4 px-1">
+                      <Pagination
+                        page={currentPage}
+                        total={totalCount}
+                        pageSize={pageSize}
+                        onPageChange={setCurrentPage}
+                        onPageSizeChange={(s) => {
+                          setPageSize(s);
+                          setCurrentPage(1);
+                        }}
+                      />
+                    </div>
+                  )}
+                </>
+              )}
+
+              {view === "table" && (
+                <Card className="overflow-hidden">
+                  <div className="overflow-hidden">
+                    <table className="w-full text-sm">
+                      <thead className="border-b border-border bg-secondary/50 sticky top-0 z-10">
+                        <tr>
+                          <th className="px-4 py-3 w-10">
+                            <input
+                              type="checkbox"
+                              checked={paginated.length > 0 && paginated.every((l) => selected.has(String(l.id)))}
+                              onChange={toggleAll}
+                              className="rounded"
+                            />
+                          </th>
+                          {[
+                            ["status", "وضعیت"],
+                            ["title", "عنوان"],
+                            ["dealType", "نوع معامله"],
+                            ["channels", "کانال‌ها"],
+                            ["created_at", "تاریخ ایجاد"],
+                            ["consultant", "مشاور"],
+                          ].map(([col, label]) => (
+                            <th
+                              key={col}
+                              className="text-right px-4 py-3 text-xs font-semibold text-muted-foreground whitespace-nowrap cursor-pointer hover:text-foreground select-none"
+                              onClick={() => toggleSort(col)}
+                            >
+                              {label}
+                              <SortIcon col={col} />
+                            </th>
+                          ))}
+                          <th className="px-4 py-3 text-xs font-semibold text-muted-foreground">عملیات</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {paginated.length === 0 ? (
+                          <tr>
+                            <td colSpan={8} className="px-4 py-16 text-center">
+                              <div className="flex flex-col items-center gap-3">
+                                <div className="w-12 h-12 rounded-xl bg-secondary flex items-center justify-center">
+                                  <FileText size={20} className="text-muted-foreground" />
+                                </div>
+                                <p className="text-sm font-medium">آگهی‌ای یافت نشد</p>
+                                <Btn variant="primary" size="sm" onClick={() => navigate("create-listing")}>
+                                  <Plus size={13} />
+                                  اولین آگهی را بسازید
+                                </Btn>
+                              </div>
+                            </td>
+                          </tr>
+                        ) : (
+                          paginated.map((l) => {
+                            const consultantName = l.assigned_to_detail?.name || "—";
+                            return (
+                              <tr key={l.id} className={cx("hover:bg-secondary/30 transition-colors", selected.has(String(l.id)) && "bg-primary/5")}>
+                                <td className="px-4 py-3">
+                                  <input type="checkbox" checked={selected.has(String(l.id))} onChange={() => toggleSelect(String(l.id))} className="rounded" />
+                                </td>
+                                <td className="px-4 py-3">{statusBadge(l.status)}</td>
+                                <td className="px-4 py-3">
+                                  <p className="text-xs font-semibold max-w-44 truncate">{l.title}</p>
+                                  <p className="text-xs text-muted-foreground">ملک: {l.property_detail?.title || "—"}</p>
+                                </td>
+                                <td className="px-4 py-3">
+                                  <Badge label={(l as any).dealTypeDisplay || toPersianDeal((l as any).dealTypeName) || "—"} variant="muted" />
+                                </td>
+                                <td className="px-4 py-3">
+                                  <div className="flex flex-wrap gap-1">
+                                    {l.channels.map((c) => (
+                                      <Badge key={c} label={toPersianChannel(c)} variant="muted" />
+                                    ))}
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3 text-xs text-muted-foreground font-mono">{new Date(l.created_at).toLocaleDateString("fa-IR")}</td>
+                                <td className="px-4 py-3">
+                                  <div className="flex items-center gap-2">
+                                    <ProfileAvatar
+                                      imageUrl={consultants.find((c) => String(c.user?.id || c.id) === String(l.assigned_to))?.profile_image}
+                                      initials={consultantName
+                                        .split(" ")
+                                        .map((w) => w[0])
+                                        .join("")}
+                                      size="xs"
+                                    />
+                                    <span className="text-xs">{consultantName}</span>
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3">
+                                  <div className="flex items-center gap-0.5">
+                                    {l.status === "DRAFT" && isAdmin && (
+                                      <Btn variant="primary" size="xs" onClick={() => runAction("approve", l.id)}>
+                                        <Check size={11} />
+                                        تایید
+                                      </Btn>
+                                    )}
+                                    <ActionMenu actions={rowActions(l)} />
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="px-4 py-3 border-t border-border bg-card">
+                    <Pagination
+                      page={currentPage}
+                      total={totalCount}
+                      pageSize={pageSize}
+                      onPageChange={setCurrentPage}
+                      onPageSizeChange={(s) => {
+                        setPageSize(s);
+                        setCurrentPage(1);
+                      }}
+                    />
+                  </div>
+                </Card>
+              )}
+            </>
           )}
-        </>
+        </div>
       )}
 
       <ConfirmModal

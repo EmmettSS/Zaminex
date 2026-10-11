@@ -512,3 +512,72 @@ class PublicListingDetailSerializer(PublicListingSerializer):
     def get_propertyAttributeDetails(self, obj):
         _, details = self._attribute_payload_for_listing(obj, "property")
         return details
+
+
+class StaffListingOwnerMixin(serializers.Serializer):
+    consultantId = serializers.IntegerField(
+        source="assigned_to_id", read_only=True, allow_null=True
+    )
+    consultantName = serializers.SerializerMethodField()
+    consultantAvatar = serializers.SerializerMethodField()
+    isMine = serializers.SerializerMethodField()
+
+    def _listing_owner(self, obj):
+        property_obj = obj.property
+        return obj.assigned_to or (property_obj.consultant if property_obj else None)
+
+    def _profile_image_url(self, owner):
+        if owner is None:
+            return None
+        for attribute in ("consultant_profile", "admin_profile"):
+            profile = getattr(owner, attribute, None)
+            image = getattr(profile, "profile_image", None)
+            if image:
+                return image.url
+        return None
+
+    def get_consultantName(self, obj):
+        owner = self._listing_owner(obj)
+        if owner is None:
+            return ""
+        return owner.get_full_name().strip() or owner.username
+
+    def get_consultantAvatar(self, obj):
+        return self._profile_image_url(self._listing_owner(obj))
+
+    def get_isMine(self, obj):
+        owner = self._listing_owner(obj)
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if owner is None or user is None or not user.is_authenticated:
+            return False
+        return owner.pk == user.pk
+
+
+class StaffListingCardSerializer(StaffListingOwnerMixin, PublicListingSerializer):
+    channel = serializers.CharField(source="publish_channel", read_only=True)
+    channelDisplay = serializers.CharField(
+        source="get_publish_channel_display", read_only=True
+    )
+    propertyId = serializers.IntegerField(source="property_id", read_only=True)
+
+    class Meta(PublicListingSerializer.Meta):
+        fields = PublicListingSerializer.Meta.fields + [
+            "consultantId",
+            "consultantName",
+            "consultantAvatar",
+            "channel",
+            "channelDisplay",
+            "propertyId",
+            "isMine",
+        ]
+
+
+class StaffListingDetailSerializer(StaffListingOwnerMixin, ListingSerializer):
+    class Meta(ListingSerializer.Meta):
+        fields = ListingSerializer.Meta.fields + [
+            "consultantId",
+            "consultantName",
+            "consultantAvatar",
+            "isMine",
+        ]

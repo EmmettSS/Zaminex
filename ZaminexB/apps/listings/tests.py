@@ -1033,11 +1033,27 @@ class ListingExploreAndRecommendationTests(TestCase):
                 self.sale_listing.id,
                 self.rent_social_listing.id,
                 self.rent_website_listing.id,
+                self.other_agent_listing.id,
             ],
         )
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertNotIn(self.other_agent_listing.id, ids)
         self.assertNotIn(self.paused_website_listing.id, ids)
+
+    def test_customer_recommendations_can_be_limited_to_the_own_listings(self):
+        response = self.agent_client.get(
+            "/listings/api/listings/recommendations/?scope=mine&page_size=100"
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        ids = {row["id"] for row in response.json()["results"]}
+        self.assertEqual(
+            ids,
+            {
+                self.sale_listing.id,
+                self.rent_social_listing.id,
+                self.rent_website_listing.id,
+            },
+        )
+        self.assertNotIn(self.other_agent_listing.id, ids)
 
     def test_customer_recommendations_filter_by_each_listing_deal_type(self):
         response = self.agent_client.get(

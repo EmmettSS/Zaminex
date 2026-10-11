@@ -22,6 +22,7 @@ from rest_framework.views import APIView
 
 from apps.activity.activity import log_activity
 from apps.listings.models import Listing
+from apps.properties.models import Property
 from apps.common.date_filters import (
     apply_datetime_field_range,
     parse_gregorian_date,
@@ -98,7 +99,7 @@ class PublicListingInquiryView(APIView):
         listing = get_object_or_404(
             Listing.objects.select_related("property", "assigned_to").filter(
                 status=Listing.Status.ACTIVE,
-                publish_channel=Listing.PublishChannel.WEBSITE,
+                property__status__in=(Property.Status.AVAILABLE, Property.Status.RESERVED),
             ),
             pk=listing_id,
         )
@@ -122,6 +123,22 @@ class PublicListingInquiryView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        client_name = str(request.data.get("clientName") or "").strip()[:120]
+        client_phone = str(request.data.get("clientPhone") or "").strip()[:40]
+        note = str(request.data.get("message") or "").strip()
+        if not client_name and not note:
+            return Response(
+                {"message": "نام مشتری یا متن یادداشت را وارد کنید."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        message_lines = []
+        if client_name:
+            message_lines.append(f"نام مشتری: {client_name}")
+        if client_phone:
+            message_lines.append(f"شماره تماس مشتری: {client_phone}")
+        if note:
+            message_lines.append(note)
+
         serializer = TicketCreateSerializer(
             data={
                 "ticket_type": TicketType.REQUEST,
@@ -129,7 +146,7 @@ class PublicListingInquiryView(APIView):
                 "subject_type": TicketSubject.LISTING,
                 "subject_id": listing.pk,
                 "recipient_ids": [recipient.pk],
-                "message": request.data.get("message", ""),
+                "message": "\n".join(message_lines),
             },
             context={"request": request, "allow_public_listing": True},
         )
