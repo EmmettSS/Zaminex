@@ -288,10 +288,13 @@ function EditPropertyWizard({
     if (!validateAllRequired()) return;
     const result = await onSubmit(mapFormToPayload(), propertyId);
     if (result?.ok) {
+      const savedAsDraft = String(result.data?.status || "").toUpperCase() === "DRAFT";
       toast({
         type: "success",
-        message: isDraft
-          ? "پیش‌نویس به‌روزرسانی شد و تا تأیید مدیر منتشر نمی‌شود."
+        message: savedAsDraft
+          ? role === "consultant"
+            ? "تغییرات ذخیره شد و ملک برای بازبینی دوباره در صف تأیید مدیر قرار گرفت."
+            : "پیش‌نویس به‌روزرسانی شد و تا تأیید مدیر منتشر نمی‌شود."
           : "تغییرات با موفقیت ذخیره شد.",
       });
       navigate("property-detail");

@@ -14,7 +14,7 @@ import { EmptyState } from "./ui/EmptyState";
 import { toast } from "../lib/utils";
 import { createPortal } from "react-dom";
 import { apiFetch } from "../lib/apiClient";
-function NotifDrawer({ open, onClose, notifications = [], csrfToken, onOpenTicket }: { open: boolean; onClose: () => void; notifications?: any[]; csrfToken?: string; onOpenTicket?: (ticketId: string, folder?: "sent" | "received") => void }) {
+function NotifDrawer({ open, onClose, notifications = [], csrfToken, onOpenTicket, onOpenProperty, onOpenListing }: { open: boolean; onClose: () => void; notifications?: any[]; csrfToken?: string; onOpenTicket?: (ticketId: string, folder?: "sent" | "received") => void; onOpenProperty?: (propertyId: string) => void; onOpenListing?: (listingId: string) => void }) {
   const handleMarkRead = async (notifId: number) => {
     try {
       await apiFetch(`/common/api/notifications/${notifId}/read/`, { method: "POST" }, csrfToken);
@@ -32,6 +32,10 @@ function NotifDrawer({ open, onClose, notifications = [], csrfToken, onOpenTicke
     task_status_changed: "bg-blue-100 text-blue-600",
     followup_created: "bg-emerald-100 text-emerald-600",
     property_assigned: "bg-purple-100 text-purple-600",
+    property_pending_review: "bg-amber-100 text-amber-600",
+    property_approved: "bg-emerald-100 text-emerald-600",
+    property_rejected: "bg-red-100 text-red-600",
+    listing_pending_review: "bg-amber-100 text-amber-600",
     listing_approved: "bg-emerald-100 text-emerald-600",
     listing_rejected: "bg-red-100 text-red-600",
     ticket_created: "bg-violet-100 text-violet-600",
@@ -45,8 +49,8 @@ function NotifDrawer({ open, onClose, notifications = [], csrfToken, onOpenTicke
       case "password_changed": return <Lock size={13} />;
       case "task_assigned": case "task_status_changed": return <CheckSquare size={13} />;
       case "followup_created": return <BellRing size={13} />;
-      case "property_assigned": return <Building2 size={13} />;
-      case "listing_approved": case "listing_rejected": return <FileText size={13} />;
+      case "property_assigned": case "property_pending_review": case "property_approved": case "property_rejected": return <Building2 size={13} />;
+      case "listing_pending_review": case "listing_approved": case "listing_rejected": return <FileText size={13} />;
       case "ticket_created": case "ticket_reply": case "ticket_status_changed": return <MessageSquare size={13} />;
       default: return <Settings size={13} />;
     }
@@ -72,7 +76,18 @@ function NotifDrawer({ open, onClose, notifications = [], csrfToken, onOpenTicke
                 onClick={() => {
                   void handleMarkRead(n.id);
                   const ticketId = n.metadata?.ticketId || n.metadata?.ticket_id;
-                  if (ticketId && onOpenTicket) onOpenTicket(String(ticketId), n.metadata?.ticketFolder === "sent" ? "sent" : "received");
+                  const propertyId = n.metadata?.propertyId ?? n.metadata?.property_id;
+                  const listingId = n.metadata?.listingId ?? n.metadata?.listing_id;
+                  if (ticketId && onOpenTicket) {
+                    onOpenTicket(String(ticketId), n.metadata?.ticketFolder === "sent" ? "sent" : "received");
+                    onClose();
+                  } else if (propertyId && onOpenProperty) {
+                    onOpenProperty(String(propertyId));
+                    onClose();
+                  } else if (listingId && onOpenListing) {
+                    onOpenListing(String(listingId));
+                    onClose();
+                  }
                 }}
               >
                 <div className={cx("w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5", cm[n.type] || "bg-secondary text-muted-foreground")}>

@@ -1,10 +1,13 @@
+import hashlib
+import json
 import os
 import sys
+from pathlib import Path
 
 from django.conf import settings
 from django.core.checks import Error, Warning, register
 
-from apps.common.templatetags.vite_assets import find_missing_assets
+from apps.common.templatetags.vite_assets import _manifest_path, find_missing_assets
 
 REBUILD_HINT = (
     "Rebuild the frontend so the manifest and the hashed assets are written "
@@ -162,6 +165,62 @@ def check_frontend_assets(app_configs, **kwargs):
             id="vite_assets.E002",
         )
     ]
+
+
+def _frontend_source_root() -> Path:
+    override = getattr(settings, "VITE_FRONTEND_SOURCE_ROOT", "")
+    if override:
+        return Path(override)
+    return Path(settings.BASE_DIR).parent / "ZaminexF"
+
+
+def _source_fingerprint_path() -> Path:
+    return _manifest_path().parent / "build-sources.json"
+
+
+def find_stale_source_files():
+    try:
+        with _source_fingerprint_path().open("r", encoding="utf-8") as fh:
+            payload = json.load(fh) or {}
+    except (OSError, ValueError):
+        return None
+
+    sources = payload.get("sources")
+    if not isinstance(sources, dict) or not sources:
+        return None
+
+    root = _frontend_source_root()
+    stale = []
+    for relative, digest in sources.items():
+        try:
+            current = hashlib.sha256((root / relative).read_bytes()).hexdigest()
+        except OSError:
+            stale.append(str(relative))
+            continue
+        if current != digest:
+            stale.append(str(relative))
+    return stale
+
+
+@register()
+def check_frontend_bundle_freshness(app_configs, **kwargs):
+    stale = find_stale_source_files()
+    if not stale:
+        return []
+
+    ordered = sorted(stale)
+    shown = ", ".join(ordered[:5])
+    if len(ordered) > 5:
+        shown += f" and {len(ordered) - 5} more"
+    message = (
+        f"The built frontend is out of date: {len(ordered)} source file(s) "
+        f"changed after the last build ({shown}). The server keeps serving the "
+        "previous interface, so the newest source changes never reach the "
+        "browser and the work looks undone."
+    )
+    if settings.DEBUG or _under_test_runner():
+        return [Warning(message, hint=REBUILD_HINT, id="vite_assets.W002")]
+    return [Error(message, hint=REBUILD_HINT, id="vite_assets.E003")]
 
 
 @register()

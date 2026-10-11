@@ -30,8 +30,8 @@ import { GalleryTab } from "../components/GalleryTab";
 import { AppraisalReportTab } from "../components/AppraisalReportTab";
 import { PropertyLocationMap } from "../components/PropertyLocationMap";
 import { PropertyAISummary } from "../components/PropertyAISummary";
-import { formatJalali } from "../../../shared/lib/jdate";
-import { PropertyTicketModal } from "../../tickets/components/PropertyTicketModal";
+import { formatJalali, formatJalaliDT } from "../../../shared/lib/jdate";
+import { PropertyTicketForm } from "../../tickets/components/PropertyTicketModal";
 import { ReviewReasonModal } from "../../../shared/components/ReviewReasonModal";
 
 const PROPERTY_DETAIL_SECTIONS: Record<string, string> = {
@@ -42,6 +42,7 @@ const PROPERTY_DETAIL_SECTIONS: Record<string, string> = {
   "پیگیری‌ها": "property-followups",
   "گزارش": "property-report",
   "گزارش کارشناسی": "property-appraisal",
+  "تیکت": "property-tickets",
 };
 
 function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, onArchive, onDelete, onUpdateStatus, onApprove, onReject, openPropertyEdit, onDeleteImage, onUploadImages, onReorderImages, onUploadAppraisalReport, onDeleteAppraisalReport, openPropertyReport }: PropertyDetailProps & { openPropertyReport?: (id: string) => void; }) {
@@ -62,7 +63,8 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   const [statusSaving, setStatusSaving] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [showPropertyTicket, setShowPropertyTicket] = useState(false);
+  const [propertyTickets, setPropertyTickets] = useState<any[]>([]);
+  const [ticketsLoading, setTicketsLoading] = useState(false);
   const [propertyListings, setPropertyListings] = useState<Listing[]>([]);
   const [propertyTasks, setPropertyTasks] = useState<any[]>([]);
   const [propertyFollowups, setPropertyFollowups] = useState<FollowUp[]>([]);
@@ -70,11 +72,21 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   const [tasksLoading, setTasksLoading] = useState(false);
   const [followupsLoading, setFollowupsLoading] = useState(false);
 
-  const tabs = Object.keys(PROPERTY_DETAIL_SECTIONS);
+  const tabs = Object.keys(PROPERTY_DETAIL_SECTIONS).filter(
+    (label) => label !== "تیکت" || role === "admin"
+  );
   const scrollToSection = (label: string) => {
     setTab(label);
     document.getElementById(PROPERTY_DETAIL_SECTIONS[label])?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
+
+  const effectivePrice = (() => {
+    const raw = (property as any)?.price;
+    if (raw === null || raw === undefined || raw === "") return null;
+    const numeric = Number(raw);
+    if (!Number.isFinite(numeric) || numeric <= 0) return null;
+    return `${fmtShort(numeric)} تومان`;
+  })();
 
   const buildGallery = (images?: any[] | null) =>
     images && images.length > 0 ? images : [];
@@ -183,6 +195,33 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
     fetchPropertyTasks();
     fetchPropertyFollowups();
   }, [propertyId]);
+
+  const loadPropertyTickets = useCallback(async () => {
+    if (!propertyId || role !== "admin") return;
+    setTicketsLoading(true);
+    try {
+      const params = new URLSearchParams({
+        folder: "all",
+        subject_type: "PROPERTY",
+        subjectId: String(propertyId),
+        page_size: "20",
+      });
+      const res = await apiFetch(`/tickets/api/tickets/?${params.toString()}`, { method: "GET" });
+      if (res.ok) {
+        const data = await res.json();
+        const items = Array.isArray(data) ? data : (data.results ?? []);
+        setPropertyTickets(items);
+      }
+    } catch (err) {
+      console.error("Error fetching property tickets:", err);
+    } finally {
+      setTicketsLoading(false);
+    }
+  }, [propertyId, role]);
+
+  useEffect(() => {
+    void loadPropertyTickets();
+  }, [loadPropertyTickets]);
 
   const handleSaveStatus = async () => {
     if (!onUpdateStatus || statusSaving || !property) return;
@@ -295,11 +334,17 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
               <Edit2 size={13} />ویرایش
             </Btn>
             {role === "admin" && (
-              <Btn variant="secondary" size="sm" onClick={() => setShowPropertyTicket(true)}>
+              <Btn variant="secondary" size="sm" onClick={() => scrollToSection("تیکت")}>
                 <MessageSquare size={13} />ثبت تیکت
               </Btn>
             )}
-            <Btn variant="secondary" size="sm" disabled={!canManageProperty} onClick={() => setConfirmArchive(true)}>
+            <Btn
+              variant="secondary"
+              size="sm"
+              disabled={!canManageProperty || (propStatus === "Draft" && role !== "admin")}
+              title={propStatus === "Draft" && role !== "admin" ? "ملک پیش‌نویس تا تأیید مدیر قابل بایگانی نیست" : undefined}
+              onClick={() => setConfirmArchive(true)}
+            >
               <Archive size={13} />بایگانی
             </Btn>
             <Btn variant="danger" size="sm" disabled={!canManageProperty} onClick={() => setConfirmDelete(true)}>
@@ -365,7 +410,14 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                         </Btn>
                       </>
                     ) : (
-                      <span className="text-xs font-medium">{toPersianPropertyStatus(propStatus)}</span>
+                      <span className="text-xs font-medium">
+                        {toPersianPropertyStatus(propStatus)}
+                        {propStatus === "Draft" && role !== "admin" ? (
+                          <span className="mr-2 text-[11px] font-normal text-muted-foreground">
+                            پس از تأیید مدیر قابل تغییر است.
+                          </span>
+                        ) : null}
+                      </span>
                     )}
                   </div>
                 </div>
@@ -377,9 +429,12 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                     ["کاربری", (property as any).propertyUsageName || (property as any).propertyUsage?.displayName || (property as any).property_usage?.displayName || (property as any).usage || null],
                     ["نوع معامله", (property.transactionType || (property as any).deal_type) ? toPersianDeal(property.transactionType || (property as any).deal_type) : null],
                     ["مساحت", property.area ? `${(property.area as number).toLocaleString("fa-IR")} متر مربع` : null],
-                    ...(hasPropertyAttribute("rooms") ? [["تعداد خواب", (property.beds ?? (property as any).rooms) != null ? String(property.beds ?? (property as any).rooms) : null]] : []),
-                    ...(hasPropertyAttribute("floor") ? [["طبقه", property.floor != null ? String(property.floor) : null]] : []),
-                    ...(hasPropertyAttribute("built_year") ? [["سال ساخت", (property.constructionYear || (property as any).built_year) ? String(property.constructionYear || (property as any).built_year) : null]] : []),
+                    ["قیمت", effectivePrice],
+                    ["تعداد خواب", (property.beds ?? (property as any).rooms) != null ? String(property.beds ?? (property as any).rooms) : null],
+                    ["طبقه", property.floor != null ? String(property.floor) : null],
+                    ["سال ساخت", (property.constructionYear || (property as any).built_year) ? String(property.constructionYear || (property as any).built_year) : null],
+                    ["تاریخ ثبت", property.date ? formatJalali(property.date) : null],
+                    ["آخرین بروزرسانی", (property as any).updatedAt || (property as any).updated_at ? formatJalaliDT((property as any).updatedAt || (property as any).updated_at) : null],
                     ["استان", (property as any).provinceName || (property as any).province?.displayName || (property as any).province?.display_name || (property as any).locationPath?.split(" / ")?.[0] || null],
                     ["شهر", (property as any).cityName || (property as any).city?.displayName || (property as any).city?.display_name || (property as any).locationPath?.split(" / ")?.[1] || null],
                     ["محله", (property as any).district || property.neighborhood || (typeof (property as any).district === 'object' ? ((property as any).district?.displayName || (property as any).district?.display_name || (property as any).district?.name) : null) || (property as any).locationPath?.split(" / ")?.slice(-1)?.[0] || null],
@@ -852,6 +907,66 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
           </div>
           )}
         </section>
+
+        {role === "admin" && (
+          <section id={PROPERTY_DETAIL_SECTIONS["تیکت"]} aria-label="تیکت" className="scroll-mt-28">
+            <div className="max-w-4xl space-y-4">
+              <Card className="p-5">
+                <div className="flex items-center gap-2 mb-4">
+                  <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                    <MessageSquare size={14} />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-semibold">ثبت تیکت برای این ملک</h3>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      درخواست شما مستقیم برای مشاور مسئول ملک ارسال می‌شود؛ نتیجه در بخش تیکت‌ها قابل پیگیری است.
+                    </p>
+                  </div>
+                </div>
+                <PropertyTicketForm
+                  propertyId={property.id}
+                  csrfToken={csrfToken}
+                  onCreated={() => {
+                    void loadPropertyTickets();
+                  }}
+                />
+              </Card>
+              <Card className="p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-sm font-semibold">تیکت‌های این ملک</h3>
+                  <Btn variant="secondary" size="sm" onClick={() => navigate("tickets-all")}>
+                    <ArrowUpRight size={13} />همه تیکت‌ها
+                  </Btn>
+                </div>
+                {ticketsLoading ? (
+                  <div className="flex items-center justify-center py-10">
+                    <Loader2 size={22} className="animate-spin text-primary" />
+                  </div>
+                ) : propertyTickets.length === 0 ? (
+                  <EmptyState
+                    icon={<MessageSquare size={28} />}
+                    title="تیکتی ثبت نشده است"
+                    description="برای این ملک تا حالا تیکتی ثبت نشده است."
+                  />
+                ) : (
+                  <div className="space-y-3">
+                    {propertyTickets.map((ticket) => (
+                      <div key={ticket.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-border p-3">
+                        <span className="font-mono text-[11px] text-muted-foreground">{ticket.ticketNumber || `#${ticket.id}`}</span>
+                        <span className="text-sm font-medium truncate flex-1 min-w-32">{ticket.title}</span>
+                        <Badge label={ticket.statusLabel || ticket.status} variant="muted" />
+                        <Badge label={ticket.priorityLabel || ticket.priority} variant="muted" />
+                        <span className="text-[11px] text-muted-foreground">
+                          {formatJalaliDT(ticket.createdAt)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            </div>
+          </section>
+        )}
       </div>
 
       {showRejectModal && onReject && (
@@ -871,16 +986,8 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
           }}
         />
       )}
-      {showPropertyTicket && property && role === "admin" && (
-        <PropertyTicketModal
-          propertyId={property.id}
-          propertyTitle={property.title}
-          csrfToken={csrfToken}
-          onClose={() => setShowPropertyTicket(false)}
-        />
-      )}
       <ConfirmModal 
-        open={confirmArchive}
+        open={confirmArchive && !(propStatus === "Draft" && role !== "admin")}
         title="بایگانی ملک؟" 
         message="این ملک بایگانی شده و از آگهی‌های فعال مخفی می‌شود. بعداً قابل بازیابی است." 
         onConfirm={() => { 

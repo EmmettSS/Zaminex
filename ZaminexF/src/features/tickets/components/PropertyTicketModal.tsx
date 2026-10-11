@@ -4,16 +4,20 @@ import { apiErrorMessage, apiFetch, readJson } from "../../../shared/lib/apiClie
 import { toast } from "../../../shared/lib/utils";
 import { Btn } from "../../../shared/components/ui/Btn";
 
-function PropertyTicketModal({
+function PropertyTicketForm({
   propertyId,
-  propertyTitle,
   csrfToken,
-  onClose,
+  onCreated,
+  onCancel,
+  onSubmittingChange,
+  autoFocus = false,
 }: {
   propertyId: string | number;
-  propertyTitle: string;
   csrfToken?: string;
-  onClose: () => void;
+  onCreated?: () => void;
+  onCancel?: () => void;
+  onSubmittingChange?: (submitting: boolean) => void;
+  autoFocus?: boolean;
 }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -21,16 +25,8 @@ function PropertyTicketModal({
   const messageRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    messageRef.current?.focus();
-  }, []);
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !submitting) onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, submitting]);
+    if (autoFocus) messageRef.current?.focus();
+  }, [autoFocus]);
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -43,6 +39,7 @@ function PropertyTicketModal({
 
     setError(null);
     setSubmitting(true);
+    onSubmittingChange?.(true);
     try {
       const response = await apiFetch(
         "/tickets/api/tickets/",
@@ -66,13 +63,72 @@ function PropertyTicketModal({
           ? `تیکت ${data.ticketNumber} برای مشاور مسئول ملک ثبت شد.`
           : "تیکت برای مشاور مسئول ملک ثبت شد.",
       });
-      onClose();
+      setMessage("");
+      onCreated?.();
     } catch (submitError: unknown) {
       setError(submitError instanceof Error ? submitError.message : "ثبت تیکت انجام نشد.");
     } finally {
       setSubmitting(false);
+      onSubmittingChange?.(false);
     }
   };
+
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <div className="rounded-xl border border-primary/15 bg-primary/5 px-3 py-2.5 text-xs leading-6 text-muted-foreground">
+        این درخواست به‌صورت خودکار برای مشاور مسئول ملک فرستاده می‌شود. نوع تیکت «درخواست» و اولویت «عادی» است.
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="property-ticket-message" className="text-sm font-medium text-foreground">
+          متن تیکت <span className="text-primary mr-1">*</span>
+        </label>
+        <textarea
+          ref={messageRef}
+          id="property-ticket-message"
+          value={message}
+          onChange={(event) => setMessage(event.target.value)}
+          rows={5}
+          maxLength={10000}
+          required
+          aria-invalid={Boolean(error)}
+          className="w-full resize-y rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none transition focus:ring-2 focus:ring-primary/30"
+          placeholder="درخواست خود درباره این ملک را بنویسید…"
+        />
+        <span className="text-left text-[11px] text-muted-foreground">{message.length.toLocaleString("fa-IR")} / ۱۰٬۰۰۰</span>
+      </div>
+      {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">{error}</p>}
+      <div className="flex justify-end gap-2">
+        {onCancel && <Btn variant="secondary" type="button" onClick={onCancel} disabled={submitting}>انصراف</Btn>}
+        <Btn variant="primary" type="submit" disabled={submitting || !message.trim()}>
+          <MessageSquare size={13} />{submitting ? "در حال ارسال…" : "ارسال تیکت"}
+        </Btn>
+      </div>
+    </form>
+  );
+}
+
+function PropertyTicketModal({
+  propertyId,
+  propertyTitle,
+  csrfToken,
+  onClose,
+  onCreated,
+}: {
+  propertyId: string | number;
+  propertyTitle: string;
+  csrfToken?: string;
+  onClose: () => void;
+  onCreated?: () => void;
+}) {
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !submitting) onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose, submitting]);
 
   return (
     <div
@@ -96,41 +152,19 @@ function PropertyTicketModal({
             <X size={16} />
           </button>
         </div>
-        <form onSubmit={submit}>
-          <div className="p-5 space-y-4">
-            <div className="rounded-xl border border-primary/15 bg-primary/5 px-3 py-2.5 text-xs leading-6 text-muted-foreground">
-              این درخواست به‌صورت خودکار برای مشاور مسئول ملک فرستاده می‌شود. نوع تیکت «درخواست» و اولویت «عادی» است.
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="property-ticket-message" className="text-sm font-medium text-foreground">
-                متن تیکت <span className="text-primary mr-1">*</span>
-              </label>
-              <textarea
-                ref={messageRef}
-                id="property-ticket-message"
-                value={message}
-                onChange={(event) => setMessage(event.target.value)}
-                rows={5}
-                maxLength={10000}
-                required
-                aria-invalid={Boolean(error)}
-                className="w-full resize-y rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none transition focus:ring-2 focus:ring-primary/30"
-                placeholder="درخواست خود درباره این ملک را بنویسید…"
-              />
-              <span className="text-left text-[11px] text-muted-foreground">{message.length.toLocaleString("fa-IR")} / ۱۰٬۰۰۰</span>
-            </div>
-            {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">{error}</p>}
-          </div>
-          <div className="flex justify-end gap-2 p-5 pt-0">
-            <Btn variant="secondary" type="button" onClick={onClose} disabled={submitting}>انصراف</Btn>
-            <Btn variant="primary" type="submit" disabled={submitting || !message.trim()}>
-              <MessageSquare size={13} />{submitting ? "در حال ارسال…" : "ارسال تیکت"}
-            </Btn>
-          </div>
-        </form>
+        <div className="p-5">
+          <PropertyTicketForm
+            propertyId={propertyId}
+            csrfToken={csrfToken}
+            autoFocus
+            onSubmittingChange={setSubmitting}
+            onCreated={onCreated ?? onClose}
+            onCancel={onClose}
+          />
+        </div>
       </div>
     </div>
   );
 }
 
-export { PropertyTicketModal };
+export { PropertyTicketForm, PropertyTicketModal };

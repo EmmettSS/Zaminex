@@ -174,6 +174,8 @@ function PropertiesListView({
   const activeFilterCount = Object.values(filters).filter(Boolean).length + (propertyTypeRef ? 1 : 0);
 
   const isMine = variant === "mine";
+  const isDraftProperty = (p: Property) =>
+    String((p as any).propertyStatus ?? (p as any).status ?? "").toLowerCase() === "draft";
   const ownerName = (p: Property) =>
     [p.ownerFirstName, p.ownerLastName].filter(Boolean).join(" ").trim();
   const pageTitle = isMine ? "ملک های من" : "همه املاک";
@@ -190,7 +192,9 @@ function PropertiesListView({
     ...(canManage(p)
       ? [
           { label: "ویرایش", icon: <Edit2 size={12} />, onClick: () => openPropertyEdit(String(p.id)) },
-          { label: "بایگانی", icon: <Archive size={12} />, onClick: () => setConfirmArchive(String(p.id)) },
+          ...(isDraftProperty(p)
+            ? []
+            : [{ label: "بایگانی", icon: <Archive size={12} />, onClick: () => setConfirmArchive(String(p.id)) }]),
         ]
       : []),
   ];

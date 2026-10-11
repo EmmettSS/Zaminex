@@ -12,6 +12,7 @@ from rest_framework.test import APIClient
 
 from apps.analytics.views import _get_monthly_revenue, PERSIAN_MONTHS
 from apps.listings.models import Listing
+from apps.notifications.models import Notification
 from apps.properties.models import Property
 
 User = get_user_model()
@@ -1062,3 +1063,190 @@ class ListingExploreAndRecommendationTests(TestCase):
         self.assertIn(self.other_agent_listing.id, ids)
         self.assertNotIn(self.paused_website_listing.id, ids)
 
+
+class ListingDraftReviewWorkflowTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="listing-admin", password="pw", role="ADMIN"
+        )
+        self.other_admin = User.objects.create_user(
+            username="listing-admin-2", password="pw", role="ADMIN"
+        )
+        self.agent = User.objects.create_user(
+            username="listing-agent",
+            password="pw",
+            role="AGENT",
+            first_name="مینا",
+            last_name="کریمی",
+        )
+        self.property = Property.objects.create(
+            title="ملک منتشرشده",
+            internal_code="P-REVIEW",
+            consultant=self.agent,
+            area=95,
+            address="تهران",
+            property_type="APARTMENT",
+            deal_type="SALE",
+            status=Property.Status.AVAILABLE,
+        )
+        self.client = APIClient()
+
+    def _create_draft_listing(self):
+        self.client.force_authenticate(user=self.agent)
+        response = self.client.post(
+            "/listings/api/listings/",
+            {
+                "title": "آگهی پیش‌نویس",
+                "property": self.property.id,
+                "publishChannel": "WEBSITE",
+                "salePrice": 4000000000,
+            },
+        )
+        self.assertEqual(response.status_code, 201, response.content[:400])
+        return Listing.objects.get(pk=response.json()["id"])
+
+    def _approve(self, listing):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(f"/listings/api/listings/{listing.id}/approve/")
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        listing.refresh_from_db()
+        return listing
+
+    def _pending_review_notifications(self):
+        return Notification.objects.filter(
+            type=Notification.NotificationType.LISTING_PENDING_REVIEW
+        )
+
+    def test_consultant_creation_stays_draft_and_notifies_every_admin(self):
+        listing = self._create_draft_listing()
+
+        self.assertEqual(listing.status, Listing.Status.DRAFT)
+        self.assertIsNotNone(listing.review_requested_at)
+        notifications = self._pending_review_notifications()
+        self.assertEqual(
+            set(notifications.values_list("user_id", flat=True)),
+            {self.admin.id, self.other_admin.id},
+        )
+        self.assertEqual(notifications.first().metadata["listingId"], listing.pk)
+
+    def test_sold_action_never_overrides_a_draft_property(self):
+        draft_property = Property.objects.create(
+            title="ملک در حال بازبینی",
+            internal_code="P-REVIEW-DRAFT",
+            consultant=self.agent,
+            area=80,
+            address="تهران",
+            property_type="APARTMENT",
+            deal_type="SALE",
+            status=Property.Status.DRAFT,
+        )
+        listing = Listing.objects.create(
+            property=draft_property,
+            title="آگهی ملک در حال بازبینی",
+            publish_channel=Listing.PublishChannel.WEBSITE,
+            created_by=self.agent,
+            assigned_to=self.agent,
+            status=Listing.Status.ACTIVE,
+            sale_price=Decimal("3000000000"),
+        )
+
+        self.client.force_authenticate(user=self.agent)
+        response = self.client.post(f"/listings/api/listings/{listing.id}/sold/")
+        self.assertEqual(response.status_code, 200, response.content[:400])
+
+        draft_property.refresh_from_db()
+        self.assertEqual(draft_property.status, Property.Status.DRAFT)
+
+    def test_consultant_cannot_publish_a_draft_listing(self):
+        listing = self._create_draft_listing()
+
+        response = self.client.post(
+            f"/listings/api/listings/{listing.id}/set_status/", {"status": "ACTIVE"}
+        )
+        self.assertEqual(response.status_code, 400, response.content[:400])
+        archived = self.client.post(f"/listings/api/listings/{listing.id}/archive/")
+        self.assertEqual(archived.status_code, 400, archived.content[:400])
+
+        listing.refresh_from_db()
+        self.assertEqual(listing.status, Listing.Status.DRAFT)
+
+    def test_consultant_edit_of_a_published_listing_returns_it_for_review(self):
+        listing = self._approve(self._create_draft_listing())
+        self.assertEqual(listing.status, Listing.Status.ACTIVE)
+        self.assertIsNone(listing.review_requested_at)
+        Notification.objects.all().delete()
+
+        self.client.force_authenticate(user=self.agent)
+        response = self.client.patch(
+            f"/listings/api/listings/{listing.id}/", {"title": "آگهی بازبینی‌شده"}
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+
+        listing.refresh_from_db()
+        self.assertEqual(listing.status, Listing.Status.DRAFT)
+        self.assertIsNotNone(listing.review_requested_at)
+        self.assertTrue(self._pending_review_notifications().exists())
+
+    def test_saving_a_published_listing_unchanged_keeps_it_published(self):
+        listing = self._approve(self._create_draft_listing())
+        Notification.objects.all().delete()
+
+        self.client.force_authenticate(user=self.agent)
+        response = self.client.patch(
+            f"/listings/api/listings/{listing.id}/",
+            {"title": listing.title, "publishChannel": listing.publish_channel},
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+
+        listing.refresh_from_db()
+        self.assertEqual(listing.status, Listing.Status.ACTIVE)
+        self.assertFalse(self._pending_review_notifications().exists())
+
+    def test_consultant_resubmitting_a_returned_listing_notifies_admins_again(self):
+        listing = self._create_draft_listing()
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(
+            f"/listings/api/listings/{listing.id}/reject/",
+            {"reason": "تصاویر کافی نیست."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        listing.refresh_from_db()
+        self.assertEqual(listing.status, Listing.Status.DRAFT)
+        self.assertIsNone(listing.review_requested_at)
+        Notification.objects.all().delete()
+
+        self.client.force_authenticate(user=self.agent)
+        response = self.client.patch(
+            f"/listings/api/listings/{listing.id}/", {"description": "توضیحات تکمیل شد."}
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+
+        listing.refresh_from_db()
+        self.assertEqual(listing.rejection_reason, "")
+        self.assertIsNotNone(listing.review_requested_at)
+        self.assertTrue(self._pending_review_notifications().exists())
+
+    def test_admin_decisions_notify_the_consultant(self):
+        listing = self._create_draft_listing()
+        Notification.objects.all().delete()
+
+        self._approve(listing)
+        approved = Notification.objects.filter(
+            user=self.agent,
+            type=Notification.NotificationType.LISTING_APPROVED,
+        )
+        self.assertEqual(approved.count(), 1)
+
+        Notification.objects.all().delete()
+        self.client.post(
+            f"/listings/api/listings/{listing.id}/reject/",
+            {"reason": "قیمت اشتباه است."},
+            format="json",
+        )
+        rejected = Notification.objects.filter(
+            user=self.agent,
+            type=Notification.NotificationType.LISTING_REJECTED,
+        )
+        self.assertEqual(rejected.count(), 1)
+        self.assertIn("قیمت اشتباه است.", rejected.first().message)

@@ -712,7 +712,16 @@ function ListingsPage({
           <BulkActionBar
             count={selected.size}
             onArchive={() => {
-              selected.forEach((id) => runAction("archive", id));
+              const rows = currentListings.filter((row) => selected.has(String(row.id)));
+              const archiveable = rows.filter((row) => row.status !== "DRAFT");
+              const skipped = rows.length - archiveable.length;
+              archiveable.forEach((row) => runAction("archive", row.id));
+              if (skipped > 0) {
+                toast({
+                  type: "error",
+                  message: "آگهی پیش‌نویس تا تأیید مدیر قابل بایگانی نیست و از این عملیات کنار گذاشته شد.",
+                });
+              }
               setSelected(new Set());
             }}
             onDelete={() => {

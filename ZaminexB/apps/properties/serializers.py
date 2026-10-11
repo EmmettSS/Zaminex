@@ -170,6 +170,7 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
     consultantId = serializers.SerializerMethodField()
     consultantRole = serializers.SerializerMethodField()
     date = serializers.DateTimeField(source="created_at", format="%Y-%m-%d", read_only=True)
+    updatedAt = serializers.DateTimeField(source="updated_at", read_only=True)
     images = PropertyImageSerializer(many=True, read_only=True)
     appraisalReport = PropertyAppraisalReportSerializer(
         source="appraisal_report", read_only=True
@@ -190,7 +191,7 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
             "floor", "constructionYear", "fullAddress", "propertyStatus",
             "price", "area", "beds", "district", "consultant", "consultantName",
             "consultantId", "consultantRole",
-            "date", "description", "images", "appraisalReport", "status",
+            "date", "updatedAt", "description", "images", "appraisalReport", "status",
             "rejectionReason", "pricePerSqm", "imagesCount", "daysOnMarket", "spatialDensityRatio",
             "priceDeviationIndex", "geoPrecisionFlag", "engagementHeatScore", "views",
             "propertyTypeRef", "propertyTypeName", "propertyTypeDisplay",

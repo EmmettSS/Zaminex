@@ -53,6 +53,12 @@ class Listing(models.Model):
     rejection_reason = models.TextField(
         blank=True, default="", verbose_name="دلیل بازگرداندن برای اصلاح"
     )
+    review_requested_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_index=True,
+        verbose_name="زمان ارسال برای بررسی",
+    )
 
     publish_channel = models.CharField(
         max_length=30,

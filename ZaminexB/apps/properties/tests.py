@@ -5,6 +5,16 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
+from apps.basics.models import (
+    Attribute,
+    City,
+    District,
+    Province,
+    PropertyType,
+    PropertyUsage,
+)
+from apps.common import cache_utils
+from apps.notifications.models import Notification
 from apps.properties.models import Property
 
 User = get_user_model()
@@ -1109,3 +1119,263 @@ class PropertyDraftWorkflowApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 400, response.content[:400])
         self.assertFalse(Listing.objects.filter(property_id=data["id"]).exists())
+
+
+class PropertyDraftReviewWorkflowTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="review-admin", password="pw", role="ADMIN"
+        )
+        self.other_admin = User.objects.create_user(
+            username="review-admin-2", password="pw", role="ADMIN"
+        )
+        self.agent = User.objects.create_user(
+            username="review-agent",
+            password="pw",
+            role="AGENT",
+            first_name="سارا",
+            last_name="احمدی",
+        )
+        self.client = APIClient()
+        self.province = Province.objects.create(name="review-province", display_name="تهران")
+        self.city = City.objects.create(
+            name="review-city", display_name="تهران", province=self.province
+        )
+        self.district = District.objects.create(
+            name="review-district", display_name="ونک", city=self.city
+        )
+        self.property_usage = PropertyUsage.objects.create(
+            name="review-usage", display_name="مسکونی"
+        )
+        self.property_type = PropertyType.objects.create(
+            name="review-apartment",
+            display_name="آپارتمان",
+            property_usage=self.property_usage,
+        )
+
+    def _draft_payload(self):
+        return {
+            "title": "ملک پیش‌نویس",
+            "type": "APARTMENT",
+            "propertyTypeRef": self.property_type.id,
+            "transactionType": "SALE",
+            "area": 85,
+            "districtId": self.district.id,
+            "fullAddress": "تهران، خیابان نمونه",
+            "ownerFirstName": "علی",
+            "ownerLastName": "رضایی",
+            "ownerPhone": "09121234567",
+        }
+
+    def _create_draft(self):
+        self.client.force_authenticate(user=self.agent)
+        response = self.client.post(
+            "/properties/api/properties/", self._draft_payload()
+        )
+        self.assertEqual(response.status_code, 201, response.content[:400])
+        return Property.objects.get(pk=response.json()["id"])
+
+    def _approve(self, property_obj):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(
+            f"/properties/api/properties/{property_obj.id}/approve/"
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        property_obj.refresh_from_db()
+        return property_obj
+
+    def _pending_review_notifications(self, notification_type=None):
+        return Notification.objects.filter(
+            type=notification_type
+            or Notification.NotificationType.PROPERTY_PENDING_REVIEW
+        )
+
+    def test_consultant_creation_stays_draft_and_notifies_every_admin(self):
+        property_obj = self._create_draft()
+
+        self.assertEqual(property_obj.status, Property.Status.DRAFT)
+        self.assertIsNotNone(property_obj.review_requested_at)
+        notifications = self._pending_review_notifications()
+        self.assertEqual(
+            set(notifications.values_list("user_id", flat=True)),
+            {self.admin.id, self.other_admin.id},
+        )
+        self.assertFalse(notifications.filter(user=self.agent).exists())
+        self.assertEqual(
+            notifications.first().metadata["propertyId"], property_obj.pk
+        )
+
+    def test_draft_notification_clears_the_admin_poll_cache(self):
+        key = cache_utils.make_key("poll", "notifications", self.admin.pk)
+        cache_utils.cache_set(key, {"notifications": [], "unreadCount": 0}, 10)
+
+        self._create_draft()
+
+        self.assertIsNone(cache_utils.cache_get(key))
+
+    def test_consultant_cannot_change_the_status_of_a_draft(self):
+        property_obj = self._create_draft()
+
+        for target in (
+            Property.Status.AVAILABLE,
+            Property.Status.RESERVED,
+            Property.Status.SOLD,
+            Property.Status.INACTIVE,
+        ):
+            with self.subTest(target=target):
+                response = self.client.patch(
+                    f"/properties/api/properties/{property_obj.id}/",
+                    {"status": target},
+                )
+                self.assertEqual(response.status_code, 400, response.content[:400])
+
+        property_obj.refresh_from_db()
+        self.assertEqual(property_obj.status, Property.Status.DRAFT)
+
+    def test_consultant_edit_of_a_published_property_returns_it_for_review(self):
+        property_obj = self._approve(self._create_draft())
+        self.assertEqual(property_obj.status, Property.Status.AVAILABLE)
+        self.assertIsNone(property_obj.review_requested_at)
+        Notification.objects.all().delete()
+
+        self.client.force_authenticate(user=self.agent)
+        response = self.client.patch(
+            f"/properties/api/properties/{property_obj.id}/",
+            {"title": "ملک بازبینی‌شده"},
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+
+        property_obj.refresh_from_db()
+        self.assertEqual(property_obj.status, Property.Status.DRAFT)
+        self.assertIsNotNone(property_obj.review_requested_at)
+        notifications = self._pending_review_notifications()
+        self.assertEqual(
+            set(notifications.values_list("user_id", flat=True)),
+            {self.admin.id, self.other_admin.id},
+        )
+
+    def test_saving_a_published_property_unchanged_keeps_it_published(self):
+        property_obj = self._approve(self._create_draft())
+        Notification.objects.all().delete()
+
+        self.client.force_authenticate(user=self.agent)
+        response = self.client.patch(
+            f"/properties/api/properties/{property_obj.id}/",
+            {"title": property_obj.title, "area": property_obj.area},
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+
+        property_obj.refresh_from_db()
+        self.assertEqual(property_obj.status, Property.Status.AVAILABLE)
+        self.assertFalse(self._pending_review_notifications().exists())
+
+    def test_saving_an_untouched_draft_does_not_notify_again(self):
+        property_obj = self._create_draft()
+        Notification.objects.all().delete()
+
+        response = self.client.patch(
+            f"/properties/api/properties/{property_obj.id}/",
+            {"title": property_obj.title, "area": property_obj.area},
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        self.assertFalse(self._pending_review_notifications().exists())
+
+    def test_attribute_change_on_a_published_property_returns_it_for_review(self):
+        Attribute.objects.create(
+            name="parking_count",
+            display_name="تعداد پارکینگ",
+            data_type=Attribute.DataType.INTEGER,
+        )
+        property_obj = self._approve(self._create_draft())
+        Notification.objects.all().delete()
+
+        self.client.force_authenticate(user=self.agent)
+        response = self.client.patch(
+            f"/properties/api/properties/{property_obj.id}/",
+            {"attributes": {"parking_count": 2}},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+
+        property_obj.refresh_from_db()
+        self.assertEqual(property_obj.status, Property.Status.DRAFT)
+        self.assertTrue(self._pending_review_notifications().exists())
+
+    def test_resending_the_same_attributes_keeps_the_property_published(self):
+        Attribute.objects.create(
+            name="parking_count",
+            display_name="تعداد پارکینگ",
+            data_type=Attribute.DataType.INTEGER,
+        )
+        property_obj = self._create_draft()
+        self.client.patch(
+            f"/properties/api/properties/{property_obj.id}/",
+            {"attributes": {"parking_count": 2}},
+            format="json",
+        )
+        self._approve(property_obj)
+        Notification.objects.all().delete()
+
+        self.client.force_authenticate(user=self.agent)
+        response = self.client.patch(
+            f"/properties/api/properties/{property_obj.id}/",
+            {"attributes": {"parking_count": "2"}},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+
+        property_obj.refresh_from_db()
+        self.assertEqual(property_obj.status, Property.Status.AVAILABLE)
+        self.assertFalse(self._pending_review_notifications().exists())
+
+    def test_consultant_resubmitting_a_returned_draft_notifies_admins_again(self):
+        property_obj = self._create_draft()
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(
+            f"/properties/api/properties/{property_obj.id}/reject/",
+            {"reason": "مدارک مالک ناقص است."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        property_obj.refresh_from_db()
+        self.assertEqual(property_obj.rejection_reason, "مدارک مالک ناقص است.")
+        self.assertIsNone(property_obj.review_requested_at)
+        Notification.objects.all().delete()
+
+        self.client.force_authenticate(user=self.agent)
+        response = self.client.patch(
+            f"/properties/api/properties/{property_obj.id}/",
+            {"ownerPhone": "09120000000"},
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+
+        property_obj.refresh_from_db()
+        self.assertEqual(property_obj.rejection_reason, "")
+        self.assertIsNotNone(property_obj.review_requested_at)
+        self.assertTrue(self._pending_review_notifications().exists())
+
+    def test_admin_decisions_notify_the_consultant(self):
+        rejected_property = self._create_draft()
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(
+            f"/properties/api/properties/{rejected_property.id}/reject/",
+            {"reason": "قیمت نیاز به بازبینی دارد."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        rejected = Notification.objects.filter(
+            user=self.agent,
+            type=Notification.NotificationType.PROPERTY_REJECTED,
+        )
+        self.assertEqual(rejected.count(), 1)
+        self.assertIn("قیمت نیاز به بازبینی دارد.", rejected.first().message)
+
+        approved_property = self._create_draft()
+        Notification.objects.all().delete()
+        self._approve(approved_property)
+        approved = Notification.objects.filter(
+            user=self.agent,
+            type=Notification.NotificationType.PROPERTY_APPROVED,
+        )
+        self.assertEqual(approved.count(), 1)
+        self.assertIn(approved_property.internal_code, approved.first().message)

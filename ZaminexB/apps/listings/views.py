@@ -3,6 +3,7 @@ from django.middleware.csrf import get_token
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Q
+from django.utils import timezone
 from rest_framework import generics, viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -10,10 +11,17 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from apps.accounts.permissions import admin_required
+from apps.common.attribute_values import attribute_payload_changed
 from apps.common.fuzzy_search import apply_fuzzy_search
 from apps.common.pagination import StandardResultsSetPagination
+from apps.notifications.models import Notification
+from apps.notifications.services import (
+    actor_display_name,
+    notify_admins_pending_review,
+    notify_users,
+)
 from apps.properties.models import Property
-from .models import Listing
+from .models import Listing, ListingAttributeValue
 from .serializers import (
     ListingListSerializer,
     ListingSerializer,
@@ -31,7 +39,7 @@ def _sync_property_status_from_listings(listing):
         prop = (
             Property.objects.select_for_update().filter(pk=property_id).first()
         )
-        if prop is None:
+        if prop is None or prop.status == Property.Status.DRAFT:
             return
 
         other_sold = Listing.objects.filter(
@@ -49,6 +57,69 @@ def _sync_property_status_from_listings(listing):
         if prop.status != new_status:
             prop.status = new_status
             prop.save(update_fields=["status", "updated_at"])
+
+
+
+def _listing_payload_changed(instance, serializer) -> bool:
+    for field, value in serializer.validated_data.items():
+        if field == "status":
+            continue
+        if getattr(instance, field, None) != value:
+            return True
+
+    request = serializer.context.get("request")
+    payload = request.data.get("attributes") if request is not None else None
+    return attribute_payload_changed(
+        instance, payload, ListingAttributeValue, "listing"
+    )
+
+
+def _listing_review_metadata(listing) -> dict:
+    return {
+        "listingId": listing.pk,
+        "propertyId": listing.property_id,
+        "title": listing.title,
+    }
+
+
+def _notify_listing_pending_review(listing, actor) -> None:
+    notify_admins_pending_review(
+        notification_type=Notification.NotificationType.LISTING_PENDING_REVIEW,
+        title="آگهی جدید در انتظار تأیید",
+        message=(
+            f"آگهی «{listing.title}» توسط {actor_display_name(actor)} "
+            "برای بررسی به مدیران ارسال شد."
+        ),
+        metadata=_listing_review_metadata(listing),
+        actor=actor,
+    )
+
+
+def _notify_listing_decision(actor, listing, approved: bool) -> None:
+    recipient = listing.assigned_to or listing.created_by
+    if recipient is None or recipient.pk == getattr(actor, "pk", None):
+        return
+
+    metadata = _listing_review_metadata(listing)
+    if approved:
+        notify_users(
+            [recipient],
+            notification_type=Notification.NotificationType.LISTING_APPROVED,
+            title="تأیید آگهی",
+            message=f"آگهی «{listing.title}» تأیید و منتشر شد.",
+            metadata=metadata,
+        )
+    else:
+        notify_users(
+            [recipient],
+            notification_type=Notification.NotificationType.LISTING_REJECTED,
+            title="بازگرداندن آگهی برای اصلاح",
+            message=(
+                f"آگهی «{listing.title}» برای اصلاح بازگردانده شد: "
+                f"{listing.rejection_reason}"
+            ),
+            metadata=metadata,
+        )
 
 
 def _apply_listing_search_filters(queryset, params):
@@ -373,24 +444,45 @@ class ListingViewSet(viewsets.ModelViewSet):
                 status=Listing.Status.ACTIVE,
                 rejection_reason="",
             )
-        else:
-            serializer.save(
-                created_by=user,
-                assigned_to=user,
-                status=Listing.Status.DRAFT,
-                rejection_reason="",
-            )
+            return
+
+        listing = serializer.save(
+            created_by=user,
+            assigned_to=user,
+            status=Listing.Status.DRAFT,
+            rejection_reason="",
+            review_requested_at=timezone.now(),
+        )
+        _notify_listing_pending_review(listing, user)
 
     def perform_update(self, serializer):
         user = self.request.user
         instance = serializer.instance
         if user.role == "ADMIN":
             serializer.save()
-        else:
-            save_options = {"assigned_to": user}
-            if instance.status == Listing.Status.DRAFT and serializer.validated_data:
-                save_options["rejection_reason"] = ""
-            serializer.save(**save_options)
+            return
+
+        payload_changed = _listing_payload_changed(instance, serializer)
+        save_options = {"assigned_to": user}
+        resubmitted = False
+
+        if instance.status == Listing.Status.DRAFT:
+            save_options["status"] = Listing.Status.DRAFT
+            if payload_changed:
+                if instance.rejection_reason:
+                    save_options["rejection_reason"] = ""
+                if instance.review_requested_at is None:
+                    save_options["review_requested_at"] = timezone.now()
+                    resubmitted = True
+        elif payload_changed:
+            save_options["status"] = Listing.Status.DRAFT
+            save_options["rejection_reason"] = ""
+            save_options["review_requested_at"] = timezone.now()
+            resubmitted = True
+
+        listing = serializer.save(**save_options)
+        if resubmitted:
+            _notify_listing_pending_review(listing, user)
 
     @action(detail=True, methods=['post'])
     @transaction.atomic
@@ -405,7 +497,16 @@ class ListingViewSet(viewsets.ModelViewSet):
             raise ValidationError({"property": "ابتدا باید ملک مربوطه توسط مدیر تأیید شود."})
         listing.status = Listing.Status.ACTIVE
         listing.rejection_reason = ""
-        listing.save(update_fields=['status', 'rejection_reason', 'updated_at'])
+        listing.review_requested_at = None
+        listing.save(
+            update_fields=[
+                'status',
+                'rejection_reason',
+                'review_requested_at',
+                'updated_at',
+            ]
+        )
+        _notify_listing_decision(request.user, listing, approved=True)
         return Response(ListingSerializer(listing, context=self.get_serializer_context()).data)
 
     @action(detail=True, methods=['post'])
@@ -422,7 +523,16 @@ class ListingViewSet(viewsets.ModelViewSet):
             raise ValidationError({"reason": "دلیل بازگرداندن نمی‌تواند بیش از ۱۰۰۰ نویسه باشد."})
         listing.status = Listing.Status.DRAFT
         listing.rejection_reason = reason
-        listing.save(update_fields=['status', 'rejection_reason', 'updated_at'])
+        listing.review_requested_at = None
+        listing.save(
+            update_fields=[
+                'status',
+                'rejection_reason',
+                'review_requested_at',
+                'updated_at',
+            ]
+        )
+        _notify_listing_decision(request.user, listing, approved=False)
         return Response(ListingSerializer(listing, context=self.get_serializer_context()).data)
 
     @action(detail=True, methods=['post'])

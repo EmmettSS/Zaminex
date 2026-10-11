@@ -233,9 +233,9 @@ function CreateListingWizard({
 
     const res = await onSubmit(payload, isEditMode ? String(editingListing!.id) : null);
     if (res.ok) {
-      const isDraft = String(editingListing?.status || "").toUpperCase() === "DRAFT";
+      const savedAsDraft = String(res.data?.status || "").toUpperCase() === "DRAFT";
       const message = isEditMode
-        ? role === "consultant" && isDraft
+        ? role === "consultant" && savedAsDraft
           ? "تغییرات ذخیره شد و آگهی برای بازبینی دوباره در صف تأیید مدیر قرار گرفت."
           : "آگهی با موفقیت ویرایش شد."
         : role === "consultant"
