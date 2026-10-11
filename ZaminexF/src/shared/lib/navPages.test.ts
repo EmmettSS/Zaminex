@@ -8,6 +8,13 @@ describe("task view navigation", () => {
     expect(pages).toContain("tasks-kanban");
   });
 
+  it("lists the consultant task list before the kanban board", () => {
+    const pages = getRoleNavPages("consultant")
+      .filter((item) => item.section === "وظایف")
+      .map((item) => item.page);
+    expect(pages).toEqual(["my-tasks", "tasks-kanban"]);
+  });
+
   it("keeps the all-task kanban available to admins", () => {
     expect(getRoleNavPages("admin").map((item) => item.page)).toContain("tasks-kanban");
   });

@@ -26,7 +26,7 @@ function formatHistoryValue(value?: string | null) {
   return value;
 }
 
-function TaskDetailModal({ task, onClose, onSave, onDelete }: { task: any; onClose: () => void; onSave?: (patch: Record<string, any>) => Promise<void> | void; onDelete?: () => Promise<void> | void; }) {
+function TaskDetailModal({ task, onClose, onSave, onDelete, canDelete = true }: { task: any; onClose: () => void; onSave?: (patch: Record<string, any>) => Promise<void> | void; onDelete?: () => Promise<void> | void; canDelete?: boolean; }) {
   const [status, setStatus] = useState(task.status);
   const [note, setNote] = useState(task.note || "");
   const [completionDate, setCompletionDate] = useState(task.completionDate || task.completed_at || "");
@@ -167,7 +167,7 @@ function TaskDetailModal({ task, onClose, onSave, onDelete }: { task: any; onClo
         <div className="flex gap-2 justify-end p-5 border-t border-border flex-shrink-0">
           <Btn variant="secondary" size="sm" onClick={onClose}>بستن</Btn>
           <Btn variant="primary" size="sm" onClick={persist} disabled={saving}><Check size={13} />{saving ? "در حال ذخیره…" : "ذخیره تغییرات"}</Btn>
-          {onDelete && <Btn variant="danger" size="sm" onClick={() => setConfirmDelete(true)} disabled={deleting}><Trash2 size={13} />{deleting ? "در حال حذف…" : "حذف وظیفه"}</Btn>}
+          {onDelete && canDelete && <Btn variant="danger" size="sm" onClick={() => setConfirmDelete(true)} disabled={deleting}><Trash2 size={13} />{deleting ? "در حال حذف…" : "حذف وظیفه"}</Btn>}
         </div>
       </Card>
     </div>

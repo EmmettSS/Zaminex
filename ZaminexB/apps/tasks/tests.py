@@ -368,6 +368,32 @@ class TaskDueDateRangeApiTests(TestCase):
         self.assertNotIn(created_for_other.id, ids)
         self.assertEqual(ids, {task.id for task in self.tasks})
 
+    def test_mine_scope_feeds_every_kanban_column(self):
+        cancelled = Task.objects.create(
+            title="board column task",
+            assigned_to=self.agent,
+            created_by=self.admin,
+            due_date=datetime.date(2026, 8, 4),
+            status=Task.Status.CANCELLED,
+        )
+        foreign = Task.objects.create(
+            title="another consultant board task",
+            assigned_to=self.stranger,
+            created_by=self.admin,
+            due_date=datetime.date(2026, 8, 5),
+            status=Task.Status.IN_PROGRESS,
+        )
+
+        self.client.force_authenticate(user=self.agent)
+        resp = self.client.get("/tasks/api/tasks/?scope=mine&page_size=1000")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        ids = self._ids(resp)
+
+        self.assertIn(cancelled.id, ids)
+        self.assertNotIn(foreign.id, ids)
+        self.assertNotIn(self.other_task.id, ids)
+        self.assertEqual(ids, {task.id for task in self.tasks} | {cancelled.id})
+
     def test_stranger_cannot_see_other_consultant_tasks(self):
         self.client.force_authenticate(user=self.stranger)
         resp = self.client.get("/tasks/api/tasks/?dueDateFrom=2026-07-18&dueDateTo=2026-07-20")

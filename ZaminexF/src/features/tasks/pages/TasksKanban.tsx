@@ -145,7 +145,9 @@ function TasksKanban({
   const taskActions = (t: any) => [
     { label: "مشاهده و ویرایش", icon: <Edit2 size={12} />, onClick: () => setSelectedTask(t) },
     { label: "تکمیل سریع", icon: <Check size={12} />, onClick: () => move(String(t.id), "COMPLETED") },
-    { label: "حذف", icon: <Trash2 size={12} />, onClick: () => setConfirmDeleteTask(String(t.id)), danger: true },
+    ...(role === "admin"
+      ? [{ label: "حذف", icon: <Trash2 size={12} />, onClick: () => setConfirmDeleteTask(String(t.id)), danger: true }]
+      : []),
   ];
 
   const handleDeleteConfirm = async () => {
@@ -436,7 +438,7 @@ function TasksKanban({
           </Card>
         </div>
       )}
-      {selectedTask && <TaskDetailModal task={selectedTask} onClose={() => setSelectedTask(null)} onSave={async (patch) => { await onSave(String(selectedTask.id), patch); }} onDelete={async () => { await onDelete(String(selectedTask.id)); }} />}
+      {selectedTask && <TaskDetailModal task={selectedTask} canDelete={role === "admin"} onClose={() => setSelectedTask(null)} onSave={async (patch) => { await onSave(String(selectedTask.id), patch); }} onDelete={async () => { await onDelete(String(selectedTask.id)); }} />}
       <ConfirmModal open={!!confirmDeleteTask} title="حذف وظیفه؟" danger message="این وظیفه برای همیشه حذف خواهد شد. این عملیات قابل بازگشت نیست." onConfirm={handleDeleteConfirm} onCancel={() => setConfirmDeleteTask(null)} />
     </div>
   );
