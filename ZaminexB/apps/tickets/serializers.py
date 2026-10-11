@@ -451,7 +451,8 @@ class TicketCreateSerializer(serializers.Serializer):
     subject_id = serializers.IntegerField(min_value=1)
     recipient_ids = serializers.ListField(
         child=serializers.IntegerField(min_value=1),
-        allow_empty=False,
+        required=False,
+        allow_empty=True,
         max_length=MAX_TICKET_RECIPIENTS,
     )
     message = serializers.CharField(
@@ -494,40 +495,71 @@ class TicketCreateSerializer(serializers.Serializer):
     def validate(self, attrs):
         request = self.context.get("request")
         user = getattr(request, "user", None)
-        subject = get_subject_for_user(user, attrs["subject_type"], attrs["subject_id"])
+        subject_type = attrs["subject_type"]
+        if (
+            subject_type == TicketSubject.PROPERTY
+            and getattr(user, "role", "") != "ADMIN"
+        ):
+            raise serializers.ValidationError(
+                {"subject_type": "ثبت تیکت مرتبط با ملک فقط برای مدیران مجاز است."}
+            )
+
+        if self.context.get("allow_public_listing"):
+            from apps.listings.models import Listing
+
+            subject = None
+            if subject_type == TicketSubject.LISTING:
+                subject = Listing.objects.filter(
+                    pk=attrs["subject_id"],
+                    status=Listing.Status.ACTIVE,
+                    publish_channel=Listing.PublishChannel.WEBSITE,
+                ).first()
+        else:
+            subject = get_subject_for_user(user, subject_type, attrs["subject_id"])
         if subject is None:
             raise serializers.ValidationError(
                 {"subject_id": "به موضوع انتخاب‌شده دسترسی ندارید یا وجود ندارد."}
             )
         attrs["subject"] = subject
 
-        ids = list(dict.fromkeys(attrs.get("recipient_ids") or []))
-        if not ids:
-            raise serializers.ValidationError(
-                {"recipient_ids": "حداقل یک گیرنده انتخاب کنید."}
-            )
-        if len(ids) > MAX_TICKET_RECIPIENTS:
-            raise serializers.ValidationError(
-                {"recipient_ids": "تعداد گیرنده‌ها بیش از حد مجاز است."}
-            )
-        if user and user.pk in ids:
-            raise serializers.ValidationError(
-                {"recipient_ids": "ارسال تیکت برای حساب خودتان مجاز نیست."}
-            )
+        if subject_type == TicketSubject.PROPERTY:
+            recipient = active_recipient_queryset().filter(
+                pk=subject.consultant_id
+            ).first()
+            if recipient is None or not is_active_recipient(recipient):
+                raise serializers.ValidationError(
+                    {"subject_id": "مشاور مسئول این ملک فعال نیست و امکان ثبت تیکت وجود ندارد."}
+                )
+            attrs["recipient_ids"] = [recipient.pk]
+            attrs["recipients"] = [recipient]
+        else:
+            ids = list(dict.fromkeys(attrs.get("recipient_ids") or []))
+            if not ids:
+                raise serializers.ValidationError(
+                    {"recipient_ids": "حداقل یک گیرنده انتخاب کنید."}
+                )
+            if len(ids) > MAX_TICKET_RECIPIENTS:
+                raise serializers.ValidationError(
+                    {"recipient_ids": "تعداد گیرنده‌ها بیش از حد مجاز است."}
+                )
+            if user and user.pk in ids:
+                raise serializers.ValidationError(
+                    {"recipient_ids": "ارسال تیکت برای حساب خودتان مجاز نیست."}
+                )
 
-        users = list(active_recipient_queryset().filter(pk__in=ids))
-        by_id = {item.pk: item for item in users}
-        invalid = [
-            item
-            for item in ids
-            if item not in by_id or not is_active_recipient(by_id[item])
-        ]
-        if invalid:
-            raise serializers.ValidationError(
-                {"recipient_ids": "یکی از گیرنده‌ها معتبر یا فعال نیست."}
-            )
-        attrs["recipient_ids"] = ids
-        attrs["recipients"] = [by_id[item] for item in ids]
+            users = list(active_recipient_queryset().filter(pk__in=ids))
+            by_id = {item.pk: item for item in users}
+            invalid = [
+                item
+                for item in ids
+                if item not in by_id or not is_active_recipient(by_id[item])
+            ]
+            if invalid:
+                raise serializers.ValidationError(
+                    {"recipient_ids": "یکی از گیرنده‌ها معتبر یا فعال نیست."}
+                )
+            attrs["recipient_ids"] = ids
+            attrs["recipients"] = [by_id[item] for item in ids]
 
         tags = []
         for tag in attrs.get("tags") or []:

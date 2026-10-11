@@ -37,6 +37,7 @@ class ListingSoldAndRevenueTests(TestCase):
             title="فروش آپارتمان نیاوران",
             publish_channel="WEBSITE",
             created_by=self.agent,
+            assigned_to=self.agent,
             status=Listing.Status.ACTIVE,
             sale_price=Decimal("5000000000"),
         )
@@ -46,6 +47,7 @@ class ListingSoldAndRevenueTests(TestCase):
             title="اجاره آپارتمان نیاوران",
             publish_channel="WEBSITE",
             created_by=self.agent,
+            assigned_to=self.agent,
             status=Listing.Status.ACTIVE,
             deposit=Decimal("500000000"),
             monthly_rent=Decimal("10000000"),
@@ -172,6 +174,63 @@ class ListingSoldAndRevenueTests(TestCase):
         resp = agent.delete(f"/listings/api/listings/{listing_id}/")
         self.assertIn(resp.status_code, (200, 204))
         self.assertFalse(Listing.objects.filter(pk=listing_id).exists())
+
+    def test_consultant_listing_scope_uses_assignee_not_creator(self):
+        other_agent = User.objects.create_user(
+            username="assigned-agent", password="pw", role="AGENT"
+        )
+        assigned_to_me = Listing.objects.create(
+            property=self.property,
+            title="مسئولیت من",
+            publish_channel=Listing.PublishChannel.WEBSITE,
+            created_by=other_agent,
+            assigned_to=self.agent,
+        )
+        created_by_me = Listing.objects.create(
+            property=self.property,
+            title="مسئولیت دیگری",
+            publish_channel=Listing.PublishChannel.WEBSITE,
+            created_by=self.agent,
+            assigned_to=other_agent,
+        )
+        agent = APIClient()
+        agent.force_authenticate(user=self.agent)
+        response = agent.get("/listings/api/listings/?include_sold=true&page_size=100")
+        self.assertEqual(response.status_code, 200)
+        ids = {row["id"] for row in response.json()["results"]}
+        self.assertIn(assigned_to_me.id, ids)
+        self.assertNotIn(created_by_me.id, ids)
+
+    def test_consultant_create_assigns_listing_to_self(self):
+        agent = APIClient()
+        agent.force_authenticate(user=self.agent)
+        response = agent.post(
+            "/listings/api/listings/",
+            {
+                "title": "آگهی مسئول خودم",
+                "property": self.property.id,
+                "publishChannel": "WEBSITE",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.content[:400])
+        self.assertEqual(response.json()["assigned_to"], self.agent.id)
+        self.assertEqual(response.json()["created_by"], self.agent.id)
+
+    def test_consultant_cannot_reassign_listing(self):
+        other_agent = User.objects.create_user(
+            username="reassign-agent", password="pw", role="AGENT"
+        )
+        agent = APIClient()
+        agent.force_authenticate(user=self.agent)
+        response = agent.patch(
+            f"/listings/api/listings/{self.listing_sale.id}/",
+            {"assigned_to": other_agent.id},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400, response.content[:400])
+        self.listing_sale.refresh_from_db()
+        self.assertEqual(self.listing_sale.assigned_to_id, self.agent.id)
 
     def test_property_filter_returns_all_pages_for_that_property(self):
         other = Property.objects.create(
@@ -659,4 +718,296 @@ class ListingListQueryCountTests(TestCase):
                 )
                 self.assertEqual(res.status_code, 400)
                 self.assertIn(field, res.json())
+
+class ListingExploreAndRecommendationTests(TestCase):
+    def setUp(self):
+        from apps.basics.models import DealType
+
+        self.admin = User.objects.create_user(
+            username="explore-admin", password="pw", role="ADMIN"
+        )
+        self.agent = User.objects.create_user(
+            username="explore-agent", password="pw", role="AGENT"
+        )
+        self.other_agent = User.objects.create_user(
+            username="explore-other-agent", password="pw", role="AGENT"
+        )
+        self.property = Property.objects.create(
+            title="آپارتمان مرکز شهر",
+            internal_code="EXP-100",
+            consultant=self.agent,
+            property_type=Property.PropertyType.APARTMENT,
+            deal_type=Property.DealType.SALE,
+            area=95,
+            address="تهران",
+            neighborhood="مرکز شهر",
+        )
+        self.sale = DealType.objects.create(name="sale", display_name="فروش")
+        self.rent = DealType.objects.create(name="rent", display_name="اجاره")
+        self.sale_listing = self._listing(
+            "فروش آپارتمان مرکز شهر",
+            Listing.PublishChannel.WEBSITE,
+            self.agent,
+            self.sale,
+        )
+        self.rent_social_listing = self._listing(
+            "اجاره آپارتمان مرکز شهر",
+            Listing.PublishChannel.INSTAGRAM,
+            self.agent,
+            self.rent,
+        )
+        self.rent_website_listing = self._listing(
+            "اجاره آپارتمان مرکز شهر در وب‌سایت",
+            Listing.PublishChannel.WEBSITE,
+            self.agent,
+            self.rent,
+        )
+        self.paused_website_listing = self._listing(
+            "آگهی متوقف‌شده",
+            Listing.PublishChannel.WEBSITE,
+            self.agent,
+            self.sale,
+            status=Listing.Status.PAUSED,
+        )
+        self.other_agent_listing = self._listing(
+            "فروش ملک مشاور دیگر",
+            Listing.PublishChannel.TELEGRAM,
+            self.other_agent,
+            self.sale,
+        )
+        self.client = APIClient()
+        self.admin_client = APIClient()
+        self.admin_client.force_authenticate(user=self.admin)
+        self.agent_client = APIClient()
+        self.agent_client.force_authenticate(user=self.agent)
+
+    def _listing(self, title, channel, consultant, deal_type, status=Listing.Status.ACTIVE):
+        return Listing.objects.create(
+            property=self.property,
+            title=title,
+            publish_channel=channel,
+            status=status,
+            deal_type=deal_type,
+            created_by=consultant,
+            assigned_to=consultant,
+        )
+
+    def test_public_explore_page_is_available_without_login(self):
+        response = self.client.get("/listings/explore/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "public-listings-root")
+
+    def test_public_explore_only_returns_active_website_listings(self):
+        response = self.client.get("/listings/api/explore/?page_size=100")
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        payload = response.json()
+        rows = payload["results"]
+        ids = {row["id"] for row in rows}
+        self.assertEqual(ids, {self.sale_listing.id, self.rent_website_listing.id})
+        self.assertEqual(payload["count"], 2)
+        sale_row = next(row for row in rows if row["id"] == self.sale_listing.id)
+        self.assertEqual(sale_row["dealTypeId"], self.sale.id)
+        self.assertEqual(sale_row["dealTypeName"], "sale")
+        self.assertNotIn("publishChannel", sale_row)
+        self.assertNotIn("assigned_to", sale_row)
+        self.assertNotIn("property_detail", sale_row)
+
+    def test_public_explore_filters_using_listing_deal_type(self):
+        response = self.client.get(
+            "/listings/api/explore/?dealType=rent&page_size=100"
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        rows = response.json()["results"]
+        self.assertEqual([row["id"] for row in rows], [self.rent_website_listing.id])
+
+    def test_public_listing_detail_is_shareable_and_exposes_only_safe_listing_data(self):
+        self.sale_listing.price_details = {
+            "sale_price": 125000,
+            "owner_amount": 50000,
+            "contact_phone": "09120000000",
+            "internal_code": "PRIVATE-1",
+        }
+        self.sale_listing.save(update_fields=["price_details"])
+        page = self.client.get(f"/listings/{self.sale_listing.id}/")
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "public-listing-detail-root")
+        self.assertContains(page, self.sale_listing.title)
+
+        response = self.client.get(f"/listings/api/public/{self.sale_listing.id}/")
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        payload = response.json()
+        self.assertEqual(payload["title"], self.sale_listing.title)
+        self.assertEqual(payload["area"], self.property.area)
+        self.assertEqual(payload["city"], "")
+        self.assertEqual(payload["images"], [])
+        self.assertEqual(payload["priceDetails"], {"sale_price": 125000})
+        for private_field in (
+            "internalCode",
+            "internal_code",
+            "ownerPhone",
+            "ownerFirstName",
+            "assigned_to",
+            "assigned_to_detail",
+            "created_by_detail",
+            "consultantName",
+            "consultantId",
+            "fullAddress",
+            "latitude",
+            "longitude",
+        ):
+            self.assertNotIn(private_field, payload)
+
+    def test_public_listing_detail_is_limited_to_active_website_listings(self):
+        for listing in (self.rent_social_listing, self.paused_website_listing):
+            response = self.client.get(f"/listings/api/public/{listing.id}/")
+            self.assertEqual(response.status_code, 404)
+
+    def test_public_listing_detail_filters_property_attributes_by_property_type(self):
+        from apps.basics.models import (
+            Attribute,
+            DealTypeAttribute,
+            PropertyType,
+            PropertyTypeAttribute,
+            PropertyUsage,
+        )
+        from apps.listings.models import ListingAttributeValue
+        from apps.properties.models import PropertyAttributeValue
+
+        usage = PropertyUsage.objects.create(name="test-residential", display_name="مسکونی")
+        apartment = PropertyType.objects.create(
+            name="test-apartment",
+            display_name="آپارتمان",
+            property_usage=usage,
+        )
+        self.property.property_type_ref = apartment
+        self.property.rooms = 2
+        self.property.floor = 4
+        self.property.built_year = 2018
+        self.property.save()
+
+        rooms = Attribute.objects.create(
+            name="rooms",
+            display_name="تعداد اتاق",
+            data_type=Attribute.DataType.INTEGER,
+            entity=Attribute.Entity.PROPERTY,
+            is_core=True,
+            core_field="rooms",
+        )
+        floor = Attribute.objects.create(
+            name="floor",
+            display_name="طبقه",
+            data_type=Attribute.DataType.INTEGER,
+            entity=Attribute.Entity.PROPERTY,
+            is_core=True,
+            core_field="floor",
+        )
+        parking = Attribute.objects.create(
+            name="parking",
+            display_name="پارکینگ",
+            data_type=Attribute.DataType.BOOLEAN,
+            entity=Attribute.Entity.PROPERTY,
+            is_facility=True,
+        )
+        direction = Attribute.objects.create(
+            name="building_direction",
+            display_name="جهت ساختمان",
+            data_type=Attribute.DataType.TEXT,
+            entity=Attribute.Entity.PROPERTY,
+        )
+        owner_phone = Attribute.objects.create(
+            name="owner_phone",
+            display_name="شماره مالک",
+            data_type=Attribute.DataType.TEXT,
+            entity=Attribute.Entity.PROPERTY,
+        )
+        listing_condition = Attribute.objects.create(
+            name="listing_condition",
+            display_name="شرایط آگهی",
+            data_type=Attribute.DataType.TEXT,
+            entity=Attribute.Entity.LISTING,
+        )
+        DealTypeAttribute.objects.create(
+            deal_type=self.sale, attribute=listing_condition
+        )
+        for attribute in (rooms, floor, parking, owner_phone):
+            PropertyTypeAttribute.objects.create(
+                property_type=apartment, attribute=attribute
+            )
+
+        parking_value = PropertyAttributeValue(property=self.property, attribute=parking)
+        parking_value.set_value(True)
+        parking_value.save()
+        direction_value = PropertyAttributeValue(property=self.property, attribute=direction)
+        direction_value.set_value("شمالی")
+        direction_value.save()
+        owner_phone_value = PropertyAttributeValue(property=self.property, attribute=owner_phone)
+        owner_phone_value.set_value("09120000000")
+        owner_phone_value.save()
+        listing_condition_value = ListingAttributeValue(
+            listing=self.sale_listing, attribute=listing_condition
+        )
+        listing_condition_value.set_value("واگذاری مستقیم")
+        listing_condition_value.save()
+
+        response = self.client.get(f"/listings/api/public/{self.sale_listing.id}/")
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        payload = response.json()
+        self.assertEqual(payload["area"], self.property.area)
+        self.assertEqual(
+            set(payload["propertyAttributes"]), {"rooms", "floor", "parking"}
+        )
+        self.assertNotIn("building_direction", payload["propertyAttributes"])
+        self.assertNotIn("owner_phone", payload["propertyAttributes"])
+        self.assertEqual(
+            {item["name"] for item in payload["propertyAttributeDetails"]},
+            {"rooms", "floor", "parking"},
+        )
+        self.assertEqual(payload["listingAttributes"], {"listing_condition": "واگذاری مستقیم"})
+        self.assertEqual(
+            {item["name"] for item in payload["listingAttributeDetails"]},
+            {"listing_condition"},
+        )
+
+    def test_customer_recommendations_use_active_listings_across_channels(self):
+        response = self.agent_client.get(
+            "/listings/api/listings/recommendations/?page_size=100"
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        rows = response.json()["results"]
+        ids = [row["id"] for row in rows]
+        self.assertCountEqual(
+            ids,
+            [
+                self.sale_listing.id,
+                self.rent_social_listing.id,
+                self.rent_website_listing.id,
+            ],
+        )
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertNotIn(self.other_agent_listing.id, ids)
+        self.assertNotIn(self.paused_website_listing.id, ids)
+
+    def test_customer_recommendations_filter_by_each_listing_deal_type(self):
+        response = self.agent_client.get(
+            "/listings/api/listings/recommendations/?dealType=rent&page_size=100"
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        rows = response.json()["results"]
+        self.assertCountEqual(
+            [row["id"] for row in rows],
+            [self.rent_social_listing.id, self.rent_website_listing.id],
+        )
+        self.assertTrue(all(row["dealTypeId"] == self.rent.id for row in rows))
+
+    def test_customer_recommendations_require_login_and_admin_can_see_all_channels(self):
+        anonymous = self.client.get("/listings/api/listings/recommendations/")
+        self.assertIn(anonymous.status_code, (401, 403))
+
+        response = self.admin_client.get(
+            "/listings/api/listings/recommendations/?page_size=100"
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        ids = {row["id"] for row in response.json()["results"]}
+        self.assertIn(self.other_agent_listing.id, ids)
+        self.assertNotIn(self.paused_website_listing.id, ids)
 

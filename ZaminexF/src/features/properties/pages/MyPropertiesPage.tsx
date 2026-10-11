@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { cx } from "../../../shared/lib/utils";
-import { Page, Role, Property, ConsultantItem, BadgeV } from "../../../shared/lib/types";
+import { Page, Property, ConsultantItem } from "../../../shared/lib/types";
 import { toPersianType, toPersianPropertyStatus, consultantLabel } from "../../../shared/lib/utils";
-import { Badge } from "../../../shared/components/ui/Badge";
 import { Btn } from "../../../shared/components/ui/Btn";
 import { Card } from "../../../shared/components/ui/Card";
 import { SelectField } from "../../../shared/components/ui/SelectField";
@@ -88,7 +87,6 @@ function PropertiesListView({
       const params = new URLSearchParams();
       params.append("page", String(currentPage));
       params.append("page_size", String(pageSize));
-      if (variant === "all") params.append("scope", "all");
       if (search.trim()) params.append("q", search.trim());
       if (filters.consultant) params.append("consultantId", filters.consultant);
       if (propertyTypeRef) params.append("propertyTypeRef", propertyTypeRef);
@@ -122,9 +120,7 @@ function PropertiesListView({
 
   const source = serverProperties;
 
-  const hasSharedProperties = source.some((p) => (p as any).isShared);
-  const showConsultantFilter =
-    variant === "all" ? source.length > 0 : hasSharedProperties;
+  const showConsultantFilter = false;
 
   const consultantOptions = useMemo<ConsultantItem[]>(() => {
     const seen = new Map<string, ConsultantItem>();
@@ -187,9 +183,7 @@ function PropertiesListView({
   const tableColumns = isMine ? 9 : 7;
 
   const canManage = (p: Property) =>
-    isMine ||
-    (p as any).isShared === true ||
-    String(p.consultantId ?? p.consultant ?? "") === String(consultantId ?? "");
+    isMine || String(p.consultantId ?? p.consultant ?? "") === String(consultantId ?? "");
 
   const rowActions = (p: Property) => [
     { label: "مشاهده جزئیات", icon: <Eye size={12} />, onClick: () => openPropertyDetail(String(p.id)) },
@@ -323,7 +317,7 @@ function PropertiesListView({
           icon={<Building2 size={28} />}
           title="ملکی وجود ندارد"
           description={isMine
-            ? "املاک واگذارشده به شما و املاک اشتراکی در اینجا نمایش داده می‌شوند."
+            ? "املاک واگذارشده به شما در اینجا نمایش داده می‌شوند."
             : "هیچ ملکی در سیستم ثبت نشده است."}
           action={
             <Btn variant="primary" size="sm" onClick={() => navigate("add-property")}>
@@ -361,7 +355,6 @@ function PropertiesListView({
                       <ActionMenu actions={rowActions(p)} />
                     </div>
                     <div className="absolute top-3 left-3 flex gap-1.5 flex-wrap z-10">
-                      {(p as any).isShared && <Badge label="همه مشاوران" variant="info" />}
                     </div>
                     <div className="relative z-10">
                       <div className="text-white/90 text-xs flex items-center gap-1">
@@ -392,7 +385,7 @@ function PropertiesListView({
                     )}
                     <div className="flex items-center justify-between gap-2">
                       {statusBadge(p.propertyStatus || "available")}
-                      {(variant === "all" || (p as any).isShared) && (
+                      {variant === "all" && (
                         <div className="flex items-center gap-1.5">
                           <ProfileAvatar
                             initials={(p.consultantName || "??").split(" ").map((w) => w[0]).join("").slice(0, 2)}
@@ -454,7 +447,6 @@ function PropertiesListView({
                         <td className="px-4 py-3 text-xs font-mono text-muted-foreground">{p.internalCode}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
-                            {(p as any).isShared && <Badge label="اشتراکی" variant="info" />}
                             <p className="font-medium text-xs max-w-40 truncate">{p.title}</p>
                           </div>
                         </td>
@@ -480,7 +472,7 @@ function PropertiesListView({
                           </td>
                         )}
                         <td className="px-4 py-3">
-                          {variant === "all" || (p as any).isShared ? (
+                          {variant === "all" ? (
                             <div className="flex items-center gap-1.5">
                               <ProfileAvatar
                                 initials={(p.consultantName || "??").split(" ").map((w) => w[0]).join("").slice(0, 2)}
@@ -536,7 +528,7 @@ function PropertiesListView({
       <ConfirmModal
         open={!!confirmArchive}
         title="بایگانی ملک؟"
-        message="این ملک بایگانی خواهد شد. مشاوران فقط املاکی را که خودشان ایجاد کرده‌اند می‌توانند بایگانی کنند."
+        message="این ملک بایگانی خواهد شد. هر مشاور فقط می‌تواند املاکی را که به او واگذار شده بایگانی کند."
         onConfirm={() => {
           if (confirmArchive) {
             const id = confirmArchive;

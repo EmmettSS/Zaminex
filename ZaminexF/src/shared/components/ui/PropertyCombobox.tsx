@@ -1,6 +1,5 @@
 import { ChevronDown, Search, Check, ChevronUp, MoreVertical, X } from "lucide-react";
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { Badge } from "./Badge";
 import { Input } from "./Input";
 import { cx, fmtShort } from "../../lib/utils";
 import { fuzzyFilter } from "../../lib/fuzzySearch";
@@ -50,7 +49,6 @@ function PropertyCombobox({
     internalCode: p.internalCode || "",
     district: p.district || "",
     price: typeof p.price === "string" ? Number(p.price) || 0 : p.price || 0,
-    isShared: (p as any).isShared === true,
     gradient: gradientClasses[index % gradientClasses.length],
   }));
 
@@ -162,9 +160,6 @@ function PropertyCombobox({
                 )}
               />
               <span className="flex-1 font-medium truncate">{selected.title}</span>
-              {selected.isShared && (
-                <Badge label="اشتراکی" variant="info" />
-              )}
             </>
           ) : (
             <span className="flex-1 text-muted-foreground">
@@ -229,9 +224,6 @@ function PropertyCombobox({
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <p className="text-sm font-medium truncate">{hl(p.title)}</p>
-                        {p.isShared && (
-                          <Badge label="اشتراکی" variant="info" />
-                        )}
                       </div>
                       <p className="text-xs text-muted-foreground">
                         {[p.district, p.internalCode].filter(Boolean).join(" · ")}

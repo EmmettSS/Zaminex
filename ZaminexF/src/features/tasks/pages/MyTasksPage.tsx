@@ -7,12 +7,12 @@ import { PageHeader } from "../../../shared/components/ui/PageHeader";
 import { formatJalali } from "../../../shared/lib/jdate";
 import { JalaliDateInput } from "../../../shared/components/ui/JalaliDateInput";
 import { ConfirmModal } from "../../../shared/components/ConfirmModal";
-import { statusBadge } from "../../../shared/components/ui/StatusBadge";
+import { statusBadge, TaskStatusIcon } from "../../../shared/components/ui/StatusBadge";
 import { ActionMenu } from "../../../shared/components/ActionMenu";
 import { TaskDetailModal } from "../../../shared/components/TaskDetailModal";
 import { toast } from "../../../shared/lib/utils";
 import { isTaskOverdue, toPersianTaskStatus } from "../../../shared/lib/utils";
-import { CheckCircle2, Clock, Circle, CheckSquare, Eye, Check, Trash2 } from "lucide-react";
+import { CheckCircle2, Clock, CheckSquare, Eye, Check, Trash2 } from "lucide-react";
 
 type TaskRow = {
   id: string | number;
@@ -130,7 +130,7 @@ function MyTasksPage({
                 : "bg-white border border-border hover:bg-secondary"
             )}
           >
-            {s === "all" ? "همه وظایف" : toPersianTaskStatus(s)}
+            {s === "all" ? "همه وظایف" : <span className="inline-flex items-center gap-1.5"><TaskStatusIcon status={s} size={12} />{toPersianTaskStatus(s)}</span>}
           </button>
         ))}
       </div>
@@ -192,19 +192,13 @@ function MyTasksPage({
               className="p-4 flex items-start gap-3 cursor-pointer hover:shadow-md transition-shadow"
               onClick={() => setSelectedTask(t)}
             >
-              <div className="mt-0.5 flex-shrink-0">
-                {t.status === "COMPLETED" ? (
-                  <CheckCircle2 size={16} className="text-emerald-500" />
-                ) : (
-                  <Circle size={16} className="text-muted-foreground" />
-                )}
-              </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold">{t.title}</p>
                 {t.description && (
                   <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{t.description}</p>
                 )}
                 <div className="flex items-center gap-3 mt-2 flex-wrap">
+                  {statusBadge(t.status)}
                   {statusBadge(t.priority)}
                   {t.taskType && <Badge label={t.taskType} variant="muted" />}
                   {isTaskOverdue(t) && <Badge label="از تاریخ گذشته" variant="danger" />}

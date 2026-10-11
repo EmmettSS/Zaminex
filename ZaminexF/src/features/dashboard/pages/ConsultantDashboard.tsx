@@ -16,7 +16,7 @@ import { Pagination } from "../../../shared/components/Pagination";
 import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox";
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
 import { toast } from "../../../shared/lib/utils";
-import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, CheckCircle2, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Circle, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, MessageSquare, Sparkles, GripVertical, MoreVertical, Building, History, Flame, Image, Filter } from "lucide-react";
+import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, MessageSquare, Sparkles, GripVertical, MoreVertical, Building, History, Flame, Image, Filter } from "lucide-react";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, ReferenceLine, ScatterChart, Scatter, ZAxis, RadialBarChart, RadialBar } from "recharts";
 import { statusBadge } from "../../../shared/components/ui/StatusBadge";
 import { formatJalali, formatJalaliDT, formatJalaliDateTime } from "../../../shared/lib/jdate";
@@ -246,9 +246,8 @@ function ConsultantDashboard({ navigate, tasks, followups, userName, consultantI
             <div className="space-y-2.5">
               {myTasks.length === 0 ? <p className="text-xs text-muted-foreground">وظیفه‌ای ندارید.</p> : myTasks.slice(0, 4).map((t) => (
                 <div key={t.id} className="flex items-center gap-3 py-2 border-b border-border last:border-0 cursor-pointer rounded-xl hover:bg-secondary/50 -mx-1 px-1 transition-colors" onClick={() => setSelectedTask(t)}>
-                  <div className="flex-shrink-0">{t.status === "COMPLETED" ? <CheckCircle2 size={15} className="text-emerald-500" /> : <Circle size={15} className="text-muted-foreground" />}</div>
                   <div className="flex-1 min-w-0"><p className="text-xs font-semibold truncate">{t.title}</p><p className="text-xs text-muted-foreground">{t.taskType} · سررسید {formatJalali(t.due)}</p></div>
-                  {isTaskOverdue(t) ? <Badge label="از تاریخ گذشته" variant="danger" /> : statusBadge(t.priority)}
+                  {statusBadge(t.status)}{statusBadge(t.priority)}{isTaskOverdue(t) && <Badge label="از تاریخ گذشته" variant="danger" />}
                 </div>
               ))}
             </div>

@@ -10,16 +10,14 @@ const cx = (...args: (string | undefined | false | null)[]) => args.filter(Boole
 const requiredFieldMsg = (label: string) => `فیلد «${label}» نمی تواند خالی بماند.`;
 
 const propertyStatusToUI = (status?: string | null): string => {
-  const upper = String(status || "").toUpperCase();
-  const found = Object.keys({
-    Available: "AVAILABLE",
-    Reserved: "RESERVED",
-    Sold: "SOLD",
-    Inactive: "INACTIVE",
-  }).find(
-    (k: string) => (k === "Available" ? "AVAILABLE" : k === "Reserved" ? "RESERVED" : k === "Sold" ? "SOLD" : k === "Inactive" ? "INACTIVE" : "") === upper
-  );
-  return found || "Available";
+  const map: Record<string, string> = {
+    AVAILABLE: "Available",
+    RESERVED: "Reserved",
+    SOLD: "Sold",
+    INACTIVE: "Inactive",
+    DRAFT: "Draft",
+  };
+  return map[String(status || "").toUpperCase()] || "Available";
 };
 
 
@@ -55,6 +53,7 @@ const toPersianPropertyStatus = (st?: string | null): string => {
     "Sold": "فروخته‌/واگذارشده", "SOLD": "فروخته‌/واگذارشده", "sold": "فروخته‌/واگذارشده",
     "Rented": "اجاره‌داده‌شده", "RENTED": "اجاره‌داده‌شده", "rented": "اجاره‌داده‌شده",
     "Inactive": "بایگانی‌شده", "INACTIVE": "بایگانی‌شده", "inactive": "بایگانی‌شده",
+    "Draft": "پیش‌نویس", "DRAFT": "پیش‌نویس", "draft": "پیش‌نویس",
   };
   return map[String(st || "").trim()] || st || "آماده واگذاری";
 };

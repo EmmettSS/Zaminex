@@ -5,7 +5,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 
 @ensure_csrf_cookie
 @login_required
-def dashboard(request):
+def dashboard(request, app_path=""):
     user = request.user
     django_role = getattr(user, "role", "")
     

@@ -1,13 +1,19 @@
 import React, { useEffect, useState } from "react";
-import { Sparkles, Check, X, Loader2, AlertTriangle, RefreshCw } from "lucide-react";
+import { Sparkles, Check, X, Loader2, AlertTriangle, RefreshCw, Info } from "lucide-react";
 import { Card } from "./Card";
 import { Btn } from "./Btn";
 import { apiFetch, readJson, apiErrorMessage } from "../../lib/apiClient";
+
+export type AIProviderDisclosure = {
+  name: string;
+  model: string;
+};
 
 export type AIDescription = {
   positives: string[];
   negatives: string[];
   summary: string;
+  provider?: AIProviderDisclosure;
 };
 
 function AIDescription({
@@ -50,7 +56,7 @@ function AIDescription({
   }, [reloadKey]);
 
   return (
-    <Card className={`p-5 border-2 border-purple-500/40 bg-gradient-to-br from-purple-50/60 via-white to-purple-50/30 shadow-md shadow-purple-500/10 relative overflow-hidden ${className || ""}`}>
+    <Card className={`p-5 border-2 border-purple-500/40 bg-gradient-to-br from-purple-50/60 via-white to-purple-50/30 dark:from-card/80 dark:via-card dark:to-card/80 dark:border-purple-400/30 shadow-md shadow-purple-500/10 relative overflow-hidden ${className || ""}`}>
       <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/5 rounded-full blur-2xl pointer-events-none" />
       <div className="flex items-center gap-2.5 mb-3">
         <div className="w-8 h-8 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center flex-shrink-0 shadow-sm border border-purple-200">
@@ -60,11 +66,21 @@ function AIDescription({
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-sm font-bold text-foreground">{title}</h3>
             <span className="text-[10px] font-semibold bg-purple-100 text-purple-700 border border-purple-200 px-2 py-0.5 rounded-full">
-              هوش مصنوعی زمینکس
+              تحلیل هوش مصنوعی
             </span>
           </div>
         </div>
       </div>
+
+      {data?.provider && (
+        <p role="note" className="mb-3 flex items-start gap-1.5 text-[10px] leading-5 text-muted-foreground">
+          <Info size={12} className="mt-0.5 flex-shrink-0" />
+          <span>
+            ارائه‌دهنده: <strong className="text-foreground">{data.provider.name}</strong> · مدل: <strong className="text-foreground">{data.provider.model}</strong>.
+            داده‌های لازم برای این تحلیل به این سرویس ارسال می‌شوند.
+          </span>
+        </p>
+      )}
 
       {loading ? (
         <div className="flex items-center gap-2 text-xs text-muted-foreground bg-white/80 rounded-xl p-3.5 border border-purple-100">
@@ -145,6 +161,11 @@ export function makeAIDescriptionFetcher(
       positives: Array.isArray(payload.positives) ? payload.positives : [],
       negatives: Array.isArray(payload.negatives) ? payload.negatives : [],
       summary: typeof payload.summary === "string" ? payload.summary : "",
+      provider:
+        typeof payload.provider?.name === "string" &&
+        typeof payload.provider?.model === "string"
+          ? { name: payload.provider.name, model: payload.provider.model }
+          : undefined,
     };
   };
 }

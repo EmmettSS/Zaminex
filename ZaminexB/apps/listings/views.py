@@ -1,9 +1,12 @@
 from django.shortcuts import render, get_object_or_404, redirect
+from django.middleware.csrf import get_token
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Q
-from rest_framework import viewsets, permissions, status
+from rest_framework import generics, viewsets, permissions, status
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from apps.accounts.permissions import admin_required
@@ -11,7 +14,12 @@ from apps.common.fuzzy_search import apply_fuzzy_search
 from apps.common.pagination import StandardResultsSetPagination
 from apps.properties.models import Property
 from .models import Listing
-from .serializers import ListingListSerializer, ListingSerializer
+from .serializers import (
+    ListingListSerializer,
+    ListingSerializer,
+    PublicListingSerializer,
+    PublicListingDetailSerializer,
+)
 
 
 def _sync_property_status_from_listings(listing):
@@ -43,6 +51,145 @@ def _sync_property_status_from_listings(listing):
             prop.save(update_fields=["status", "updated_at"])
 
 
+def _apply_listing_search_filters(queryset, params):
+    search = (params.get("q") or "").strip()
+    if search:
+        queryset = queryset.filter(
+            Q(title__icontains=search)
+            | Q(description__icontains=search)
+            | Q(property__title__icontains=search)
+            | Q(property__neighborhood__icontains=search)
+            | Q(property__district__display_name__icontains=search)
+            | Q(property__district__city__display_name__icontains=search)
+            | Q(deal_type__display_name__icontains=search)
+        )
+
+    deal_type = (params.get("dealType") or params.get("deal_type") or "").strip()
+    if deal_type:
+        if deal_type.isdigit():
+            queryset = queryset.filter(deal_type_id=deal_type)
+        else:
+            queryset = queryset.filter(
+                Q(deal_type__name__iexact=deal_type)
+                | Q(deal_type__display_name__iexact=deal_type)
+            )
+
+    city = (params.get("city") or "").strip()
+    if city:
+        if city.isdigit():
+            queryset = queryset.filter(property__district__city_id=city)
+        else:
+            queryset = queryset.filter(
+                Q(property__district__city__display_name__icontains=city)
+                | Q(property__district__city__name__icontains=city)
+            )
+
+    district = (params.get("district") or "").strip()
+    if district:
+        if district.isdigit():
+            queryset = queryset.filter(property__district_id=district)
+        else:
+            queryset = queryset.filter(
+                Q(property__neighborhood__icontains=district)
+                | Q(property__district__display_name__icontains=district)
+                | Q(property__district__name__icontains=district)
+            )
+
+    property_type = (params.get("propertyTypeRef") or "").strip()
+    if property_type:
+        if property_type.isdigit():
+            queryset = queryset.filter(property__property_type_ref_id=property_type)
+        else:
+            queryset = queryset.filter(
+                Q(property__property_type_ref__name__iexact=property_type)
+                | Q(property__property_type_ref__display_name__icontains=property_type)
+            )
+
+    for parameter, operator in (("areaMin", "gte"), ("areaMax", "lte")):
+        raw_value = (params.get(parameter) or "").strip()
+        if not raw_value:
+            continue
+        try:
+            area = int(raw_value)
+        except (TypeError, ValueError):
+            raise ValidationError({parameter: "مساحت باید عدد صحیح باشد."})
+        if area < 0:
+            raise ValidationError({parameter: "مساحت نمی‌تواند منفی باشد."})
+        queryset = queryset.filter(**{f"property__area__{operator}": area})
+
+    return queryset
+
+
+class PublicListingExploreView(generics.ListAPIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    serializer_class = PublicListingSerializer
+    pagination_class = StandardResultsSetPagination
+
+    def get_queryset(self):
+        queryset = (
+            Listing.objects.filter(
+                status=Listing.Status.ACTIVE,
+                publish_channel=Listing.PublishChannel.WEBSITE,
+            )
+            .select_related(
+                "deal_type",
+                "property",
+                "property__property_type_ref",
+                "property__district__city",
+            )
+            .prefetch_related("property__images")
+        )
+        return _apply_listing_search_filters(queryset, self.request.query_params).order_by(
+            "-created_at", "-id"
+        )
+
+
+class PublicListingDetailView(generics.RetrieveAPIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    serializer_class = PublicListingDetailSerializer
+
+    def get_queryset(self):
+        return (
+            Listing.objects.filter(
+                status=Listing.Status.ACTIVE,
+                publish_channel=Listing.PublishChannel.WEBSITE,
+            )
+            .select_related(
+                "deal_type",
+                "property",
+                "property__property_type_ref",
+                "property__district__city",
+            )
+            .prefetch_related("property__images")
+        )
+
+
+def public_listing_explorer(request):
+    return render(request, "listings/explore.html")
+
+
+def public_listing_detail(request, pk):
+    listing = get_object_or_404(
+        Listing.objects.filter(
+            status=Listing.Status.ACTIVE,
+            publish_channel=Listing.PublishChannel.WEBSITE,
+        ).select_related("property"),
+        pk=pk,
+    )
+    user = request.user
+    initial_data = {
+        "isAuthenticated": bool(user.is_authenticated),
+        "csrfToken": get_token(request),
+    }
+    return render(
+        request,
+        "listings/detail.html",
+        {"listing": listing, "initial_data": initial_data},
+    )
+
+
 class ListingViewSet(viewsets.ModelViewSet):
     serializer_class = ListingSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -72,9 +219,9 @@ class ListingViewSet(viewsets.ModelViewSet):
                 'property', 'created_by', 'assigned_to', 'deal_type'
             )
         else:
-            qs = Listing.objects.filter(
-                Q(created_by=user) | Q(assigned_to=user)
-            ).select_related('property', 'created_by', 'assigned_to', 'deal_type')
+            qs = Listing.objects.filter(assigned_to=user).select_related(
+                'property', 'created_by', 'assigned_to', 'deal_type'
+            )
 
         if self.action == "list":
             qs = qs.select_related(
@@ -187,8 +334,44 @@ class ListingViewSet(viewsets.ModelViewSet):
             return qs
         return qs.order_by("-created_at")
 
+    @action(detail=False, methods=["get"], url_path="recommendations")
+    def recommendations(self, request):
+        queryset = (
+            self.get_queryset()
+            .filter(status=Listing.Status.ACTIVE)
+            .select_related(
+                "deal_type",
+                "property__property_type_ref",
+                "property__district__city",
+            )
+            .prefetch_related("property__images")
+        )
+        queryset = _apply_listing_search_filters(queryset, request.query_params)
+        queryset = queryset.order_by("-created_at", "-id")
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = PublicListingSerializer(
+                page, many=True, context=self.get_serializer_context()
+            )
+            return self.get_paginated_response(serializer.data)
+        serializer = PublicListingSerializer(
+            queryset, many=True, context=self.get_serializer_context()
+        )
+        return Response(serializer.data)
+
     def perform_create(self, serializer):
-        serializer.save(created_by=self.request.user)
+        user = self.request.user
+        if user.role == "ADMIN":
+            serializer.save(created_by=user)
+        else:
+            serializer.save(created_by=user, assigned_to=user)
+
+    def perform_update(self, serializer):
+        user = self.request.user
+        if user.role == "ADMIN":
+            serializer.save()
+        else:
+            serializer.save(assigned_to=user)
 
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):
@@ -211,7 +394,7 @@ class ListingViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def pause(self, request, pk=None):
         listing = self.get_object()
-        if request.user.role != "ADMIN" and listing.created_by != request.user:
+        if request.user.role != "ADMIN" and listing.assigned_to_id != request.user.pk:
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
             
         if listing.status == Listing.Status.ACTIVE:
@@ -227,7 +410,7 @@ class ListingViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def archive(self, request, pk=None):
         listing = self.get_object()
-        if request.user.role != "ADMIN" and listing.created_by != request.user:
+        if request.user.role != "ADMIN" and listing.assigned_to_id != request.user.pk:
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         listing.status = Listing.Status.ARCHIVED
         listing.save(update_fields=['status', 'updated_at'])
@@ -236,7 +419,7 @@ class ListingViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def unarchive(self, request, pk=None):
         listing = self.get_object()
-        if request.user.role != "ADMIN" and listing.created_by != request.user:
+        if request.user.role != "ADMIN" and listing.assigned_to_id != request.user.pk:
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         if listing.status != Listing.Status.ARCHIVED:
             return Response({"detail": "آگهی باید بایگانی‌شده باشد."}, status=status.HTTP_400_BAD_REQUEST)
@@ -247,7 +430,7 @@ class ListingViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def sold(self, request, pk=None):
         listing = self.get_object()
-        if request.user.role != "ADMIN" and listing.created_by != request.user and listing.assigned_to != request.user:
+        if request.user.role != "ADMIN" and listing.assigned_to_id != request.user.pk:
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         listing.status = Listing.Status.SOLD
         listing.save(update_fields=['status', 'updated_at'])
@@ -258,7 +441,7 @@ class ListingViewSet(viewsets.ModelViewSet):
     def set_status(self, request, pk=None):
         listing = self.get_object()
         user = request.user
-        if user.role != "ADMIN" and listing.created_by != user and listing.assigned_to != user:
+        if user.role != "ADMIN" and listing.assigned_to_id != user.pk:
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
 
         new_status = request.data.get("status") or request.query_params.get("status")

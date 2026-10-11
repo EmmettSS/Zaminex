@@ -24,29 +24,50 @@ def _safe_relative_path(path: str) -> str | None:
 
 
 def _can_access_media(user, rel_path: str) -> bool:
-    if not user or not getattr(user, "is_authenticated", False):
-        return False
-    
-    if getattr(user, "role", "") == "ADMIN":
-        return True
     parts = PurePosixPath(rel_path).parts
     if not parts:
         return False
+
+    authenticated = bool(user and getattr(user, "is_authenticated", False))
+    if not authenticated:
+        if parts[0] != "properties" or len(parts) < 2 or parts[1] != "images":
+            return False
+        image = (
+            PropertyImage.objects.select_related("property")
+            .filter(image=rel_path)
+            .only("property_id")
+            .first()
+        )
+        if image is None:
+            return False
+        from apps.listings.models import Listing
+
+        return Listing.objects.filter(
+            property_id=image.property_id,
+            status=Listing.Status.ACTIVE,
+            publish_channel=Listing.PublishChannel.WEBSITE,
+        ).exists()
+
+    if getattr(user, "role", "") == "ADMIN":
+        return True
     
     if parts[0] == "properties" and len(parts) > 1 and parts[1] == "appraisals":
         report = (
             PropertyAppraisalReport.objects.select_related("property")
             .filter(file=rel_path)
-            .only("property__consultant_id", "property__is_shared")
+            .only("property__consultant_id")
             .first()
         )
-        if report is None:
-            return False
-        prop = report.property
-        return bool(prop and (prop.consultant_id == user.pk or prop.is_shared))
+        return bool(report and report.property and report.property.consultant_id == user.pk)
     
     if parts[0] == "properties":
-        return PropertyImage.objects.filter(image=rel_path).exists()
+        image = (
+            PropertyImage.objects.select_related("property")
+            .filter(image=rel_path)
+            .only("property__consultant_id")
+            .first()
+        )
+        return bool(image and image.property and image.property.consultant_id == user.pk)
     
     if parts[0] == "consultants":
         return ConsultantProfile.objects.filter(user=user, profile_image=rel_path).exists()

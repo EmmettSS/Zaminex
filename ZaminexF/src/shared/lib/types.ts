@@ -82,6 +82,9 @@ type Property = {
   internalCode?: string;
   title: string;
   type?: string;
+  propertyTypeRef?: string | number | null;
+  propertyTypeName?: string | null;
+  propertyTypeDisplay?: string | null;
   transactionType?: string;
   floor?: number;
   constructionYear?: number;
@@ -105,7 +108,6 @@ type Property = {
   ownerFirstName?: string;
   ownerLastName?: string;
   ownerPhone?: string;
-  isShared?: boolean;
   date?: string;
   views?: number;
   listed?: boolean;
@@ -349,7 +351,6 @@ interface PropertiesPageProps {
   openPropertyEdit: (id: string) => void;
   onArchive: (id: string) => void;
   onDelete: (id: string) => Promise<boolean>;
-  onToggleShared?: (id: string) => Promise<boolean>;
   consultants: any[];
   districtsList?: string[];
   csrfToken?: string;
@@ -363,8 +364,8 @@ interface PropertyDetailProps {
   onArchive: (id: string) => void;
   onDelete: (id: string) => void;
   onUpdateStatus?: (id: string, status: string) => Promise<boolean>;
-  onToggleShared?: (id: string) => Promise<boolean>;
   openPropertyEdit?: (id: string) => void;
+  csrfToken?: string;
   onDeleteImage?: (propertyId: string, imageId: string) => Promise<void>;
   onUploadImages?: (propertyId: string, files: File[]) => Promise<any>;
   onReorderImages?: (propertyId: string, order: { id: string | number; sort_order: number }[]) => Promise<void>;

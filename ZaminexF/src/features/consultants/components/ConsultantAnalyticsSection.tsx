@@ -25,6 +25,7 @@ import { toast } from "../../../shared/lib/utils";
 import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, CheckCircle2, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Circle, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, MessageSquare, Sparkles, GripVertical, MoreVertical, Building, History, Flame, Image, Filter } from "lucide-react";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, ReferenceLine, ScatterChart, Scatter, ZAxis, RadialBarChart, RadialBar, PieChart as RechartsPieChart } from "recharts";
 import { FOLLOWUP_TYPE_LABELS, CHART_COLORS } from "../../../shared/lib/constants";
+import { TaskStatusIcon } from "../../../shared/components/ui/StatusBadge";
 import { ChartCard } from "../../../shared/components/ui/ChartCard";
 import { EmptyChart } from "../../../shared/components/ui/EmptyChart";
 import { PropertyLocationsMap } from "./PropertyLocationsMap";
@@ -34,6 +35,13 @@ const FOLLOWUP_STATUS_LABELS: Record<string, string> = {
   completed: "تکمیل‌شده",
   cancelled: "لغوشده",
   overdue: "از تاریخ گذشته",
+};
+
+const TASK_STATUS_COLORS: Record<string, string> = {
+  PENDING: "#94A3B8",
+  IN_PROGRESS: "#F59E0B",
+  COMPLETED: "#0BB68A",
+  CANCELLED: "#EF4444",
 };
 
 const LISTING_STATUS_COLORS: Record<string, string> = {
@@ -212,7 +220,7 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
                   <RechartsPieChart>
                     <Pie data={tasksByStatus} cx="50%" cy="50%" innerRadius={45} outerRadius={70} dataKey="count" nameKey="name" stroke="none" paddingAngle={2}>
                       {tasksByStatus.map((s, i) => (
-                        <Cell key={i} fill={s.status === "COMPLETED" ? CHART_COLORS[0] : s.status === "IN_PROGRESS" ? CHART_COLORS[1] : CHART_COLORS[2]} />
+                        <Cell key={i} fill={TASK_STATUS_COLORS[s.status] || "#94A3B8"} />
                       ))}
                     </Pie>
                     <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
@@ -222,7 +230,7 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
               <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-2">
                 {tasksByStatus.map((s, i) => (
                   <span key={i} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: s.status === "COMPLETED" ? CHART_COLORS[0] : s.status === "IN_PROGRESS" ? CHART_COLORS[1] : CHART_COLORS[2] }} />
+                    <TaskStatusIcon status={s.status} size={12} />
                     {s.name}: <strong className="text-foreground">{s.count.toLocaleString("fa-IR")}</strong>
                   </span>
                 ))}

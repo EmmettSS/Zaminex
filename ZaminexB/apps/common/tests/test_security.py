@@ -112,7 +112,7 @@ class PropertyIdorTests(TestCase):
         client = APIClient()
         client.force_authenticate(user=self.other)
         resp = client.delete(f"/properties/api/properties/{self.shared.id}/")
-        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.status_code, 404)
         self.assertTrue(Property.objects.filter(pk=self.shared.id).exists())
 
     def test_owner_can_delete_own_property(self):
@@ -133,6 +133,7 @@ class PropertyIdorTests(TestCase):
         self.assertEqual(resp.status_code, 200, resp.content[:300])
         self.private.refresh_from_db()
         self.assertFalse(self.private.is_shared)
+        self.assertFalse(resp.json()["isShared"])
 
     def test_other_consultant_cannot_archive_shared_property(self):
         client = APIClient()
@@ -142,9 +143,30 @@ class PropertyIdorTests(TestCase):
             {"status": "INACTIVE"},
             format="json",
         )
-        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.status_code, 404)
         self.shared.refresh_from_db()
         self.assertNotEqual(self.shared.status, Property.Status.INACTIVE)
+
+    def test_shared_property_detail_is_hidden_from_other_consultants(self):
+        client = APIClient()
+        client.force_authenticate(user=self.other)
+        resp = client.get(f"/properties/api/properties/{self.shared.id}/")
+        self.assertEqual(resp.status_code, 404)
+
+        browser = Client()
+        browser.force_login(self.other)
+        page = browser.get(f"/properties/{self.shared.id}/")
+        self.assertEqual(page.status_code, 404)
+
+    def test_sharing_endpoint_is_disabled(self):
+        client = APIClient()
+        client.force_authenticate(user=self.admin)
+        resp = client.post(
+            f"/properties/api/properties/{self.private.id}/toggle-shared/"
+        )
+        self.assertEqual(resp.status_code, 410)
+        self.private.refresh_from_db()
+        self.assertFalse(self.private.is_shared)
 
 
 class ListingAndTaskScopeTests(TestCase):
@@ -161,7 +183,7 @@ class ListingAndTaskScopeTests(TestCase):
             {
                 "title": "آگهی غیرمجاز",
                 "property": self.foreign.id,
-                "publish_channel": "WEBSITE",
+                "publishChannel": "WEBSITE",
             },
             format="json",
         )
@@ -370,14 +392,38 @@ class ProtectedMediaTests(TestCase):
         self.appraisal_rel_path = self.appraisal.file.name
         self.avatar_rel_path = self.owner_profile.profile_image.name
 
+    def test_anonymous_can_read_images_only_for_active_website_listings(self):
+        from apps.listings.models import Listing
+
+        listing = Listing.objects.create(
+            property=self.prop,
+            title="آگهی رسانه عمومی",
+            publish_channel=Listing.PublishChannel.INSTAGRAM,
+            status=Listing.Status.ACTIVE,
+            created_by=self.owner,
+            assigned_to=self.owner,
+        )
+        denied = self.client.get(f"/media/{self.rel_path}")
+        self.assertEqual(denied.status_code, 403)
+
+        listing.publish_channel = Listing.PublishChannel.WEBSITE
+        listing.save(update_fields=["publish_channel", "updated_at"])
+        allowed = self.client.get(f"/media/{self.rel_path}")
+        self.assertEqual(allowed.status_code, 200)
+
+        listing.status = Listing.Status.PAUSED
+        listing.save(update_fields=["status", "updated_at"])
+        paused = self.client.get(f"/media/{self.rel_path}")
+        self.assertEqual(paused.status_code, 403)
+
     def test_anonymous_is_denied(self):
         resp = self.client.get(f"/media/{self.rel_path}")
         self.assertEqual(resp.status_code, 403)
 
-    def test_other_consultant_can_download_image(self):
+    def test_other_consultant_cannot_download_image(self):
         self.client.force_login(self.other)
         resp = self.client.get(f"/media/{self.rel_path}")
-        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.status_code, 403)
 
     def test_owner_and_admin_can_download(self):
         self.client.force_login(self.owner)
@@ -392,12 +438,12 @@ class ProtectedMediaTests(TestCase):
         resp = self.client.get("/media/properties/images/../../config/settings.py")
         self.assertIn(resp.status_code, (400, 403, 404))
 
-    def test_shared_property_is_accessible(self):
+    def test_shared_property_does_not_grant_media_access(self):
         self.prop.is_shared = True
         self.prop.save(update_fields=["is_shared"])
         self.client.force_login(self.other)
         resp = self.client.get(f"/media/{self.rel_path}")
-        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.status_code, 403)
 
     def test_other_consultant_cannot_download_appraisal_pdf(self):
         self.client.force_login(self.other)

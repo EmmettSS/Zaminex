@@ -7,6 +7,8 @@ from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from apps.accounts.models import UserRole
+from apps.listings.models import Listing
+from apps.properties.models import Property
 from apps.tasks.models import Task
 
 from .models import (
@@ -97,6 +99,195 @@ class TicketSecurityTests(TestCase):
         }
         payload.update(overrides)
         return payload
+
+    def test_property_subject_options_are_admin_only(self):
+        own = Property.objects.create(
+            title="ملک خودم",
+            internal_code="TICKET-OWN",
+            consultant=self.owner,
+            property_type="APARTMENT",
+            deal_type="SALE",
+            area=80,
+            address="تهران",
+        )
+        foreign = Property.objects.create(
+            title="ملک مشاور دیگر",
+            internal_code="TICKET-FOREIGN",
+            consultant=self.recipient,
+            property_type="APARTMENT",
+            deal_type="SALE",
+            area=90,
+            address="تهران",
+            is_shared=True,
+        )
+        self._auth(self.owner)
+        denied = self.client.get("/tickets/api/subjects/?type=PROPERTY")
+        self.assertEqual(denied.status_code, 403)
+
+        self._auth(self.admin)
+        response = self.client.get("/tickets/api/subjects/?type=PROPERTY")
+        self.assertEqual(response.status_code, 200)
+        ids = {row["id"] for row in response.json()["results"]}
+        self.assertIn(own.id, ids)
+        self.assertIn(foreign.id, ids)
+
+    def test_property_tickets_are_admin_only_and_auto_route_to_the_responsible_consultant(
+        self,
+    ):
+        property_for_ticket = Property.objects.create(
+            title="ملک مقصد تیکت",
+            internal_code="TICKET-PROPERTY-ROUTE",
+            consultant=self.recipient,
+            property_type="APARTMENT",
+            deal_type="SALE",
+            area=90,
+            address="تهران",
+        )
+        payload = {
+            "ticketType": "REQUEST",
+            "priority": "NORMAL",
+            "subjectType": "PROPERTY",
+            "subjectId": property_for_ticket.id,
+            "message": "لطفاً این ملک را بررسی کنید.",
+        }
+
+        self._auth(self.owner)
+        denied = self.client.post("/tickets/api/tickets/", payload, format="json")
+        self.assertEqual(denied.status_code, 400, denied.content)
+        self.assertEqual(Ticket.objects.count(), 0)
+
+        self._auth(self.admin)
+        response = self.client.post("/tickets/api/tickets/", payload, format="json")
+        self.assertEqual(response.status_code, 201, response.content)
+        ticket = Ticket.objects.get()
+        self.assertEqual(ticket.property_id, property_for_ticket.id)
+        self.assertEqual(ticket.created_by_id, self.admin.id)
+        self.assertEqual(
+            list(
+                ticket.participants.filter(role=TicketParticipantRole.RECIPIENT)
+                .values_list("user_id", flat=True)
+            ),
+            [self.recipient.id],
+        )
+
+        override_payload = {**payload, "recipientIds": [self.other_recipient.id]}
+        override = self.client.post(
+            "/tickets/api/tickets/", override_payload, format="json"
+        )
+        self.assertEqual(override.status_code, 201, override.content)
+        second_ticket = Ticket.objects.exclude(pk=ticket.pk).get()
+        self.assertEqual(
+            list(
+                second_ticket.participants.filter(role=TicketParticipantRole.RECIPIENT)
+                .values_list("user_id", flat=True)
+            ),
+            [self.recipient.id],
+        )
+
+    def test_public_listing_inquiry_requires_login_and_routes_to_listing_consultant(self):
+        property_for_listing = Property.objects.create(
+            title="ملک آگهی عمومی",
+            internal_code="TICKET-PUBLIC-LISTING",
+            consultant=self.recipient,
+            property_type="APARTMENT",
+            deal_type="SALE",
+            area=90,
+            address="تهران",
+        )
+        listing = Listing.objects.create(
+            property=property_for_listing,
+            title="آگهی عمومی قابل پیگیری",
+            description="توضیحات عمومی آگهی",
+            publish_channel=Listing.PublishChannel.WEBSITE,
+            status=Listing.Status.ACTIVE,
+            created_by=self.recipient,
+            assigned_to=self.recipient,
+        )
+        anonymous = APIClient().post(
+            "/tickets/api/listing-inquiries/",
+            {"listingId": listing.pk, "message": "لطفاً درباره آگهی توضیح دهید."},
+            format="json",
+        )
+        self.assertIn(anonymous.status_code, (401, 403))
+        self.assertEqual(Ticket.objects.count(), 0)
+
+        self._auth(self.owner)
+        response = self.client.post(
+            "/tickets/api/listing-inquiries/",
+            {"listingId": listing.pk, "message": "لطفاً درباره آگهی توضیح دهید."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        ticket = Ticket.objects.get(subject_type="LISTING", subject_id=listing.pk)
+        self.assertEqual(response.json(), {"ticketNumber": ticket.ticket_number})
+        self.assertEqual(ticket.subject_type, "LISTING")
+        self.assertEqual(ticket.subject_id, listing.pk)
+        self.assertEqual(ticket.ticket_type, "REQUEST")
+        self.assertEqual(ticket.priority, "NORMAL")
+        self.assertTrue(
+            ticket.participants.filter(
+                role=TicketParticipantRole.RECIPIENT,
+                user=self.recipient,
+            ).exists()
+        )
+
+    def test_public_listing_inquiry_rejects_unpublished_listings(self):
+        property_for_listing = Property.objects.create(
+            title="ملک آگهی متوقف",
+            internal_code="TICKET-PAUSED-LISTING",
+            consultant=self.recipient,
+            property_type="APARTMENT",
+            deal_type="SALE",
+            area=90,
+            address="تهران",
+        )
+        listing = Listing.objects.create(
+            property=property_for_listing,
+            title="آگهی متوقف",
+            publish_channel=Listing.PublishChannel.WEBSITE,
+            status=Listing.Status.PAUSED,
+            created_by=self.recipient,
+            assigned_to=self.recipient,
+        )
+        self._auth(self.owner)
+        response = self.client.post(
+            "/tickets/api/listing-inquiries/",
+            {"listingId": listing.pk, "message": "پیگیری آگهی"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(Ticket.objects.count(), 0)
+
+    def test_listing_subject_options_use_assigned_consultant(self):
+        property_owned_by_other = Property.objects.create(
+            title="ملک دیگر",
+            internal_code="TICKET-LISTING",
+            consultant=self.recipient,
+            property_type="APARTMENT",
+            deal_type="SALE",
+            area=90,
+            address="تهران",
+        )
+        assigned_to_me = Listing.objects.create(
+            property=property_owned_by_other,
+            title="آگهی مسئول من",
+            publish_channel=Listing.PublishChannel.WEBSITE,
+            created_by=self.recipient,
+            assigned_to=self.owner,
+        )
+        created_by_me = Listing.objects.create(
+            property=property_owned_by_other,
+            title="آگهی مسئول همکار",
+            publish_channel=Listing.PublishChannel.WEBSITE,
+            created_by=self.owner,
+            assigned_to=self.recipient,
+        )
+        self._auth(self.owner)
+        response = self.client.get("/tickets/api/subjects/?type=LISTING")
+        self.assertEqual(response.status_code, 200)
+        ids = {row["id"] for row in response.json()["results"]}
+        self.assertIn(assigned_to_me.id, ids)
+        self.assertNotIn(created_by_me.id, ids)
 
     def test_multipart_create_accepts_browser_json_recipient_ids_and_string_subject_id(self):
         self._auth(self.owner)

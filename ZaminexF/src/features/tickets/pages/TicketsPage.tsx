@@ -533,7 +533,8 @@ function TicketCreateForm({
 }) {
   const [ticketType, setTicketType] = useState<TicketType>("REQUEST");
   const [priority, setPriority] = useState<TicketPriority>("NORMAL");
-  const [subjectType, setSubjectType] = useState<TicketSubjectType>("PROPERTY");
+  const [subjectType, setSubjectType] = useState<TicketSubjectType>(role === "admin" ? "PROPERTY" : "TASK");
+  const subjectOptions = role === "admin" ? SUBJECT_OPTIONS : SUBJECT_OPTIONS.filter((option) => option.value !== "PROPERTY");
   const [subjectId, setSubjectId] = useState("");
   const [recipientIds, setRecipientIds] = useState<string[]>([]);
   const [title, setTitle] = useState("");
@@ -548,6 +549,7 @@ function TicketCreateForm({
   const onSubjectTypeChange = (value: string) => {
     setSubjectType(value as TicketSubjectType);
     setSubjectId("");
+    setRecipientIds([]);
   };
 
   const onFilesChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -578,8 +580,9 @@ function TicketCreateForm({
 
   const submit = async () => {
     setError(null);
+    const propertyAutoRoute = role === "admin" && subjectType === "PROPERTY";
     if (!subjectId) return setError("انتخاب رکورد مرتبط الزامی است.");
-    if (recipientIds.length === 0) return setError("حداقل یک گیرنده انتخاب کنید.");
+    if (!propertyAutoRoute && recipientIds.length === 0) return setError("حداقل یک گیرنده انتخاب کنید.");
     if (!message.trim()) return setError("متن پیام الزامی است.");
 
     const formData = new FormData();
@@ -588,7 +591,7 @@ function TicketCreateForm({
     formData.append("priority", priority);
     formData.append("subjectType", subjectType);
     formData.append("subjectId", subjectId);
-    formData.append("recipientIds", JSON.stringify(recipientIds));
+    if (!propertyAutoRoute) formData.append("recipientIds", JSON.stringify(recipientIds));
     formData.append("message", message.trim());
     
     const tags = tagsInput.split(/[,،]/).map((item) => item.trim()).filter(Boolean).slice(0, 10);
@@ -631,11 +634,17 @@ function TicketCreateForm({
           <SelectField label="اولویت" value={priority} onChange={(value) => setPriority(value as TicketPriority)} options={PRIORITY_OPTIONS} required />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <SelectField label="موضوع تیکت" value={subjectType} onChange={onSubjectTypeChange} options={SUBJECT_OPTIONS} required />
+          <SelectField label="موضوع تیکت" value={subjectType} onChange={onSubjectTypeChange} options={subjectOptions} required />
           <Input label="عنوان تیکت (اختیاری)" value={title} onChange={setTitle} placeholder="مثلاً درخواست بررسی آگهی" />
         </div>
         <RemoteSubjectSelect type={subjectType} value={subjectId} onChange={setSubjectId} csrfToken={csrfToken} />
-        <RemoteRecipientPicker values={recipientIds} onChange={setRecipientIds} csrfToken={csrfToken} />
+        {role === "admin" && subjectType === "PROPERTY" ? (
+          <div className="rounded-xl border border-primary/15 bg-primary/5 px-3 py-2.5 text-xs leading-6 text-muted-foreground">
+            این تیکت به‌صورت خودکار برای مشاور مسئول ملک فرستاده می‌شود.
+          </div>
+        ) : (
+          <RemoteRecipientPicker values={recipientIds} onChange={setRecipientIds} csrfToken={csrfToken} />
+        )}
         <Input label="متن پیام" value={message} onChange={setMessage} textarea rows={7} placeholder="متن تیکت را بنویسید…" required />
         <Input label="برچسب‌ها" value={tagsInput} onChange={setTagsInput} placeholder="مثلاً آگهی، فوری (با ویرگول جدا کنید)" />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

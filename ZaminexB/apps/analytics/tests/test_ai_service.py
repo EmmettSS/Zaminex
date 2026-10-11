@@ -20,6 +20,7 @@ from apps.analytics.ai_service import (
     data_fingerprint,
     generate_description,
     get_cached_description,
+    identify_ai_provider,
     is_ai_configured,
     peek_cached_description,
 )
@@ -59,6 +60,32 @@ class AIServiceUnitTests(TestCase):
         s.ai_api_base_url = ""
         s.save()
         self.assertFalse(is_ai_configured())
+
+    def test_ai_provider_is_identified_from_host_or_model(self):
+        self.assertEqual(
+            identify_ai_provider("https://api.openai.com/v1", "custom-name"),
+            "OpenAI",
+        )
+        self.assertEqual(
+            identify_ai_provider("https://api.deepseek.com/v1", "deepseek-chat"),
+            "DeepSeek",
+        )
+        self.assertEqual(
+            identify_ai_provider("https://custom.example/v1", "gemini-2.5-flash"),
+            "Google Gemini",
+        )
+        self.assertEqual(
+            identify_ai_provider("https://custom.example/v1", "o1"),
+            "OpenAI",
+        )
+        self.assertEqual(
+            identify_ai_provider("https://custom.example/v1", "custom-model"),
+            "سرویس سفارشی سازگار با OpenAI",
+        )
+        self.assertEqual(
+            identify_ai_provider("https://[invalid", "custom-model"),
+            "سرویس سفارشی سازگار با OpenAI",
+        )
 
     def test_chat_payload_omits_model_when_empty(self):
         from apps.analytics import ai_service
@@ -197,6 +224,10 @@ class AIEndpointTests(TestCase):
         self.assertEqual(len(body["positives"]), 3)
         self.assertEqual(len(body["negatives"]), 3)
         self.assertTrue(body["summary"])
+        self.assertEqual(
+            body["provider"],
+            {"name": "سرویس سفارشی سازگار با OpenAI", "model": "m"},
+        )
 
     def test_property_endpoint(self):
         prop = Property.objects.create(

@@ -116,13 +116,13 @@ def subject_queryset_for_user(user, subject_type: str):
     if subject_type == TicketSubject.PROPERTY:
         qs = Property.objects.select_related("consultant", "district")
         if not user_is_admin(user):
-            qs = qs.filter(Q(consultant_id=user.pk) | Q(is_shared=True))
+            qs = qs.filter(consultant_id=user.pk)
         return qs
 
     if subject_type == TicketSubject.LISTING:
         qs = Listing.objects.select_related("property", "created_by", "assigned_to")
         if not user_is_admin(user):
-            qs = qs.filter(Q(created_by_id=user.pk) | Q(assigned_to_id=user.pk))
+            qs = qs.filter(assigned_to_id=user.pk)
         return qs
 
     if subject_type == TicketSubject.FOLLOWUP:
@@ -167,7 +167,7 @@ def subject_is_accessible(user, subject_type: str, subject) -> bool:
     if subject_type == TicketSubject.PROPERTY:
         return can_access_property(user, subject)
     if subject_type == TicketSubject.LISTING:
-        return subject.created_by_id == user.pk or subject.assigned_to_id == user.pk
+        return subject.assigned_to_id == user.pk
     if subject_type == TicketSubject.FOLLOWUP:
         return subject.consultant_id == user.pk
     if subject_type == TicketSubject.TASK:

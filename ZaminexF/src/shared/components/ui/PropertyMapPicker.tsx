@@ -121,7 +121,7 @@ function PropertyMapPicker({
       let rows: any[] = [];
       try {
         const res = await apiFetch(
-          "/properties/api/properties/options/?scope=all",
+          "/properties/api/properties/options/",
           { method: "GET" },
           csrfToken
         );

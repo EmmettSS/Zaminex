@@ -58,8 +58,8 @@ function CreateListingWizard({
   const isEditMode = !!editingListing;
   const [step, setStep] = useState(1);
   const propertyLocked = isEditMode;
-  const total = 4;
-  const labels = ["اطلاعات پایه", "ملک", "انتشار", "بررسی"];
+  const total = 3;
+  const labels = ["اطلاعات پایه", "ملک و معامله", "انتشار و بررسی"];
 
   const [form, setForm] = useState({
     title: editingListing?.title || "", 
@@ -139,11 +139,10 @@ function CreateListingWizard({
   const consultantProperties = useMemo(() => {
     if (role !== "consultant") return properties;
     const uid = String(currentConsultant?.user?.id ?? currentConsultant?.id ?? currentConsultantId ?? "");
-    return properties.filter((p) => {
-      const pid = String(p.consultantId ?? p.consultant ?? "");
-      const isShared = (p as any).isShared === true;
-      return isShared || !uid || !pid || pid === uid;
-    });
+    if (!uid) return [];
+    return properties.filter(
+      (p) => String(p.consultantId ?? p.consultant ?? "") === uid
+    );
   }, [role, properties, currentConsultant, currentConsultantId]);
 
   const listableProperties = useMemo(() => {
@@ -168,6 +167,14 @@ function CreateListingWizard({
   }, [role, currentConsultant, currentConsultantId, isEditMode]);
 
   const selectedProp = properties.find((p) => String(p.id) === String(form.propertyId));
+
+  useEffect(() => {
+    const suggestedTitle = selectedProp?.title;
+    if (isEditMode || !suggestedTitle) return;
+    setForm((current) =>
+      current.title.trim() ? current : { ...current, title: suggestedTitle }
+    );
+  }, [isEditMode, selectedProp?.title]);
 
   const { catalog } = useBasicsCatalog(csrfToken);
   const { schema, loading: schemaLoading } = useAttributeSchema("listing", form.dealType, csrfToken);
@@ -227,14 +234,14 @@ function CreateListingWizard({
     const res = await onSubmit(payload, isEditMode ? String(editingListing!.id) : null);
     if (res.ok) {
       toast({ type: "success", message: isEditMode ? "آگهی با موفقیت ویرایش شد!" : "آگهی با موفقیت ثبت شد!" });
-      navigate("listings");
+      navigate(role === "consultant" ? "my-listings" : "listings");
     }
   };
 
   return (
     <div className="p-6 max-w-2xl mx-auto">
       <div className="flex items-center gap-1.5 mb-6 text-xs text-muted-foreground">
-        <button onClick={() => navigate("listings")} className="hover:text-foreground">آگهی‌ها</button>
+        <button onClick={() => navigate(role === "consultant" ? "my-listings" : "listings")} className="hover:text-foreground">آگهی‌ها</button>
         <ChevronRight size={12} /><span className="text-foreground font-medium">{isEditMode ? "ویرایش آگهی" : "ساخت آگهی"}</span>
       </div>
 
@@ -348,8 +355,8 @@ function CreateListingWizard({
           </div>
         )}
 
-        {step === 4 && (
-          <div className="space-y-4">
+        {step === 3 && (
+          <div className="space-y-4 border-t border-border pt-5 mt-5">
             <h2 className="text-base font-semibold mb-1">بررسی نهایی</h2>
             <div className="rounded-xl bg-secondary p-4 space-y-3">
               {[
@@ -374,7 +381,7 @@ function CreateListingWizard({
       </Card>
 
       <div className="flex justify-between mt-4">
-        <Btn variant="secondary" onClick={() => step > 1 ? setStep(step - 1) : navigate("listings")}><ChevronRight size={14} />{step > 1 ? "قبلی" : "انصراف"}</Btn>
+        <Btn variant="secondary" onClick={() => step > 1 ? setStep(step - 1) : navigate(role === "consultant" ? "my-listings" : "listings")}><ChevronRight size={14} />{step > 1 ? "قبلی" : "انصراف"}</Btn>
         {step < total
           ? <Btn variant="primary" onClick={goNextStep}>ادامه <ChevronLeft size={14} /></Btn>
           : <Btn variant="primary" disabled={isSubmitting} onClick={handleFinish}>{isSubmitting ? "در حال ثبت…" : "ثبت آگهی"}</Btn>

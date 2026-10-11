@@ -1,6 +1,8 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import "../styles/index.css";
+import { AppThemeProvider } from "../shared/components/AppThemeProvider";
+import { applySavedThemePreference } from "../shared/lib/appTheme";
 import { ListingsPage } from "../features/listings/pages/ListingsPage";
 
 type ListingItem = {
@@ -78,6 +80,8 @@ function normalizeBackendListing(b: BackendListing): ListingItem {
   return item;
 }
 
+applySavedThemePreference();
+
 document.addEventListener("DOMContentLoaded", () => {
   const mount = document.getElementById("listing-list-root");
   if (!mount) return;
@@ -107,15 +111,17 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   createRoot(mount).render(
-    <ListingsPage
-      navigate={navigate as any}
-      role={role as any}
-      currentConsultantId={undefined}
-      consultants={[]}
-      properties={[]}
-      listings={initialListings as any}
-      onAction={() => {}}
-      loading={false}
-    />
+    <AppThemeProvider>
+      <ListingsPage
+        navigate={navigate as any}
+        role={role as any}
+        currentConsultantId={undefined}
+        consultants={[]}
+        properties={[]}
+        listings={initialListings as any}
+        onAction={() => {}}
+        loading={false}
+      />
+    </AppThemeProvider>
   );
 });
