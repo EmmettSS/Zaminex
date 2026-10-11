@@ -647,3 +647,105 @@ class TicketSecurityTests(TestCase):
         self.assertEqual(reply_message.body, "پاسخ همراه فایل")
         self.assertEqual(reply_message.attachments.count(), 1)
         self.assertEqual(reply_message.attachments.first().original_name, "reply.pdf")
+
+class ListingIntroductionInquiryTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            username="introduce-owner",
+            password="pass12345",
+            first_name="رضا",
+            last_name="مرادی",
+            role=UserRole.AGENT,
+        )
+        self.sender = User.objects.create_user(
+            username="introduce-sender",
+            password="pass12345",
+            first_name="مینا",
+            last_name="کریمی",
+            role=UserRole.AGENT,
+        )
+        self.property = Property.objects.create(
+            title="ملک معرفی به مشتری",
+            internal_code="TICKET-INTRODUCE",
+            consultant=self.owner,
+            property_type="APARTMENT",
+            deal_type="SALE",
+            area=88,
+            address="تهران",
+            status=Property.Status.AVAILABLE,
+        )
+        self.social_listing = Listing.objects.create(
+            property=self.property,
+            title="آگهی اینستاگرام",
+            publish_channel=Listing.PublishChannel.INSTAGRAM,
+            status=Listing.Status.ACTIVE,
+            created_by=self.owner,
+            assigned_to=self.owner,
+        )
+        self.website_listing = Listing.objects.create(
+            property=self.property,
+            title="آگهی وب‌سایت",
+            publish_channel=Listing.PublishChannel.WEBSITE,
+            status=Listing.Status.ACTIVE,
+            created_by=self.owner,
+            assigned_to=self.owner,
+        )
+        self.client = APIClient()
+
+    def test_introduction_routes_any_active_listing_to_its_consultant(self):
+        self.client.force_authenticate(user=self.sender)
+        response = self.client.post(
+            "/tickets/api/listing-inquiries/",
+            {
+                "listingId": self.social_listing.id,
+                "clientName": "سارا احمدی",
+                "clientPhone": "09121112233",
+                "message": "برای بازدید حضوری هماهنگ کنید.",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        ticket = Ticket.objects.get(subject_type="LISTING", subject_id=self.social_listing.pk)
+        self.assertEqual(ticket.ticket_type, "REQUEST")
+        self.assertTrue(
+            ticket.participants.filter(
+                role=TicketParticipantRole.RECIPIENT, user=self.owner
+            ).exists()
+        )
+        body = ticket.messages.first().body
+        self.assertIn("نام مشتری: سارا احمدی", body)
+        self.assertIn("شماره تماس مشتری: 09121112233", body)
+        self.assertIn("برای بازدید حضوری هماهنگ کنید.", body)
+
+    def test_introduction_keeps_a_plain_note_untouched(self):
+        self.client.force_authenticate(user=self.sender)
+        response = self.client.post(
+            "/tickets/api/listing-inquiries/",
+            {"listingId": self.website_listing.id, "message": "لطفاً درباره آگهی توضیح دهید."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        ticket = Ticket.objects.get(subject_type="LISTING", subject_id=self.website_listing.pk)
+        self.assertEqual(ticket.messages.first().body, "لطفاً درباره آگهی توضیح دهید.")
+
+    def test_introduction_requires_a_client_name_or_a_note(self):
+        self.client.force_authenticate(user=self.sender)
+        response = self.client.post(
+            "/tickets/api/listing-inquiries/",
+            {"listingId": self.social_listing.id, "message": "   "},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(Ticket.objects.count(), 0)
+
+    def test_introduction_rejects_listings_of_unapproved_properties(self):
+        self.property.status = Property.Status.DRAFT
+        self.property.save(update_fields=["status", "updated_at"])
+        self.client.force_authenticate(user=self.sender)
+        response = self.client.post(
+            "/tickets/api/listing-inquiries/",
+            {"listingId": self.social_listing.id, "clientName": "سارا احمدی"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(Ticket.objects.count(), 0)

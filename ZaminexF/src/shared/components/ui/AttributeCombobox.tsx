@@ -109,7 +109,7 @@ function AttributeCombobox({
               </div>
               <span className="flex-1 font-medium truncate text-right">{selected.displayName}</span>
               {selected.isCore && (
-                <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">ثابت</span>
+                <span className="text-xs bg-blue-100 dark:bg-blue-500/18 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full">ثابت</span>
               )}
             </>
           ) : (

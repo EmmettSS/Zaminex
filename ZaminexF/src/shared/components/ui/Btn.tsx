@@ -9,10 +9,10 @@ function Btn({ children, variant = "primary", size = "md", onClick, disabled, ty
   type?: "button" | "submit"; className?: string; fullWidth?: boolean; title?: string;
 }) {
   const v: Record<string, string> = {
-    primary: "bg-primary text-white hover:opacity-90 shadow-sm",
-    secondary: "bg-white text-foreground hover:bg-secondary border border-border shadow-sm",
+    primary: "bg-primary text-primary-foreground hover:opacity-90 shadow-sm",
+    secondary: "bg-card text-foreground hover:bg-secondary border border-border shadow-sm",
     ghost: "bg-transparent text-foreground hover:bg-secondary",
-    danger: "bg-destructive text-white hover:opacity-90 shadow-sm",
+    danger: "bg-destructive text-destructive-foreground hover:opacity-90 shadow-sm",
     outline: "bg-transparent text-primary border border-primary hover:bg-primary/5",
   };
   const s: Record<string, string> = {

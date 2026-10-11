@@ -405,8 +405,8 @@ function AddPropertyWizard({
           return (
             <div key={label} className="flex items-center flex-1 last:flex-none">
               <div className="flex flex-col items-center">
-                <div className={cx("w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all", done ? "bg-emerald-500 text-white" : active ? "bg-primary text-white shadow-md shadow-primary/30" : "bg-secondary text-muted-foreground border border-border")}>{done ? <Check size={14} /> : n}</div>
-                <span className={cx("text-xs mt-1 whitespace-nowrap font-medium", active ? "text-primary" : done ? "text-emerald-600" : "text-muted-foreground")}>{label}</span>
+                <div className={cx("w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all", done ? "bg-emerald-500 text-white" : active ? "bg-primary text-primary-foreground shadow-md shadow-primary/30" : "bg-secondary text-muted-foreground border border-border")}>{done ? <Check size={14} /> : n}</div>
+                <span className={cx("text-xs mt-1 whitespace-nowrap font-medium", active ? "text-primary" : done ? "text-emerald-600 dark:text-emerald-300" : "text-muted-foreground")}>{label}</span>
               </div>
               {i < labels.length - 1 && <div className={cx("flex-1 h-0.5 mx-2 mb-4 rounded-full", done ? "bg-emerald-400" : "bg-border")} />}
             </div>
@@ -435,9 +435,9 @@ function AddPropertyWizard({
               <Input label="کاربری" value={selectedUsageLabel} onChange={() => {}} readOnly />
               <Input label="تعداد خواب" type="number" placeholder="۳ (در صورت عدم نیاز خالی بگذارید)" value={form.beds} onChange={(v) => set("beds", v)} />
             </div>
-            <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl flex items-start gap-2.5">
-              <Info size={14} className="text-blue-600 flex-shrink-0 mt-0.5" />
-              <p className="text-xs text-blue-700">قیمت و نوع معامله هنگام ثبت آگهی مشخص می‌شوند؛ یک ملک می‌تواند همزمان چند آگهی با شرایط متفاوت داشته باشد.</p>
+            <div className="p-3 bg-blue-50 dark:bg-blue-500/12 border border-blue-200 dark:border-blue-500/35 rounded-xl flex items-start gap-2.5">
+              <Info size={14} className="text-blue-600 dark:text-blue-300 flex-shrink-0 mt-0.5" />
+              <p className="text-xs text-blue-700 dark:text-blue-300">قیمت و نوع معامله هنگام ثبت آگهی مشخص می‌شوند؛ یک ملک می‌تواند همزمان چند آگهی با شرایط متفاوت داشته باشد.</p>
             </div>
             {role === "admin" && 
               <ConsultantCombobox
@@ -559,7 +559,7 @@ function AddPropertyWizard({
                       <button
                         type="button"
                         onClick={() => setGallery((g) => g.filter((_, index) => index !== i))}
-                        className="absolute top-1 right-1 w-5 h-5 bg-white/90 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100"
+                        className="absolute top-1 right-1 w-5 h-5 bg-card/90 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100"
                       >
                         <X size={10} />
                       </button>
@@ -594,13 +594,13 @@ function AddPropertyWizard({
                 <div key={k} className="flex justify-between py-1.5 border-b border-border/50 last:border-0"><span className="text-sm text-muted-foreground">{k}</span><span className="text-sm font-semibold max-w-xs truncate">{v}</span></div>
               ))}
             </div>
-            <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 flex items-start gap-2.5"><Info size={14} className="text-blue-600 flex-shrink-0 mt-0.5" /><p className="text-xs text-blue-700">پس از ثبت می‌توانید آگهی‌ها، اسناد و وظایف مرتبط را از صفحه جزئیات ملک مدیریت کنید.</p></div>
+            <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-500/12 border border-blue-200 dark:border-blue-500/35 flex items-start gap-2.5"><Info size={14} className="text-blue-600 dark:text-blue-300 flex-shrink-0 mt-0.5" /><p className="text-xs text-blue-700 dark:text-blue-300">پس از ثبت می‌توانید آگهی‌ها، اسناد و وظایف مرتبط را از صفحه جزئیات ملک مدیریت کنید.</p></div>
           </div>
         )}
       </Card>
 
       {submitError ? (
-        <div className="mt-3 text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl p-3">{submitError}</div>
+        <div className="mt-3 text-sm text-red-600 dark:text-red-300 bg-red-50 dark:bg-red-500/12 border border-red-200 dark:border-red-500/35 rounded-xl p-3">{submitError}</div>
       ) : null}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">

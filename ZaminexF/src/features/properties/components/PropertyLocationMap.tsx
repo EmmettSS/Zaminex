@@ -7,9 +7,9 @@ import { MapPin } from "lucide-react";
 const pinIcon = L.divIcon({
   className: "zaminex-map-pin",
   html: `<div style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;">
-           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0BB68A" stroke-width="2.2">
+           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.2">
              <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/>
-             <circle cx="12" cy="10" r="3" fill="#fff" stroke="#0BB68A"/>
+             <circle cx="12" cy="10" r="3" fill="var(--card)" stroke="var(--primary)"/>
            </svg>
          </div>`,
   iconSize: [32, 32],
@@ -58,10 +58,10 @@ function PropertyLocationMap({ latitude, longitude }: { latitude: number; longit
           <FitMapSize />
           <Marker position={position} icon={pinIcon} interactive={false} keyboard={false} />
         </MapContainer>
-        <div className="pointer-events-none absolute bottom-2 left-2 bg-white/95 backdrop-blur rounded-lg px-2.5 py-1.5 text-[11px] text-muted-foreground shadow-sm font-mono">
+        <div className="pointer-events-none absolute bottom-2 left-2 bg-card/95 backdrop-blur rounded-lg px-2.5 py-1.5 text-[11px] text-muted-foreground shadow-sm font-mono">
           {lat.toFixed(6)}, {lng.toFixed(6)}
         </div>
-        <div className="pointer-events-none absolute top-2 right-2 bg-white/95 rounded-lg px-2 py-1 text-[11px] text-emerald-700 font-semibold flex items-center gap-1 shadow-sm">
+        <div className="pointer-events-none absolute top-2 right-2 bg-card/95 rounded-lg px-2 py-1 text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-1 shadow-sm">
           <MapPin size={11} />موقعیت ثبت شد
         </div>
       </div>

@@ -1801,24 +1801,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
           />
         );
       case "my-tasks":
-        if (role === "consultant") {
-          return (
-            <TasksKanban
-              key="consultant-my-tasks"
-              tasks={tasks}
-              loading={tasksLoading}
-              consultants={consultants}
-              properties={properties}
-              onCreate={createTask}
-              onStatusChange={updateTaskStatus}
-              onSave={saveTask}
-              onDelete={deleteTask}
-              currentUserId={currentConsultantId}
-              role={role}
-              taskTypesList={taskTypesList}
-            />
-          );
-        }
         return (
           <MyTasksPage
             tasks={tasks}
@@ -1896,7 +1878,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         <main className="flex-1 overflow-y-auto" style={{ scrollbarWidth: "none" }}>{renderPage()}</main>
       </div>
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} navigate={navigate} role={role} />
-      <NotifDrawer open={notifOpen} onClose={() => setNotifOpen(false)} notifications={notifications} csrfToken={initialData.csrfToken} onOpenTicket={(id, folder) => navigate(folder === "sent" ? "tickets-sent" : "tickets-received", id)} />
+      <NotifDrawer open={notifOpen} onClose={() => setNotifOpen(false)} notifications={notifications} csrfToken={initialData.csrfToken} onOpenTicket={(id, folder) => navigate(folder === "sent" ? "tickets-sent" : "tickets-received", id)} onOpenProperty={(id) => navigate("property-detail", id)} onOpenListing={(id) => navigate("listing-detail", id)} />
       <ConfirmModal open={logoutConfirm} title="خروج از حساب؟" message="به صفحه ورود بازگردانده می‌شوید." onConfirm={handleLogout} onCancel={() => setLogoutConfirm(false)} />
       <ToastContainer />
     </div>

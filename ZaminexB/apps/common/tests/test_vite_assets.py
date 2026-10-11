@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import subprocess
@@ -12,7 +13,11 @@ from django.core.checks import Error, Warning
 from django.template import Context, Template
 from django.test import TestCase, override_settings
 
-from apps.common.checks import check_frontend_assets
+from apps.common.checks import (
+    check_frontend_assets,
+    check_frontend_bundle_freshness,
+    find_stale_source_files,
+)
 from apps.common.templatetags.vite_assets import find_missing_assets
 
 GOOD_MANIFEST = {
@@ -229,3 +234,87 @@ class FrontendAssetsCheckTests(ViteAssetsTestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr[-2000:])
         self.assertIn("REGISTERED", result.stdout)
+
+
+class FrontendBundleFreshnessTests(ViteAssetsTestCase):
+    def setUp(self):
+        super().setUp()
+        self.source_root = os.path.join(self.root, "src")
+        os.makedirs(self.source_root, exist_ok=True)
+        self.manifest_path = self._write_manifest(GOOD_MANIFEST)
+
+    def _write_source(self, relative, body):
+        path = os.path.join(self.source_root, relative)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(body)
+        return path
+
+    def _write_fingerprint(self, sources):
+        directory = os.path.join(self.root, ".vite")
+        os.makedirs(directory, exist_ok=True)
+        path = os.path.join(directory, "build-sources.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(
+                {"generatedAt": "2026-01-01T00:00:00Z", "entry": "src/main.tsx", "sources": sources},
+                fh,
+            )
+        return path
+
+    def _digest(self, body):
+        return hashlib.sha256(body.encode("utf-8")).hexdigest()
+
+    def _settings(self):
+        return {
+            "VITE_MANIFEST_PATH": self.manifest_path,
+            "VITE_FRONTEND_SOURCE_ROOT": self.source_root,
+        }
+
+    def _run(self):
+        with override_settings(**self._settings()):
+            return check_frontend_bundle_freshness(app_configs=None)
+
+    def test_matching_sources_report_nothing(self):
+        self._write_source("main.tsx", "export const a = 1;")
+        self._write_fingerprint({"main.tsx": self._digest("export const a = 1;")})
+
+        self.assertEqual(self._run(), [])
+
+    def test_changed_source_is_a_warning_under_the_test_runner(self):
+        self._write_source("main.tsx", "export const a = 2;")
+        self._write_fingerprint({"main.tsx": self._digest("export const a = 1;")})
+
+        problems = self._run()
+
+        self.assertEqual(len(problems), 1)
+        self.assertIsInstance(problems[0], Warning)
+        self.assertEqual(problems[0].id, "vite_assets.W002")
+        self.assertIn("main.tsx", problems[0].msg)
+        self.assertIn("npm run build", problems[0].hint)
+
+    def test_changed_source_blocks_production(self):
+        self._write_source("main.tsx", "export const a = 2;")
+        self._write_fingerprint({"main.tsx": self._digest("export const a = 1;")})
+
+        with override_settings(DEBUG=False), mock.patch(
+            "apps.common.checks._under_test_runner", return_value=False
+        ):
+            problems = self._run()
+
+        self.assertEqual(len(problems), 1)
+        self.assertIsInstance(problems[0], Error)
+        self.assertEqual(problems[0].id, "vite_assets.E003")
+
+    def test_deleted_source_is_reported(self):
+        self._write_fingerprint({"main.tsx": self._digest("export const a = 1;")})
+
+        with override_settings(**self._settings()):
+            self.assertEqual(find_stale_source_files(), ["main.tsx"])
+
+    def test_missing_fingerprint_reports_nothing(self):
+        self._write_source("main.tsx", "export const a = 1;")
+
+        with override_settings(**self._settings()):
+            self.assertIsNone(find_stale_source_files())
+
+        self.assertEqual(self._run(), [])

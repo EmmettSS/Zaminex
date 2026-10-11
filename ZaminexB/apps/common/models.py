@@ -42,6 +42,12 @@ class CompanySettings(models.Model):
         verbose_name="نام مدل",
         help_text="شناسه دقیق مدل در سرویس‌دهنده را وارد کنید؛ مثلاً gpt-4o-mini یا deepseek-chat.",
     )
+    ai_last_test = models.JSONField(
+        null=True,
+        blank=True,
+        editable=False,
+        verbose_name="نتیجه آخرین آزمون اتصال هوش مصنوعی",
+    )
     updated_at = models.DateTimeField(auto_now=True, verbose_name="تاریخ بروزرسانی")
 
     class Meta:
@@ -95,6 +101,7 @@ class CompanySettings(models.Model):
         "ai_api_base_url": "",
         "ai_api_key": "",
         "ai_model": "",
+        "ai_last_test": None,
     }
 
     @classmethod
@@ -106,3 +113,10 @@ class CompanySettings(models.Model):
     @property
     def DistrictModel(cls):
         return District
+
+
+class AIConfiguration(CompanySettings):
+    class Meta:
+        proxy = True
+        verbose_name = "تنظیمات هوش مصنوعی"
+        verbose_name_plural = "تنظیمات هوش مصنوعی (API مرکزی)"

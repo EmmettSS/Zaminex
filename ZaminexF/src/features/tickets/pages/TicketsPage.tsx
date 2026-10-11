@@ -187,7 +187,7 @@ function RemoteSubjectSelect({
           type="button"
           onClick={() => setOpen(!open)}
           className={cx(
-            "w-full px-3 py-2 rounded-xl border border-border bg-white text-right text-sm flex items-center justify-between transition-colors outline-none focus:ring-1 focus:ring-primary",
+            "w-full px-3 py-2 rounded-xl border border-border bg-card text-right text-sm flex items-center justify-between transition-colors outline-none focus:ring-1 focus:ring-primary",
             open ? "border-primary" : "hover:border-primary/30"
           )}
         >
@@ -332,7 +332,7 @@ function RemoteRecipientPicker({
           type="button"
           onClick={() => setOpen(!open)}
           className={cx(
-            "w-full px-3 py-2 rounded-xl border border-border bg-white text-right text-sm flex items-center justify-between transition-colors outline-none focus:ring-1 focus:ring-primary",
+            "w-full px-3 py-2 rounded-xl border border-border bg-card text-right text-sm flex items-center justify-between transition-colors outline-none focus:ring-1 focus:ring-primary",
             open ? "border-primary" : "hover:border-primary/30"
           )}
         >
@@ -374,7 +374,7 @@ function RemoteRecipientPicker({
                         selected ? "bg-primary/5" : "hover:bg-secondary/50"
                       )}
                     >
-                      <span className={cx("w-4 h-4 rounded border flex items-center justify-center flex-shrink-0", selected ? "bg-primary border-primary text-white" : "border-border")}>
+                      <span className={cx("w-4 h-4 rounded border flex items-center justify-center flex-shrink-0", selected ? "bg-primary border-primary text-primary-foreground" : "border-border")}>
                         {selected && <Check size={11} />}
                       </span>
                       <span className="flex-1 min-w-0">
@@ -458,7 +458,7 @@ function MultiUserFilter({
           onClick={() => setOpen(!open)}
           disabled={loading}
           className={cx(
-            "w-full px-3 py-2 rounded-xl border border-border bg-white text-right text-sm flex items-center justify-between transition-colors outline-none focus:ring-1 focus:ring-primary",
+            "w-full px-3 py-2 rounded-xl border border-border bg-card text-right text-sm flex items-center justify-between transition-colors outline-none focus:ring-1 focus:ring-primary",
             open ? "border-primary" : "hover:border-primary/30",
             loading && "opacity-60 cursor-not-allowed"
           )}
@@ -503,7 +503,7 @@ function MultiUserFilter({
                         selected ? "bg-primary/5" : "hover:bg-secondary/50"
                       )}
                     >
-                      <span className={cx("w-4 h-4 rounded border flex items-center justify-center flex-shrink-0", selected ? "bg-primary border-primary text-white" : "border-border")}>
+                      <span className={cx("w-4 h-4 rounded border flex items-center justify-center flex-shrink-0", selected ? "bg-primary border-primary text-primary-foreground" : "border-border")}>
                         {selected && <Check size={11} />}
                       </span>
                       <span className="flex-1 min-w-0">
@@ -667,7 +667,7 @@ function TicketCreateForm({
             <p className="text-sm font-medium">پیوست‌ها</p>
             <span className="text-[11px] text-muted-foreground">حداکثر ۵ فایل، هر فایل ۱۰ مگابایت</span>
           </div>
-          <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={onFilesChange} className="block w-full text-xs text-muted-foreground file:ml-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-2 file:text-xs file:font-medium file:text-white" />
+          <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={onFilesChange} className="block w-full text-xs text-muted-foreground file:ml-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-2 file:text-xs file:font-medium file:text-primary-foreground" />
           {files.length > 0 && <div className="mt-3 space-y-1.5">
             {files.map((file, index) => <div key={`${file.name}-${index}`} className="flex items-center gap-2 text-xs bg-card rounded-lg px-2.5 py-2 border border-border"><FileText size={13} className="text-muted-foreground" /><span className="flex-1 truncate">{file.name}</span><span className="text-muted-foreground">{formatBytes(file.size)}</span><button type="button" onClick={() => removeFile(file.name, index)} className="text-destructive"><X size={13} /></button></div>)}
           </div>}
@@ -882,7 +882,7 @@ function TicketDetailPanel({
       </div>
       <div className="p-4 border-t border-border bg-card">
         {detail.recipients.length > 1 && canTarget && <SelectField label="پاسخ به رشته" value={target} onChange={setTarget} options={detail.recipients.map((recipient) => ({ value: String(recipient.id), label: displayUser(recipient) }))} placeholder="گیرنده پاسخ را انتخاب کنید" required />}
-        {detail.status === "CLOSED" && <div className="mb-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 px-3 py-2 text-xs">ارسال پاسخ، تیکت بسته را دوباره باز می‌کند.</div>}
+        {detail.status === "CLOSED" && <div className="mb-3 rounded-lg bg-amber-50 dark:bg-amber-500/12 border border-amber-200 dark:border-amber-500/35 text-amber-700 dark:text-amber-300 px-3 py-2 text-xs">ارسال پاسخ، تیکت بسته را دوباره باز می‌کند.</div>}
         <textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={3} maxLength={10000} placeholder="پاسخ خود را بنویسید…" className="w-full resize-y rounded-xl border border-border bg-input-background p-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
         <div className="flex items-center gap-2 mt-2"><label className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-2 text-xs cursor-pointer hover:bg-secondary"><Paperclip size={13} />پیوست<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={onReplyFiles} className="hidden" /></label>{files.length > 0 && <span className="text-xs text-muted-foreground">{files.length.toLocaleString("fa-IR")} فایل آماده ارسال</span>}<span className="mr-auto text-[11px] text-muted-foreground">{message.length.toLocaleString("fa-IR")} / ۱۰٬۰۰۰</span><Btn variant="primary" onClick={reply} disabled={busy}><Send size={13} />{busy ? "در حال ارسال…" : "ارسال پاسخ"}</Btn></div>
         {error && <p className="text-xs text-destructive mt-2">{error}</p>}
@@ -1061,11 +1061,11 @@ function TicketListPage({
             value={filters.q}
             onChange={(event) => setFilter("q", event.target.value)}
             placeholder="شماره، عنوان، پیام یا کاربر…"
-            className="w-full pr-8 pl-3 py-2 rounded-xl border border-border bg-white text-sm outline-none focus:ring-2 focus:ring-ring"
+            className="w-full pr-8 pl-3 py-2 rounded-xl border border-border bg-card text-sm outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
         <div className="flex gap-1.5 flex-wrap">
-          {tabs.map((tab) => <button key={tab.page} type="button" onClick={() => navigate(tab.page)} className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors ${page === tab.page ? "bg-primary text-white shadow-sm" : "bg-card border border-border hover:bg-secondary"}`}>{tab.label}</button>)}
+          {tabs.map((tab) => <button key={tab.page} type="button" onClick={() => navigate(tab.page)} className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors ${page === tab.page ? "bg-primary text-primary-foreground shadow-sm" : "bg-card border border-border hover:bg-secondary"}`}>{tab.label}</button>)}
         </div>
         <button
           type="button"
@@ -1078,7 +1078,7 @@ function TicketListPage({
           <Filter size={13} />
           فیلتر
           {activeFilterCount > 0 && (
-            <span className="bg-primary text-white text-[10px] leading-none rounded-full min-w-[1.1rem] h-[1.1rem] px-1 inline-flex items-center justify-center">
+            <span className="bg-primary text-primary-foreground text-[10px] leading-none rounded-full min-w-[1.1rem] h-[1.1rem] px-1 inline-flex items-center justify-center">
               {activeFilterCount.toLocaleString("fa-IR")}
             </span>
           )}
@@ -1091,7 +1091,7 @@ function TicketListPage({
           <div className="flex items-center justify-between px-4 py-3 border-b border-border"><div className="flex items-center gap-2 text-sm font-semibold"><MessageSquare size={15} className="text-primary" />{pageTitle}</div><button type="button" onClick={() => void loadRows()} className="text-muted-foreground hover:text-primary" title="بروزرسانی"><RefreshCw size={14} /></button></div>
           {loading ? <div className="p-8 flex justify-center text-muted-foreground"><Loader2 size={20} className="animate-spin" /></div> : error ? <div className="m-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">{error}</div> : rows.length === 0 ? <EmptyState icon={<MessageSquare size={26} />} title="تیکتی یافت نشد" description="با فیلترهای فعلی تیکتی برای نمایش وجود ندارد." /> : <div className="divide-y divide-border">{rows.map((row) => <button type="button" key={String(row.id)} onClick={() => setSelectedId(String(row.id))} className={`w-full text-right p-4 transition-colors hover:bg-secondary/50 ${selectedId === String(row.id) ? "bg-primary/[0.04]" : ""} ${row.isUnread ? "font-semibold border-r-4 border-r-primary bg-primary/[0.035]" : ""}`}>
             <div className="flex items-start gap-3"><div className={`mt-1 w-2.5 h-2.5 rounded-full flex-shrink-0 ${row.isUnread ? "bg-primary ring-4 ring-primary/10" : "bg-border"}`} />
-              <div className="flex-1 min-w-0"><div className="flex items-center gap-2 flex-wrap"><span className="font-mono text-[11px] text-muted-foreground">{row.ticketNumber}</span><span className="text-sm truncate">{row.title}</span>{row.isUnread && <Badge label="جدید" variant="info" />}</div><div className="flex items-center gap-1.5 mt-2 flex-wrap"><Badge label={row.statusLabel} variant={statusTone(row.status)} /><Badge label={row.priorityLabel} variant={priorityTone(row.priority)} /><span className="text-[11px] text-muted-foreground">{typeLabel(row.ticketType)} · {row.subject?.restricted ? "موضوع محدود" : row.subject?.label}</span></div><div className="flex items-center gap-3 mt-2 text-[11px] text-muted-foreground flex-wrap"><span className="flex items-center gap-1"><UserRound size={11} />{folder === "sent" ? `به ${row.recipients?.map(displayUser).join("، ") || "—"}` : `از ${displayUser(row.createdBy)}`}</span><span>{formatJalaliDT(row.lastMessageAt || row.createdAt)}</span><span>{row.replyCount.toLocaleString("fa-IR")} پاسخ</span>{row.needsResponse && <span className="text-amber-600">در انتظار پاسخ من</span>}{row.isOverdue && <span className="text-destructive">{SLA_OVERDUE_LABEL}</span>}</div></div>
+              <div className="flex-1 min-w-0"><div className="flex items-center gap-2 flex-wrap"><span className="font-mono text-[11px] text-muted-foreground">{row.ticketNumber}</span><span className="text-sm truncate">{row.title}</span>{row.isUnread && <Badge label="جدید" variant="info" />}</div><div className="flex items-center gap-1.5 mt-2 flex-wrap"><Badge label={row.statusLabel} variant={statusTone(row.status)} /><Badge label={row.priorityLabel} variant={priorityTone(row.priority)} /><span className="text-[11px] text-muted-foreground">{typeLabel(row.ticketType)} · {row.subject?.restricted ? "موضوع محدود" : row.subject?.label}</span></div><div className="flex items-center gap-3 mt-2 text-[11px] text-muted-foreground flex-wrap"><span className="flex items-center gap-1"><UserRound size={11} />{folder === "sent" ? `به ${row.recipients?.map(displayUser).join("، ") || "—"}` : `از ${displayUser(row.createdBy)}`}</span><span>{formatJalaliDT(row.lastMessageAt || row.createdAt)}</span><span>{row.replyCount.toLocaleString("fa-IR")} پاسخ</span>{row.needsResponse && <span className="text-amber-600 dark:text-amber-300">در انتظار پاسخ من</span>}{row.isOverdue && <span className="text-destructive">{SLA_OVERDUE_LABEL}</span>}</div></div>
             </div>
           </button>)}</div>}
           {!loading && total > 0 && <div className="p-3 border-t border-border"><Pagination page={listPage} total={total} pageSize={PAGE_SIZE} onPageChange={setListPage} /></div>}

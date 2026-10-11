@@ -24,7 +24,15 @@ import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shar
 import { toast } from "../../../shared/lib/utils";
 import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, CheckCircle2, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Circle, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, MessageSquare, Sparkles, GripVertical, MoreVertical, Building, History, Flame, Image, Filter } from "lucide-react";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, ReferenceLine, ScatterChart, Scatter, ZAxis, RadialBarChart, RadialBar, PieChart as RechartsPieChart } from "recharts";
-import { FOLLOWUP_TYPE_LABELS, CHART_COLORS } from "../../../shared/lib/constants";
+import {
+  CHART_AXIS_COLOR,
+  CHART_COLORS,
+  CHART_GRID_COLOR,
+  CHART_NEUTRAL_COLOR,
+  CHART_STATUS_SERIES,
+  CHART_TOOLTIP_STYLE,
+  FOLLOWUP_TYPE_LABELS,
+} from "../../../shared/lib/constants";
 import { TaskStatusIcon } from "../../../shared/components/ui/StatusBadge";
 import { ChartCard } from "../../../shared/components/ui/ChartCard";
 import { EmptyChart } from "../../../shared/components/ui/EmptyChart";
@@ -35,22 +43,6 @@ const FOLLOWUP_STATUS_LABELS: Record<string, string> = {
   completed: "تکمیل‌شده",
   cancelled: "لغوشده",
   overdue: "از تاریخ گذشته",
-};
-
-const TASK_STATUS_COLORS: Record<string, string> = {
-  PENDING: "#94A3B8",
-  IN_PROGRESS: "#F59E0B",
-  COMPLETED: "#0BB68A",
-  CANCELLED: "#EF4444",
-};
-
-const LISTING_STATUS_COLORS: Record<string, string> = {
-  DRAFT: "#94A3B8",
-  ACTIVE: "#0BB68A",
-  PAUSED: "#F59E0B",
-  SOLD: "#EF4444",
-  EXPIRED: "#8B5CF6",
-  ARCHIVED: "#64748B",
 };
 
 function splitRadarLabel(value: string): string[] {
@@ -100,7 +92,7 @@ function PerformanceRadarTick({
       textAnchor={textAnchor}
       fontSize={11}
       fontWeight={500}
-      fill="#6B7280"
+      fill={CHART_AXIS_COLOR}
       style={{ direction: "ltr", unicodeBidi: "isolate" }}
     >
       {lines.map((line, i) => (
@@ -148,7 +140,7 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
   if (error) {
     return (
       <Card className="p-8 text-center">
-        <p className="text-sm text-red-600 mb-3">{error}</p>
+        <p className="text-sm text-red-600 dark:text-red-300 mb-3">{error}</p>
         <Btn variant="secondary" size="sm" onClick={load}><RefreshCw size={13} />تلاش مجدد</Btn>
       </Card>
     );
@@ -184,15 +176,15 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={monthly} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                   <defs>
-                    <linearGradient id="cg-fu" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0BB68A" stopOpacity={0.3} /><stop offset="100%" stopColor="#0BB68A" stopOpacity={0} /></linearGradient>
-                    <linearGradient id="cg-task" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#3B82F6" stopOpacity={0.3} /><stop offset="100%" stopColor="#3B82F6" stopOpacity={0} /></linearGradient>
+                    <linearGradient id="cg-fu" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.3} /><stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0} /></linearGradient>
+                    <linearGradient id="cg-task" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart-2)" stopOpacity={0.3} /><stop offset="100%" stopColor="var(--chart-2)" stopOpacity={0} /></linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                  <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
                   <XAxis dataKey="label" fontSize={11} />
                   <YAxis fontSize={11} allowDecimals={false} />
-                  <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
-                  <Area type="monotone" dataKey="followups" name="پیگیری‌ها" stroke="#0BB68A" strokeWidth={2.5} fill="url(#cg-fu)" dot={false} />
-                  <Area type="monotone" dataKey="tasksCompleted" name="وظایف تکمیل‌شده" stroke="#3B82F6" strokeWidth={2.5} fill="url(#cg-task)" dot={false} />
+                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                  <Area type="monotone" dataKey="followups" name="پیگیری‌ها" stroke="var(--chart-1)" strokeWidth={2.5} fill="url(#cg-fu)" dot={false} />
+                  <Area type="monotone" dataKey="tasksCompleted" name="وظایف تکمیل‌شده" stroke="var(--chart-2)" strokeWidth={2.5} fill="url(#cg-task)" dot={false} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -203,10 +195,10 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <RadarChart data={performanceProfile} cx="50%" cy="50%" outerRadius="56%">
-                <PolarGrid stroke="#E5E7EB" />
+                <PolarGrid stroke={CHART_GRID_COLOR} />
                 <PolarAngleAxis dataKey="metric" tick={<PerformanceRadarTick />} tickLine={false} />
-                <Radar dataKey="score" name="امتیاز" stroke="#0BB68A" fill="#0BB68A" fillOpacity={0.35} strokeWidth={2} />
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
+                <Radar dataKey="score" name="امتیاز" stroke="var(--chart-1)" fill="var(--chart-1)" fillOpacity={0.35} strokeWidth={2} />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
               </RadarChart>
             </ResponsiveContainer>
           </div>
@@ -220,17 +212,17 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
                   <RechartsPieChart>
                     <Pie data={tasksByStatus} cx="50%" cy="50%" innerRadius={45} outerRadius={70} dataKey="count" nameKey="name" stroke="none" paddingAngle={2}>
                       {tasksByStatus.map((s, i) => (
-                        <Cell key={i} fill={TASK_STATUS_COLORS[s.status] || "#94A3B8"} />
+                        <Cell key={i} fill={CHART_STATUS_SERIES[s.status] || CHART_NEUTRAL_COLOR} />
                       ))}
                     </Pie>
-                    <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                   </RechartsPieChart>
                 </ResponsiveContainer>
               </div>
               <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-2">
                 {tasksByStatus.map((s, i) => (
                   <span key={i} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <TaskStatusIcon status={s.status} size={12} />
+                    <TaskStatusIcon status={s.status} size={14} />
                     {s.name}: <strong className="text-foreground">{s.count.toLocaleString("fa-IR")}</strong>
                   </span>
                 ))}
@@ -244,10 +236,10 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
             <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={followupsByType} margin={{ top: 10, right: 10, left: 0, bottom: 10 }} layout="vertical">
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                  <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
                   <XAxis type="number" fontSize={11} domain={[0, 100]} />
                   <YAxis dataKey="label" type="category" fontSize={11} width={95} />
-                  <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} formatter={(v: any) => [`${Number(v ?? 0).toLocaleString("fa-IR")}٪`, "نرخ تکمیل"]} />
+                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} formatter={(v: any) => [`${Number(v ?? 0).toLocaleString("fa-IR")}٪`, "نرخ تکمیل"]} />
                   <Bar dataKey="completionRate" name="نرخ تکمیل" fill={CHART_COLORS[3]} radius={[0, 8, 8, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -261,10 +253,10 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
           <div className="h-48">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={listingsByChannel} margin={{ top: 10, right: 10, left: 0, bottom: 10 }} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
                 <XAxis type="number" fontSize={11} allowDecimals={false} />
                 <YAxis dataKey="label" type="category" fontSize={11} width={95} />
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                 <Bar dataKey="count" name="تعداد آگهی" radius={[0, 8, 8, 0]}>
                   {listingsByChannel.map((_, i) => (
                     <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
@@ -288,10 +280,10 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
             <div className="h-52">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={listingsByDealType} margin={{ top: 10, right: 10, left: 0, bottom: 10 }} layout="vertical">
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                  <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
                   <XAxis type="number" fontSize={11} allowDecimals={false} />
                   <YAxis dataKey="label" type="category" fontSize={11} width={95} />
-                  <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
+                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                   <Bar dataKey="count" name="تعداد آگهی" fill={CHART_COLORS[4]} radius={[0, 8, 8, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -307,17 +299,17 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
                   <RechartsPieChart>
                     <Pie data={listingsByStatus} cx="50%" cy="50%" innerRadius={45} outerRadius={70} dataKey="count" nameKey="label" stroke="none" paddingAngle={2}>
                       {listingsByStatus.map((s, i) => (
-                        <Cell key={i} fill={LISTING_STATUS_COLORS[s.status] || CHART_COLORS[i % CHART_COLORS.length]} />
+                        <Cell key={i} fill={CHART_STATUS_SERIES[s.status] || CHART_COLORS[i % CHART_COLORS.length]} />
                       ))}
                     </Pie>
-                    <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                   </RechartsPieChart>
                 </ResponsiveContainer>
               </div>
               <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-2">
                 {listingsByStatus.map((s, i) => (
                   <span key={i} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: LISTING_STATUS_COLORS[s.status] || CHART_COLORS[i % CHART_COLORS.length] }} />
+                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: CHART_STATUS_SERIES[s.status] || CHART_COLORS[i % CHART_COLORS.length] }} />
                     {s.label}: <strong className="text-foreground">{s.count.toLocaleString("fa-IR")}</strong>
                   </span>
                 ))}
@@ -331,10 +323,10 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
             <div className="h-52">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={tasksByPriority} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                  <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
                   <XAxis dataKey="label" fontSize={11} />
                   <YAxis fontSize={11} allowDecimals={false} />
-                  <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
+                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                   <Bar dataKey="count" name="تعداد وظیفه" fill={CHART_COLORS[1]} radius={[8, 8, 0, 0]}>
                     {tasksByPriority.map((_, i) => (
                       <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
@@ -354,10 +346,10 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
                   <RechartsPieChart>
                     <Pie data={followupsByStatus} cx="50%" cy="50%" innerRadius={45} outerRadius={70} dataKey="count" nameKey="label" stroke="none" paddingAngle={2}>
                       {followupsByStatus.map((s, i) => (
-                        <Cell key={i} fill={s.status === "completed" ? CHART_COLORS[0] : s.status === "overdue" ? "#EF4444" : CHART_COLORS[2]} />
+                        <Cell key={i} fill={s.status === "completed" ? CHART_COLORS[0] : s.status === "overdue" ? CHART_COLORS[4] : CHART_COLORS[2]} />
                       ))}
                     </Pie>
-                    <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                   </RechartsPieChart>
                 </ResponsiveContainer>
               </div>
@@ -379,10 +371,10 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
           <div className="h-48">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={propertiesByType} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
                 <XAxis dataKey="label" fontSize={11} />
                 <YAxis fontSize={11} allowDecimals={false} />
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                 <Bar dataKey="count" name="تعداد ملک" fill={CHART_COLORS[5]} radius={[8, 8, 0, 0]}>
                   {propertiesByType.map((_, i) => (
                     <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />

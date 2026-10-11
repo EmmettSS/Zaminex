@@ -201,13 +201,13 @@ function GalleryTab({
               <button
                 onClick={(e) => { e.stopPropagation(); setConfirmDeleteImg(img); }}
                 disabled={isDeleting}
-                className="absolute top-2 right-2 w-6 h-6 bg-white/90 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-50"
+                className="absolute top-2 right-2 w-6 h-6 bg-card/90 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-50"
               >
-                {isDeleting ? <Loader2 size={11} className="text-red-600 animate-spin" /> : <X size={11} className="text-red-600" />}
+                {isDeleting ? <Loader2 size={11} className="text-red-600 dark:text-red-300 animate-spin" /> : <X size={11} className="text-red-600 dark:text-red-300" />}
               </button>
               )}
               {!readOnly && (
-              <div className="absolute top-2 left-2 w-6 h-6 bg-white/90 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-grab active:cursor-grabbing">
+              <div className="absolute top-2 left-2 w-6 h-6 bg-card/90 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-grab active:cursor-grabbing">
                 <GripVertical size={11} className="text-muted-foreground" />
               </div>
               )}

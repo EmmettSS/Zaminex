@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Building2, ChevronLeft, ChevronRight, MapPin, Search, Sparkles } from "lucide-react";
+import { ThemeModeSwitch } from "../../../shared/components/ThemeModeSwitch";
 
 type PublicListing = {
   id: number;
@@ -129,8 +130,8 @@ function PublicListingsPage() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900" dir="rtl">
-      <header className="border-b border-slate-200 bg-white">
+    <main className="min-h-screen bg-surface-subtle text-foreground" dir="rtl">
+      <header className="border-b border-border-strong bg-card">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <a href="/listings/explore/" className="flex items-center gap-3" aria-label="زمینکس">
             <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-sm">
@@ -138,18 +139,21 @@ function PublicListingsPage() {
             </span>
             <span>
               <span className="block text-base font-extrabold tracking-tight">زمینکس</span>
-              <span className="block text-xs text-slate-500">خانه‌ای برای انتخاب بعدی شما</span>
+              <span className="block text-xs text-muted-foreground">خانه‌ای برای انتخاب بعدی شما</span>
             </span>
           </a>
-          <a href="/accounts/login/" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-emerald-300 hover:text-emerald-700">
-            ورود به سامانه
-            <ArrowUpRight size={15} />
-          </a>
+          <div className="flex items-center gap-2">
+            <ThemeModeSwitch compact />
+  <a href="/accounts/login/" className="inline-flex items-center gap-2 rounded-xl border border-border-strong px-4 py-2 text-sm font-semibold text-foreground-soft transition hover:border-emerald-300 dark:hover:border-emerald-500/35 hover:text-emerald-700 dark:hover:text-emerald-300">
+              ورود به سامانه
+              <ArrowUpRight size={15} />
+            </a>
+          </div>
         </div>
       </header>
 
       <section className="relative overflow-hidden bg-slate-950 text-white">
-        <div className="absolute inset-0 opacity-40" style={{ backgroundImage: "radial-gradient(circle at 15% 20%, #059669 0, transparent 34%), radial-gradient(circle at 85% 80%, #0f766e 0, transparent 30%)" }} />
+        <div className="absolute inset-0 opacity-40" style={{ backgroundImage: "radial-gradient(circle at 15% 20%, color-mix(in srgb, var(--primary) 70%, transparent) 0, transparent 34%), radial-gradient(circle at 85% 80%, color-mix(in srgb, var(--chart-1) 55%, transparent) 0, transparent 30%)" }} />
         <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[1fr_360px] lg:items-center lg:px-8">
           <div>
             <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-emerald-200">
@@ -160,20 +164,20 @@ function PublicListingsPage() {
               خانه‌ای که می‌خواهید،
               <span className="block text-emerald-300">با جست‌وجویی ساده‌تر</span>
             </h1>
-            <p className="mt-5 max-w-2xl text-sm leading-7 text-slate-300 sm:text-base">
+            <p className="mt-5 max-w-2xl text-sm leading-7 text-muted-foreground/70 sm:text-base">
               آگهی‌های به‌روز فروش و اجاره را از میان گزینه‌های منتشرشده در وب‌سایت پیدا کنید.
             </p>
           </div>
           <div className="rounded-3xl border border-white/10 bg-white/5 p-5 shadow-2xl backdrop-blur-sm sm:p-6">
             <label htmlFor="listing-search" className="mb-2 block text-sm font-semibold text-white">جست‌وجوی آگهی</label>
             <div className="relative">
-              <Search size={17} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={17} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
                 id="listing-search"
                 value={query}
                 onChange={(event) => updateQuery(event.target.value)}
                 placeholder="عنوان، شهر یا محله را بنویسید"
-                className="w-full rounded-2xl border border-white/10 bg-white/10 py-3 pr-10 pl-4 text-sm text-white outline-none transition placeholder:text-slate-400 focus:border-emerald-300 focus:ring-2 focus:ring-emerald-400/20"
+                className="w-full rounded-2xl border border-white/10 bg-white/10 py-3 pr-10 pl-4 text-sm text-white outline-none transition placeholder:text-muted-foreground focus:border-emerald-300 dark:focus:border-emerald-500/35 focus:ring-2 focus:ring-emerald-400/20"
               />
             </div>
             <label htmlFor="deal-type" className="mb-2 mt-4 block text-sm font-semibold text-white">نوع معامله</label>
@@ -181,7 +185,7 @@ function PublicListingsPage() {
               id="deal-type"
               value={dealType}
               onChange={(event) => updateDealType(event.target.value)}
-              className="w-full rounded-2xl border border-white/10 bg-slate-900 px-4 py-3 text-sm text-white outline-none transition focus:border-emerald-300 focus:ring-2 focus:ring-emerald-400/20"
+              className="w-full rounded-2xl border border-white/10 bg-slate-900 px-4 py-3 text-sm text-white outline-none transition focus:border-emerald-300 dark:focus:border-emerald-500/35 focus:ring-2 focus:ring-emerald-400/20"
             >
               <option value="">همه آگهی‌ها</option>
               <option value="sale">فروش</option>
@@ -191,7 +195,7 @@ function PublicListingsPage() {
               <option value="exchange">معاوضه</option>
               <option value="partnership">مشارکت در ساخت</option>
             </select>
-            <p className="mt-3 text-xs leading-6 text-slate-400">هر آگهی بر اساس نوع معامله خودش نمایش داده می‌شود.</p>
+            <p className="mt-3 text-xs leading-6 text-muted-foreground">هر آگهی بر اساس نوع معامله خودش نمایش داده می‌شود.</p>
           </div>
         </div>
       </section>
@@ -199,14 +203,14 @@ function PublicListingsPage() {
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-xl font-extrabold text-slate-900">آگهی‌های وب‌سایت</h2>
-            <p className="mt-1 text-sm text-slate-500">{loading ? "در حال دریافت آگهی‌ها…" : `${count.toLocaleString("fa-IR")} آگهی پیدا شد`}</p>
+            <h2 className="text-xl font-extrabold text-foreground">آگهی‌های وب‌سایت</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{loading ? "در حال دریافت آگهی‌ها…" : `${count.toLocaleString("fa-IR")} آگهی پیدا شد`}</p>
           </div>
           {hasFilters && (
             <button
               type="button"
               onClick={() => { updateQuery(""); updateDealType(""); }}
-              className="text-sm font-semibold text-emerald-700 transition hover:text-emerald-900"
+              className="text-sm font-semibold text-emerald-700 dark:text-emerald-300 transition hover:text-emerald-900 dark:hover:text-emerald-300"
             >
               پاک‌کردن فیلترها
             </button>
@@ -214,45 +218,45 @@ function PublicListingsPage() {
         </div>
 
         {error && (
-          <div role="alert" className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+          <div role="alert" className="mb-6 rounded-2xl border border-red-200 dark:border-red-500/35 bg-red-50 dark:bg-red-500/12 px-4 py-3 text-sm text-red-700 dark:text-red-300">{error}</div>
         )}
 
         {loading ? (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, index) => <div key={index} className="h-[340px] animate-pulse rounded-3xl bg-slate-200" />)}
+            {Array.from({ length: 6 }).map((_, index) => <div key={index} className="h-[340px] animate-pulse rounded-3xl bg-surface-muted" />)}
           </div>
         ) : listings.length ? (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {listings.map((listing) => {
               const price = listingPrice(listing);
               return (
-                <article key={listing.id} className="group overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
-                  <div className="relative h-52 overflow-hidden bg-slate-100">
+                <article key={listing.id} className="group overflow-hidden rounded-3xl border border-border-strong bg-card shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
+                  <div className="relative h-52 overflow-hidden bg-surface-muted">
                     {listing.imageUrl ? (
                       <img src={listing.imageUrl} alt={listing.title} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
                     ) : (
-                      <div className="flex h-full items-center justify-center text-slate-300"><Building2 size={48} strokeWidth={1.25} /></div>
+                      <div className="flex h-full items-center justify-center text-muted-foreground/70"><Building2 size={48} strokeWidth={1.25} /></div>
                     )}
-                    <span className="absolute right-4 top-4 rounded-full bg-white/95 px-3 py-1.5 text-xs font-bold text-emerald-800 shadow-sm">
+                    <span className="absolute right-4 top-4 rounded-full bg-card/95 px-3 py-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300 shadow-sm">
                       {listing.dealTypeDisplay || listing.dealTypeName || "آگهی"}
                     </span>
                   </div>
                   <div className="p-5">
-                    <h3 className="line-clamp-1 text-base font-bold text-slate-900">{listing.title}</h3>
-                    {listing.propertyTitle && <p className="mt-1 line-clamp-1 text-xs text-slate-500">{listing.propertyTitle}</p>}
-                    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500">
+                    <h3 className="line-clamp-1 text-base font-bold text-foreground">{listing.title}</h3>
+                    {listing.propertyTitle && <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{listing.propertyTitle}</p>}
+                    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
                       {(listing.city || listing.district) && (
                         <span className="inline-flex items-center gap-1"><MapPin size={13} />{[listing.city, listing.district].filter(Boolean).join("، ")}</span>
                       )}
                       {listing.area > 0 && <span>{listing.area.toLocaleString("fa-IR")} متر مربع</span>}
                       {listing.propertyType && <span>{listing.propertyType}</span>}
                     </div>
-                    {listing.description && <p className="mt-3 line-clamp-2 min-h-10 text-sm leading-6 text-slate-600">{listing.description}</p>}
-                    <div className="mt-5 border-t border-slate-100 pt-4">
-                      <p className="text-sm font-extrabold text-emerald-800">{price.primary}</p>
-                      {price.secondary && <p className="mt-1 text-xs font-medium text-slate-500">{price.secondary}</p>}
+                    {listing.description && <p className="mt-3 line-clamp-2 min-h-10 text-sm leading-6 text-foreground-soft">{listing.description}</p>}
+                    <div className="mt-5 border-t border-border-strong pt-4">
+                      <p className="text-sm font-extrabold text-emerald-800 dark:text-emerald-300">{price.primary}</p>
+                      {price.secondary && <p className="mt-1 text-xs font-medium text-muted-foreground">{price.secondary}</p>}
                     </div>
-                    <a href={`/listings/${listing.id}/`} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-3.5 py-2 text-sm font-bold text-emerald-800 transition hover:bg-emerald-100">
+                    <a href={`/listings/${listing.id}/`} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/12 px-3.5 py-2 text-sm font-bold text-emerald-800 dark:text-emerald-300 transition hover:bg-emerald-100 dark:hover:bg-emerald-500/18">
                       مشاهده جزئیات
                       <ArrowUpRight size={15} />
                     </a>
@@ -262,10 +266,10 @@ function PublicListingsPage() {
             })}
           </div>
         ) : (
-          <div className="rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400"><Building2 size={24} /></span>
-            <h3 className="mt-4 text-base font-bold text-slate-800">آگهی‌ای پیدا نشد</h3>
-            <p className="mt-2 text-sm text-slate-500">عبارت جست‌وجو یا نوع معامله را تغییر دهید.</p>
+          <div className="rounded-3xl border border-dashed border-border-strong bg-card px-6 py-16 text-center">
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-surface-muted text-muted-foreground"><Building2 size={24} /></span>
+            <h3 className="mt-4 text-base font-bold text-foreground">آگهی‌ای پیدا نشد</h3>
+            <p className="mt-2 text-sm text-muted-foreground">عبارت جست‌وجو یا نوع معامله را تغییر دهید.</p>
           </div>
         )}
 
@@ -275,23 +279,23 @@ function PublicListingsPage() {
               type="button"
               onClick={() => setPage((current) => Math.max(1, current - 1))}
               disabled={page <= 1}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-xl border border-border-strong bg-card px-3 py-2 text-sm font-semibold text-foreground-soft disabled:cursor-not-allowed disabled:opacity-40"
             ><ChevronRight size={16} />قبلی</button>
-            <span className="text-sm text-slate-500">صفحه {page.toLocaleString("fa-IR")} از {totalPages.toLocaleString("fa-IR")}</span>
+            <span className="text-sm text-muted-foreground">صفحه {page.toLocaleString("fa-IR")} از {totalPages.toLocaleString("fa-IR")}</span>
             <button
               type="button"
               onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
               disabled={page >= totalPages}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-xl border border-border-strong bg-card px-3 py-2 text-sm font-semibold text-foreground-soft disabled:cursor-not-allowed disabled:opacity-40"
             >بعدی<ChevronLeft size={16} /></button>
           </nav>
         )}
       </section>
 
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+      <footer className="border-t border-border-strong bg-card">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <span>© زمینکس</span>
-          <a href="/accounts/login/" className="inline-flex items-center gap-1 font-semibold text-slate-600 hover:text-emerald-700">ورود مشاوران و مدیران <ArrowLeft size={13} /></a>
+          <a href="/accounts/login/" className="inline-flex items-center gap-1 font-semibold text-foreground-soft hover:text-emerald-700 dark:hover:text-emerald-300">ورود مشاوران و مدیران <ArrowLeft size={13} /></a>
         </div>
       </footer>
     </main>

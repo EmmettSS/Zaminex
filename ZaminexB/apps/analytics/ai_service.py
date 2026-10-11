@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import time
 import urllib.error
 import urllib.request
 from typing import Any
@@ -12,6 +13,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from apps.common import cache_utils
+from apps.common.crypto import SecretDecryptionError
 from apps.common.models import CompanySettings
 
 from .models import AIInsightCache
@@ -162,7 +164,9 @@ def _urlopen(req, timeout):
     return opener.open(req, timeout=timeout)
 
 
-def _chat_completion(system: str, user: str) -> str:
+def _chat_completion(
+    system: str, user: str, *, temperature: float = 0.4, max_tokens: int = 1400
+) -> str:
     s = ai_config()
     from apps.analytics.ai_url import UnsafeAIURL, assert_public_https_url
 
@@ -176,8 +180,8 @@ def _chat_completion(system: str, user: str) -> str:
             {"role": "system", "content": system},
             {"role": "user", "content": user},
         ],
-        "temperature": 0.4,
-        "max_tokens": 1400,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
     }
     if s.ai_model:
         payload["model"] = s.ai_model
@@ -202,6 +206,70 @@ def _chat_completion(system: str, user: str) -> str:
         or ""
     )
     return content
+
+
+PROBE_SYSTEM = "You are a connectivity probe for a CRM integration. Reply with JSON only."
+PROBE_USER = 'Return exactly this JSON and nothing else: {"ok": true}'
+
+
+def probe_endpoint() -> str:
+    s = ai_config()
+    base_url = (s.ai_api_base_url or "").strip().rstrip("/")
+    return f"{base_url}/chat/completions" if base_url else ""
+
+
+def probe_ai_connection() -> dict[str, Any]:
+    """Send one small request to the configured provider and report the outcome."""
+    started = time.monotonic()
+    disclosure = ai_provider_disclosure()
+    result: dict[str, Any] = {
+        "ok": False,
+        "checkedAt": timezone.now().isoformat(),
+        "provider": disclosure["name"],
+        "model": disclosure["model"],
+        "endpoint": probe_endpoint(),
+        "latencyMs": 0,
+        "sample": "",
+        "error": "",
+        "detail": "",
+    }
+
+    settings_row = ai_config()
+    if not (settings_row.ai_api_base_url or "").strip():
+        result["error"] = "نشانی پایه سرویس ثبت نشده است."
+        return result
+    if not (settings_row.ai_model or "").strip():
+        result["error"] = "نام مدل ثبت نشده است."
+        return result
+
+    try:
+        raw = _chat_completion(
+            PROBE_SYSTEM, PROBE_USER, temperature=0, max_tokens=40
+        )
+    except AIError as exc:
+        result["error"] = str(exc)
+        return result
+    except SecretDecryptionError as exc:
+        result["error"] = str(exc)
+        return result
+    except urllib.error.HTTPError as exc:
+        result["error"] = f"پاسخ HTTP با کد {exc.code}"
+        try:
+            result["detail"] = exc.read().decode("utf-8", "replace")[:400]
+        except Exception:
+            result["detail"] = ""
+        return result
+    except urllib.error.URLError as exc:
+        result["error"] = f"اتصال برقرار نشد: {getattr(exc, 'reason', exc)}"
+        return result
+    except Exception as exc:
+        result["error"] = f"{type(exc).__name__}: {exc}"
+        return result
+
+    result["ok"] = True
+    result["latencyMs"] = int((time.monotonic() - started) * 1000)
+    result["sample"] = raw.strip()[:300]
+    return result
 
 
 def _extract_json(raw: str) -> Any:

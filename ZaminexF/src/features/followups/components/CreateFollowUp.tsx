@@ -180,14 +180,12 @@ function CreateFollowUp({
           <Btn variant="secondary" onClick={() => navigate(isConsultant ? "my-followups" : "follow-ups")}>انصراف</Btn>
           <Btn variant="primary" onClick={handleSubmit} disabled={isSubmitting}>{isSubmitting ? "در حال ذخیره…" : (isEdit ? "ذخیره تغییرات" : "ذخیره پیگیری")}</Btn>
         </div>
-        {submitError && <div className="text-red-500 text-xs">{submitError}</div>}
+        {submitError && <div className="text-red-500 dark:text-red-300 text-xs">{submitError}</div>}
       </Card>
     </div>
   );
 }
 
 
-const CHART_COLORS = ["#0BB68A", "#3B82F6", "#F59E0B", "#8B5CF6", "#EF4444", "#EC4899", "#14B8A6", "#F97316"];
-const DELEGATION_COLORS = { selfManaged: "#0BB68A", delegated: "#3B82F6", unassigned: "#94A3B8" };
 
 export { CreateFollowUp };

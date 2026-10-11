@@ -142,7 +142,7 @@ function ConsultantCombobox({
           onClick={() => !disabled && setOpen(!open)}
           disabled={disabled}
           className={cx(
-            "w-full px-3 py-2 rounded-xl border border-border bg-white text-right text-sm flex items-center justify-between transition-colors",
+            "w-full px-3 py-2 rounded-xl border border-border bg-card text-right text-sm flex items-center justify-between transition-colors",
             disabled ? "opacity-60 cursor-not-allowed" : "hover:border-primary/30"
           )}
         >

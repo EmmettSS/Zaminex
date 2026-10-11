@@ -46,19 +46,19 @@ function ListingDetailPage({
 
   const statusBadge = (st: string) => {
     const map: Record<string, string> = {
-      "ACTIVE": "bg-emerald-100 text-emerald-800",
-      "DRAFT": "bg-gray-100 text-gray-800",
-      "PAUSED": "bg-amber-100 text-amber-800",
-      "SOLD": "bg-purple-100 text-purple-800",
-      "EXPIRED": "bg-red-100 text-red-800",
-      "ARCHIVED": "bg-blue-100 text-blue-800",
+      "ACTIVE": "bg-emerald-100 dark:bg-emerald-500/18 text-emerald-800 dark:text-emerald-300",
+      "DRAFT": "bg-surface-muted text-foreground",
+      "PAUSED": "bg-amber-100 dark:bg-amber-500/18 text-amber-800 dark:text-amber-300",
+      "SOLD": "bg-purple-100 dark:bg-purple-500/18 text-purple-800 dark:text-purple-300",
+      "EXPIRED": "bg-red-100 dark:bg-red-500/18 text-red-800 dark:text-red-300",
+      "ARCHIVED": "bg-blue-100 dark:bg-blue-500/18 text-blue-800 dark:text-blue-300",
     };
-    return <span className={`px-2 py-0.5 rounded text-xs font-semibold ${map[st] || "bg-gray-100"}`}>{toPersianListingStatus(st)}</span>;
+    return <span className={`px-2 py-0.5 rounded text-xs font-semibold ${map[st] || "bg-surface-muted"}`}>{toPersianListingStatus(st)}</span>;
   };
 
   return (
     <div className="flex flex-col h-full">
-      <div className="border-b border-border bg-white px-6 py-4">
+      <div className="border-b border-border bg-card px-6 py-4">
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-1.5 mb-2 text-xs text-muted-foreground">
@@ -80,7 +80,7 @@ function ListingDetailPage({
       </div>
 
       {listing.status === "DRAFT" && listing.rejectionReason && role !== "admin" && (
-        <div className="border-b border-amber-200 bg-amber-50 px-6 py-3 text-sm text-amber-900" role="status">
+        <div className="border-b border-amber-200 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-500/12 px-6 py-3 text-sm text-amber-900 dark:text-amber-300" role="status">
           <span className="font-semibold">برای اصلاح بازگردانده شده:</span> {listing.rejectionReason}
         </div>
       )}

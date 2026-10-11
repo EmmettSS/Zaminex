@@ -172,3 +172,76 @@ class BaseAttributeValue(models.Model):
 
     def __str__(self):
         return f"{self.attribute.display_name}: {self.display_value}"
+
+
+def attribute_payload_changed(instance, payload, value_model, owner_field) -> bool:
+    from apps.basics.models import Attribute
+
+    if not payload:
+        return False
+
+    value_types = dict(
+        Attribute.objects.filter(name__in=list(payload.keys())).values_list(
+            "name", "data_type"
+        )
+    )
+    stored_values = {
+        value.attribute.name: value.value
+        for value in value_model.objects.filter(**{owner_field: instance}).select_related(
+            "attribute"
+        )
+    }
+
+    for name, raw in payload.items():
+        data_type = value_types.get(name)
+        if _normalized_attribute_value(data_type, stored_values.get(name)) != (
+            _normalized_attribute_value(data_type, raw)
+        ):
+            return True
+
+    return False
+
+
+def _normalized_attribute_value(data_type, raw):
+    from apps.basics.models import Attribute
+
+    if isinstance(raw, (list, tuple)):
+        tokens = tuple(str(item).strip() for item in raw if str(item).strip())
+        return tokens or None
+    if raw is None:
+        return None
+    if isinstance(raw, str) and not raw.strip():
+        return None
+
+    if data_type == Attribute.DataType.BOOLEAN:
+        if isinstance(raw, bool):
+            return raw
+        token = str(raw).strip().lower()
+        if token in {"true", "1", "yes", "on", "بله"}:
+            return True
+        if token in {"false", "0", "no", "off", "خیر"}:
+            return False
+        return token
+
+    if data_type == Attribute.DataType.INTEGER:
+        try:
+            return int(str(raw).strip().replace(",", ""))
+        except (TypeError, ValueError):
+            return str(raw).strip()
+
+    if data_type == Attribute.DataType.DECIMAL:
+        try:
+            return Decimal(str(raw).strip().replace(",", ""))
+        except (TypeError, ValueError, InvalidOperation):
+            return str(raw).strip()
+
+    if data_type == Attribute.DataType.DATE:
+        if isinstance(raw, datetime.date):
+            return raw.isoformat()
+        return str(raw).strip()
+
+    if isinstance(raw, bool):
+        return raw
+    if isinstance(raw, (int, Decimal)):
+        return str(raw)
+    return str(raw).strip()

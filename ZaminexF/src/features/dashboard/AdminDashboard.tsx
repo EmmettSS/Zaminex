@@ -22,7 +22,12 @@ import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../shared/
 import { toast } from "../../shared/lib/utils";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, ReferenceLine, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, PieChart as RechartsPieChart } from "recharts";
 import { Building2, FileText, CheckSquare, BellRing, Users, Activity, Settings, Plus, RefreshCw, Eye, Edit2, Trash2, Archive, Clock, MapPin, Check, X, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, SlidersHorizontal, ArrowUpRight, LayoutGrid, List, Download, Search, MoreVertical, Phone, Mail, Calendar, TrendingUp, Star, Shield, Lock, Key, Send, Loader2, AlertTriangle, Info, XCircle, CheckCircle2, TriangleAlert, Columns, MessageSquare, Sparkles, GripVertical, Building, History, Flame, Image, Zap, LayoutDashboard, Command, Filter, Award, BarChart3, Layers } from "lucide-react";
-import { PIE_COLORS, CHART_COLORS } from "../../shared/lib/constants";
+import {
+  CHART_AXIS_COLOR,
+  CHART_COLORS,
+  CHART_TOOLTIP_STYLE,
+  PIE_COLORS,
+} from "../../shared/lib/constants";
 import { formatJalali, formatJalaliDT, formatJalaliDateTime } from "../../shared/lib/jdate";
 import { TaskDetailModal } from "../../shared/components/TaskDetailModal";
 import { PropertyDistributionMap, type DistributionPoint } from "../../shared/components/ui/PropertyDistributionMap";
@@ -166,16 +171,16 @@ function AdminDashboard({
           <h1 className="text-2xl font-bold tracking-tight">سلام، خوش آمدید</h1>
           <div className="flex items-center gap-2 mt-1">
             <p className="text-sm text-muted-foreground">نمایی کلی از عملکرد سازمان در روز جاری</p>
-            <span className="flex items-center gap-1 text-xs text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />بروزرسانی زنده</span>
+            <span className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/12 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-500/35"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />بروزرسانی زنده</span>
           </div>
         </div>
         <div className="flex gap-2"><Btn variant="primary" size="sm" onClick={() => navigate("add-property")}><Plus size={13} />افزودن ملک</Btn></div>
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <KpiCard label="کل املاک" value={kpis.totalProperties.toLocaleString("fa-IR")} icon={<Building2 size={18} />} color="bg-blue-50 text-blue-600" />
-        <KpiCard label="آگهی‌های فعال" value={kpis.activeListings.toLocaleString("fa-IR")} icon={<FileText size={18} />} color="bg-amber-50 text-amber-600" />
-        <KpiCard label="وظایف باز" value={kpis.openTasks.toLocaleString("fa-IR")} icon={<CheckSquare size={18} />} color="bg-orange-50 text-orange-600" />
-        <KpiCard label="پیگیری‌های پیش‌رو" value={kpis.followUpsDue.toLocaleString("fa-IR")} icon={<BellRing size={18} />} color="bg-purple-50 text-purple-600" />
+        <KpiCard label="کل املاک" value={kpis.totalProperties.toLocaleString("fa-IR")} icon={<Building2 size={18} />} color="bg-blue-50 dark:bg-blue-500/12 text-blue-600 dark:text-blue-300" />
+        <KpiCard label="آگهی‌های فعال" value={kpis.activeListings.toLocaleString("fa-IR")} icon={<FileText size={18} />} color="bg-amber-50 dark:bg-amber-500/12 text-amber-600 dark:text-amber-300" />
+        <KpiCard label="وظایف باز" value={kpis.openTasks.toLocaleString("fa-IR")} icon={<CheckSquare size={18} />} color="bg-orange-50 dark:bg-orange-500/12 text-orange-600 dark:text-orange-300" />
+        <KpiCard label="پیگیری‌های پیش‌رو" value={kpis.followUpsDue.toLocaleString("fa-IR")} icon={<BellRing size={18} />} color="bg-purple-50 dark:bg-purple-500/12 text-purple-600 dark:text-purple-300" />
         <KpiCard label="مشاوران" value={kpis.consultants.toLocaleString("fa-IR")} sub={`${kpis.consultantsActive} فعال`} icon={<Users size={18} />} color="bg-primary/10 text-primary" />
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -185,7 +190,7 @@ function AdminDashboard({
             <AreaChart data={revenueData} margin={{ top: 0, left: 0, right: -20, bottom: 0 }}>
               <defs>
                 {dealTypes.length === 0 ? (
-                  <linearGradient id="g-total" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#0BB68A" stopOpacity={0.15} /><stop offset="95%" stopColor="#0BB68A" stopOpacity={0} /></linearGradient>
+                  <linearGradient id="g-total" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.15} /><stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0} /></linearGradient>
                 ) : (
                   dealTypes.map((dt, i) => {
                     const color = CHART_COLORS[i % CHART_COLORS.length];
@@ -199,14 +204,14 @@ function AdminDashboard({
                 )}
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(0,0,0,0.05)" />
-              <XAxis dataKey="month" tick={{ fontSize: 11, fill: "#9CA3AF" }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 11, fill: "#9CA3AF" }} axisLine={false} tickLine={false} tickFormatter={(v: any) => `${v} م`} />
+              <XAxis dataKey="month" tick={{ fontSize: 11, fill: CHART_AXIS_COLOR }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 11, fill: CHART_AXIS_COLOR }} axisLine={false} tickLine={false} tickFormatter={(v: any) => `${v} م`} />
               <Tooltip
-                contentStyle={{ fontSize: 12, borderRadius: 12, border: "1px solid rgba(0,0,0,0.08)" }}
+                contentStyle={CHART_TOOLTIP_STYLE}
                 formatter={(value: any, name: any) => [`${Number(value || 0).toLocaleString("fa-IR")} میلیارد تومان`, name]}
               />
               {dealTypes.length === 0 ? (
-                <Area type="monotone" dataKey="revenue" stroke="#0BB68A" strokeWidth={2.5} fill="url(#g-total)" dot={false} name="ارزش کل معاملات" />
+                <Area type="monotone" dataKey="revenue" stroke="var(--chart-1)" strokeWidth={2.5} fill="url(#g-total)" dot={false} name="ارزش کل معاملات" />
               ) : (
                 dealTypes.map((dt, i) => (
                   <Area
@@ -270,7 +275,7 @@ function AdminDashboard({
                       <Cell key={`mix-${d.name}`} fill={PIE_COLORS[i % PIE_COLORS.length]} />
                     ))}
                   </Pie>
-                  <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} formatter={(value: any, name: any, props: any) => [`${value} ملک (${props.payload.percentage || ''}٪)`, props.payload.name || name]} />
+                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} formatter={(value: any, name: any, props: any) => [`${value} ملک (${props.payload.percentage || ''}٪)`, props.payload.name || name]} />
                 </RechartsPieChart>
               </ResponsiveContainer>
               <div className="space-y-2 mt-1">
@@ -310,7 +315,7 @@ function AdminDashboard({
               >
                 <p className="text-xs font-semibold truncate">{p.title}</p>
                 <p className="text-[10px] text-muted-foreground truncate mt-0.5">{p.neighborhood}</p>
-                <p className="text-[11px] font-bold text-emerald-600 mt-1.5">{(p.engagementHeatScore ?? 0).toLocaleString("fa-IR")} امتیاز تعامل</p>
+                <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-300 mt-1.5">{(p.engagementHeatScore ?? 0).toLocaleString("fa-IR")} امتیاز تعامل</p>
               </button>
             ))}
           </div>
@@ -356,7 +361,7 @@ function AdminDashboard({
                     </div>
                   </div>
                   <div className="text-left flex-shrink-0">
-                    <p className="text-xs font-bold text-emerald-600">{(c.headlineValue ?? 0).toLocaleString("fa-IR")}</p>
+                    <p className="text-xs font-bold text-emerald-600 dark:text-emerald-300">{(c.headlineValue ?? 0).toLocaleString("fa-IR")}</p>
                     <p className="text-[10px] text-muted-foreground">{c.headlineLabel || "کارهای تکمیل‌شده"}</p>
                   </div>
                 </div>
@@ -372,13 +377,13 @@ function AdminDashboard({
             ) : (
               recentActivities.slice(0, 5).map((act) => {
                 const actionColors: Record<string, string> = {
-                  create: "bg-emerald-100 text-emerald-600",
-                  update: "bg-blue-100 text-blue-600",
-                  status_change: "bg-purple-100 text-purple-600",
-                  complete: "bg-emerald-100 text-emerald-600",
-                  archive: "bg-amber-100 text-amber-600",
-                  delete: "bg-red-100 text-red-600",
-                  approve: "bg-teal-100 text-teal-600",
+                  create: "bg-emerald-100 dark:bg-emerald-500/18 text-emerald-600 dark:text-emerald-300",
+                  update: "bg-blue-100 dark:bg-blue-500/18 text-blue-600 dark:text-blue-300",
+                  status_change: "bg-purple-100 dark:bg-purple-500/18 text-purple-600 dark:text-purple-300",
+                  complete: "bg-emerald-100 dark:bg-emerald-500/18 text-emerald-600 dark:text-emerald-300",
+                  archive: "bg-amber-100 dark:bg-amber-500/18 text-amber-600 dark:text-amber-300",
+                  delete: "bg-red-100 dark:bg-red-500/18 text-red-600 dark:text-red-300",
+                  approve: "bg-teal-100 dark:bg-teal-500/18 text-teal-600 dark:text-teal-300",
                 };
                 const actionIcons: Record<string, React.ReactNode> = {
                   create: <Plus size={11} />,
@@ -414,7 +419,7 @@ function AdminDashboard({
               <>
                 {upcomingFollowups.map((fu) => (
                   <div key={fu.id} className="flex items-center gap-2.5">
-                    <div className={cx("w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 text-white", fu.type === "Call" ? "bg-blue-500" : fu.type === "Meeting" ? "bg-purple-500" : fu.type === "Email" ? "bg-slate-400" : "bg-emerald-500")}>
+                    <div className={cx("w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 text-white", fu.type === "Call" ? "bg-blue-500" : fu.type === "Meeting" ? "bg-purple-500" : fu.type === "Email" ? "bg-slate-600" : "bg-emerald-500")}>
                       {fu.type === "Call" ? <Phone size={12} /> : fu.type === "Meeting" ? <Users size={12} /> : fu.type === "Email" ? <Mail size={12} /> : <MapPin size={12} />}
                     </div>
                     <div className="flex-1 min-w-0">

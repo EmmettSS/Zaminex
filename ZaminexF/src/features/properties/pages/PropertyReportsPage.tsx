@@ -23,7 +23,14 @@ import { ConsultantCombobox } from "../../../shared/components/ui/ConsultantComb
 import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox";
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
 import { toast, saveBlob } from "../../../shared/lib/utils";
-import { CHART_COLORS, DELEGATION_COLORS } from "../../../shared/lib/constants";
+import {
+  CHART_AXIS_COLOR,
+  CHART_COLORS,
+  CHART_GRID_COLOR,
+  CHART_NEUTRAL_COLOR,
+  CHART_TOOLTIP_STYLE,
+  DELEGATION_COLORS,
+} from "../../../shared/lib/constants";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, ReferenceLine, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, ScatterChart, ZAxis, Scatter, PieChart as RechartsPieChart, RadialBarChart, RadialBar } from "recharts";
 import { Building2, FileText, CheckSquare, BellRing, Users, Activity, Settings, Plus, RefreshCw, Eye, Edit2, Trash2, Archive, Clock, MapPin, Check, X, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, SlidersHorizontal, ArrowUpRight, LayoutGrid, List, Download, Search, MoreVertical, Phone, Mail, Calendar, TrendingUp, Star, Shield, Lock, Key, Send, Loader2, AlertTriangle, Info, XCircle, CheckCircle2, TriangleAlert, Columns, MessageSquare, Sparkles, GripVertical, Building, History, Flame, Image, Zap, LayoutDashboard, Command, Filter, Award, BarChart3, Layers, AlertCircle, Target } from "lucide-react";
 function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }: { csrfToken: string; propertyId: string | null; propertyPreview?: Property | null; onBack: () => void; }) {
@@ -136,7 +143,7 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
           </div>
         </div>
         {data?.warnings && data.warnings.length > 0 && (
-          <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 px-3 py-2 text-xs space-y-1">
+          <div className="mt-3 rounded-xl border border-amber-200 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-500/12 text-amber-800 dark:text-amber-300 px-3 py-2 text-xs space-y-1">
             <div className="font-semibold flex items-center gap-1"><AlertTriangle size={13} /> نکات و فال‌بک‌های محاسبه:</div>
             <ul className="list-disc pr-4 space-y-0.5">
               {data.warnings.map((w: string, i: number) => <li key={i}>{w}</li>)}
@@ -158,20 +165,20 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
         </div>
       )}
 
-      {error && <Card className="p-6 border-red-200 bg-red-50 text-red-700 text-sm">{error}</Card>}
+      {error && <Card className="p-6 border-red-200 dark:border-red-500/35 bg-red-50 dark:bg-red-500/12 text-red-700 dark:text-red-300 text-sm">{error}</Card>}
 
       {!loading && !error && data && (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <KpiCard label="روزهای تصدی" value={(k.tenureDays ?? "—").toLocaleString?.("fa-IR") ?? "—"} icon={<Calendar size={16} />} color="bg-blue-50 text-blue-600" />
-            <KpiCard label="وظایف تأخیردار" value={(k.tasksOverdueCount ?? 0).toLocaleString("fa-IR")} icon={<AlertCircle size={16} />} color={(k.tasksOverdueCount ?? 0) > 0 ? "bg-red-50 text-red-600" : "bg-amber-50 text-amber-600"} />
-            <KpiCard label="پیگیری‌های تأخیردار" value={(k.followupsOverdueCount ?? 0).toLocaleString("fa-IR")} icon={<BellRing size={16} />} color={(k.followupsOverdueCount ?? 0) > 0 ? "bg-red-50 text-red-600" : "bg-purple-50 text-purple-600"} />
-            <KpiCard label="نرخ تکمیل کار" value={k.workCompletionRate != null ? `${Number(k.workCompletionRate).toLocaleString("fa-IR")}٪` : "—"} icon={<Target size={16} />} color="bg-emerald-50 text-emerald-600" />
+            <KpiCard label="روزهای تصدی" value={(k.tenureDays ?? "—").toLocaleString?.("fa-IR") ?? "—"} icon={<Calendar size={16} />} color="bg-blue-50 dark:bg-blue-500/12 text-blue-600 dark:text-blue-300" />
+            <KpiCard label="وظایف تأخیردار" value={(k.tasksOverdueCount ?? 0).toLocaleString("fa-IR")} icon={<AlertCircle size={16} />} color={(k.tasksOverdueCount ?? 0) > 0 ? "bg-red-50 dark:bg-red-500/12 text-red-600 dark:text-red-300" : "bg-amber-50 dark:bg-amber-500/12 text-amber-600 dark:text-amber-300"} />
+            <KpiCard label="پیگیری‌های تأخیردار" value={(k.followupsOverdueCount ?? 0).toLocaleString("fa-IR")} icon={<BellRing size={16} />} color={(k.followupsOverdueCount ?? 0) > 0 ? "bg-red-50 dark:bg-red-500/12 text-red-600 dark:text-red-300" : "bg-purple-50 dark:bg-purple-500/12 text-purple-600 dark:text-purple-300"} />
+            <KpiCard label="نرخ تکمیل کار" value={k.workCompletionRate != null ? `${Number(k.workCompletionRate).toLocaleString("fa-IR")}٪` : "—"} icon={<Target size={16} />} color="bg-emerald-50 dark:bg-emerald-500/12 text-emerald-600 dark:text-emerald-300" />
             <KpiCard label="قیمت هر متر" value={k.pricePerSqm != null ? fmtShort(Number(k.pricePerSqm)) : "—"} icon={<TrendingUp size={16} />} color="bg-primary/10 text-primary" />
-            <KpiCard label="تعداد تصاویر" value={(k.imagesCount ?? 0).toLocaleString("fa-IR")} icon={<Image size={16} />} color="bg-purple-50 text-purple-600" />
-            <KpiCard label="روز در بازار" value={k.daysOnMarket != null ? `${Number(k.daysOnMarket).toLocaleString("fa-IR")} روز` : "—"} icon={<Clock size={16} />} color="bg-orange-50 text-orange-600" />
-            <KpiCard label="دقت جغرافیایی" value={k.geoPrecisionFlag ? "دقیق" : "نادقیق"} icon={<MapPin size={16} />} color={k.geoPrecisionFlag ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-600"} />
-            <KpiCard label="نرخ اتلاف آگهی" value={k.listingBurnRate != null ? `${Number((Number(k.listingBurnRate) * 100).toFixed(0)).toLocaleString("fa-IR")}٪` : "—"} sub={ch.burnRateGauge?.status} icon={<Flame size={16} />} color="bg-red-50 text-red-600" />
+            <KpiCard label="تعداد تصاویر" value={(k.imagesCount ?? 0).toLocaleString("fa-IR")} icon={<Image size={16} />} color="bg-purple-50 dark:bg-purple-500/12 text-purple-600 dark:text-purple-300" />
+            <KpiCard label="روز در بازار" value={k.daysOnMarket != null ? `${Number(k.daysOnMarket).toLocaleString("fa-IR")} روز` : "—"} icon={<Clock size={16} />} color="bg-orange-50 dark:bg-orange-500/12 text-orange-600 dark:text-orange-300" />
+            <KpiCard label="دقت جغرافیایی" value={k.geoPrecisionFlag ? "دقیق" : "نادقیق"} icon={<MapPin size={16} />} color={k.geoPrecisionFlag ? "bg-emerald-50 dark:bg-emerald-500/12 text-emerald-600 dark:text-emerald-300" : "bg-red-50 dark:bg-red-500/12 text-red-600 dark:text-red-300"} />
+            <KpiCard label="نرخ اتلاف آگهی" value={k.listingBurnRate != null ? `${Number((Number(k.listingBurnRate) * 100).toFixed(0)).toLocaleString("fa-IR")}٪` : "—"} sub={ch.burnRateGauge?.status} icon={<Flame size={16} />} color="bg-red-50 dark:bg-red-500/12 text-red-600 dark:text-red-300" />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -179,10 +186,10 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ch.tenureHistogram || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
                     <XAxis dataKey="label" fontSize={11} />
                     <YAxis fontSize={11} />
-                    <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                     <Bar dataKey="count" fill={CHART_COLORS[0]} radius={[8, 8, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -193,10 +200,10 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ch.tasksOverdueByType || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }} layout="vertical">
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
                     <XAxis type="number" fontSize={11} />
                     <YAxis dataKey="label" type="category" fontSize={11} width={100} />
-                    <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                     <Bar dataKey="count" fill={CHART_COLORS[2]} radius={[0, 8, 8, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -207,11 +214,11 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ch.followupsOverdueByType || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }} layout="vertical">
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
                     <XAxis type="number" fontSize={11} />
                     <YAxis dataKey="label" type="category" fontSize={11} width={100} />
-                    <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
-                    <Bar dataKey="count" fill="#EF4444" radius={[0, 8, 8, 0]} />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                    <Bar dataKey="count" fill="var(--chart-5)" radius={[0, 8, 8, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -222,10 +229,10 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                 <div className="h-56">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={ch.workCompletionByType} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                      <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
                       <XAxis dataKey="label" fontSize={11} />
                       <YAxis fontSize={11} domain={[0, 100]} />
-                      <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} formatter={(v: any) => [`${Number(v ?? 0).toLocaleString("fa-IR")}٪`, "نرخ تکمیل"]} />
+                      <Tooltip contentStyle={CHART_TOOLTIP_STYLE} formatter={(v: any) => [`${Number(v ?? 0).toLocaleString("fa-IR")}٪`, "نرخ تکمیل"]} />
                       <Bar dataKey="rate" fill={CHART_COLORS[1]} radius={[8, 8, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
@@ -244,7 +251,7 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                       </div>
                     </div>
                   </div>
-                  <div className="absolute top-3 right-3 bg-white/90 rounded-lg px-3 py-1.5 text-xs font-medium shadow-sm">
+                  <div className="absolute top-3 right-3 bg-card/90 rounded-lg px-3 py-1.5 text-xs font-medium shadow-sm">
                     <MapPin size={12} className="inline ml-1" />{ch.priceMap[0].label}
                   </div>
                   <p className="absolute bottom-2 right-3 text-[10px] text-muted-foreground">Lat: {ch.priceMap[0].lat?.toFixed?.(4)} • Lon: {ch.priceMap[0].lng?.toFixed?.(4)}</p>
@@ -256,10 +263,10 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ch.imagesHistogram || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
                     <XAxis dataKey="label" fontSize={11} />
                     <YAxis fontSize={11} />
-                    <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                     <Bar dataKey="count" fill={CHART_COLORS[3]} radius={[8, 8, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -270,10 +277,10 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ch.daysOnMarketHistogram || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
                     <XAxis dataKey="label" fontSize={11} />
                     <YAxis fontSize={11} />
-                    <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                     <Bar dataKey="count" fill={CHART_COLORS[4]} radius={[8, 8, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -285,11 +292,11 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                 <div className="h-56">
                   <ResponsiveContainer width="100%" height="100%">
                     <ScatterChart margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                      <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
                       <XAxis type="number" dataKey="x" name="روز نمایش" fontSize={11} />
                       <YAxis type="number" dataKey="y" name="اولویت" fontSize={11} />
                       <ZAxis range={[60, 400]} />
-                      <Tooltip cursor={{ strokeDasharray: "3 3" }} contentStyle={{ fontSize: 12, borderRadius: 10 }} />
+                      <Tooltip cursor={{ strokeDasharray: "3 3" }} contentStyle={CHART_TOOLTIP_STYLE} />
                       <Scatter data={ch.spatialScatter} fill={CHART_COLORS[1]} />
                     </ScatterChart>
                   </ResponsiveContainer>
@@ -303,11 +310,11 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                   <div className="h-40">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={ch.priceDeviation?.bars || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                        <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
                         <XAxis dataKey="label" fontSize={11} />
                         <YAxis fontSize={11} />
-                        <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
-                        <ReferenceLine y={0} stroke="#94A3B8" />
+                        <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                        <ReferenceLine y={0} stroke={CHART_AXIS_COLOR} />
                         <Bar dataKey="value" radius={[8, 8, 0, 0]}>
                           {(ch.priceDeviation?.bars || []).map((_: any, i: number) => (
                             <Cell key={i} fill={i === 0 ? CHART_COLORS[0] : CHART_COLORS[2]} />
@@ -317,7 +324,7 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                     </ResponsiveContainer>
                   </div>
                   <div className="text-sm text-center font-semibold">
-                    انحراف: <span className={Number(k.priceDeviationIndex) >= 0 ? "text-emerald-600" : "text-red-600"}>
+                    انحراف: <span className={Number(k.priceDeviationIndex) >= 0 ? "text-emerald-600 dark:text-emerald-300" : "text-red-600 dark:text-red-300"}>
                       {Number(k.priceDeviationIndex) >= 0 ? "+" : ""}{(Number(k.priceDeviationIndex) * 100).toFixed(1)}٪
                     </span>
                   </div>
@@ -331,10 +338,10 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                   <RechartsPieChart>
                     <Pie data={ch.geoDonut || []} cx="50%" cy="50%" innerRadius={50} outerRadius={80} dataKey="value" stroke="none" paddingAngle={2}>
                       {(ch.geoDonut || []).map((_: any, i: number) => (
-                        <Cell key={i} fill={i === 0 ? CHART_COLORS[0] : "#CBD5E1"} />
+                        <Cell key={i} fill={i === 0 ? CHART_COLORS[0] : CHART_NEUTRAL_COLOR} />
                       ))}
                     </Pie>
-                    <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                   </RechartsPieChart>
                 </ResponsiveContainer>
               </div>
@@ -359,7 +366,7 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                           <td className="p-2 font-medium">{row.label}</td>
                           {(row.values || []).map((v: number, i: number) => {
                             const intensity = v / max;
-                            const bg = v === 0 ? "bg-secondary" : intensity > 0.66 ? "bg-emerald-500" : intensity > 0.33 ? "bg-emerald-300" : "bg-emerald-100";
+                            const bg = v === 0 ? "bg-secondary" : intensity > 0.66 ? "bg-emerald-500" : intensity > 0.33 ? "bg-emerald-300" : "bg-emerald-100 dark:bg-emerald-500/18";
                             const fg = v === 0 || intensity < 0.33 ? "text-muted-foreground" : "text-white";
                             return (
                               <td key={i} className="p-1">
@@ -379,10 +386,10 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ch.publishChannel || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
                     <XAxis dataKey="label" fontSize={11} />
                     <YAxis fontSize={11} />
-                    <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                     <Bar dataKey="count" fill={CHART_COLORS[1]} radius={[8, 8, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -394,10 +401,10 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                 <div className="h-56">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={ch.avgLifespanByChannel} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                      <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
                       <XAxis dataKey="label" fontSize={11} />
                       <YAxis fontSize={11} />
-                      <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
+                      <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                       <Bar dataKey="avgLifespan" fill={CHART_COLORS[5]} radius={[8, 8, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
@@ -417,7 +424,7 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                     const total = Math.max(1, maxT - minT);
                     const leftPct = ((start - minT) / total) * 100;
                     const widthPct = Math.max(5, ((end - start) / total) * 100);
-                    const statusColor: Record<string, string> = { ACTIVE: "bg-emerald-500", PAUSED: "bg-amber-500", EXPIRED: "bg-slate-400", ARCHIVED: "bg-red-400", DRAFT: "bg-blue-400" };
+                    const statusColor: Record<string, string> = { ACTIVE: "bg-emerald-500", PAUSED: "bg-amber-500", EXPIRED: "bg-muted-foreground/60", ARCHIVED: "bg-red-400", DRAFT: "bg-blue-400" };
                     return (
                       <div key={t.id} className="flex items-center gap-3 text-xs">
                         <div className="w-44 flex-shrink-0 truncate font-medium">{t.label}</div>
@@ -437,10 +444,10 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ch.delegationByChannel || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                    <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
                     <XAxis dataKey="label" fontSize={11} />
                     <YAxis fontSize={11} />
-                    <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
+                    <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                     <Legend wrapperStyle={{ fontSize: 11 }} />
                     <Bar dataKey="selfManaged" name="مدیریت شخصی" stackId="a" fill={DELEGATION_COLORS.selfManaged} radius={[0, 0, 0, 0]} />
                     <Bar dataKey="delegated" name="تفویض‌شده" stackId="a" fill={DELEGATION_COLORS.delegated} radius={[0, 0, 0, 0]} />
@@ -453,8 +460,8 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
             <ChartCard title="نرخ اتلاف آگهی‌ها" subtitle="این نمودار درصد آگهی‌هایی را نشان می‌دهد که بدون نتیجه منقضی یا بایگانی شده‌اند. نرخ بالا نشان‌دهنده نیاز به بازنگری استراتژی بازاریابی و قیمت‌گذاری است.">
               <div className="h-56 flex items-center justify-center relative">
                 <ResponsiveContainer width="100%" height="100%">
-                  <RadialBarChart innerRadius="70%" outerRadius="100%" data={[{ name: "Burn", value: k.listingBurnRate != null ? Math.round(k.listingBurnRate * 100) : 0, fill: Number(k.listingBurnRate ?? 0) >= 0.5 ? "#EF4444" : Number(k.listingBurnRate ?? 0) >= 0.2 ? "#F59E0B" : "#0BB68A" }]} startAngle={180} endAngle={0}>
-                    <RadialBar background dataKey="value" cornerRadius={10} fill="#0BB68A" />
+                  <RadialBarChart innerRadius="70%" outerRadius="100%" data={[{ name: "Burn", value: k.listingBurnRate != null ? Math.round(k.listingBurnRate * 100) : 0, fill: Number(k.listingBurnRate ?? 0) >= 0.5 ? "var(--chart-5)" : Number(k.listingBurnRate ?? 0) >= 0.2 ? "var(--chart-3)" : "var(--chart-1)" }]} startAngle={180} endAngle={0}>
+                    <RadialBar background dataKey="value" cornerRadius={10} fill="var(--chart-1)" />
                   </RadialBarChart>
                 </ResponsiveContainer>
                 <div className="absolute text-center">

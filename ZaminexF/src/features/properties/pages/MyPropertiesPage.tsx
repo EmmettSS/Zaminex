@@ -174,6 +174,8 @@ function PropertiesListView({
   const activeFilterCount = Object.values(filters).filter(Boolean).length + (propertyTypeRef ? 1 : 0);
 
   const isMine = variant === "mine";
+  const isDraftProperty = (p: Property) =>
+    String((p as any).propertyStatus ?? (p as any).status ?? "").toLowerCase() === "draft";
   const ownerName = (p: Property) =>
     [p.ownerFirstName, p.ownerLastName].filter(Boolean).join(" ").trim();
   const pageTitle = isMine ? "ملک های من" : "همه املاک";
@@ -190,7 +192,9 @@ function PropertiesListView({
     ...(canManage(p)
       ? [
           { label: "ویرایش", icon: <Edit2 size={12} />, onClick: () => openPropertyEdit(String(p.id)) },
-          { label: "بایگانی", icon: <Archive size={12} />, onClick: () => setConfirmArchive(String(p.id)) },
+          ...(isDraftProperty(p)
+            ? []
+            : [{ label: "بایگانی", icon: <Archive size={12} />, onClick: () => setConfirmArchive(String(p.id)) }]),
         ]
       : []),
   ];
@@ -218,20 +222,20 @@ function PropertiesListView({
               setCurrentPage(1);
             }}
             placeholder="جستجوی عنوان، کد یا محله…"
-            className="w-full pl-10 pr-3 py-2 text-sm rounded-xl border border-border bg-white outline-none focus:ring-2 focus:ring-ring"
+            className="w-full pl-10 pr-3 py-2 text-sm rounded-xl border border-border bg-card outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
         <button
           onClick={() => setShowFilters(!showFilters)}
           className={cx(
             "flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition-colors",
-            showFilters || activeFilterCount > 0 ? "border-primary bg-primary/5 text-primary" : "border-border bg-white hover:bg-secondary"
+            showFilters || activeFilterCount > 0 ? "border-primary bg-primary/5 text-primary" : "border-border bg-card hover:bg-secondary"
           )}
         >
           <SlidersHorizontal size={12} />
           فیلترها
           {activeFilterCount > 0 && (
-            <span className="w-4 h-4 rounded-full bg-primary text-white text-xs flex items-center justify-center">{activeFilterCount}</span>
+            <span className="w-4 h-4 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">{activeFilterCount}</span>
           )}
         </button>
         {activeFilterCount > 0 && (
@@ -246,16 +250,16 @@ function PropertiesListView({
             پاک کردن فیلترها
           </button>
         )}
-        <div className="ml-auto flex items-center border border-border rounded-xl overflow-hidden bg-white">
+        <div className="ml-auto flex items-center border border-border rounded-xl overflow-hidden bg-card">
           <button
             onClick={() => setView("card")}
-            className={cx("px-2.5 py-1.5 transition-colors", view === "card" ? "bg-primary text-white" : "hover:bg-secondary text-muted-foreground")}
+            className={cx("px-2.5 py-1.5 transition-colors", view === "card" ? "bg-primary text-primary-foreground" : "hover:bg-secondary text-muted-foreground")}
           >
             <LayoutGrid size={14} />
           </button>
           <button
             onClick={() => setView("table")}
-            className={cx("px-2.5 py-1.5 transition-colors", view === "table" ? "bg-primary text-white" : "hover:bg-secondary text-muted-foreground")}
+            className={cx("px-2.5 py-1.5 transition-colors", view === "table" ? "bg-primary text-primary-foreground" : "hover:bg-secondary text-muted-foreground")}
           >
             <List size={14} />
           </button>
@@ -495,7 +499,7 @@ function PropertiesListView({
                               </button>
                             )}
                             {canManage(p) && (
-                              <button onClick={() => setConfirmArchive(String(p.id))} className="p-1.5 hover:bg-amber-50 rounded-lg transition-colors" title="بایگانی">
+                              <button onClick={() => setConfirmArchive(String(p.id))} className="p-1.5 hover:bg-amber-50 dark:hover:bg-amber-500/12 rounded-lg transition-colors" title="بایگانی">
                                 <Archive size={13} className="text-muted-foreground" />
                               </button>
                             )}
@@ -508,7 +512,7 @@ function PropertiesListView({
               </table>
             </div>
             {paginated.length > 0 && (
-              <div className="px-4 py-3 border-t border-border bg-white">
+              <div className="px-4 py-3 border-t border-border bg-card">
                 <Pagination
                   page={currentPage}
                   total={totalCount}

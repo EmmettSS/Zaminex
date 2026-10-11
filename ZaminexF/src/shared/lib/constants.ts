@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 const PAGE_SIZE = 20;
 const TRANSACTION_TYPES = ["Sale", "Rent", "Off-Plan"];
 const PROPERTY_STATUSES = ["Available", "Reserved", "Sold", "Inactive", "Draft"];
@@ -21,9 +23,49 @@ const DASH_AREA = [
   { month: "آبان", revenue: 8.2, forecast: 7.5 }, { month: "آذر", revenue: 11.4, forecast: 10.0 },
 ];
 const CHANNEL_PIE = [{ name: "پرتال Property Finder", value: 48 }, { name: "پرتال Bayut", value: 35 }, { name: "پرتال Dubizzle", value: 17 }];
-const PIE_COLORS = ["#0BB68A", "#3B82F6", "#F59E0B"];
-const CHART_COLORS = ["#0BB68A", "#3B82F6", "#F59E0B", "#8B5CF6", "#EF4444", "#EC4899", "#14B8A6", "#F97316"];
-const DELEGATION_COLORS = { selfManaged: "#0BB68A", delegated: "#3B82F6", unassigned: "#94A3B8" };
+const PIE_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)"];
+const CHART_COLORS = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--chart-6)",
+  "var(--chart-7)",
+  "var(--chart-8)",
+];
+const DELEGATION_COLORS = {
+  selfManaged: "var(--chart-1)",
+  delegated: "var(--chart-2)",
+  unassigned: "var(--muted-foreground)",
+};
+
+const CHART_GRID_COLOR = "var(--border)";
+const CHART_AXIS_COLOR = "var(--muted-foreground)";
+const CHART_NEUTRAL_COLOR = "var(--border-strong)";
+
+const CHART_TOOLTIP_STYLE: CSSProperties = {
+  fontSize: 12,
+  borderRadius: 12,
+  padding: "8px 12px",
+  backgroundColor: "var(--card)",
+  border: "1px solid var(--border-strong)",
+  color: "var(--foreground)",
+  boxShadow: "var(--shadow-lg)",
+};
+
+const CHART_STATUS_SERIES: Record<string, string> = {
+  PENDING: "var(--muted-foreground)",
+  IN_PROGRESS: "var(--chart-3)",
+  COMPLETED: "var(--chart-1)",
+  CANCELLED: "var(--chart-5)",
+  DRAFT: "var(--muted-foreground)",
+  ACTIVE: "var(--chart-1)",
+  PAUSED: "var(--chart-3)",
+  SOLD: "var(--chart-5)",
+  EXPIRED: "var(--chart-4)",
+  ARCHIVED: "var(--switch-background)",
+};
 
 const SKILL_RADAR = [
   { skill: "مذاکره و نشست", value: 88 }, { skill: "پیگیری مستمر", value: 72 }, { skill: "فایل‌یابی و آگهی", value: 91 },
@@ -47,6 +89,12 @@ const FOLLOWUP_TYPE_LABELS: Record<string, string> = {
 };
 
 export {
+  CHART_AXIS_COLOR,
+  CHART_COLORS,
+  CHART_GRID_COLOR,
+  CHART_NEUTRAL_COLOR,
+  CHART_STATUS_SERIES,
+  CHART_TOOLTIP_STYLE,
   PAGE_SIZE,
   TRANSACTION_TYPES,
   PROPERTY_STATUSES,
@@ -59,7 +107,6 @@ export {
   CHANNEL_PIE,
   PIE_COLORS,
   SKILL_RADAR,
-  CHART_COLORS,
   DELEGATION_COLORS,
   PAGE_SIZE_OPTIONS,
   PERSIAN_MONTHS,

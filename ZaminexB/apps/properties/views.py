@@ -1,6 +1,7 @@
 from decimal import Decimal
 import re
 
+from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404
@@ -9,6 +10,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.http import FileResponse
 from django.middleware.csrf import get_token
+from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 from apps.basics.models import Attribute
@@ -20,6 +22,7 @@ from .permissions import consultant_required
 from .models import (
     Property,
     PropertyAppraisalReport,
+    PropertyAttributeValue,
     PropertyImage,
     _generate_next_internal_code,
 )
@@ -30,7 +33,14 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from apps.common.access import can_access_property, can_manage_property
+from apps.common.attribute_values import attribute_payload_changed
 from apps.common.cache_invalidation import invalidate_property_caches
+from apps.notifications.models import Notification
+from apps.notifications.services import (
+    actor_display_name,
+    notify_admins_pending_review,
+    notify_users,
+)
 from .validators import MAX_PROPERTY_IMAGES, validate_appraisal_pdf, validate_property_image
 
 from .serializers import (
@@ -64,6 +74,72 @@ def _property_draft_is_complete(instance, updates):
         and str(value("owner_last_name") or "").strip()
         and re.fullmatch(r"09\d{9}", phone)
     )
+
+
+def _property_payload_changed(instance, serializer) -> bool:
+    for field, value in serializer.validated_data.items():
+        if field == "status":
+            continue
+        if getattr(instance, field, None) != value:
+            return True
+
+    request = serializer.context.get("request")
+    payload = request.data.get("attributes") if request is not None else None
+    return attribute_payload_changed(
+        instance, payload, PropertyAttributeValue, "property"
+    )
+
+
+def _property_review_metadata(property_obj) -> dict:
+    return {
+        "propertyId": property_obj.pk,
+        "internalCode": property_obj.internal_code,
+        "title": property_obj.title,
+    }
+
+
+def _notify_property_pending_review(property_obj, actor) -> None:
+    notify_admins_pending_review(
+        notification_type=Notification.NotificationType.PROPERTY_PENDING_REVIEW,
+        title="ملک جدید در انتظار تأیید",
+        message=(
+            f"ملک «{property_obj.title}» (کد {property_obj.internal_code}) توسط "
+            f"{actor_display_name(actor)} برای بررسی به مدیران ارسال شد."
+        ),
+        metadata=_property_review_metadata(property_obj),
+        actor=actor,
+    )
+
+
+def _notify_property_decision(property_obj, approved: bool) -> None:
+    consultant = property_obj.consultant
+    if consultant is None:
+        return
+
+    metadata = _property_review_metadata(property_obj)
+    if approved:
+        notify_users(
+            [consultant],
+            notification_type=Notification.NotificationType.PROPERTY_APPROVED,
+            title="تأیید ملک",
+            message=(
+                f"ملک «{property_obj.title}» (کد {property_obj.internal_code}) "
+                "توسط مدیر تأیید و منتشر شد."
+            ),
+            metadata=metadata,
+        )
+    else:
+        notify_users(
+            [consultant],
+            notification_type=Notification.NotificationType.PROPERTY_REJECTED,
+            title="بازگرداندن ملک برای اصلاح",
+            message=(
+                f"ملک «{property_obj.title}» (کد {property_obj.internal_code}) "
+                f"برای اصلاح بازگردانده شد: {property_obj.rejection_reason}"
+            ),
+            metadata=metadata,
+        )
+
 
 
 class PropertyViewSet(viewsets.ModelViewSet):
@@ -224,54 +300,68 @@ class PropertyViewSet(viewsets.ModelViewSet):
             if django_role == "ADMIN"
             else Property.Status.DRAFT
         )
-        serializer.save(
+        review_requested_at = (
+            timezone.now() if initial_status == Property.Status.DRAFT else None
+        )
+        property_obj = serializer.save(
             consultant=consultant,
             is_shared=False,
             status=initial_status,
             rejection_reason="",
+            review_requested_at=review_requested_at,
         )
+        if django_role != "ADMIN" and property_obj.status == Property.Status.DRAFT:
+            _notify_property_pending_review(property_obj, user)
 
     def perform_update(self, serializer):
         user = self.request.user
         django_role = getattr(user, "role", "")
         instance = serializer.instance
-        new_status = serializer.validated_data.get("status")
-        if (
-            new_status == Property.Status.INACTIVE
-            and not can_manage_property(user, instance)
-        ):
-            raise PermissionDenied("فقط مالک ملک یا مدیر می‌تواند آن را بایگانی کند.")
 
         if django_role == "ADMIN":
             consultant = serializer.validated_data.get("consultant", instance.consultant)
             if consultant is None:
                 raise ValidationError({"consultant": "انتخاب مشاور مسئول الزامی است."})
-        else:
-            consultant = user
+            serializer.save(consultant=consultant, is_shared=False)
+            return
 
-        if new_status == Property.Status.DRAFT and instance.status != Property.Status.DRAFT:
-            raise ValidationError(
-                {"status": "بازگرداندن ملک برای اصلاح فقط از مسیر بازبینی مدیر انجام می‌شود."}
-            )
-
-        save_options = {"consultant": consultant, "is_shared": False}
-        if instance.status == Property.Status.DRAFT:
-            if new_status not in (
-                None,
-                Property.Status.DRAFT,
-                Property.Status.INACTIVE,
-            ):
+        new_status = serializer.validated_data.get("status")
+        if new_status is not None and new_status != instance.status:
+            if instance.status == Property.Status.DRAFT:
                 raise ValidationError(
-                    {"status": "ملک پیش‌نویس باید پس از بررسی مدیر تأیید شود."}
+                    {"status": "ملک پیش‌نویس تا تأیید مدیر قابل تغییر وضعیت نیست."}
                 )
-            save_options["status"] = (
-                Property.Status.INACTIVE
-                if new_status == Property.Status.INACTIVE
-                else Property.Status.DRAFT
-            )
-            if django_role != "ADMIN" and serializer.validated_data:
-                save_options["rejection_reason"] = ""
-        serializer.save(**save_options)
+            if new_status == Property.Status.DRAFT:
+                raise ValidationError(
+                    {
+                        "status": (
+                            "بازگرداندن ملک برای اصلاح فقط از مسیر بازبینی مدیر "
+                            "انجام می‌شود."
+                        )
+                    }
+                )
+
+        payload_changed = _property_payload_changed(instance, serializer)
+        save_options = {"consultant": user, "is_shared": False}
+        resubmitted = False
+
+        if instance.status == Property.Status.DRAFT:
+            save_options["status"] = Property.Status.DRAFT
+            if payload_changed:
+                if instance.rejection_reason:
+                    save_options["rejection_reason"] = ""
+                if instance.review_requested_at is None:
+                    save_options["review_requested_at"] = timezone.now()
+                    resubmitted = True
+        elif payload_changed:
+            save_options["status"] = Property.Status.DRAFT
+            save_options["rejection_reason"] = ""
+            save_options["review_requested_at"] = timezone.now()
+            resubmitted = True
+
+        property_obj = serializer.save(**save_options)
+        if resubmitted:
+            _notify_property_pending_review(property_obj, user)
 
     @action(detail=True, methods=["post"], url_path="approve")
     @transaction.atomic
@@ -298,8 +388,9 @@ class PropertyViewSet(viewsets.ModelViewSet):
             context=self.get_serializer_context(),
         )
         serializer.is_valid(raise_exception=True)
-        property_obj = serializer.save(rejection_reason="")
+        property_obj = serializer.save(rejection_reason="", review_requested_at=None)
         invalidate_property_caches(property_obj)
+        _notify_property_decision(property_obj, approved=True)
         return Response(serializer.data)
 
     @action(detail=True, methods=["post"], url_path="reject")
@@ -322,7 +413,11 @@ class PropertyViewSet(viewsets.ModelViewSet):
             raise ValidationError({"reason": "دلیل بازگرداندن نمی‌تواند بیش از ۱۰۰۰ نویسه باشد."})
 
         property_obj.rejection_reason = reason
-        property_obj.save(update_fields=["rejection_reason", "updated_at"])
+        property_obj.review_requested_at = None
+        property_obj.save(
+            update_fields=["rejection_reason", "review_requested_at", "updated_at"]
+        )
+        _notify_property_decision(property_obj, approved=False)
         return Response(PropertySerializer(property_obj, context=self.get_serializer_context()).data)
 
     def destroy(self, request, *args, **kwargs):
@@ -646,6 +741,9 @@ def property_archive(request, pk):
         pk=pk,
         consultant=request.user
     )
+
+    if property_obj.status == Property.Status.DRAFT:
+        raise DjangoPermissionDenied("ملک پیش‌نویس تا تأیید مدیر قابل بایگانی نیست.")
 
     property_obj.status = Property.Status.INACTIVE
     property_obj.save()

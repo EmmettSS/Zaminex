@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { cx } from "../../shared/lib/utils";
 import { BadgeV } from "../../shared/lib/types";
-import { LayoutDashboard, MapPin, SlidersHorizontal, Building2, FileText, CheckSquare, BellRing, Calendar, Users, User, Activity, MessageSquare, Settings, LogOut, Zap, Plus, ArrowUpRight, Lock, Mail, Search, Command, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
+import { LayoutDashboard, MapPin, SlidersHorizontal, Building2, FileText, CheckSquare, BellRing, Calendar, Users, User, Activity, MessageSquare, Settings, LogOut, Zap, Plus, ArrowUpRight, Lock, Mail, Command, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
 import { Badge } from "../../shared/components/ui/Badge";
 import { Btn } from "../../shared/components/ui/Btn";
 import { Input } from "../../shared/components/ui/Input";
@@ -26,7 +26,7 @@ function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, user
   ];
   const consultantSections: NavSection[] = [
     { items: [{ label: "داشبورد", icon: <LayoutDashboard size={16} />, page: "consultant-dashboard" }, { label: "املاک", icon: <Building2 size={16} />, children: [{ label: "ملک های من", page: "my-properties" }, { label: "افزودن", page: "add-property" }] }, { label: "آگهی‌های من", icon: <FileText size={16} />, page: "my-listings" }] },
-    { heading: "عملیات", items: [{ label: "وظایف من", icon: <CheckSquare size={16} />, page: "my-tasks" }, { label: "پیگیری‌های من", icon: <BellRing size={16} />, children: [{ label: "فهرست", page: "my-followups" }, { label: "ایجاد", page: "create-followup" }] }, { label: "تیکت‌ها", icon: <MessageSquare size={16} />, badge: ticketUnreadCount || undefined, children: [{ label: "تیکت‌های ارسالی", page: "tickets-sent" }, { label: "تیکت‌های دریافتی", page: "tickets-received" }, { label: "ثبت تیکت جدید", page: "create-ticket" }] }] },
+    { heading: "عملیات", items: [{ label: "وظایف", icon: <CheckSquare size={16} />, children: [{ label: "وظایف من", page: "my-tasks" }, { label: "تخته کانبان", page: "tasks-kanban" }] }, { label: "پیگیری‌های من", icon: <BellRing size={16} />, children: [{ label: "فهرست", page: "my-followups" }, { label: "ایجاد", page: "create-followup" }] }, { label: "تیکت‌ها", icon: <MessageSquare size={16} />, badge: ticketUnreadCount || undefined, children: [{ label: "تیکت‌های ارسالی", page: "tickets-sent" }, { label: "تیکت‌های دریافتی", page: "tickets-received" }, { label: "ثبت تیکت جدید", page: "create-ticket" }] }] },
     { heading: "پروفایل", items: [{ label: "پروفایل من", icon: <User size={16} />, children: [{ label: "نمای کلی", page: "my-profile" }, { label: "ویرایش پروفایل", page: "my-profile-edit" }, { label: "امنیت", page: "my-profile-security" }] }] },
   ];
   const sections = role === "admin" ? adminSections : consultantSections;
@@ -38,15 +38,11 @@ function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, user
   return (
     <aside className={cx("flex flex-col h-full bg-sidebar transition-all duration-200 flex-shrink-0", collapsed ? "w-16" : "w-56")}>
       <div className="flex items-center gap-2.5 px-4 py-4 border-b border-sidebar-border h-14">
-        <div className="w-7 h-7 bg-primary rounded-lg flex items-center justify-center flex-shrink-0"><Zap size={14} className="text-white" /></div>
+        <div className="w-7 h-7 bg-primary rounded-lg flex items-center justify-center flex-shrink-0"><Zap size={14} className="text-primary-foreground" /></div>
         {!collapsed && <div className="flex-1 min-w-0"><span className="text-white font-bold text-sm tracking-tight">Zaminex</span><p className="text-white/35 text-xs leading-none">سیستم‌عامل املاک</p></div>}
         <button onClick={() => setCollapsed(!collapsed)} className="mr-auto text-white/30 hover:text-white transition-colors">{collapsed ? <ChevronLeft size={13} /> : <ChevronRight size={13} />}</button>
       </div>
       <nav className="flex-1 overflow-y-auto py-3 px-2 flex flex-col gap-0.5" style={{ scrollbarWidth: "none" }}>
-        <a href="/listings/explore/" aria-label="Explore Listings" title={collapsed ? "آگهی‌های وب‌سایت" : undefined} className="mb-2 flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-white/55 transition-colors hover:bg-white/5 hover:text-white/90">
-          <Search size={16} className="flex-shrink-0" />
-          {!collapsed && <span className="font-medium">آگهی‌های وب‌سایت</span>}
-        </a>
         {sections.map((section) => (
           <div key={section.heading || "main"} className="mb-1">
             {!collapsed && section.heading && <p className="text-white/25 text-xs font-semibold tracking-widest px-2.5 py-2 mt-1">{section.heading}</p>}
@@ -59,7 +55,7 @@ function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, user
                     className={cx("w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-right transition-all text-sm", active ? "bg-white/10 text-white" : "text-white/55 hover:bg-white/5 hover:text-white/90")}
                     title={collapsed ? item.label : undefined}>
                     <span className="flex-shrink-0">{item.icon}</span>
-                    {!collapsed && (<><span className="flex-1 font-medium text-right">{item.label}</span>{item.badge && !open && <span className="text-xs bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded-full">{item.badge}</span>}{item.children && <span className="text-white/30">{open ? <ChevronDown size={12} /> : <ChevronLeft size={12} />}</span>}</>)}
+                    {!collapsed && (<><span className="flex-1 font-medium text-right">{item.label}</span>{item.badge && !open && <span className="text-xs bg-amber-500/20 text-amber-400 dark:text-amber-400 px-1.5 py-0.5 rounded-full">{item.badge}</span>}{item.children && <span className="text-white/30">{open ? <ChevronDown size={12} /> : <ChevronLeft size={12} />}</span>}</>)}
                   </button>
                   {!collapsed && item.children && open && (
                     <div className="ml-5 mt-0.5 flex flex-col gap-0.5 border-l border-white/10 pl-3">

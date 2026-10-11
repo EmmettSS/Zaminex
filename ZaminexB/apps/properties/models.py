@@ -134,6 +134,12 @@ class Property(models.Model):
     rejection_reason = models.TextField(
         blank=True, default="", verbose_name="دلیل بازگرداندن برای اصلاح"
     )
+    review_requested_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_index=True,
+        verbose_name="زمان ارسال برای بررسی",
+    )
 
     is_shared = models.BooleanField(
         default=False,

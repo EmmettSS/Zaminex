@@ -122,7 +122,7 @@ function AppraisalReportTab({
       {report ? (
         <Card className="p-5">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-xl bg-red-50 text-red-600 flex items-center justify-center flex-shrink-0">
+            <div className="w-12 h-12 rounded-xl bg-red-50 dark:bg-red-500/12 text-red-600 dark:text-red-300 flex items-center justify-center flex-shrink-0">
               <FileText size={22} />
             </div>
             <div className="flex-1 min-w-0">

@@ -21,7 +21,13 @@ import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContaine
 import { statusBadge } from "../../../shared/components/ui/StatusBadge";
 import { formatJalali, formatJalaliDT, formatJalaliDateTime } from "../../../shared/lib/jdate";
 import { TaskDetailModal } from "../../../shared/components/TaskDetailModal";
-import { PIE_COLORS, CHART_COLORS } from "../../../shared/lib/constants";
+import {
+  CHART_AXIS_COLOR,
+  CHART_GRID_COLOR,
+  CHART_TOOLTIP_STYLE,
+  CHART_COLORS,
+  PIE_COLORS,
+} from "../../../shared/lib/constants";
 import { PropertyDistributionMap, type DistributionPoint } from "../../../shared/components/ui/PropertyDistributionMap";
 import { STATUS_FA, STATUS_STYLE } from "../../../shared/components/ui/PropertyMarkerPopup";
 /** Radar axis labels sit outside the polygon, next to their own spoke. */
@@ -72,7 +78,7 @@ function PerformanceRadarTick({
       textAnchor={textAnchor}
       fontSize={11}
       fontWeight={500}
-      fill="#6B7280"
+      fill={CHART_AXIS_COLOR}
       style={{ direction: "ltr", unicodeBidi: "isolate" }}
     >
       {lines.map((line, i) => (
@@ -156,9 +162,9 @@ function ConsultantDashboard({ navigate, tasks, followups, userName, consultantI
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard label="املاک من" value={kpis.properties.toLocaleString("fa-IR")} icon={<Building2 size={16} />} color="bg-primary/10 text-primary" />
-        <KpiCard label="آگهی‌های فعال" value={kpis.listings.toLocaleString("fa-IR")} icon={<FileText size={16} />} color="bg-blue-50 text-blue-600" />
-        <KpiCard label="وظایف باز" value={kpis.openTasks.toLocaleString("fa-IR")} icon={<CheckSquare size={16} />} color="bg-amber-50 text-amber-600" />
-        <KpiCard label="پیگیری‌های پیش‌رو" value={upcomingFollowupsCount.toLocaleString("fa-IR")} icon={<BellRing size={16} />} color="bg-emerald-50 text-emerald-600" />
+        <KpiCard label="آگهی‌های فعال" value={kpis.listings.toLocaleString("fa-IR")} icon={<FileText size={16} />} color="bg-blue-50 dark:bg-blue-500/12 text-blue-600 dark:text-blue-300" />
+        <KpiCard label="وظایف باز" value={kpis.openTasks.toLocaleString("fa-IR")} icon={<CheckSquare size={16} />} color="bg-amber-50 dark:bg-amber-500/12 text-amber-600 dark:text-amber-300" />
+        <KpiCard label="پیگیری‌های پیش‌رو" value={upcomingFollowupsCount.toLocaleString("fa-IR")} icon={<BellRing size={16} />} color="bg-emerald-50 dark:bg-emerald-500/12 text-emerald-600 dark:text-emerald-300" />
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Card className="p-5">
@@ -175,7 +181,7 @@ function ConsultantDashboard({ navigate, tasks, followups, userName, consultantI
                       <Cell key={d.name} fill={PIE_COLORS[i % PIE_COLORS.length]} />
                     ))}
                   </Pie>
-                  <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} formatter={(value: any, _n: any, props: any) => [`${value} ملک`, props.payload.name]} />
+                  <Tooltip contentStyle={CHART_TOOLTIP_STYLE} formatter={(value: any, _n: any, props: any) => [`${value} ملک`, props.payload.name]} />
                 </PieChart>
               </ResponsiveContainer>
               <div className="space-y-1.5 mt-1">
@@ -198,10 +204,10 @@ function ConsultantDashboard({ navigate, tasks, followups, userName, consultantI
           ) : (
             <ResponsiveContainer width="100%" height={220}>
               <RadarChart data={performance} cx="50%" cy="50%" outerRadius="58%">
-                <PolarGrid stroke="#E5E7EB" />
+                <PolarGrid stroke={CHART_GRID_COLOR} />
                 <PolarAngleAxis dataKey="metric" tick={<PerformanceRadarTick />} tickLine={false} />
-                <Radar dataKey="score" name="امتیاز" stroke="#0BB68A" fill="#0BB68A" fillOpacity={0.35} strokeWidth={2} />
-                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 10 }} />
+                <Radar dataKey="score" name="امتیاز" stroke="var(--chart-1)" fill="var(--chart-1)" fillOpacity={0.35} strokeWidth={2} />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
               </RadarChart>
             </ResponsiveContainer>
           )}
@@ -229,7 +235,7 @@ function ConsultantDashboard({ navigate, tasks, followups, userName, consultantI
                 const st = STATUS_STYLE[status];
                 return (
                   <span key={status} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <span className={`w-2.5 h-2.5 rounded-full ${st ? st.dot : "bg-slate-400"}`} />
+                    <span className={`w-2.5 h-2.5 rounded-full ${st ? st.dot : "bg-muted-foreground/60"}`} />
                     {STATUS_FA[status] || "—"}
                     <span className="font-semibold text-foreground/70">{count.toLocaleString("fa-IR")}</span>
                   </span>
@@ -270,7 +276,7 @@ function ConsultantDashboard({ navigate, tasks, followups, userName, consultantI
             <div className="space-y-1">{[["افزودن ملک", "add-property" as Page, <Building2 size={13} />], ["ثبت پیگیری", "create-followup" as Page, <BellRing size={13} />], ["املاک من", "my-properties" as Page, <Building2 size={13} />], ["پروفایل من", "my-profile" as Page, <User size={13} />]].map(([l, p, icon]) => (<button key={l as string} onClick={() => navigate(p as Page)} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-secondary transition-colors text-xs font-medium text-right"><span className="text-primary">{icon as React.ReactNode}</span>{l}</button>))}</div>
           </Card>
           <Card className="p-4"><h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">عملکرد من</h3>
-            <div className="space-y-3">{([["کل وظایف", myTasks.length, false], ["تکمیل‌شده", myTasks.filter(t => t.status === "COMPLETED").length, false], ["وظیفه از تاریخ گذشته", overdueTasksCount, true], ["پیگیری پیش‌رو", upcomingFollowupsCount, false], ["پیگیری تکمیل‌شده", myFUs.filter(f => f.status === "completed").length, false], ["پیگیری از تاریخ گذشته", overdueFollowupsCount, true]] as [string, number, boolean][]).map(([k, v, danger]) => (<div key={k} className="flex justify-between items-center"><span className="text-xs text-muted-foreground">{k}</span><span className={cx("text-xs font-bold", danger && v > 0 && "text-red-600")}>{v.toLocaleString("fa-IR")}</span></div>))}</div>
+            <div className="space-y-3">{([["کل وظایف", myTasks.length, false], ["تکمیل‌شده", myTasks.filter(t => t.status === "COMPLETED").length, false], ["وظیفه از تاریخ گذشته", overdueTasksCount, true], ["پیگیری پیش‌رو", upcomingFollowupsCount, false], ["پیگیری تکمیل‌شده", myFUs.filter(f => f.status === "completed").length, false], ["پیگیری از تاریخ گذشته", overdueFollowupsCount, true]] as [string, number, boolean][]).map(([k, v, danger]) => (<div key={k} className="flex justify-between items-center"><span className="text-xs text-muted-foreground">{k}</span><span className={cx("text-xs font-bold", danger && v > 0 && "text-red-600 dark:text-red-300")}>{v.toLocaleString("fa-IR")}</span></div>))}</div>
           </Card>
           <Card className="p-4">
             <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">فعالیت‌های اخیر</h3>

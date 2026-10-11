@@ -108,13 +108,13 @@ function PriceRangeFilter({
               <div className="flex gap-2 mt-2">
                 <button
                   onClick={clear}
-                  className="flex-1 py-2 text-xs rounded-xl border border-border bg-white hover:bg-secondary transition-colors"
+                  className="flex-1 py-2 text-xs rounded-xl border border-border bg-card hover:bg-secondary transition-colors"
                 >
                   پاک کردن
                 </button>
                 <button
                   onClick={apply}
-                  className="flex-1 py-2 text-xs rounded-xl bg-primary text-white hover:bg-primary/90 transition-colors"
+                  className="flex-1 py-2 text-xs rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
                 >
                   اعمال
                 </button>

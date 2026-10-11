@@ -110,11 +110,11 @@ function ConsultantsPage({
   ];
 
   if (loading) return <div className="p-6 text-sm text-muted-foreground">در حال بارگذاری مشاوران…</div>;
-  if (error) return <div className="p-6 text-sm text-red-600">{error}</div>;
+  if (error) return <div className="p-6 text-sm text-red-600 dark:text-red-300">{error}</div>;
 
   return (
     <div className="flex h-full overflow-hidden">
-      <div className="w-72 flex-shrink-0 border-r border-border bg-white flex flex-col">
+      <div className="w-72 flex-shrink-0 border-r border-border bg-card flex flex-col">
         <div className="p-4 border-b border-border">
           <div className="flex items-center justify-between mb-3"><h2 className="text-sm font-bold">فضای کاری مشاوران</h2><Btn variant="primary" size="xs" onClick={() => navigate("add-consultant")}><Plus size={11} />افزودن</Btn></div>
           <p className="text-xs text-muted-foreground mb-3">{consultants.filter((c) => c.is_active).length.toLocaleString("fa-IR")} فعال · {consultants.length.toLocaleString("fa-IR")} کل</p>

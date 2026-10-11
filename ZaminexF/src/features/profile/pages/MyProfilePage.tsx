@@ -200,7 +200,7 @@ function MyProfilePage({
         </Card>
       ) : error && page === "my-profile" ? (
         <Card className="p-8 text-center">
-          <p className="text-sm text-red-600 mb-3">{error}</p>
+          <p className="text-sm text-red-600 dark:text-red-300 mb-3">{error}</p>
           <Btn variant="secondary" size="sm" onClick={loadProfile}><RefreshCw size={13} />تلاش مجدد</Btn>
         </Card>
       ) : page === "my-profile" ? (
@@ -261,7 +261,7 @@ function MyProfilePage({
             <h2 className="text-base font-semibold">ویرایش پروفایل کاربری</h2>
             <p className="mt-1 text-xs text-muted-foreground">اطلاعات هویتی، شماره تماس و یادداشت‌های پروفایل خود را ویرایش کنید.</p>
           </div>
-          {editError && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-600">{editError}</div>}
+          {editError && <div className="rounded-xl border border-red-200 dark:border-red-500/35 bg-red-50 dark:bg-red-500/12 p-3 text-xs text-red-600 dark:text-red-300">{editError}</div>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input label="نام" value={editForm.firstName} onChange={(v) => setEdit("firstName", v)} required />
             <Input label="نام خانوادگی" value={editForm.lastName} onChange={(v) => setEdit("lastName", v)} required />
@@ -284,18 +284,18 @@ function MyProfilePage({
             <h2 className="text-base font-semibold">تغییر رمز عبور</h2>
             <p className="mt-1 text-xs text-muted-foreground">برای افزایش امنیت حساب کاربری خود، رمز عبور را به صورت دوره‌ای تغییر دهید.</p>
           </div>
-          {secError && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-600">{secError}</div>}
+          {secError && <div className="rounded-xl border border-red-200 dark:border-red-500/35 bg-red-50 dark:bg-red-500/12 p-3 text-xs text-red-600 dark:text-red-300">{secError}</div>}
           <div className="space-y-4 max-w-md">
             <Input label="رمز عبور فعلی" type="password" placeholder="••••••••" value={passForm.currentPassword} onChange={(v) => setPass("currentPassword", v)} required />
             <Input label="رمز عبور جدید" type="password" placeholder="••••••••" value={passForm.newPassword} onChange={(v) => setPass("newPassword", v)} required />
             <Input label="تکرار رمز عبور جدید" type="password" placeholder="••••••••" value={passForm.confirmPassword} onChange={(v) => setPass("confirmPassword", v)} required />
             <p className="text-xs text-muted-foreground">رمز عبور جدید باید حداقل شامل ۸ کاراکتر باشد و توصیه می‌شود از ترکیب حروف و اعداد استفاده کنید.</p>
           </div>
-          <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl flex items-start gap-3 mt-4">
-            <Shield className="text-blue-600 flex-shrink-0 mt-0.5" size={16} />
+          <div className="p-4 bg-blue-50 dark:bg-blue-500/12 border border-blue-200 dark:border-blue-500/35 rounded-xl flex items-start gap-3 mt-4">
+            <Shield className="text-blue-600 dark:text-blue-300 flex-shrink-0 mt-0.5" size={16} />
             <div>
-              <p className="text-xs font-semibold text-blue-800">نکته امنیتی</p>
-              <p className="text-xs text-blue-700 mt-1 leading-relaxed">پس از تغییر موفقیت‌آمیز رمز عبور، نشست فعلی شما فعال باقی می‌ماند و نیازی به ورود مجدد نخواهید داشت.</p>
+              <p className="text-xs font-semibold text-blue-800 dark:text-blue-300">نکته امنیتی</p>
+              <p className="text-xs text-blue-700 dark:text-blue-300 mt-1 leading-relaxed">پس از تغییر موفقیت‌آمیز رمز عبور، نشست فعلی شما فعال باقی می‌ماند و نیازی به ورود مجدد نخواهید داشت.</p>
             </div>
           </div>
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">

@@ -247,20 +247,20 @@ function PropertiesPage({
               setCurrentPage(1);
             }}
             placeholder="جستجوی عنوان، کد یا محله…"
-            className="w-full pl-10 pr-3 py-2 text-sm rounded-xl border border-border bg-white outline-none focus:ring-2 focus:ring-ring"
+            className="w-full pl-10 pr-3 py-2 text-sm rounded-xl border border-border bg-card outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
         <button
           onClick={() => setShowFilters(!showFilters)}
           className={cx(
             "flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition-colors",
-            showFilters || activeFilterCount > 0 ? "border-primary bg-primary/5 text-primary" : "border-border bg-white hover:bg-secondary"
+            showFilters || activeFilterCount > 0 ? "border-primary bg-primary/5 text-primary" : "border-border bg-card hover:bg-secondary"
           )}
         >
           <SlidersHorizontal size={12} />
           فیلترها
           {activeFilterCount > 0 && (
-            <span className="w-4 h-4 rounded-full bg-primary text-white text-xs flex items-center justify-center">{activeFilterCount}</span>
+            <span className="w-4 h-4 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">{activeFilterCount}</span>
           )}
         </button>
         {activeFilterCount > 0 && (
@@ -276,16 +276,16 @@ function PropertiesPage({
             پاک کردن فیلترها
           </button>
         )}
-        <div className="ml-auto flex items-center border border-border rounded-xl overflow-hidden bg-white">
+        <div className="ml-auto flex items-center border border-border rounded-xl overflow-hidden bg-card">
           <button
             onClick={() => setView("card")}
-            className={cx("px-2.5 py-1.5 transition-colors", view === "card" ? "bg-primary text-white" : "hover:bg-secondary text-muted-foreground")}
+            className={cx("px-2.5 py-1.5 transition-colors", view === "card" ? "bg-primary text-primary-foreground" : "hover:bg-secondary text-muted-foreground")}
           >
             <LayoutGrid size={14} />
           </button>
           <button
             onClick={() => setView("table")}
-            className={cx("px-2.5 py-1.5 transition-colors", view === "table" ? "bg-primary text-white" : "hover:bg-secondary text-muted-foreground")}
+            className={cx("px-2.5 py-1.5 transition-colors", view === "table" ? "bg-primary text-primary-foreground" : "hover:bg-secondary text-muted-foreground")}
           >
             <List size={14} />
           </button>
@@ -522,10 +522,10 @@ function PropertiesPage({
                             <button onClick={() => openPropertyEdit(String(p.id))} className="p-1.5 hover:bg-secondary rounded-lg transition-colors" title="ویرایش">
                               <Edit2 size={13} className="text-muted-foreground" />
                             </button>
-                            <button onClick={() => setConfirmArchive(String(p.id))} className="p-1.5 hover:bg-amber-50 rounded-lg transition-colors" title="بایگانی">
+                            <button onClick={() => setConfirmArchive(String(p.id))} className="p-1.5 hover:bg-amber-50 dark:hover:bg-amber-500/12 rounded-lg transition-colors" title="بایگانی">
                               <Archive size={13} className="text-muted-foreground" />
                             </button>
-                            <button onClick={() => setConfirmDelete(String(p.id))} className="p-1.5 hover:bg-red-50 rounded-lg transition-colors" title="حذف">
+                            <button onClick={() => setConfirmDelete(String(p.id))} className="p-1.5 hover:bg-red-50 dark:hover:bg-red-500/12 rounded-lg transition-colors" title="حذف">
                               <Trash2 size={13} className="text-muted-foreground" />
                             </button>
                           </div>
@@ -536,7 +536,7 @@ function PropertiesPage({
                 </tbody>
               </table>
             </div>
-            <div className="px-4 py-3 border-t border-border bg-white sticky bottom-0">
+            <div className="px-4 py-3 border-t border-border bg-card sticky bottom-0">
               <Pagination
                 page={currentPage}
                 total={totalCount}

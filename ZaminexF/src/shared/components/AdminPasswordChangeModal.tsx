@@ -86,8 +86,8 @@ function AdminPasswordChangeModal({ open, onClose, userId, userName, csrfToken, 
       <Card className="w-full max-w-md p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center flex-shrink-0">
-              <Key size={18} className="text-red-600" />
+            <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-500/18 flex items-center justify-center flex-shrink-0">
+              <Key size={18} className="text-red-600 dark:text-red-300" />
             </div>
             <div>
               <h3 className="text-base font-bold">تغییر رمز عبور</h3>
@@ -100,10 +100,10 @@ function AdminPasswordChangeModal({ open, onClose, userId, userName, csrfToken, 
         </div>
 
         {success ? (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-center">
-            <CheckCircle2 size={32} className="text-emerald-600 mx-auto mb-2" />
-            <p className="text-sm font-semibold text-emerald-700">رمز عبور با موفقیت تغییر کرد</p>
-            <p className="text-xs text-emerald-600 mt-1">نوتیفیکیشن برای کاربر ارسال شد</p>
+          <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-500/12 p-4 text-center">
+            <CheckCircle2 size={32} className="text-emerald-600 dark:text-emerald-300 mx-auto mb-2" />
+            <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">رمز عبور با موفقیت تغییر کرد</p>
+            <p className="text-xs text-emerald-600 dark:text-emerald-300 mt-1">نوتیفیکیشن برای کاربر ارسال شد</p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -146,8 +146,8 @@ function AdminPasswordChangeModal({ open, onClose, userId, userName, csrfToken, 
               {error && <p className="mt-1.5 text-xs text-destructive">{error}</p>}
             </div>
 
-            <div className="rounded-xl bg-amber-50 border border-amber-200 p-3">
-              <p className="text-xs text-amber-700 leading-relaxed">
+            <div className="rounded-xl bg-amber-50 dark:bg-amber-500/12 border border-amber-200 dark:border-amber-500/35 p-3">
+              <p className="text-xs text-amber-700 dark:text-amber-300 leading-relaxed">
                 <strong>توجه:</strong> پس از تغییر رمز عبور، نوتیفیکیشن برای کاربر و سایر مدیران ارسال خواهد شد.
               </p>
             </div>

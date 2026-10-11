@@ -38,11 +38,11 @@ const CALENDAR_DAY_PREVIEW = 2;
 const faNum = (n: number) => n.toLocaleString("fa-IR", { useGrouping: false });
 
 const CALENDAR_TONES = {
-  completed: "bg-emerald-100 text-emerald-700",
-  inProgress: "bg-amber-100 text-amber-800",
-  pending: "bg-slate-100 text-slate-700",
-  overdue: "bg-red-100 text-red-700",
-  cancelled: "bg-red-100 text-red-700",
+  completed: "bg-emerald-100 dark:bg-emerald-500/18 text-emerald-700 dark:text-emerald-300",
+  inProgress: "bg-amber-100 dark:bg-amber-500/18 text-amber-800 dark:text-amber-300",
+  pending: "bg-surface-muted text-foreground-soft",
+  overdue: "bg-red-100 dark:bg-red-500/18 text-red-700 dark:text-red-300",
+  cancelled: "bg-red-100 dark:bg-red-500/18 text-red-700 dark:text-red-300",
 } as const;
 
 const CALENDAR_LEGEND: { key: keyof typeof CALENDAR_TONES; label: string; status?: string; dot?: string }[] = [
@@ -133,7 +133,7 @@ function TasksCalendar({ tasks }: { tasks: any[] }) {
     <div className="p-6 max-w-5xl mx-auto">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-bold">تقویم وظایف</h1>
-        <div className="flex items-center gap-1 bg-white border border-border rounded-xl px-2 py-1">
+        <div className="flex items-center gap-1 bg-card border border-border rounded-xl px-2 py-1">
           <button onClick={prevMonth} className="p-1.5 hover:bg-secondary rounded-lg">
             <ChevronRight size={14} />
           </button>
@@ -148,7 +148,7 @@ function TasksCalendar({ tasks }: { tasks: any[] }) {
         <div className="flex flex-wrap items-center gap-2">
           {CALENDAR_LEGEND.map((item) => (
             <span key={item.key} className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-              {item.status ? <TaskStatusIcon status={item.status} size={13} /> : <span className={cx("w-2.5 h-2.5 rounded-full flex-shrink-0", item.dot)} />}
+              {item.status ? <TaskStatusIcon status={item.status} size={14} /> : <span className={cx("w-2.5 h-2.5 rounded-full flex-shrink-0", item.dot)} />}
               {item.label}
             </span>
           ))}
@@ -192,7 +192,7 @@ function TasksCalendar({ tasks }: { tasks: any[] }) {
                   <div
                     className={cx(
                       "w-6 h-6 rounded-full flex items-center justify-center text-xs mb-1 font-medium",
-                      isToday ? "bg-primary text-white font-bold" : "text-foreground"
+                      isToday ? "bg-primary text-primary-foreground font-bold" : "text-foreground"
                     )}
                   >
                     {day.toLocaleString("fa-IR")}
@@ -202,7 +202,7 @@ function TasksCalendar({ tasks }: { tasks: any[] }) {
                       key={task.id}
                       className={cx("flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-lg mb-0.5 font-medium", calendarTaskTone(task))}
                     >
-                      <TaskStatusIcon status={task.status} size={11} />
+                      <TaskStatusIcon status={task.status} size={13} />
                       <span className="truncate min-w-0 flex-1">{(task.title || "").slice(0, 16)}</span>
                       {isTaskOverdue(task) ? <span className="flex-shrink-0 font-bold leading-none">!</span> : null}
                     </div>
@@ -220,8 +220,8 @@ function TasksCalendar({ tasks }: { tasks: any[] }) {
       </Card>
 
       {emptyNotice && (
-        <div className="fixed bottom-6 left-6 z-[60] flex items-center gap-3 px-4 py-3 rounded-xl border border-blue-200 bg-white shadow-lg text-sm font-medium min-w-72">
-          <Info size={15} className="text-blue-600 flex-shrink-0" />
+        <div className="fixed bottom-6 left-6 z-[60] flex items-center gap-3 px-4 py-3 rounded-xl border border-blue-200 dark:border-blue-500/35 bg-card shadow-lg text-sm font-medium min-w-72">
+          <Info size={15} className="text-blue-600 dark:text-blue-300 flex-shrink-0" />
           <span>{emptyNotice}</span>
         </div>
       )}

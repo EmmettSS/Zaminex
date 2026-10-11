@@ -506,13 +506,17 @@ class TicketCreateSerializer(serializers.Serializer):
 
         if self.context.get("allow_public_listing"):
             from apps.listings.models import Listing
+            from apps.properties.models import Property
 
             subject = None
             if subject_type == TicketSubject.LISTING:
                 subject = Listing.objects.filter(
                     pk=attrs["subject_id"],
                     status=Listing.Status.ACTIVE,
-                    publish_channel=Listing.PublishChannel.WEBSITE,
+                    property__status__in=(
+                        Property.Status.AVAILABLE,
+                        Property.Status.RESERVED,
+                    ),
                 ).first()
         else:
             subject = get_subject_for_user(user, subject_type, attrs["subject_id"])

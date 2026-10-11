@@ -35,7 +35,7 @@ function ActivityLogPage({ csrfToken }: { csrfToken: string }) {
 
   const types = ["all", "create", "update", "status_change", "complete", "approve", "reject", "export", "archive", "delete"];
   const typeLabels: Record<string, string> = { all: "همه فعالیت‌ها", create: "ایجاد", update: "بروزرسانی", status_change: "تغییر وضعیت", complete: "تکمیل", approve: "تایید", reject: "رد", export: "خروجی", archive: "بایگانی", delete: "حذف" };
-  const colors: Record<string, string> = { create: "bg-emerald-100 text-emerald-600", update: "bg-blue-100 text-blue-600", status_change: "bg-purple-100 text-purple-600", complete: "bg-emerald-100 text-emerald-600", approve: "bg-teal-100 text-teal-600", reject: "bg-rose-100 text-rose-600", export: "bg-amber-100 text-amber-600", archive: "bg-red-100 text-red-600", delete: "bg-red-100 text-red-600", system: "bg-secondary text-muted-foreground" };
+  const colors: Record<string, string> = { create: "bg-emerald-100 dark:bg-emerald-500/18 text-emerald-600 dark:text-emerald-300", update: "bg-blue-100 dark:bg-blue-500/18 text-blue-600 dark:text-blue-300", status_change: "bg-purple-100 dark:bg-purple-500/18 text-purple-600 dark:text-purple-300", complete: "bg-emerald-100 dark:bg-emerald-500/18 text-emerald-600 dark:text-emerald-300", approve: "bg-teal-100 dark:bg-teal-500/18 text-teal-600 dark:text-teal-300", reject: "bg-rose-100 dark:bg-rose-500/18 text-rose-600 dark:text-rose-300", export: "bg-amber-100 dark:bg-amber-500/18 text-amber-600 dark:text-amber-300", archive: "bg-red-100 dark:bg-red-500/18 text-red-600 dark:text-red-300", delete: "bg-red-100 dark:bg-red-500/18 text-red-600 dark:text-red-300", system: "bg-secondary text-muted-foreground" };
   const icons: Record<string, React.ReactNode> = { create: <Plus size={13} />, update: <Edit2 size={13} />, status_change: <RefreshCw size={13} />, complete: <Check size={13} />, approve: <CheckCircle2 size={13} />, reject: <XCircle size={13} />, export: <Download size={13} />, archive: <Archive size={13} />, delete: <Trash2 size={13} />, system: <Settings size={13} /> };
   const badgeVariants: Record<string, BadgeV> = { create: "success", update: "info", status_change: "purple", complete: "success", approve: "teal", reject: "danger", export: "warning", archive: "muted", delete: "danger" };
 
@@ -191,15 +191,15 @@ function ActivityLogPage({ csrfToken }: { csrfToken: string }) {
       />
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <KpiCard label="کل اقدامات" value={summary.total.toLocaleString("fa-IR")} icon={<Activity size={16} />} color="bg-primary/10 text-primary" />
-        <KpiCard label="این هفته" value={summary.thisWeek.toLocaleString("fa-IR")} icon={<Calendar size={16} />} color="bg-blue-50 text-blue-600" />
-        <KpiCard label="وظایف تکمیل‌شده" value={summary.completed.toLocaleString("fa-IR")} icon={<CheckCircle2 size={16} />} color="bg-emerald-50 text-emerald-600" />
+        <KpiCard label="این هفته" value={summary.thisWeek.toLocaleString("fa-IR")} icon={<Calendar size={16} />} color="bg-blue-50 dark:bg-blue-500/12 text-blue-600 dark:text-blue-300" />
+        <KpiCard label="وظایف تکمیل‌شده" value={summary.completed.toLocaleString("fa-IR")} icon={<CheckCircle2 size={16} />} color="bg-emerald-50 dark:bg-emerald-500/12 text-emerald-600 dark:text-emerald-300" />
       </div>
       <div className="flex gap-4">
         <div className="w-44 flex-shrink-0 space-y-4">
           <Card className="p-3">
             <p className="text-xs font-semibold text-muted-foreground mb-2 px-1">فیلتر بر اساس نوع</p>
             {types.map((t) => (
-              <button key={t} onClick={() => setFilter(t)} className={cx("w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-right text-xs font-medium transition-colors mb-0.5", filter === t ? "bg-primary text-white" : "hover:bg-secondary text-foreground")}>
+              <button key={t} onClick={() => setFilter(t)} className={cx("w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-right text-xs font-medium transition-colors mb-0.5", filter === t ? "bg-primary text-primary-foreground" : "hover:bg-secondary text-foreground")}>
                 <span>{typeLabels[t] || t}</span>
               </button>
             ))}
@@ -224,7 +224,7 @@ function ActivityLogPage({ csrfToken }: { csrfToken: string }) {
               </div>
             ) : error ? (
               <div className="px-5 py-12 text-center">
-                <p className="text-sm text-red-600 mb-3">{error}</p>
+                <p className="text-sm text-red-600 dark:text-red-300 mb-3">{error}</p>
                 <Btn variant="secondary" size="sm" onClick={load}><RefreshCw size={13} />تلاش مجدد</Btn>
               </div>
             ) : items.length === 0 ? (

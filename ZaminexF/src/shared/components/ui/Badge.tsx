@@ -5,13 +5,13 @@ import type { BadgeV } from "../../lib/types";
 function Badge({ label, variant = "default", dot, leadingIcon }: { label: string; variant?: BadgeV; dot?: boolean; leadingIcon?: React.ReactNode }) {
   const s: Record<BadgeV, string> = {
     default: "bg-secondary text-foreground",
-    success: "bg-emerald-50 text-emerald-700 border border-emerald-200",
-    warning: "bg-amber-50 text-amber-700 border border-amber-200",
-    danger: "bg-red-50 text-red-700 border border-red-200",
-    info: "bg-blue-50 text-blue-700 border border-blue-200",
-    purple: "bg-purple-50 text-purple-700 border border-purple-200",
+    success: "bg-emerald-50 dark:bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/35",
+    warning: "bg-amber-50 dark:bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/35",
+    danger: "bg-red-50 dark:bg-red-500/12 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-500/35",
+    info: "bg-blue-50 dark:bg-blue-500/12 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/35",
+    purple: "bg-purple-50 dark:bg-purple-500/12 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/35",
     muted: "bg-muted text-muted-foreground",
-    teal: "bg-emerald-50 text-emerald-600 border border-emerald-200",
+    teal: "bg-emerald-50 dark:bg-emerald-500/12 text-emerald-600 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/35",
   };
   const dc: Record<BadgeV, string> = { default: "bg-foreground", success: "bg-emerald-500", warning: "bg-amber-500", danger: "bg-red-500", info: "bg-blue-500", purple: "bg-purple-500", muted: "bg-muted-foreground", teal: "bg-emerald-500" };
   return (

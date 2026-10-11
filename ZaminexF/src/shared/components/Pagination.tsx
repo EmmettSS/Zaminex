@@ -64,7 +64,7 @@ function Pagination({ page, total, pageSize, onPageChange, onPageSizeChange }: {
             <span key={p + "_" + i} className="px-1 text-xs text-muted-foreground select-none">…</span>
           ) : (
             <button key={p} onClick={() => onPageChange(p)}
-              className={cx("w-8 h-8 rounded-lg text-xs font-semibold transition-colors", p === page ? "bg-primary text-white shadow-sm" : "hover:bg-secondary text-foreground")}>
+              className={cx("w-8 h-8 rounded-lg text-xs font-semibold transition-colors", p === page ? "bg-primary text-primary-foreground shadow-sm" : "hover:bg-secondary text-foreground")}>
               {p}
             </button>
           )

@@ -3,10 +3,9 @@ import { ThemeProvider } from "next-themes";
 
 type AppThemeProviderProps = {
   children: ReactNode;
-  forcedTheme?: "light" | "dark";
 };
 
-function AppThemeProvider({ children, forcedTheme }: AppThemeProviderProps) {
+function AppThemeProvider({ children }: AppThemeProviderProps) {
   return (
     <ThemeProvider
       attribute="class"
@@ -14,7 +13,6 @@ function AppThemeProvider({ children, forcedTheme }: AppThemeProviderProps) {
       enableSystem
       storageKey="zaminex-theme"
       disableTransitionOnChange
-      forcedTheme={forcedTheme}
     >
       {children}
     </ThemeProvider>

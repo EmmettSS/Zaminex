@@ -16,7 +16,7 @@ import {
   PropertyMarkerPopupBody,
 } from "./PropertyMarkerPopup";
 
-const centerMarkerIcon = makePinIcon("#0BB68A");
+const centerMarkerIcon = makePinIcon("var(--primary)");
 
 function roundCoord(n: number): number {
   return Number(n.toFixed(6));
@@ -274,7 +274,7 @@ function PropertyMapPicker({
           type="button"
           onClick={handleSearch}
           disabled={searching}
-          className="px-3 py-2 rounded-xl bg-primary text-white text-sm flex items-center gap-1.5 hover:opacity-90 transition-opacity"
+          className="px-3 py-2 rounded-xl bg-primary text-primary-foreground text-sm flex items-center gap-1.5 hover:opacity-90 transition-opacity"
         >
           {searching ? <Loader2 size={13} className="animate-spin" /> : <Crosshair size={13} />}یافتن
         </button>
@@ -316,11 +316,11 @@ function PropertyMapPicker({
           <FlyToLocation location={focusTarget?.location ?? null} zoom={focusTarget?.zoom ?? initialZoom} />
         </MapContainer>
 
-        <div className="pointer-events-none absolute bottom-2 left-2 z-[1000] bg-white/95 backdrop-blur rounded-lg px-2.5 py-1.5 text-[11px] text-muted-foreground shadow-sm font-mono">
+        <div className="pointer-events-none absolute bottom-2 left-2 z-[1000] bg-card/95 backdrop-blur rounded-lg px-2.5 py-1.5 text-[11px] text-muted-foreground shadow-sm font-mono">
           {center[0].toFixed(6)}, {center[1].toFixed(6)}
         </div>
         {value && (
-          <div className="pointer-events-none absolute top-2 right-12 z-[1000] bg-white/95 rounded-lg px-2 py-1 text-[11px] text-emerald-700 font-semibold flex items-center gap-1 shadow-sm">
+          <div className="pointer-events-none absolute top-2 right-12 z-[1000] bg-card/95 rounded-lg px-2 py-1 text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-1 shadow-sm">
             <MapPin size={11} />موقعیت ثبت شد
           </div>
         )}
@@ -328,7 +328,7 @@ function PropertyMapPicker({
           <button
             type="button"
             onClick={handleConfirmCenter}
-            className="absolute bottom-2 right-2 z-[1000] flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-white shadow-md hover:opacity-90 transition-opacity"
+            className="absolute bottom-2 right-2 z-[1000] flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground shadow-md hover:opacity-90 transition-opacity"
           >
             <Check size={13} />
             تایید موقعیت ملک
@@ -336,7 +336,7 @@ function PropertyMapPicker({
         )}
         {mapNotice && (
           <div className="absolute inset-0 z-[1001] flex items-center justify-center pointer-events-none">
-            <div className="bg-white/95 backdrop-blur rounded-lg px-3 py-1.5 text-xs text-destructive shadow-sm border border-border">
+            <div className="bg-card/95 backdrop-blur rounded-lg px-3 py-1.5 text-xs text-destructive shadow-sm border border-border">
               {mapNotice}
             </div>
           </div>
