@@ -96,6 +96,7 @@ class ListingSerializer(AttributeValuesMixin, serializers.ModelSerializer):
     priceDetails = serializers.JSONField(source="price_details", required=False)
 
     property_detail = PropertyMiniSerializer(source='property', read_only=True)
+    rejectionReason = serializers.CharField(source="rejection_reason", read_only=True)
     created_by_detail = UserMiniSerializer(source='created_by', read_only=True)
     assigned_to_detail = UserMiniSerializer(source='assigned_to', read_only=True)
     
@@ -117,7 +118,7 @@ class ListingSerializer(AttributeValuesMixin, serializers.ModelSerializer):
     class Meta:
         model = Listing
         fields = [
-            'id', 'title', 'description', 'status', 'publishChannel',
+            'id', 'title', 'description', 'status', 'rejectionReason', 'publishChannel',
             'start_date', 'end_date', 'assigned_to', 'created_by',
             'priority', 'is_featured', 'created_at', 'updated_at',
             'property', 'property_detail', 'created_by_detail', 'assigned_to_detail',
@@ -128,7 +129,7 @@ class ListingSerializer(AttributeValuesMixin, serializers.ModelSerializer):
             'salePrice', 'deposit', 'monthlyRent', 'priceDetails',
             'attributes', 'attributeDetails',
         ]
-        read_only_fields = ['created_by', 'created_at', 'updated_at']
+        read_only_fields = ['created_by', 'created_at', 'updated_at', 'status', 'rejectionReason']
 
     def get_channels(self, obj):
         return [obj.publish_channel] if obj.publish_channel else []

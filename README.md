@@ -22,6 +22,7 @@ The whole interface is Persian (RTL).
 13. [Run the project](#13-run-the-project)
 14. [If something goes wrong](#14-if-something-goes-wrong)
 15. [Final checklist](#15-final-checklist)
+16. [AI API setup guide (Persian)](docs/AI_API_SETUP_FA.md)
 
 ---
 
@@ -507,3 +508,7 @@ npm run build
       repair_migrations` was run first and `migrate` was run again afterwards
 - [ ] `python manage.py runserver` runs and http://localhost:8000/ opens
 - [ ] After entering real data, you immediately took a `pg_dump` backup
+
+## 16. AI API setup guide (Persian)
+
+For secure configuration of the OpenAI-compatible analysis API, see the [complete Persian guide](docs/AI_API_SETUP_FA.md).

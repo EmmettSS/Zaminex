@@ -74,7 +74,7 @@ function ListingsPage({
   consultants: ConsultantItem[];
   properties: Property[];
   listings: Listing[];
-  onAction: (action: any, id: string | number) => void;
+  onAction: (action: any, id: string | number, status?: string, reason?: string) => void | Promise<any>;
   loading: boolean;
 }) {
   const isAdmin = role === "admin";
@@ -243,8 +243,8 @@ function ListingsPage({
   }, [fetchServerListings]);
 
   const runAction = useCallback(
-    (action: any, id: string | number) => {
-      return Promise.resolve(onAction(action, id)).finally(() => {
+    (action: any, id: string | number, status?: string, reason?: string) => {
+      return Promise.resolve(onAction(action, id, status, reason)).finally(() => {
         void fetchServerListings({ silent: true });
       });
     },
@@ -299,11 +299,15 @@ function ListingsPage({
   const rowActions = (l: Listing) => [
     { label: "مشاهده جزئیات", icon: <Eye size={12} />, onClick: () => navigate("listing-detail", l.id) },
     { label: "ویرایش آگهی", icon: <Edit2 size={12} />, onClick: () => navigate("edit-listing", l.id) },
-    { label: "تغییر وضعیت", icon: <RefreshCw size={12} />, onClick: () => setStatusModal(l) },
-    { label: "ثبت واگذاری / فروش", icon: <CheckCircle2 size={12} />, onClick: () => runAction("sold", l.id) },
-    l.status === "ARCHIVED"
-      ? { label: "فعال کردن", icon: <CheckCircle2 size={12} />, onClick: () => runAction("unarchive", l.id) }
-      : { label: "بایگانی", icon: <Archive size={12} />, onClick: () => runAction("archive", l.id) },
+    ...(l.status === "DRAFT"
+      ? isAdmin ? [{ label: "بازبینی وضعیت", icon: <RefreshCw size={12} />, onClick: () => setStatusModal(l) }] : []
+      : [
+          { label: "تغییر وضعیت", icon: <RefreshCw size={12} />, onClick: () => setStatusModal(l) },
+          { label: "ثبت واگذاری / فروش", icon: <CheckCircle2 size={12} />, onClick: () => runAction("sold", l.id) },
+          l.status === "ARCHIVED"
+            ? { label: "فعال کردن", icon: <CheckCircle2 size={12} />, onClick: () => runAction("unarchive", l.id) }
+            : { label: "بایگانی", icon: <Archive size={12} />, onClick: () => runAction("archive", l.id) },
+        ]),
     { label: "حذف", icon: <Trash2 size={12} />, onClick: () => setConfirmDelete(String(l.id)), danger: true },
   ];
 
@@ -1024,11 +1028,16 @@ function ListingsPage({
         <StatusChangeModal
           listing={statusModal}
           onClose={() => setStatusModal(null)}
-          onApply={(newSt) => {
-            if (newSt === "ACTIVE") runAction("approve", statusModal.id);
-            else if (newSt === "DRAFT") runAction("reject", statusModal.id);
-            else if (newSt === "PAUSED") runAction("pause", statusModal.id);
-            else if (newSt === "ARCHIVED") runAction("archive", statusModal.id);
+          canReject={isAdmin}
+          onApply={(newSt, reason) => {
+            if (newSt === "ACTIVE") {
+              if (statusModal.status === "DRAFT") runAction("approve", statusModal.id);
+              else if (statusModal.status === "ARCHIVED") runAction("unarchive", statusModal.id);
+              else runAction("set_status", statusModal.id, newSt);
+            } else if (newSt === "DRAFT") {
+              runAction("reject", statusModal.id, undefined, reason);
+            } else if (newSt === "PAUSED" && statusModal.status !== "PAUSED") runAction("pause", statusModal.id);
+            else if (newSt === "ARCHIVED" && statusModal.status !== "ARCHIVED") runAction("archive", statusModal.id);
             else if (newSt === "SOLD") runAction("sold", statusModal.id);
           }}
         />

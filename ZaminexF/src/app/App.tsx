@@ -523,16 +523,24 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   }, [initialData.csrfToken]);
 
   const handleListingAction = useCallback(
-    async (actionName: "approve" | "reject" | "pause" | "archive" | "unarchive" | "delete" | "sold" | "set_status", listingId: string | number, status?: string) => {
+    async (actionName: "approve" | "reject" | "pause" | "archive" | "unarchive" | "delete" | "sold" | "set_status", listingId: string | number, status?: string, reason?: string) => {
       try {
         const isDelete = actionName === "delete";
         const url = `/listings/api/listings/${listingId}/${isDelete ? "" : actionName + "/"}`;
         const method = isDelete ? "DELETE" : "POST";
-        const body = actionName === "set_status" && status ? JSON.stringify({ status }) : undefined;
+        const payload = actionName === "set_status" && status
+          ? { status }
+          : actionName === "reject" && reason
+            ? { reason }
+            : undefined;
+        const body = payload ? JSON.stringify(payload) : undefined;
 
         const res = await apiFetch(url, { method, ...(body ? { body } : {}) }, initialData.csrfToken);
 
-        if (!res.ok) throw new Error(`عملیات ${actionName} با خطا مواجه شد.`);
+        if (!res.ok) {
+          const data = await readJson(res);
+          throw new Error(apiErrorMessage(data, `عملیات ${actionName} با خطا مواجه شد.`));
+        }
 
         if (isDelete) {
           setListings((prev) => prev.filter((l) => String(l.id) !== String(listingId)));
@@ -1007,27 +1015,31 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   const uploadPropertyImages = useCallback(
     async (propertyId: string, files: File[]) => {
       if (!files.length) {
-        return { ok: true };
+        return { ok: true, data: [] };
       }
 
-      const formData = new FormData();
-      files.forEach((file) => {
-        formData.append("images", file);
-      });
+      const uploadedImages: any[] = [];
+      for (let offset = 0; offset < files.length; offset += 10) {
+        const formData = new FormData();
+        files.slice(offset, offset + 10).forEach((file) => {
+          formData.append("images", file);
+        });
 
-      const res = await apiFetch(
-        `/properties/api/properties/${propertyId}/images/`,
-        { method: "POST", body: formData },
-        initialData.csrfToken
-      );
-
-      const data = await readJson(res);
-
-      if (!res.ok) {
-        throw new Error(apiErrorMessage(data, "خطا در آپلود تصاویر"));
+        const res = await apiFetch(
+          `/properties/api/properties/${propertyId}/images/`,
+          { method: "POST", body: formData },
+          initialData.csrfToken
+        );
+        const data = await readJson(res);
+        if (!res.ok) {
+          const error: any = new Error(apiErrorMessage(data, "خطا در آپلود تصاویر"));
+          error.uploadedImages = uploadedImages;
+          throw error;
+        }
+        if (Array.isArray(data)) uploadedImages.push(...data);
       }
 
-      return { ok: true, data };
+      return { ok: true, data: uploadedImages };
     },
     [initialData.csrfToken]
   );
@@ -1175,6 +1187,29 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     }
   }, [initialData.csrfToken]);
 
+  const reviewProperty = useCallback(async (id: string, action: "approve" | "reject", reason?: string): Promise<boolean> => {
+    try {
+      const payload = action === "reject" ? JSON.stringify({ reason }) : undefined;
+      const res = await apiFetch(
+        `/properties/api/properties/${id}/${action}/`,
+        { method: "POST", ...(payload ? { body: payload } : {}) },
+        initialData.csrfToken
+      );
+      const data = await readJson(res);
+      if (!res.ok) throw new Error(apiErrorMessage(data, "بازبینی ملک انجام نشد."));
+      setSelectedProperty(data);
+      setProperties((previous) => previous.map((property) => String(property.id) === String(id) ? data : property));
+      toast({
+        type: "success",
+        message: action === "approve" ? "ملک تأیید و منتشر شد." : "ملک برای اصلاح به مشاور بازگردانده شد.",
+      });
+      return true;
+    } catch (error: any) {
+      toast({ type: "error", message: error?.message || "بازبینی ملک انجام نشد." });
+      return false;
+    }
+  }, [initialData.csrfToken]);
+
   // ── Consultant (account) creation ────────────────────────────────────
   const submitConsultant = useCallback(
     async (payload: Record<string, any>) => {
@@ -1264,9 +1299,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     setTasksError(null);
     try {
       const params = new URLSearchParams({ page_size: "1000" });
-      if (role === "consultant" && currentConsultantId) {
-        params.set("assignedTo", String(currentConsultantId));
-      }
+      if (role === "consultant") params.set("scope", "mine");
       if (filters?.status && filters.status !== "all") params.set("status", filters.status);
       if (filters?.dueDateFrom) params.set("dueDateFrom", filters.dueDateFrom);
       if (filters?.dueDateTo) params.set("dueDateTo", filters.dueDateTo);
@@ -1427,6 +1460,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             onArchive={archiveProperty}
             onDelete={deleteProperty}
             onUpdateStatus={updatePropertyStatus}
+            onApprove={(id) => reviewProperty(id, "approve")}
+            onReject={(id, reason) => reviewProperty(id, "reject", reason)}
             openPropertyEdit={openPropertyEdit}
             openPropertyReport={(id) => navigate("property-reports", id)}
             onDeleteImage={deletePropertyImage}
@@ -1766,6 +1801,24 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
           />
         );
       case "my-tasks":
+        if (role === "consultant") {
+          return (
+            <TasksKanban
+              key="consultant-my-tasks"
+              tasks={tasks}
+              loading={tasksLoading}
+              consultants={consultants}
+              properties={properties}
+              onCreate={createTask}
+              onStatusChange={updateTaskStatus}
+              onSave={saveTask}
+              onDelete={deleteTask}
+              currentUserId={currentConsultantId}
+              role={role}
+              taskTypesList={taskTypesList}
+            />
+          );
+        }
         return (
           <MyTasksPage
             tasks={tasks}

@@ -3,6 +3,7 @@ from django.utils.translation import gettext as _
 
 ALLOWED_IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 MAX_IMAGE_SIZE = 5 * 1024 * 1024
+MAX_PROPERTY_IMAGES = 30
 
 ALLOWED_APPRAISAL_EXTENSION = "pdf"
 MAX_APPRAISAL_SIZE = 10 * 1024 * 1024

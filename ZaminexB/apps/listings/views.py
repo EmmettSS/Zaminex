@@ -131,6 +131,7 @@ class PublicListingExploreView(generics.ListAPIView):
             Listing.objects.filter(
                 status=Listing.Status.ACTIVE,
                 publish_channel=Listing.PublishChannel.WEBSITE,
+                property__status__in=(Property.Status.AVAILABLE, Property.Status.RESERVED),
             )
             .select_related(
                 "deal_type",
@@ -155,6 +156,7 @@ class PublicListingDetailView(generics.RetrieveAPIView):
             Listing.objects.filter(
                 status=Listing.Status.ACTIVE,
                 publish_channel=Listing.PublishChannel.WEBSITE,
+                property__status__in=(Property.Status.AVAILABLE, Property.Status.RESERVED),
             )
             .select_related(
                 "deal_type",
@@ -175,6 +177,7 @@ def public_listing_detail(request, pk):
         Listing.objects.filter(
             status=Listing.Status.ACTIVE,
             publish_channel=Listing.PublishChannel.WEBSITE,
+            property__status__in=(Property.Status.AVAILABLE, Property.Status.RESERVED),
         ).select_related("property"),
         pk=pk,
     )
@@ -338,7 +341,10 @@ class ListingViewSet(viewsets.ModelViewSet):
     def recommendations(self, request):
         queryset = (
             self.get_queryset()
-            .filter(status=Listing.Status.ACTIVE)
+            .filter(
+                status=Listing.Status.ACTIVE,
+                property__status__in=(Property.Status.AVAILABLE, Property.Status.RESERVED),
+            )
             .select_related(
                 "deal_type",
                 "property__property_type_ref",
@@ -362,40 +368,70 @@ class ListingViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         user = self.request.user
         if user.role == "ADMIN":
-            serializer.save(created_by=user)
+            serializer.save(
+                created_by=user,
+                status=Listing.Status.ACTIVE,
+                rejection_reason="",
+            )
         else:
-            serializer.save(created_by=user, assigned_to=user)
+            serializer.save(
+                created_by=user,
+                assigned_to=user,
+                status=Listing.Status.DRAFT,
+                rejection_reason="",
+            )
 
     def perform_update(self, serializer):
         user = self.request.user
+        instance = serializer.instance
         if user.role == "ADMIN":
             serializer.save()
         else:
-            serializer.save(assigned_to=user)
+            save_options = {"assigned_to": user}
+            if instance.status == Listing.Status.DRAFT and serializer.validated_data:
+                save_options["rejection_reason"] = ""
+            serializer.save(**save_options)
 
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def approve(self, request, pk=None):
         if request.user.role != "ADMIN":
             return Response({"detail": "فقط مدیران می‌توانند آگهی‌ها را تأیید کنند."}, status=status.HTTP_403_FORBIDDEN)
         listing = self.get_object()
+        listing = Listing.objects.select_for_update().select_related("property").get(pk=listing.pk)
+        if listing.status != Listing.Status.DRAFT:
+            raise ValidationError({"detail": "فقط آگهی پیش‌نویس قابل تأیید است."})
+        if listing.property.status not in (Property.Status.AVAILABLE, Property.Status.RESERVED):
+            raise ValidationError({"property": "ابتدا باید ملک مربوطه توسط مدیر تأیید شود."})
         listing.status = Listing.Status.ACTIVE
-        listing.save(update_fields=['status', 'updated_at'])
-        return Response(ListingSerializer(listing).data)
+        listing.rejection_reason = ""
+        listing.save(update_fields=['status', 'rejection_reason', 'updated_at'])
+        return Response(ListingSerializer(listing, context=self.get_serializer_context()).data)
 
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def reject(self, request, pk=None):
         if request.user.role != "ADMIN":
-            return Response({"detail": "فقط مدیران می‌توانند آگهی‌ها را رد کنند."}, status=status.HTTP_403_FORBIDDEN)
+            return Response({"detail": "فقط مدیران می‌توانند آگهی‌ها را برای اصلاح بازگردانند."}, status=status.HTTP_403_FORBIDDEN)
         listing = self.get_object()
+        listing = Listing.objects.select_for_update().get(pk=listing.pk)
+        reason = str(request.data.get("reason") or "").strip()
+        if not reason:
+            raise ValidationError({"reason": "ذکر دلیل بازگرداندن آگهی الزامی است."})
+        if len(reason) > 1000:
+            raise ValidationError({"reason": "دلیل بازگرداندن نمی‌تواند بیش از ۱۰۰۰ نویسه باشد."})
         listing.status = Listing.Status.DRAFT
-        listing.save(update_fields=['status', 'updated_at'])
-        return Response(ListingSerializer(listing).data)
+        listing.rejection_reason = reason
+        listing.save(update_fields=['status', 'rejection_reason', 'updated_at'])
+        return Response(ListingSerializer(listing, context=self.get_serializer_context()).data)
 
     @action(detail=True, methods=['post'])
     def pause(self, request, pk=None):
         listing = self.get_object()
         if request.user.role != "ADMIN" and listing.assigned_to_id != request.user.pk:
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
+        if listing.status == Listing.Status.DRAFT:
+            raise ValidationError({"detail": "پیش‌نویس تا زمان تأیید مدیر قابل توقف نیست."})
             
         if listing.status == Listing.Status.ACTIVE:
             listing.status = Listing.Status.PAUSED
@@ -412,6 +448,8 @@ class ListingViewSet(viewsets.ModelViewSet):
         listing = self.get_object()
         if request.user.role != "ADMIN" and listing.assigned_to_id != request.user.pk:
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
+        if listing.status == Listing.Status.DRAFT:
+            raise ValidationError({"detail": "پیش‌نویس را نمی‌توان بایگانی کرد."})
         listing.status = Listing.Status.ARCHIVED
         listing.save(update_fields=['status', 'updated_at'])
         return Response(ListingSerializer(listing).data)
@@ -423,6 +461,8 @@ class ListingViewSet(viewsets.ModelViewSet):
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         if listing.status != Listing.Status.ARCHIVED:
             return Response({"detail": "آگهی باید بایگانی‌شده باشد."}, status=status.HTTP_400_BAD_REQUEST)
+        if listing.property.status not in (Property.Status.AVAILABLE, Property.Status.RESERVED):
+            raise ValidationError({"property": "ابتدا باید ملک مربوطه توسط مدیر تأیید شود."})
         listing.status = Listing.Status.ACTIVE
         listing.save(update_fields=['status', 'updated_at'])
         return Response(ListingSerializer(listing).data)
@@ -432,6 +472,8 @@ class ListingViewSet(viewsets.ModelViewSet):
         listing = self.get_object()
         if request.user.role != "ADMIN" and listing.assigned_to_id != request.user.pk:
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
+        if listing.status == Listing.Status.DRAFT:
+            raise ValidationError({"detail": "پیش‌نویس تا زمان تأیید مدیر قابل واگذاری نیست."})
         listing.status = Listing.Status.SOLD
         listing.save(update_fields=['status', 'updated_at'])
         _sync_property_status_from_listings(listing)
@@ -448,6 +490,13 @@ class ListingViewSet(viewsets.ModelViewSet):
         valid_statuses = [choice.value for choice in Listing.Status]
         if not new_status or str(new_status) not in valid_statuses:
             return Response({"detail": "وضعیت نامعتبر است."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if str(new_status) == Listing.Status.ACTIVE and listing.status == Listing.Status.DRAFT:
+            raise ValidationError({"status": "انتشار آگهی پیش‌نویس فقط با تأیید مدیر ممکن است."})
+        if str(new_status) == Listing.Status.DRAFT:
+            raise ValidationError({"status": "برای بازگرداندن آگهی، از عملیات رد با ذکر دلیل استفاده کنید."})
+        if listing.status == Listing.Status.DRAFT:
+            raise ValidationError({"status": "پیش‌نویس تا زمان تأیید مدیر قابل تغییر وضعیت نیست."})
 
         listing.status = str(new_status)
         listing.save(update_fields=['status', 'updated_at'])

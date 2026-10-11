@@ -31,7 +31,7 @@ from rest_framework.response import Response
 
 from apps.common.access import can_access_property, can_manage_property
 from apps.common.cache_invalidation import invalidate_property_caches
-from .validators import validate_appraisal_pdf, validate_property_image
+from .validators import MAX_PROPERTY_IMAGES, validate_appraisal_pdf, validate_property_image
 
 from .serializers import (
     PropertyAppraisalReportSerializer,
@@ -219,7 +219,17 @@ class PropertyViewSet(viewsets.ModelViewSet):
         else:
             consultant = user
 
-        serializer.save(consultant=consultant, is_shared=False)
+        initial_status = (
+            serializer.validated_data.get("status", Property.Status.AVAILABLE)
+            if django_role == "ADMIN"
+            else Property.Status.DRAFT
+        )
+        serializer.save(
+            consultant=consultant,
+            is_shared=False,
+            status=initial_status,
+            rejection_reason="",
+        )
 
     def perform_update(self, serializer):
         user = self.request.user
@@ -239,26 +249,81 @@ class PropertyViewSet(viewsets.ModelViewSet):
         else:
             consultant = user
 
+        if new_status == Property.Status.DRAFT and instance.status != Property.Status.DRAFT:
+            raise ValidationError(
+                {"status": "بازگرداندن ملک برای اصلاح فقط از مسیر بازبینی مدیر انجام می‌شود."}
+            )
+
         save_options = {"consultant": consultant, "is_shared": False}
         if instance.status == Property.Status.DRAFT:
             if new_status not in (
                 None,
                 Property.Status.DRAFT,
-                Property.Status.AVAILABLE,
                 Property.Status.INACTIVE,
             ):
                 raise ValidationError(
-                    {"status": "پیش‌نویس باید تکمیل یا بایگانی شود."}
+                    {"status": "ملک پیش‌نویس باید پس از بررسی مدیر تأیید شود."}
                 )
-            if new_status == Property.Status.INACTIVE:
-                save_options["status"] = Property.Status.INACTIVE
-            else:
-                save_options["status"] = (
-                    Property.Status.AVAILABLE
-                    if _property_draft_is_complete(instance, serializer.validated_data)
-                    else Property.Status.DRAFT
-                )
+            save_options["status"] = (
+                Property.Status.INACTIVE
+                if new_status == Property.Status.INACTIVE
+                else Property.Status.DRAFT
+            )
+            if django_role != "ADMIN" and serializer.validated_data:
+                save_options["rejection_reason"] = ""
         serializer.save(**save_options)
+
+    @action(detail=True, methods=["post"], url_path="approve")
+    @transaction.atomic
+    def approve(self, request, pk=None):
+        if getattr(request.user, "role", "") != "ADMIN":
+            return Response(
+                {"detail": "فقط مدیر می‌تواند ملک را تأیید کند."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        property_obj = self.get_object()
+        property_obj = Property.objects.select_for_update().get(pk=property_obj.pk)
+        if property_obj.status != Property.Status.DRAFT:
+            raise ValidationError({"detail": "فقط ملک پیش‌نویس قابل تأیید است."})
+        if not _property_draft_is_complete(property_obj, {}):
+            raise ValidationError(
+                {"detail": "پیش از تأیید، اطلاعات الزامی ملک و مشخصات مالک باید کامل شود."}
+            )
+
+        serializer = PropertySerializer(
+            property_obj,
+            data={"status": Property.Status.AVAILABLE},
+            partial=True,
+            context=self.get_serializer_context(),
+        )
+        serializer.is_valid(raise_exception=True)
+        property_obj = serializer.save(rejection_reason="")
+        invalidate_property_caches(property_obj)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=["post"], url_path="reject")
+    @transaction.atomic
+    def reject(self, request, pk=None):
+        if getattr(request.user, "role", "") != "ADMIN":
+            return Response(
+                {"detail": "فقط مدیر می‌تواند ملک را برای اصلاح بازگرداند."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        property_obj = self.get_object()
+        property_obj = Property.objects.select_for_update().get(pk=property_obj.pk)
+        if property_obj.status != Property.Status.DRAFT:
+            raise ValidationError({"detail": "فقط ملک پیش‌نویس قابل بازگرداندن است."})
+        reason = str(request.data.get("reason") or "").strip()
+        if not reason:
+            raise ValidationError({"reason": "ذکر دلیل بازگرداندن ملک الزامی است."})
+        if len(reason) > 1000:
+            raise ValidationError({"reason": "دلیل بازگرداندن نمی‌تواند بیش از ۱۰۰۰ نویسه باشد."})
+
+        property_obj.rejection_reason = reason
+        property_obj.save(update_fields=["rejection_reason", "updated_at"])
+        return Response(PropertySerializer(property_obj, context=self.get_serializer_context()).data)
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
@@ -395,18 +460,36 @@ class PropertyViewSet(viewsets.ModelViewSet):
                 {"detail": "حداکثر ۱۰ تصویر در هر درخواست مجاز است."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if property_obj.images.count() + len(files) > MAX_PROPERTY_IMAGES:
+            return Response(
+                {"detail": f"حداکثر {MAX_PROPERTY_IMAGES} تصویر برای هر ملک مجاز است."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
-        created_images = []
-        for f in files:
+        for uploaded_file in files:
             try:
-                validate_property_image(f)
+                validate_property_image(uploaded_file)
             except Exception as exc:
                 detail = "; ".join(exc.messages) if hasattr(exc, "messages") else str(exc)
                 return Response({"detail": detail}, status=status.HTTP_400_BAD_REQUEST)
-            img = PropertyImage.objects.create(property=property_obj, image=f)
-            created_images.append(PropertyImageSerializer(img, context={'request': request}).data)
 
-        return Response(created_images, status=201)
+        with transaction.atomic():
+            property_obj = Property.objects.select_for_update().get(pk=property_obj.pk)
+            if property_obj.images.count() + len(files) > MAX_PROPERTY_IMAGES:
+                return Response(
+                    {"detail": f"حداکثر {MAX_PROPERTY_IMAGES} تصویر برای هر ملک مجاز است."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            created = [
+                PropertyImage.objects.create(property=property_obj, image=uploaded_file)
+                for uploaded_file in files
+            ]
+
+        created_images = PropertyImageSerializer(
+            created, many=True, context={"request": request}
+        ).data
+        invalidate_property_caches(property_obj)
+        return Response(created_images, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["delete"], url_path=r"images/(?P<image_id>\d+)")
     def delete_image(self, request, pk=None, image_id=None):

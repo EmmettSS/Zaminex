@@ -216,6 +216,46 @@ class ListingSoldAndRevenueTests(TestCase):
         self.assertEqual(response.status_code, 201, response.content[:400])
         self.assertEqual(response.json()["assigned_to"], self.agent.id)
         self.assertEqual(response.json()["created_by"], self.agent.id)
+        self.assertEqual(response.json()["status"], Listing.Status.DRAFT)
+
+        listing_id = response.json()["id"]
+        direct_update = agent.patch(
+            f"/listings/api/listings/{listing_id}/",
+            {"status": Listing.Status.ACTIVE},
+            format="json",
+        )
+        self.assertEqual(direct_update.status_code, 200)
+        self.assertEqual(direct_update.json()["status"], Listing.Status.DRAFT)
+
+        bypass = agent.post(
+            f"/listings/api/listings/{listing_id}/set_status/",
+            {"status": Listing.Status.ACTIVE},
+            format="json",
+        )
+        self.assertEqual(bypass.status_code, 400)
+        self.assertEqual(Listing.objects.get(pk=listing_id).status, Listing.Status.DRAFT)
+
+        rejection = self.client.post(
+            f"/listings/api/listings/{listing_id}/reject/",
+            {"reason": "توضیحات آگهی را کامل کنید."},
+            format="json",
+        )
+        self.assertEqual(rejection.status_code, 200, rejection.content[:400])
+        self.assertEqual(rejection.json()["rejectionReason"], "توضیحات آگهی را کامل کنید.")
+        self.assertEqual(Listing.objects.get(pk=listing_id).status, Listing.Status.DRAFT)
+
+        resubmitted = agent.patch(
+            f"/listings/api/listings/{listing_id}/",
+            {"description": "توضیحات اصلاح‌شده"},
+            format="json",
+        )
+        self.assertEqual(resubmitted.status_code, 200, resubmitted.content[:400])
+        self.assertEqual(resubmitted.json()["status"], Listing.Status.DRAFT)
+        self.assertEqual(resubmitted.json()["rejectionReason"], "")
+
+        approved = self.client.post(f"/listings/api/listings/{listing_id}/approve/")
+        self.assertEqual(approved.status_code, 200, approved.content[:400])
+        self.assertEqual(approved.json()["status"], Listing.Status.ACTIVE)
 
     def test_consultant_cannot_reassign_listing(self):
         other_agent = User.objects.create_user(
@@ -811,6 +851,17 @@ class ListingExploreAndRecommendationTests(TestCase):
         self.assertNotIn("publishChannel", sale_row)
         self.assertNotIn("assigned_to", sale_row)
         self.assertNotIn("property_detail", sale_row)
+
+    def test_public_explore_hides_active_listing_when_property_is_unapproved(self):
+        self.property.status = Property.Status.DRAFT
+        self.property.save(update_fields=["status", "updated_at"])
+
+        response = self.client.get("/listings/api/explore/?page_size=100")
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        self.assertEqual(response.json()["count"], 0)
+
+        detail = self.client.get(f"/listings/api/public/{self.sale_listing.id}/")
+        self.assertEqual(detail.status_code, 404)
 
     def test_public_explore_filters_using_listing_deal_type(self):
         response = self.client.get(

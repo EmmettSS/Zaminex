@@ -90,11 +90,15 @@ type Property = {
   constructionYear?: number;
   fullAddress?: string;
   propertyStatus?: string;
+  status?: string;
+  rejectionReason?: string;
   archived?: boolean;
   price?: number;
   area?: number;
   beds?: number;
   district?: string;
+  neighborhood?: string;
+  address?: string;
   districtId?: number | null;
   cityId?: number | null;
   cityName?: string | null;
@@ -219,7 +223,8 @@ type Listing = {
   id: string | number;
   title: string;
   description: string;
-  status: "DRAFT" | "ACTIVE" | "PAUSED" | "EXPIRED" | "ARCHIVED";
+  status: "DRAFT" | "ACTIVE" | "PAUSED" | "SOLD" | "EXPIRED" | "ARCHIVED";
+  rejectionReason?: string;
   publishChannel: "WEBSITE" | "INSTAGRAM" | "TELEGRAM" | "OTHER";
   start_date: string | null;
   end_date: string | null;
@@ -252,6 +257,9 @@ type Listing = {
   contentRichnessScore?: number;
   engagementHeatScore?: number;
   dealType?: number | null;
+  deal_type?: string | null;
+  transactionType?: string | null;
+  attributes?: Record<string, any>;
   dealTypeName?: string | null;
   dealTypeDisplay?: string | null;
   salePrice?: string | number | null;
@@ -364,6 +372,8 @@ interface PropertyDetailProps {
   onArchive: (id: string) => void;
   onDelete: (id: string) => void;
   onUpdateStatus?: (id: string, status: string) => Promise<boolean>;
+  onApprove?: (id: string) => Promise<boolean>;
+  onReject?: (id: string, reason: string) => Promise<boolean>;
   openPropertyEdit?: (id: string) => void;
   csrfToken?: string;
   onDeleteImage?: (propertyId: string, imageId: string) => Promise<void>;

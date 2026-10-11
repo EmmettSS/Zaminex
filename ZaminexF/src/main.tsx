@@ -7,8 +7,6 @@ import "./styles/index.css";
 import { AppThemeProvider } from "./shared/components/AppThemeProvider";
 import { applySavedThemePreference } from "./shared/lib/appTheme";
 
-applySavedThemePreference();
-
 const initialDataElement = document.getElementById("initial-data");
 const initialData = initialDataElement
   ? JSON.parse(initialDataElement.textContent || "{}")
@@ -18,23 +16,20 @@ setSessionAuthenticated(Boolean(initialData.isAuthenticated));
 
 const publicListingsRoot = document.getElementById("public-listings-root");
 const publicListingDetailRoot = document.getElementById("public-listing-detail-root");
+const isInternalCRM = !publicListingsRoot && !publicListingDetailRoot;
+applySavedThemePreference(isInternalCRM && Boolean(initialData.isAuthenticated));
+
 if (publicListingsRoot) {
-  createRoot(publicListingsRoot).render(
-    <AppThemeProvider>
-      <PublicListingsPage />
-    </AppThemeProvider>
-  );
+  createRoot(publicListingsRoot).render(<PublicListingsPage />);
 } else if (publicListingDetailRoot) {
   createRoot(publicListingDetailRoot).render(
-    <AppThemeProvider>
-      <PublicListingDetailPage isAuthenticated={Boolean(initialData.isAuthenticated)} />
-    </AppThemeProvider>
+    <PublicListingDetailPage isAuthenticated={Boolean(initialData.isAuthenticated)} />
   );
 } else {
   const appRoot = document.getElementById("root");
   if (appRoot) {
     createRoot(appRoot).render(
-      <AppThemeProvider>
+      <AppThemeProvider forcedTheme={initialData.isAuthenticated ? undefined : "light"}>
         <App initialData={initialData} />
       </AppThemeProvider>
     );

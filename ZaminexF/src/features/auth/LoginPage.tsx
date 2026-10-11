@@ -19,7 +19,7 @@ function LoginPage({
     navigate 
   }: { 
     initialData: any; 
-    navigate: () => void 
+    navigate: (page: Page, paramId?: string | number) => void
   }) {
     const loginMethod = initialData.loginMethod === "sms" ? "sms" : "password";
 

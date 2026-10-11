@@ -30,17 +30,17 @@ class CompanySettings(models.Model):
     ai_api_base_url = models.CharField(
         max_length=500, blank=True,
         verbose_name="آدرس پایه API هوش مصنوعی",
-        help_text="مثلاً https://api.openai.com/v1 (سازگار با قالب OpenAI chat/completions)",
+        help_text="مثلاً https://api.openai.com/v1؛ مسیر /chat/completions به‌صورت خودکار افزوده می‌شود.",
     )
     ai_api_key = models.CharField(
-        max_length=1024, blank=True,
+        max_length=2048, blank=True,
         verbose_name="کلید API هوش مصنوعی",
-        help_text="برای سرویس‌های محلی/بدون احراز هویت می‌تواند خالی بماند. این کلید به‌صورت رمزنگاری‌شده ذخیره می‌شود.",
+        help_text="در سرویس‌های بدون احراز هویت خالی بماند. آدرس سرویس باید HTTPS عمومی باشد.",
     )
     ai_model = models.CharField(
         max_length=200,
         verbose_name="نام مدل",
-        help_text="شناسه مدل سرویس‌دهنده الزامی است؛ مثلاً gpt-4o-mini، deepseek-chat، gemini-1.5-flash.",
+        help_text="شناسه دقیق مدل در سرویس‌دهنده را وارد کنید؛ مثلاً gpt-4o-mini یا deepseek-chat.",
     )
     updated_at = models.DateTimeField(auto_now=True, verbose_name="تاریخ بروزرسانی")
 
@@ -61,7 +61,7 @@ class CompanySettings(models.Model):
         self.ai_api_key = encrypt_secret((raw or "").strip())
 
     def save(self, *args, **kwargs):
-        if self.ai_api_key and not self.ai_api_key.startswith("enc:v1:"):
+        if self.ai_api_key:
             from .crypto import encrypt_secret
             self.ai_api_key = encrypt_secret(self.ai_api_key)
         super().save(*args, **kwargs)
@@ -77,6 +77,8 @@ class CompanySettings(models.Model):
             raise ValidationError({"ai_model": "نام مدل هوش مصنوعی الزامی است."})
         self.ai_model = model_name
         base_url = (self.ai_api_base_url or "").strip()
+        if self.ai_enabled and not base_url:
+            raise ValidationError({"ai_api_base_url": "برای فعال‌سازی، نشانی پایه سرویس الزامی است."})
         if base_url:
             try:
                 self.ai_api_base_url = assert_public_https_url(base_url)

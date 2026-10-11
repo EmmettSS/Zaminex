@@ -45,7 +45,7 @@ function AdminDashboard({
   onDeleteTask,
 }: {
   kpis: { totalProperties: number; activeListings: number; openTasks: number; followUpsDue: number; consultants: number; consultantsActive: number };
-  navigate: (p: Page) => void;
+  navigate: (p: Page, paramId?: string | number) => void;
   onRefresh: () => void;
   topConsultants?: Array<{ fullName?: string; branch?: string; closedDealsCount?: number; completedWorkCount?: number; overdueWorkCount?: number; headlineValue?: number; headlineLabel?: string; tasksOverdueCount?: number; tenureDays?: number; profile_image?: string | null }>;
   recentActivities?: Array<{ id: number; userName: string; action: string; actionLabel?: string; description: string; createdAt: string }>;

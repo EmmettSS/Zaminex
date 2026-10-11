@@ -19,7 +19,7 @@ function TopBar({ userName, userImageUrl, role, onCmd, onNotif, notifOpen, unrea
   const isDark = resolvedTheme === "dark";
 
   return (
-    <header className="h-14 bg-white border-b border-border flex items-center gap-3 px-5 flex-shrink-0" style={{ boxShadow: "0 1px 0 rgba(0,0,0,0.05)" }}>
+    <header className="h-14 bg-card border-b border-border flex items-center gap-3 px-5 flex-shrink-0" style={{ boxShadow: "var(--shadow-sm)" }}>
       <button onClick={onCmd} className="flex items-center gap-2 flex-1 max-w-xs text-sm text-muted-foreground bg-secondary hover:bg-muted rounded-xl px-3.5 py-2 transition-colors">
         <Search size={13} /><span className="flex-1 text-right">جستجو در صفحات…</span>
         <div className="flex items-center gap-0.5"><kbd className="text-xs bg-white border border-border rounded-md px-1.5 py-0.5"><Command size={9} /></kbd><kbd className="text-xs bg-white border border-border rounded-md px-1.5 py-0.5">K</kbd></div>

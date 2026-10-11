@@ -1,4 +1,11 @@
-function applySavedThemePreference() {
+function applySavedThemePreference(allowDarkTheme = true) {
+  const root = document.documentElement;
+  if (!allowDarkTheme) {
+    root.classList.remove("dark");
+    root.style.colorScheme = "light";
+    return;
+  }
+
   let savedTheme: string | null = null;
   try {
     savedTheme = window.localStorage.getItem("zaminex-theme");
@@ -8,8 +15,8 @@ function applySavedThemePreference() {
 
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   const isDark = savedTheme === "dark" || (savedTheme !== "light" && prefersDark);
-  document.documentElement.classList.toggle("dark", isDark);
-  document.documentElement.style.colorScheme = isDark ? "dark" : "light";
+  root.classList.toggle("dark", isDark);
+  root.style.colorScheme = isDark ? "dark" : "light";
 }
 
 export { applySavedThemePreference };

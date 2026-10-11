@@ -353,6 +353,21 @@ class TaskDueDateRangeApiTests(TestCase):
             {self.tasks[1].id, self.tasks[2].id, self.tasks[3].id},
         )
 
+    def test_mine_scope_excludes_tasks_created_for_other_consultants(self):
+        created_for_other = Task.objects.create(
+            title="task created by agent for another consultant",
+            assigned_to=self.stranger,
+            created_by=self.agent,
+            due_date=datetime.date(2026, 8, 2),
+            status=Task.Status.PENDING,
+        )
+        self.client.force_authenticate(user=self.agent)
+        resp = self.client.get("/tasks/api/tasks/?scope=mine")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        ids = self._ids(resp)
+        self.assertNotIn(created_for_other.id, ids)
+        self.assertEqual(ids, {task.id for task in self.tasks})
+
     def test_stranger_cannot_see_other_consultant_tasks(self):
         self.client.force_authenticate(user=self.stranger)
         resp = self.client.get("/tasks/api/tasks/?dueDateFrom=2026-07-18&dueDateTo=2026-07-20")
