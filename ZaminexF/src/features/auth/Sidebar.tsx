@@ -43,6 +43,10 @@ function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, user
         <button onClick={() => setCollapsed(!collapsed)} className="mr-auto text-white/30 hover:text-white transition-colors">{collapsed ? <ChevronLeft size={13} /> : <ChevronRight size={13} />}</button>
       </div>
       <nav className="flex-1 overflow-y-auto py-3 px-2 flex flex-col gap-0.5" style={{ scrollbarWidth: "none" }}>
+        <a href="/listings/explore/" aria-label="Explore Listings" title={collapsed ? "آگهی‌های وب‌سایت" : undefined} className="mb-2 flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-white/55 transition-colors hover:bg-white/5 hover:text-white/90">
+          <Search size={16} className="flex-shrink-0" />
+          {!collapsed && <span className="font-medium">آگهی‌های وب‌سایت</span>}
+        </a>
         {sections.map((section) => (
           <div key={section.heading || "main"} className="mb-1">
             {!collapsed && section.heading && <p className="text-white/25 text-xs font-semibold tracking-widest px-2.5 py-2 mt-1">{section.heading}</p>}

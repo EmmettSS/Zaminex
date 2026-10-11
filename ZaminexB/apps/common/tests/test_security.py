@@ -392,6 +392,30 @@ class ProtectedMediaTests(TestCase):
         self.appraisal_rel_path = self.appraisal.file.name
         self.avatar_rel_path = self.owner_profile.profile_image.name
 
+    def test_anonymous_can_read_images_only_for_active_website_listings(self):
+        from apps.listings.models import Listing
+
+        listing = Listing.objects.create(
+            property=self.prop,
+            title="آگهی رسانه عمومی",
+            publish_channel=Listing.PublishChannel.INSTAGRAM,
+            status=Listing.Status.ACTIVE,
+            created_by=self.owner,
+            assigned_to=self.owner,
+        )
+        denied = self.client.get(f"/media/{self.rel_path}")
+        self.assertEqual(denied.status_code, 403)
+
+        listing.publish_channel = Listing.PublishChannel.WEBSITE
+        listing.save(update_fields=["publish_channel", "updated_at"])
+        allowed = self.client.get(f"/media/{self.rel_path}")
+        self.assertEqual(allowed.status_code, 200)
+
+        listing.status = Listing.Status.PAUSED
+        listing.save(update_fields=["status", "updated_at"])
+        paused = self.client.get(f"/media/{self.rel_path}")
+        self.assertEqual(paused.status_code, 403)
+
     def test_anonymous_is_denied(self):
         resp = self.client.get(f"/media/{self.rel_path}")
         self.assertEqual(resp.status_code, 403)

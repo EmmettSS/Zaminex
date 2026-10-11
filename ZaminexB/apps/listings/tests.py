@@ -719,3 +719,147 @@ class ListingListQueryCountTests(TestCase):
                 self.assertEqual(res.status_code, 400)
                 self.assertIn(field, res.json())
 
+class ListingExploreAndRecommendationTests(TestCase):
+    def setUp(self):
+        from apps.basics.models import DealType
+
+        self.admin = User.objects.create_user(
+            username="explore-admin", password="pw", role="ADMIN"
+        )
+        self.agent = User.objects.create_user(
+            username="explore-agent", password="pw", role="AGENT"
+        )
+        self.other_agent = User.objects.create_user(
+            username="explore-other-agent", password="pw", role="AGENT"
+        )
+        self.property = Property.objects.create(
+            title="آپارتمان مرکز شهر",
+            internal_code="EXP-100",
+            consultant=self.agent,
+            property_type=Property.PropertyType.APARTMENT,
+            deal_type=Property.DealType.SALE,
+            area=95,
+            address="تهران",
+            neighborhood="مرکز شهر",
+        )
+        self.sale = DealType.objects.create(name="sale", display_name="فروش")
+        self.rent = DealType.objects.create(name="rent", display_name="اجاره")
+        self.sale_listing = self._listing(
+            "فروش آپارتمان مرکز شهر",
+            Listing.PublishChannel.WEBSITE,
+            self.agent,
+            self.sale,
+        )
+        self.rent_social_listing = self._listing(
+            "اجاره آپارتمان مرکز شهر",
+            Listing.PublishChannel.INSTAGRAM,
+            self.agent,
+            self.rent,
+        )
+        self.rent_website_listing = self._listing(
+            "اجاره آپارتمان مرکز شهر در وب‌سایت",
+            Listing.PublishChannel.WEBSITE,
+            self.agent,
+            self.rent,
+        )
+        self.paused_website_listing = self._listing(
+            "آگهی متوقف‌شده",
+            Listing.PublishChannel.WEBSITE,
+            self.agent,
+            self.sale,
+            status=Listing.Status.PAUSED,
+        )
+        self.other_agent_listing = self._listing(
+            "فروش ملک مشاور دیگر",
+            Listing.PublishChannel.TELEGRAM,
+            self.other_agent,
+            self.sale,
+        )
+        self.client = APIClient()
+        self.admin_client = APIClient()
+        self.admin_client.force_authenticate(user=self.admin)
+        self.agent_client = APIClient()
+        self.agent_client.force_authenticate(user=self.agent)
+
+    def _listing(self, title, channel, consultant, deal_type, status=Listing.Status.ACTIVE):
+        return Listing.objects.create(
+            property=self.property,
+            title=title,
+            publish_channel=channel,
+            status=status,
+            deal_type=deal_type,
+            created_by=consultant,
+            assigned_to=consultant,
+        )
+
+    def test_public_explore_page_is_available_without_login(self):
+        response = self.client.get("/listings/explore/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "public-listings-root")
+
+    def test_public_explore_only_returns_active_website_listings(self):
+        response = self.client.get("/listings/api/explore/?page_size=100")
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        payload = response.json()
+        rows = payload["results"]
+        ids = {row["id"] for row in rows}
+        self.assertEqual(ids, {self.sale_listing.id, self.rent_website_listing.id})
+        self.assertEqual(payload["count"], 2)
+        sale_row = next(row for row in rows if row["id"] == self.sale_listing.id)
+        self.assertEqual(sale_row["dealTypeId"], self.sale.id)
+        self.assertEqual(sale_row["dealTypeName"], "sale")
+        self.assertNotIn("publishChannel", sale_row)
+        self.assertNotIn("assigned_to", sale_row)
+        self.assertNotIn("property_detail", sale_row)
+
+    def test_public_explore_filters_using_listing_deal_type(self):
+        response = self.client.get(
+            "/listings/api/explore/?dealType=rent&page_size=100"
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        rows = response.json()["results"]
+        self.assertEqual([row["id"] for row in rows], [self.rent_website_listing.id])
+
+    def test_customer_recommendations_use_active_listings_across_channels(self):
+        response = self.agent_client.get(
+            "/listings/api/listings/recommendations/?page_size=100"
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        rows = response.json()["results"]
+        ids = [row["id"] for row in rows]
+        self.assertCountEqual(
+            ids,
+            [
+                self.sale_listing.id,
+                self.rent_social_listing.id,
+                self.rent_website_listing.id,
+            ],
+        )
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertNotIn(self.other_agent_listing.id, ids)
+        self.assertNotIn(self.paused_website_listing.id, ids)
+
+    def test_customer_recommendations_filter_by_each_listing_deal_type(self):
+        response = self.agent_client.get(
+            "/listings/api/listings/recommendations/?dealType=rent&page_size=100"
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        rows = response.json()["results"]
+        self.assertCountEqual(
+            [row["id"] for row in rows],
+            [self.rent_social_listing.id, self.rent_website_listing.id],
+        )
+        self.assertTrue(all(row["dealTypeId"] == self.rent.id for row in rows))
+
+    def test_customer_recommendations_require_login_and_admin_can_see_all_channels(self):
+        anonymous = self.client.get("/listings/api/listings/recommendations/")
+        self.assertIn(anonymous.status_code, (401, 403))
+
+        response = self.admin_client.get(
+            "/listings/api/listings/recommendations/?page_size=100"
+        )
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        ids = {row["id"] for row in response.json()["results"]}
+        self.assertIn(self.other_agent_listing.id, ids)
+        self.assertNotIn(self.paused_website_listing.id, ids)
+

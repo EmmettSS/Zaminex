@@ -269,7 +269,8 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
         if "rooms" in attrs and attrs["rooms"] is None:
             attrs["rooms"] = 0
 
-        if self.instance is None:
+        allow_draft = bool(self.context.get("allow_draft"))
+        if self.instance is None and not allow_draft:
             missing = {}
             for field, label in (
                 ("owner_first_name", "نام مالک"),
@@ -280,6 +281,15 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
                     missing[field] = f"{label} الزامی است."
             if missing:
                 raise serializers.ValidationError(missing)
+
+        if (
+            attrs.get("status") == Property.Status.DRAFT
+            and not allow_draft
+            and (self.instance is None or self.instance.status != Property.Status.DRAFT)
+        ):
+            raise serializers.ValidationError(
+                {"status": "پیش‌نویس ملک باید از مسیر واگذاری پیش‌نویس ایجاد شود."}
+            )
 
         phone = str(attrs.get("owner_phone") or "").strip()
         if phone and not re.fullmatch(r"09\d{9}", phone):
@@ -349,9 +359,10 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
         payload = self._pop_attribute_payload()
         instance = super().create(validated_data)
         self._save_attribute_values(instance, payload or {})
-        self._validate_required_attributes(
-            instance, instance.property_type_ref, "attribute_links"
-        )
+        if instance.status != Property.Status.DRAFT:
+            self._validate_required_attributes(
+                instance, instance.property_type_ref, "attribute_links"
+            )
         return instance
 
     @transaction.atomic
@@ -360,9 +371,10 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
         instance = super().update(instance, validated_data)
         if payload is not None:
             self._save_attribute_values(instance, payload)
-        self._validate_required_attributes(
-            instance, instance.property_type_ref, "attribute_links"
-        )
+        if instance.status != Property.Status.DRAFT:
+            self._validate_required_attributes(
+                instance, instance.property_type_ref, "attribute_links"
+            )
         return instance
 
 _PROPERTY_LIST_EXCLUDED = {

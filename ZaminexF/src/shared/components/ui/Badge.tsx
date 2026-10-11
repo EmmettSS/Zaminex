@@ -55,6 +55,7 @@ export const toPersianPropertyStatus = (st?: string | null): string => {
     "Sold": "فروخته‌/واگذارشده", "SOLD": "فروخته‌/واگذارشده", "sold": "فروخته‌/واگذارشده",
     "Rented": "اجاره‌داده‌شده", "RENTED": "اجاره‌داده‌شده", "rented": "اجاره‌داده‌شده",
     "Inactive": "بایگانی‌شده", "INACTIVE": "بایگانی‌شده", "inactive": "بایگانی‌شده",
+    "Draft": "پیش‌نویس", "DRAFT": "پیش‌نویس", "draft": "پیش‌نویس",
   };
   return map[String(st || "").trim()] || st || "آماده واگذاری";
 };

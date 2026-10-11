@@ -2,8 +2,10 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Q
-from rest_framework import viewsets, permissions, status
+from rest_framework import generics, viewsets, permissions, status
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from apps.accounts.permissions import admin_required
@@ -11,7 +13,11 @@ from apps.common.fuzzy_search import apply_fuzzy_search
 from apps.common.pagination import StandardResultsSetPagination
 from apps.properties.models import Property
 from .models import Listing
-from .serializers import ListingListSerializer, ListingSerializer
+from .serializers import (
+    ListingListSerializer,
+    ListingSerializer,
+    PublicListingSerializer,
+)
 
 
 def _sync_property_status_from_listings(listing):
@@ -41,6 +47,104 @@ def _sync_property_status_from_listings(listing):
         if prop.status != new_status:
             prop.status = new_status
             prop.save(update_fields=["status", "updated_at"])
+
+
+def _apply_listing_search_filters(queryset, params):
+    search = (params.get("q") or "").strip()
+    if search:
+        queryset = queryset.filter(
+            Q(title__icontains=search)
+            | Q(description__icontains=search)
+            | Q(property__title__icontains=search)
+            | Q(property__neighborhood__icontains=search)
+            | Q(property__district__display_name__icontains=search)
+            | Q(property__district__city__display_name__icontains=search)
+            | Q(deal_type__display_name__icontains=search)
+        )
+
+    deal_type = (params.get("dealType") or params.get("deal_type") or "").strip()
+    if deal_type:
+        if deal_type.isdigit():
+            queryset = queryset.filter(deal_type_id=deal_type)
+        else:
+            queryset = queryset.filter(
+                Q(deal_type__name__iexact=deal_type)
+                | Q(deal_type__display_name__iexact=deal_type)
+            )
+
+    city = (params.get("city") or "").strip()
+    if city:
+        if city.isdigit():
+            queryset = queryset.filter(property__district__city_id=city)
+        else:
+            queryset = queryset.filter(
+                Q(property__district__city__display_name__icontains=city)
+                | Q(property__district__city__name__icontains=city)
+            )
+
+    district = (params.get("district") or "").strip()
+    if district:
+        if district.isdigit():
+            queryset = queryset.filter(property__district_id=district)
+        else:
+            queryset = queryset.filter(
+                Q(property__neighborhood__icontains=district)
+                | Q(property__district__display_name__icontains=district)
+                | Q(property__district__name__icontains=district)
+            )
+
+    property_type = (params.get("propertyTypeRef") or "").strip()
+    if property_type:
+        if property_type.isdigit():
+            queryset = queryset.filter(property__property_type_ref_id=property_type)
+        else:
+            queryset = queryset.filter(
+                Q(property__property_type_ref__name__iexact=property_type)
+                | Q(property__property_type_ref__display_name__icontains=property_type)
+            )
+
+    for parameter, operator in (("areaMin", "gte"), ("areaMax", "lte")):
+        raw_value = (params.get(parameter) or "").strip()
+        if not raw_value:
+            continue
+        try:
+            area = int(raw_value)
+        except (TypeError, ValueError):
+            raise ValidationError({parameter: "مساحت باید عدد صحیح باشد."})
+        if area < 0:
+            raise ValidationError({parameter: "مساحت نمی‌تواند منفی باشد."})
+        queryset = queryset.filter(**{f"property__area__{operator}": area})
+
+    return queryset
+
+
+class PublicListingExploreView(generics.ListAPIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    serializer_class = PublicListingSerializer
+    pagination_class = StandardResultsSetPagination
+
+    def get_queryset(self):
+        queryset = (
+            Listing.objects.filter(
+                status=Listing.Status.ACTIVE,
+                publish_channel=Listing.PublishChannel.WEBSITE,
+            )
+            .select_related(
+                "deal_type",
+                "property",
+                "property__property_type_ref",
+                "property__district__city",
+            )
+            .prefetch_related("property__images")
+        )
+        return _apply_listing_search_filters(queryset, self.request.query_params).order_by(
+            "-created_at", "-id"
+        )
+
+
+def public_listing_explorer(request):
+    return render(request, "listings/explore.html")
 
 
 class ListingViewSet(viewsets.ModelViewSet):
@@ -186,6 +290,31 @@ class ListingViewSet(viewsets.ModelViewSet):
         if fuzzy_search_active:
             return qs
         return qs.order_by("-created_at")
+
+    @action(detail=False, methods=["get"], url_path="recommendations")
+    def recommendations(self, request):
+        queryset = (
+            self.get_queryset()
+            .filter(status=Listing.Status.ACTIVE)
+            .select_related(
+                "deal_type",
+                "property__property_type_ref",
+                "property__district__city",
+            )
+            .prefetch_related("property__images")
+        )
+        queryset = _apply_listing_search_filters(queryset, request.query_params)
+        queryset = queryset.order_by("-created_at", "-id")
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = PublicListingSerializer(
+                page, many=True, context=self.get_serializer_context()
+            )
+            return self.get_paginated_response(serializer.data)
+        serializer = PublicListingSerializer(
+            queryset, many=True, context=self.get_serializer_context()
+        )
+        return Response(serializer.data)
 
     def perform_create(self, serializer):
         user = self.request.user

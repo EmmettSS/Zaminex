@@ -263,6 +263,57 @@ function AddPropertyWizard({
     navigate(propertiesPage);
   };
 
+  const handleSaveDraft = async () => {
+    if (role !== "admin") return;
+    const errors: Record<string, string> = {};
+    if (!form.title.trim()) errors.title = requiredFieldMsg("عنوان ملک");
+    if (!form.consultant) errors.consultant = requiredFieldMsg("واگذار به مشاور");
+    setFieldErrors((previous) => ({ ...previous, ...errors }));
+    if (Object.keys(errors).length) return;
+
+    const payload: Record<string, any> = {
+      title: form.title.trim(),
+      consultant: Number(form.consultant),
+      status: "DRAFT",
+    };
+    if (form.propertyTypeRef) payload.propertyTypeRef = Number(form.propertyTypeRef);
+    if (form.beds.trim()) payload.beds = Number(form.beds);
+    if (form.area.trim()) payload.area = Number(form.area);
+    if (form.floor.trim()) payload.floor = Number(form.floor);
+    if (form.constructionYear.trim()) payload.constructionYear = Number(form.constructionYear);
+    if (form.districtId) payload.districtId = Number(form.districtId);
+    if (form.fullAddress.trim()) payload.fullAddress = form.fullAddress.trim();
+    if (form.description.trim()) payload.description = form.description.trim();
+    if (form.ownerFirstName.trim()) payload.ownerFirstName = form.ownerFirstName.trim();
+    if (form.ownerLastName.trim()) payload.ownerLastName = form.ownerLastName.trim();
+    if (form.ownerPhone.trim()) payload.ownerPhone = normalizePhone(form.ownerPhone);
+    if (form.latitude.trim() && form.longitude.trim()) {
+      payload.latitude = Number(form.latitude);
+      payload.longitude = Number(form.longitude);
+    }
+    if (Object.keys(attributes).length) payload.attributes = attributes;
+
+    const result = await onSubmit(payload);
+    if (!result?.ok) return;
+
+    const createdId = String(result.data.id);
+    let imageUploadFailed = false;
+    if (gallery.length > 0) {
+      try {
+        await onUploadImages(createdId, gallery);
+      } catch {
+        imageUploadFailed = true;
+      }
+    }
+    toast({
+      type: imageUploadFailed ? "error" : "success",
+      message: imageUploadFailed
+        ? "پیش‌نویس واگذار شد، اما بارگذاری تصاویر کامل نشد."
+        : "پیش‌نویس ملک به مشاور واگذار شد.",
+    });
+    navigate(propertiesPage);
+  };
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handlePickImages = () => {
@@ -470,9 +521,12 @@ function AddPropertyWizard({
         <div className="mt-3 text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl p-3">{submitError}</div>
       ) : null}
 
-      <div className="flex justify-between mt-4">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <Btn variant="secondary" onClick={() => step > 1 ? setStep(step - 1) : navigate(propertiesPage)}><ChevronRight size={14} />{step > 1 ? "قبلی" : "انصراف"}</Btn>
-        {step < total ? <Btn variant="primary" onClick={goNextStep}>ادامه <ChevronLeft size={14} /></Btn> : <Btn variant="primary" onClick={handleCreateSubmit} disabled={isSubmitting}><Check size={14} />{isSubmitting ? "در حال ذخیره…" : "ثبت ملک"}</Btn>}
+        <div className="flex flex-wrap items-center gap-2">
+          {role === "admin" && <Btn variant="outline" onClick={handleSaveDraft} disabled={isSubmitting}><Check size={14} />واگذاری پیش‌نویس به مشاور</Btn>}
+          {step < total ? <Btn variant="primary" onClick={goNextStep}>ادامه <ChevronLeft size={14} /></Btn> : <Btn variant="primary" onClick={handleCreateSubmit} disabled={isSubmitting}><Check size={14} />{isSubmitting ? "در حال ذخیره…" : "ثبت ملک"}</Btn>}
+        </div>
       </div>
     </div>
   );

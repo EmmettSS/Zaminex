@@ -964,9 +964,12 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         setPropertyFormError(null);
 
         const isEdit = Boolean(propertyId);
+        const isDraftCreation = !isEdit && payload.status === "DRAFT";
         const url = isEdit
           ? `/properties/api/properties/${propertyId}/`
-          : "/properties/api/properties/";
+          : isDraftCreation
+            ? "/properties/api/properties/draft/"
+            : "/properties/api/properties/";
         const method = isEdit ? "PATCH" : "POST";
 
         const res = await apiFetch(url, { method, body: JSON.stringify(payload) }, initialData.csrfToken);

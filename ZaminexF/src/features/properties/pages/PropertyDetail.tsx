@@ -160,9 +160,12 @@ function PropertyDetail({ navigate, role, property, currentUserId, onArchive, on
   const canModifyProperty = role === "admin" || isOwnerProperty;
   const canManageProperty = role === "admin" || isOwnerProperty;
   const canViewPrivateInfo = canModifyProperty;
-  const statusOptions = canManageProperty
-    ? PROPERTY_STATUSES
-    : PROPERTY_STATUSES.filter((st) => st !== "Inactive");
+  const statusOptions = [
+    ...(propStatus === "Draft" ? ["Draft"] : []),
+    ...(canManageProperty
+      ? PROPERTY_STATUSES.filter((st) => st !== "Draft")
+      : PROPERTY_STATUSES.filter((st) => st !== "Inactive" && st !== "Draft")),
+  ];
     
   const canManageAppraisal =
     role === "admin" ||
@@ -228,7 +231,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, onArchive, on
             <Btn variant="danger" size="sm" disabled={!canManageProperty} onClick={() => setConfirmDelete(true)}>
               <Trash2 size={13} />حذف
             </Btn>
-            <Btn variant="primary" size="sm" disabled={!canModifyProperty} onClick={() => navigate("create-listing", property.id)}>
+            <Btn variant="primary" size="sm" disabled={!canModifyProperty || propStatus === "Draft"} onClick={() => navigate("create-listing", property.id)}>
               <Plus size={13} />ساخت آگهی
             </Btn>
           </div>
@@ -265,7 +268,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, onArchive, on
                           onChange={(e) => setPropStatus(e.target.value)} 
                           className="text-xs rounded-lg border border-border bg-input-background px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-ring"
                         >
-                          {statusOptions.map((st) => <option key={st} value={st}>{toPersianPropertyStatus(st)}</option>)}
+                          {statusOptions.map((st) => <option key={st} value={st} disabled={st === "Draft"}>{toPersianPropertyStatus(st)}</option>)}
                         </select>
                         <Btn variant="primary" size="xs" onClick={handleSaveStatus} disabled={statusSaving}>
                           <Check size={11} />{statusSaving ? "در حال ذخیره..." : "ذخیره"}
@@ -546,7 +549,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, onArchive, on
           <div className="max-w-5xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold">آگهی‌های این ملک</h3>
-              <Btn variant="primary" size="sm" disabled={!canModifyProperty} onClick={() => navigate("create-listing", property.id)}>
+              <Btn variant="primary" size="sm" disabled={!canModifyProperty || propStatus === "Draft"} onClick={() => navigate("create-listing", property.id)}>
                 <Plus size={13} />ساخت آگهی جدید
               </Btn>
             </div>
@@ -559,7 +562,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, onArchive, on
                 icon={<FileText size={28} />}
                 title="آگهی‌ای وجود ندارد"
                 description="هنوز آگهی برای این ملک ثبت نشده است."
-                action={<Btn variant="primary" size="sm" disabled={!canModifyProperty} onClick={() => navigate("create-listing", property.id)}><Plus size={13} />ایجاد اولین آگهی</Btn>}
+                action={<Btn variant="primary" size="sm" disabled={!canModifyProperty || propStatus === "Draft"} onClick={() => navigate("create-listing", property.id)}><Plus size={13} />ایجاد اولین آگهی</Btn>}
               />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

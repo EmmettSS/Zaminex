@@ -897,3 +897,123 @@ class DuplicateLocationApiTests(TestCase):
             format="json",
         )
         self.assertEqual(retitled.status_code, 200, retitled.content[:400])
+
+class PropertyDraftWorkflowApiTests(TestCase):
+    def setUp(self):
+        from apps.basics.models import (
+            City,
+            District,
+            PropertyType,
+            PropertyUsage,
+            Province,
+        )
+
+        self.admin = User.objects.create_user(
+            username="draft-admin", password="pw", role="ADMIN"
+        )
+        self.agent = User.objects.create_user(
+            username="draft-agent", password="pw", role="AGENT"
+        )
+        self.admin_client = APIClient()
+        self.admin_client.force_authenticate(user=self.admin)
+        self.agent_client = APIClient()
+        self.agent_client.force_authenticate(user=self.agent)
+
+        self.usage = PropertyUsage.objects.create(
+            name="draft-residential", display_name="مسکونی"
+        )
+        self.property_type = PropertyType.objects.create(
+            name="draft-apartment",
+            display_name="آپارتمان",
+            property_usage=self.usage,
+        )
+        self.province = Province.objects.create(
+            name="draft-province", display_name="استان آزمون"
+        )
+        self.city = City.objects.create(
+            province=self.province,
+            name="draft-city",
+            display_name="شهر آزمون",
+        )
+        self.district = District.objects.create(
+            city=self.city,
+            name="draft-district",
+            display_name="محله آزمون",
+        )
+
+    def create_draft(self):
+        response = self.admin_client.post(
+            "/properties/api/properties/draft/",
+            {"title": "ملک در حال تکمیل", "consultant": self.agent.id},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.content[:400])
+        return response.json()
+
+    def test_admin_can_create_a_minimal_draft_assigned_to_consultant(self):
+        data = self.create_draft()
+        property_obj = Property.objects.get(pk=data["id"])
+        self.assertEqual(property_obj.status, Property.Status.DRAFT)
+        self.assertEqual(property_obj.consultant_id, self.agent.id)
+        self.assertEqual(property_obj.area, 0)
+        self.assertEqual(property_obj.address, "")
+        self.assertFalse(Property.active_objects.filter(pk=property_obj.pk).exists())
+
+        response = self.agent_client.get("/properties/api/properties/")
+        self.assertEqual(response.status_code, 200)
+        ids = [row["id"] for row in response.json()["results"]]
+        self.assertIn(property_obj.id, ids)
+
+    def test_consultant_cannot_start_an_admin_assigned_draft(self):
+        response = self.agent_client.post(
+            "/properties/api/properties/draft/",
+            {"title": "پیش‌نویس مشاور", "consultant": self.agent.id},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Property.objects.filter(title="پیش‌نویس مشاور").exists())
+
+    def test_assigned_consultant_completes_draft_and_it_becomes_available(self):
+        data = self.create_draft()
+        property_id = data["id"]
+        partial = self.agent_client.patch(
+            f"/properties/api/properties/{property_id}/",
+            {"description": "توضیحات تکمیلی"},
+            format="json",
+        )
+        self.assertEqual(partial.status_code, 200, partial.content[:400])
+        self.assertEqual(partial.json()["propertyStatus"], "draft")
+
+        completed = self.agent_client.patch(
+            f"/properties/api/properties/{property_id}/",
+            {
+                "propertyTypeRef": self.property_type.id,
+                "area": 84,
+                "districtId": self.district.id,
+                "fullAddress": "خیابان نمونه، پلاک ۱۰",
+                "ownerFirstName": "علی",
+                "ownerLastName": "رضایی",
+                "ownerPhone": "09121234567",
+            },
+            format="json",
+        )
+        self.assertEqual(completed.status_code, 200, completed.content[:400])
+        self.assertEqual(completed.json()["propertyStatus"], "available")
+        property_obj = Property.objects.get(pk=property_id)
+        self.assertEqual(property_obj.status, Property.Status.AVAILABLE)
+
+    def test_draft_property_cannot_be_listed_before_completion(self):
+        from apps.listings.models import Listing
+
+        data = self.create_draft()
+        response = self.admin_client.post(
+            "/listings/api/listings/",
+            {
+                "property": data["id"],
+                "title": "آگهی پیش‌نویس",
+                "publishChannel": Listing.PublishChannel.WEBSITE,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400, response.content[:400])
+        self.assertFalse(Listing.objects.filter(property_id=data["id"]).exists())

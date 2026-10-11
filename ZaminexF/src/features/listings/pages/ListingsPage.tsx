@@ -18,8 +18,46 @@ import { PriceRangeFilter } from "../../../shared/components/ui/PriceRangeFilter
 import { DealTypeCombobox } from "../../../shared/components/ui/DealTypeCombobox";
 import { useBasicsCatalog } from "../../../shared/lib/useAttributeSchema";
 import { apiFetch } from "../../../shared/lib/apiClient";
-import { FileText, Eye, Search, SlidersHorizontal, LayoutGrid, List, Plus, CheckCircle2, Archive, Trash2, Edit2, RefreshCw, Check, Award, Layers } from "lucide-react";
+import { FileText, Eye, Search, SlidersHorizontal, LayoutGrid, List, Plus, CheckCircle2, Archive, Trash2, Edit2, RefreshCw, Check, Award, Layers, Sparkles, MapPin, Target, X } from "lucide-react";
 import { StatusChangeModal } from "../components/StatusChangeModal";
+
+type ListingRecommendation = {
+  id: number;
+  title: string;
+  description: string;
+  dealTypeId: number | null;
+  dealTypeName: string | null;
+  dealTypeDisplay: string | null;
+  salePrice: string | null;
+  deposit: string | null;
+  monthlyRent: string | null;
+  propertyTitle: string;
+  propertyType: string;
+  area: number;
+  district: string;
+  city: string;
+  imageUrl: string | null;
+};
+
+type CustomerMatchCriteria = {
+  q: string;
+  dealType: string;
+  city: string;
+  district: string;
+  propertyTypeRef: string;
+  areaMin: string;
+  areaMax: string;
+};
+
+const EMPTY_CUSTOMER_MATCH_CRITERIA: CustomerMatchCriteria = {
+  q: "",
+  dealType: "",
+  city: "",
+  district: "",
+  propertyTypeRef: "",
+  areaMin: "",
+  areaMax: "",
+};
 
 function ListingsPage({
   navigate,
@@ -69,6 +107,52 @@ function ListingsPage({
   const [totalCount, setTotalCount] = useState(0);
   const [activeCount, setActiveCount] = useState(0);
   const [serverLoading, setServerLoading] = useState(false);
+  const [showCustomerMatches, setShowCustomerMatches] = useState(false);
+  const [matchCriteria, setMatchCriteria] = useState<CustomerMatchCriteria>(EMPTY_CUSTOMER_MATCH_CRITERIA);
+  const [submittedMatchCriteria, setSubmittedMatchCriteria] = useState<CustomerMatchCriteria | null>(null);
+  const [matchSearchRevision, setMatchSearchRevision] = useState(0);
+  const [matchPage, setMatchPage] = useState(1);
+  const [matchResults, setMatchResults] = useState<ListingRecommendation[]>([]);
+  const [matchCount, setMatchCount] = useState(0);
+  const [matchLoading, setMatchLoading] = useState(false);
+  const [matchError, setMatchError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!submittedMatchCriteria) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ page: String(matchPage), page_size: "12" });
+    Object.entries(submittedMatchCriteria).forEach(([key, value]) => {
+      if (value.trim()) params.set(key, value.trim());
+    });
+
+    setMatchLoading(true);
+    setMatchError(null);
+    apiFetch(`/listings/api/listings/recommendations/?${params.toString()}`, {
+      method: "GET",
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data?.detail || "دریافت پیشنهادها انجام نشد.");
+        return data;
+      })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setMatchResults(Array.isArray(data.results) ? data.results : []);
+        setMatchCount(Number(data.count || 0));
+      })
+      .catch((error: any) => {
+        if (controller.signal.aborted) return;
+        setMatchResults([]);
+        setMatchCount(0);
+        setMatchError(error?.message || "در دریافت پیشنهادها خطایی رخ داد.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setMatchLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [submittedMatchCriteria, matchPage, matchSearchRevision]);
 
   const setFilter = (k: string, v: string) => {
     setFilters((p) => ({ ...p, [k]: v }));
@@ -276,6 +360,14 @@ function ListingsPage({
         subtitle={`${activeCount.toLocaleString("fa-IR")} فعال · ${totalCount.toLocaleString("fa-IR")} یافت شده`}
         actions={
           <div className="flex items-center gap-3">
+            <Btn
+              variant={showCustomerMatches ? "outline" : "secondary"}
+              size="sm"
+              onClick={() => setShowCustomerMatches((visible) => !visible)}
+            >
+              <Sparkles size={13} />
+              جست‌وجو برای مشتری
+            </Btn>
             <label className="flex items-center gap-2 text-xs font-medium cursor-pointer bg-amber-50 hover:bg-amber-100/80 text-amber-900 border border-amber-200/80 px-3 py-1.5 rounded-xl transition-colors select-none">
               <input
                 type="checkbox"
@@ -296,6 +388,196 @@ function ListingsPage({
           </div>
         }
       />
+
+      {showCustomerMatches && (
+        <Card className="mb-5 overflow-hidden border-primary/20">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              setSubmittedMatchCriteria({ ...matchCriteria });
+              setMatchPage(1);
+              setMatchSearchRevision((revision) => revision + 1);
+            }}
+            className="p-4 sm:p-5"
+          >
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <Target size={18} />
+                </span>
+                <div>
+                  <h2 className="text-sm font-bold">پیشنهاد آگهی بر اساس نیاز مشتری</h2>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    فقط آگهی‌های فعال بررسی می‌شوند؛ نوع معامله از خود آگهی خوانده می‌شود و کانال انتشار محدودکننده نیست.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCustomerMatches(false)}
+                aria-label="بستن جست‌وجوی مشتری"
+                className="rounded-lg p-2 text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="text-xs font-medium text-muted-foreground">
+                عبارت جست‌وجو
+                <input
+                  value={matchCriteria.q}
+                  onChange={(event) => setMatchCriteria((criteria) => ({ ...criteria, q: event.target.value }))}
+                  placeholder="عنوان، شهر یا محله"
+                  className="mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                />
+              </label>
+              <label className="text-xs font-medium text-muted-foreground">
+                نوع معامله آگهی
+                <select
+                  value={matchCriteria.dealType}
+                  onChange={(event) => setMatchCriteria((criteria) => ({ ...criteria, dealType: event.target.value }))}
+                  className="mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                >
+                  <option value="">همه انواع معامله</option>
+                  {(catalog?.dealTypes || []).map((dealType) => (
+                    <option key={dealType.id} value={String(dealType.id)}>{dealType.displayName}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-xs font-medium text-muted-foreground">
+                شهر
+                <input
+                  value={matchCriteria.city}
+                  onChange={(event) => setMatchCriteria((criteria) => ({ ...criteria, city: event.target.value }))}
+                  placeholder="نام شهر"
+                  className="mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                />
+              </label>
+              <label className="text-xs font-medium text-muted-foreground">
+                محله
+                <input
+                  value={matchCriteria.district}
+                  onChange={(event) => setMatchCriteria((criteria) => ({ ...criteria, district: event.target.value }))}
+                  placeholder="نام محله"
+                  className="mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                />
+              </label>
+              <label className="text-xs font-medium text-muted-foreground">
+                نوع ملک
+                <select
+                  value={matchCriteria.propertyTypeRef}
+                  onChange={(event) => setMatchCriteria((criteria) => ({ ...criteria, propertyTypeRef: event.target.value }))}
+                  className="mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                >
+                  <option value="">همه انواع ملک</option>
+                  {(catalog?.propertyTypes || []).map((propertyType) => (
+                    <option key={propertyType.id} value={String(propertyType.id)}>{propertyType.displayName}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-xs font-medium text-muted-foreground">
+                حداقل مساحت (متر مربع)
+                <input
+                  type="number"
+                  min="0"
+                  value={matchCriteria.areaMin}
+                  onChange={(event) => setMatchCriteria((criteria) => ({ ...criteria, areaMin: event.target.value }))}
+                  className="mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                />
+              </label>
+              <label className="text-xs font-medium text-muted-foreground">
+                حداکثر مساحت (متر مربع)
+                <input
+                  type="number"
+                  min="0"
+                  value={matchCriteria.areaMax}
+                  onChange={(event) => setMatchCriteria((criteria) => ({ ...criteria, areaMax: event.target.value }))}
+                  className="mt-1.5 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                />
+              </label>
+              <div className="flex items-end">
+                <Btn type="submit" size="md" fullWidth disabled={matchLoading}>
+                  <Search size={14} />
+                  {matchLoading ? "در حال جست‌وجو…" : "پیدا کردن آگهی‌های مناسب"}
+                </Btn>
+              </div>
+            </div>
+          </form>
+
+          {submittedMatchCriteria && (
+            <div className="border-t border-border bg-secondary/20 p-4 sm:p-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold">آگهی‌های پیشنهادی</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {matchLoading ? "در حال بررسی آگهی‌ها…" : `${matchCount.toLocaleString("fa-IR")} آگهی فعال با معیارهای انتخاب‌شده`}
+                  </p>
+                </div>
+              </div>
+              {matchError && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{matchError}</div>}
+              {matchLoading ? (
+                <div className="py-8 text-center text-sm text-muted-foreground">در حال دریافت پیشنهادها…</div>
+              ) : matchResults.length ? (
+                <>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    {matchResults.map((listing) => {
+                      const salePrice = Number(listing.salePrice || 0);
+                      const deposit = Number(listing.deposit || 0);
+                      const monthlyRent = Number(listing.monthlyRent || 0);
+                      const price = salePrice > 0
+                        ? fmtShort(salePrice)
+                        : deposit > 0 || monthlyRent > 0
+                          ? [deposit > 0 ? `ودیعه ${fmtShort(deposit)}` : null, monthlyRent > 0 ? `اجاره ماهانه ${fmtShort(monthlyRent)}` : null].filter(Boolean).join(" · ")
+                          : "قیمت توافقی";
+                      return (
+                        <button
+                          key={listing.id}
+                          type="button"
+                          onClick={() => navigate("listing-detail", listing.id)}
+                          className="group flex min-w-0 gap-3 rounded-2xl border border-border bg-card p-3 text-right transition hover:border-primary/40 hover:shadow-sm"
+                        >
+                          {listing.imageUrl ? (
+                            <img src={listing.imageUrl} alt="" loading="lazy" className="h-20 w-20 shrink-0 rounded-xl object-cover" />
+                          ) : (
+                            <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-secondary text-muted-foreground"><FileText size={20} /></span>
+                          )}
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-start justify-between gap-2">
+                              <span className="line-clamp-2 text-sm font-semibold text-foreground">{listing.title}</span>
+                              <span className="shrink-0 rounded-full bg-primary/10 px-2 py-1 text-[10px] font-semibold text-primary">
+                                {listing.dealTypeDisplay || listing.dealTypeName || "نوع معامله نامشخص"}
+                              </span>
+                            </span>
+                            <span className="mt-1 block truncate text-xs text-muted-foreground">{listing.propertyTitle}</span>
+                            <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+                              {(listing.city || listing.district) && <span className="inline-flex items-center gap-1"><MapPin size={11} />{[listing.city, listing.district].filter(Boolean).join("، ")}</span>}
+                              {listing.area > 0 && <span>{listing.area.toLocaleString("fa-IR")} متر</span>}
+                              {listing.propertyType && <span>{listing.propertyType}</span>}
+                            </span>
+                            <span className="mt-2 block truncate text-xs font-bold text-primary">{price}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {Math.ceil(matchCount / 12) > 1 && (
+                    <div className="mt-4 flex items-center justify-center gap-3">
+                      <Btn variant="secondary" size="xs" disabled={matchPage <= 1 || matchLoading} onClick={() => setMatchPage((page) => Math.max(1, page - 1))}>قبلی</Btn>
+                      <span className="text-xs text-muted-foreground">صفحه {matchPage.toLocaleString("fa-IR")} از {Math.ceil(matchCount / 12).toLocaleString("fa-IR")}</span>
+                      <Btn variant="secondary" size="xs" disabled={matchPage >= Math.ceil(matchCount / 12) || matchLoading} onClick={() => setMatchPage((page) => page + 1)}>بعدی</Btn>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="rounded-xl border border-dashed border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
+                  آگهی فعالی با این مشخصات پیدا نشد.
+                </div>
+              )}
+            </div>
+          )}
+        </Card>
+      )}
 
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <div className="relative min-w-48 flex-1 max-w-64">

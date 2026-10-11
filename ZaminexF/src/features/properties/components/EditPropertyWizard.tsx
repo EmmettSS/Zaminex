@@ -54,6 +54,7 @@ function EditPropertyWizard({
   csrfToken?: string;
 }) {
   const existing = property;
+  const isDraft = String(existing?.propertyStatus || "").toUpperCase() === "DRAFT";
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({
     title: existing?.title || "",
@@ -162,9 +163,17 @@ function EditPropertyWizard({
     districtId: "محله",
     fullAddress: "آدرس کامل",
     consultant: "مشاور واگذارشده",
+    ownerFirstName: "نام مالک",
+    ownerLastName: "نام خانوادگی مالک",
+    ownerPhone: "شماره موبایل مالک",
   };
   const requiredForStep = (s: number): string[] => {
-    if (s === 1) return role === "admin" ? ["title", "propertyTypeRef", "consultant"] : ["title", "propertyTypeRef"];
+    if (s === 1) {
+      const base = role === "admin"
+        ? ["title", "propertyTypeRef", "consultant"]
+        : ["title", "propertyTypeRef"];
+      return isDraft ? [...base, "ownerFirstName", "ownerLastName", "ownerPhone"] : base;
+    }
     if (s === 2) return ["area"];
     if (s === 3) return ["provinceId", "cityId", "districtId", "fullAddress"];
     return [];
@@ -279,7 +288,17 @@ function EditPropertyWizard({
     if (!validateAllRequired()) return;
     const result = await onSubmit(mapFormToPayload(), propertyId);
     if (result?.ok) {
-      toast({ type: "success", message: "تغییرات با موفقیت ذخیره شد." });
+      const becameAvailable = String(
+        result.data?.propertyStatus || result.data?.status || ""
+      ).toUpperCase() === "AVAILABLE";
+      toast({
+        type: "success",
+        message: isDraft
+          ? becameAvailable
+            ? "اطلاعات کامل شد و ملک اکنون در دسترس است."
+            : "پیش‌نویس به‌روزرسانی شد."
+          : "تغییرات با موفقیت ذخیره شد.",
+      });
       navigate("property-detail");
     }
   };
@@ -302,9 +321,13 @@ function EditPropertyWizard({
 
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-lg font-bold">ویرایش ملک</h1>
-        <div className="flex items-center gap-2 px-3 py-1.5 bg-amber-50 border border-amber-200 rounded-xl">
-          <div className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-          <span className="text-xs text-amber-700 font-medium">در حال ویرایش رکورد موجود — تغییرات با ثبت نهایی ذخیره می‌شوند</span>
+        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5">
+          <div className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+          <span className="text-xs font-medium text-amber-700">
+            {isDraft
+              ? "پیش‌نویس را تکمیل کنید؛ با ذخیره اطلاعات کامل، ملک در دسترس قرار می‌گیرد."
+              : "در حال ویرایش رکورد موجود — تغییرات با ثبت نهایی ذخیره می‌شوند"}
+          </span>
         </div>
       </div>
 
@@ -361,11 +384,11 @@ function EditPropertyWizard({
                 اطلاعات مالک
               </h3>
               <div className="grid grid-cols-2 gap-4">
-                <Input label="نام مالک" value={form.ownerFirstName} onChange={(v) => set("ownerFirstName", v)} />
-                <Input label="نام خانوادگی مالک" value={form.ownerLastName} onChange={(v) => set("ownerLastName", v)} />
+                <Input label="نام مالک" value={form.ownerFirstName} onChange={(v) => set("ownerFirstName", v)} error={fieldErrors.ownerFirstName} required={isDraft} />
+                <Input label="نام خانوادگی مالک" value={form.ownerLastName} onChange={(v) => set("ownerLastName", v)} error={fieldErrors.ownerLastName} required={isDraft} />
               </div>
               <div className="mt-4">
-                <Input label="شماره موبایل مالک" type="tel" value={form.ownerPhone} onChange={(v) => set("ownerPhone", v)} />
+                <Input label="شماره موبایل مالک" type="tel" value={form.ownerPhone} onChange={(v) => set("ownerPhone", v)} error={fieldErrors.ownerPhone} required={isDraft} />
               </div>
             </div>
           </div>

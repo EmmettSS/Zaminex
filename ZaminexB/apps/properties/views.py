@@ -1,4 +1,5 @@
 from decimal import Decimal
+import re
 
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
@@ -39,6 +40,30 @@ from .serializers import (
     PropertySerializer,
 )
 from apps.common.pagination import StandardResultsSetPagination
+
+
+def _property_draft_is_complete(instance, updates):
+    def value(name):
+        return updates.get(name, getattr(instance, name))
+
+    area = value("area")
+    try:
+        has_area = area is not None and int(area) > 0
+    except (TypeError, ValueError):
+        has_area = False
+
+    district = value("district")
+    phone = str(value("owner_phone") or "").strip()
+    return bool(
+        str(value("title") or "").strip()
+        and value("property_type_ref") is not None
+        and has_area
+        and district is not None
+        and str(value("address") or "").strip()
+        and str(value("owner_first_name") or "").strip()
+        and str(value("owner_last_name") or "").strip()
+        and re.fullmatch(r"09\d{9}", phone)
+    )
 
 
 class PropertyViewSet(viewsets.ModelViewSet):
@@ -199,20 +224,41 @@ class PropertyViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         user = self.request.user
         django_role = getattr(user, "role", "")
+        instance = serializer.instance
         new_status = serializer.validated_data.get("status")
         if (
             new_status == Property.Status.INACTIVE
-            and not can_manage_property(user, serializer.instance)
+            and not can_manage_property(user, instance)
         ):
             raise PermissionDenied("فقط مالک ملک یا مدیر می‌تواند آن را بایگانی کند.")
 
         if django_role == "ADMIN":
-            consultant = serializer.validated_data.get("consultant", serializer.instance.consultant)
+            consultant = serializer.validated_data.get("consultant", instance.consultant)
             if consultant is None:
                 raise ValidationError({"consultant": "انتخاب مشاور مسئول الزامی است."})
-            serializer.save(consultant=consultant, is_shared=False)
         else:
-            serializer.save(consultant=user, is_shared=False)
+            consultant = user
+
+        save_options = {"consultant": consultant, "is_shared": False}
+        if instance.status == Property.Status.DRAFT:
+            if new_status not in (
+                None,
+                Property.Status.DRAFT,
+                Property.Status.AVAILABLE,
+                Property.Status.INACTIVE,
+            ):
+                raise ValidationError(
+                    {"status": "پیش‌نویس باید تکمیل یا بایگانی شود."}
+                )
+            if new_status == Property.Status.INACTIVE:
+                save_options["status"] = Property.Status.INACTIVE
+            else:
+                save_options["status"] = (
+                    Property.Status.AVAILABLE
+                    if _property_draft_is_complete(instance, serializer.validated_data)
+                    else Property.Status.DRAFT
+                )
+        serializer.save(**save_options)
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
@@ -222,6 +268,45 @@ class PropertyViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_403_FORBIDDEN,
             )
         return super().destroy(request, *args, **kwargs)
+
+    @action(detail=False, methods=["post"], url_path="draft")
+    def create_draft(self, request):
+        if getattr(request.user, "role", "") != "ADMIN":
+            return Response(
+                {"detail": "فقط مدیر می‌تواند پیش‌نویس ملک ایجاد و واگذار کند."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        title = request.data.get("title")
+        if not isinstance(title, str) or not title.strip():
+            raise ValidationError({"title": "عنوان ملک الزامی است."})
+
+        serializer = PropertySerializer(
+            data=request.data,
+            partial=True,
+            context={**self.get_serializer_context(), "allow_draft": True},
+        )
+        serializer.is_valid(raise_exception=True)
+        consultant = serializer.validated_data.get("consultant")
+        if consultant is None:
+            raise ValidationError({"consultant": "انتخاب مشاور مسئول الزامی است."})
+
+        property_obj = serializer.save(
+            consultant=consultant,
+            status=Property.Status.DRAFT,
+            property_type=serializer.validated_data.get(
+                "property_type", Property.PropertyType.OTHER
+            ),
+            deal_type=serializer.validated_data.get(
+                "deal_type", Property.DealType.SALE
+            ),
+            area=serializer.validated_data.get("area", 0),
+            address=serializer.validated_data.get("address", ""),
+            is_shared=False,
+        )
+        output = PropertySerializer(
+            property_obj, context=self.get_serializer_context()
+        )
+        return Response(output.data, status=status.HTTP_201_CREATED)
 
     @action(detail=False, methods=["get"], url_path="next-internal-code")
     def next_internal_code(self, request):

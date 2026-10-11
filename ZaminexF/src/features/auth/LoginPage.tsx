@@ -182,11 +182,16 @@ function LoginPage({
           </div>
 
           <h2 className="text-2xl font-bold mb-1">خوش آمدید</h2>
-          <p className="text-sm text-muted-foreground mb-7">
+          <p className="text-sm text-muted-foreground mb-4">
             {loginMethod === "sms"
               ? "کد تأیید یک‌بارمصرف به شماره موبایل شما پیامک می‌شود."
               : "برای ورود به داشبورد سازمانی، اطلاعات حساب خود را وارد کنید"}
           </p>
+          <a href="/listings/explore/" className="mb-6 inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm font-semibold text-emerald-800 transition hover:border-emerald-300 hover:bg-emerald-100" aria-label="Explore Listings">
+            <Search size={15} />
+            مشاهده آگهی‌های وب‌سایت
+            <ArrowUpRight size={13} />
+          </a>
 
           {loginMethod === "sms" ? (
             <div className="space-y-4">

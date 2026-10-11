@@ -1,12 +1,13 @@
 const PAGE_SIZE = 20;
 const TRANSACTION_TYPES = ["Sale", "Rent", "Off-Plan"];
-const PROPERTY_STATUSES = ["Available", "Reserved", "Sold", "Inactive"];
+const PROPERTY_STATUSES = ["Available", "Reserved", "Sold", "Inactive", "Draft"];
 
 const PROPERTY_STATUS_TO_BACKEND: Record<string, string> = {
   Available: "AVAILABLE",
   Reserved: "RESERVED",
   Sold: "SOLD",
   Inactive: "INACTIVE",
+  Draft: "DRAFT",
 };
 
 const LISTING_STATUSES = ["Draft", "Pending Approval", "Published", "Expired", "Inactive"];

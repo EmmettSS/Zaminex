@@ -14,7 +14,9 @@ from apps.common.attribute_values import BaseAttributeValue
 
 class ActivePropertyManager(models.Manager):
     def get_queryset(self):
-        return super().get_queryset().exclude(status=Property.Status.INACTIVE)
+        return super().get_queryset().exclude(
+            status__in=(Property.Status.INACTIVE, Property.Status.DRAFT)
+        )
 
 
 class Property(models.Model):
@@ -23,6 +25,7 @@ class Property(models.Model):
         RESERVED = "RESERVED", "رزرو شده"
         SOLD = "SOLD", "فروخته/واگذارشده"
         INACTIVE = "INACTIVE", "بایگانی‌شده"
+        DRAFT = "DRAFT", "پیش‌نویس"
 
     class DealType(models.TextChoices):
         SALE = "SALE", "فروش"
