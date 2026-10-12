@@ -14,6 +14,7 @@ import { EmptyState } from "./ui/EmptyState";
 import { toast } from "../lib/utils";
 import { createPortal } from "react-dom";
 import { apiFetch } from "../lib/apiClient";
+import { resolveNotificationTarget } from "../lib/notificationTarget";
 function NotifDrawer({ open, onClose, notifications = [], csrfToken, onOpenTicket, onOpenProperty, onOpenListing }: { open: boolean; onClose: () => void; notifications?: any[]; csrfToken?: string; onOpenTicket?: (ticketId: string, folder?: "sent" | "received") => void; onOpenProperty?: (propertyId: string) => void; onOpenListing?: (listingId: string) => void }) {
   const handleMarkRead = async (notifId: number) => {
     try {
@@ -75,17 +76,15 @@ function NotifDrawer({ open, onClose, notifications = [], csrfToken, onOpenTicke
                 className={cx("flex items-start gap-3 px-4 py-3.5 cursor-pointer hover:bg-secondary/50 transition-colors", !n.isRead && "bg-primary/[0.03]")}
                 onClick={() => {
                   void handleMarkRead(n.id);
-                  const ticketId = n.metadata?.ticketId || n.metadata?.ticket_id;
-                  const propertyId = n.metadata?.propertyId ?? n.metadata?.property_id;
-                  const listingId = n.metadata?.listingId ?? n.metadata?.listing_id;
-                  if (ticketId && onOpenTicket) {
-                    onOpenTicket(String(ticketId), n.metadata?.ticketFolder === "sent" ? "sent" : "received");
+                  const target = resolveNotificationTarget(n);
+                  if (target.kind === "ticket" && onOpenTicket) {
+                    onOpenTicket(target.id, target.folder);
                     onClose();
-                  } else if (propertyId && onOpenProperty) {
-                    onOpenProperty(String(propertyId));
+                  } else if (target.kind === "listing" && onOpenListing) {
+                    onOpenListing(target.id);
                     onClose();
-                  } else if (listingId && onOpenListing) {
-                    onOpenListing(String(listingId));
+                  } else if (target.kind === "property" && onOpenProperty) {
+                    onOpenProperty(target.id);
                     onClose();
                   }
                 }}
