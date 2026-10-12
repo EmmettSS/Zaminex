@@ -2,10 +2,11 @@ import tempfile
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from apps.accounts.models import ConsultantProfile
+from apps.accounts.models import AdminProfile, ConsultantProfile
 from apps.basics.models import DealType
 from apps.listings.models import Listing
 from apps.properties.models import Property
@@ -15,6 +16,8 @@ User = get_user_model()
 
 class StaffListingExploreTests(TestCase):
     def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
         self.admin = User.objects.create_user(
             username="staff-explore-admin", password="pw", role="ADMIN"
         )
@@ -173,6 +176,10 @@ class StaffListingExploreTests(TestCase):
         self.assertEqual(payload["consultantName"], "رضا مرادی")
         self.assertEqual(payload["channelDisplay"], "اینستاگرام")
         self.assertFalse(payload["isMine"])
+        self.assertEqual(payload["area"], self.available_property.area)
+        self.assertEqual(payload["propertyType"], "آپارتمان")
+        self.assertEqual(payload["district"], "مرکز شهر")
+        self.assertEqual(payload["city"], "")
 
         own = self.agent_client.get(
             f"/listings/api/listings/explore/{self.own_listing.id}/"
@@ -227,3 +234,143 @@ class StaffListingExploreTests(TestCase):
         self.assertIn(self.other_listing.id, rows)
         self.assertFalse(rows[self.other_listing.id]["isMine"])
         self.assertEqual(rows[self.other_listing.id]["consultantName"], "رضا مرادی")
+
+    def _assert_inactive_owner_hidden(self, listing):
+        active_agent = User.objects.create_user(
+            username="staff-explore-active-peer", password="pw", role="AGENT"
+        )
+        active_listing = self._listing(
+            "آگهی مشاور فعال دیگر", active_agent, self.sale, Listing.PublishChannel.WEBSITE
+        )
+        for client in (self.agent_client, self.admin_client):
+            for path in (
+                "/listings/api/listings/explore/?page_size=100",
+                "/listings/api/listings/recommendations/?page_size=100",
+            ):
+                with self.subTest(user=client, path=path):
+                    response = client.get(path)
+                    self.assertEqual(response.status_code, 200, response.content[:400])
+                    ids = {row["id"] for row in response.json()["results"]}
+                    self.assertNotIn(listing.id, ids)
+                    self.assertIn(active_listing.id, ids)
+            detail = client.get(f"/listings/api/listings/explore/{listing.id}/")
+            self.assertEqual(detail.status_code, 404)
+
+    def test_inactive_consultant_user_is_hidden_from_explore_and_recommendations(self):
+        self.other_agent.is_active = False
+        self.other_agent.save(update_fields=["is_active"])
+        self._assert_inactive_owner_hidden(self.other_listing)
+
+    def test_inactive_consultant_profile_is_hidden_from_explore_and_recommendations(self):
+        self.other_profile.is_active = False
+        self.other_profile.save(update_fields=["is_active"])
+        self._assert_inactive_owner_hidden(self.other_listing)
+
+    def test_active_consultant_without_profile_remains_available(self):
+        for path in ("explore", "recommendations"):
+            response = self.agent_client.get(
+                f"/listings/api/listings/{path}/?page_size=100"
+            )
+            self.assertEqual(response.status_code, 200, response.content[:400])
+            self.assertIn(self.own_listing.id, {row["id"] for row in response.json()["results"]})
+        detail = self.agent_client.get(
+            f"/listings/api/listings/explore/{self.own_listing.id}/"
+        )
+        self.assertEqual(detail.status_code, 200, detail.content[:400])
+
+    def test_active_assignee_takes_precedence_over_an_inactive_property_consultant(self):
+        self.available_property.consultant = self.other_agent
+        self.available_property.save(update_fields=["consultant", "updated_at"])
+        self.other_agent.is_active = False
+        self.other_agent.save(update_fields=["is_active"])
+        for path in ("explore", "recommendations"):
+            response = self.agent_client.get(
+                f"/listings/api/listings/{path}/?page_size=100"
+            )
+            self.assertEqual(response.status_code, 200, response.content[:400])
+            ids = {row["id"] for row in response.json()["results"]}
+            self.assertIn(self.own_listing.id, ids)
+            self.assertNotIn(self.other_listing.id, ids)
+        detail = self.agent_client.get(
+            f"/listings/api/listings/explore/{self.own_listing.id}/"
+        )
+        self.assertEqual(detail.status_code, 200, detail.content[:400])
+
+    def test_inactive_assignee_never_falls_back_to_an_active_property_consultant(self):
+        self.other_agent.is_active = False
+        self.other_agent.save(update_fields=["is_active"])
+        self._assert_inactive_owner_hidden(self.other_listing)
+
+    def test_unassigned_listing_uses_the_active_property_consultant_read_only(self):
+        self.other_listing.assigned_to = None
+        self.other_listing.save(update_fields=["assigned_to", "updated_at"])
+        for path in ("explore", "recommendations"):
+            response = self.agent_client.get(
+                f"/listings/api/listings/{path}/?page_size=100"
+            )
+            self.assertEqual(response.status_code, 200, response.content[:400])
+            row = next(item for item in response.json()["results"] if item["id"] == self.other_listing.id)
+            self.assertEqual(row["consultantId"], self.agent.id)
+            self.assertEqual(row["consultantName"], "مینا کریمی")
+            self.assertFalse(row["isMine"])
+        detail = self.agent_client.get(
+            f"/listings/api/listings/explore/{self.other_listing.id}/"
+        )
+        self.assertEqual(detail.status_code, 200, detail.content[:400])
+        self.assertFalse(detail.json()["isMine"])
+        private = self.agent_client.get(f"/listings/api/listings/{self.other_listing.id}/")
+        self.assertEqual(private.status_code, 404)
+
+    def test_unassigned_listing_with_inactive_property_consultant_is_hidden(self):
+        self.other_listing.assigned_to = None
+        self.other_listing.save(update_fields=["assigned_to", "updated_at"])
+        ConsultantProfile.objects.create(user=self.agent, is_active=False)
+        self._assert_inactive_owner_hidden(self.other_listing)
+
+    def test_unassigned_listing_with_inactive_property_user_is_hidden(self):
+        self.other_listing.assigned_to = None
+        self.other_listing.save(update_fields=["assigned_to", "updated_at"])
+        self.agent.is_active = False
+        self.agent.save(update_fields=["is_active"])
+        self._assert_inactive_owner_hidden(self.other_listing)
+
+    def test_active_admin_without_profile_can_own_an_explorable_listing(self):
+        listing = self._listing(
+            "آگهی مدیر فعال", self.admin, self.sale, Listing.PublishChannel.WEBSITE
+        )
+        for path in ("explore", "recommendations"):
+            response = self.agent_client.get(
+                f"/listings/api/listings/{path}/?page_size=100"
+            )
+            self.assertEqual(response.status_code, 200, response.content[:400])
+            self.assertIn(listing.id, {row["id"] for row in response.json()["results"]})
+        response = self.agent_client.get(f"/listings/api/listings/explore/{listing.id}/")
+        self.assertEqual(response.status_code, 200, response.content[:400])
+
+    def test_inactive_admin_profile_is_not_an_active_recipient(self):
+        listing = self._listing(
+            "آگهی مدیر بایگانی‌شده", self.admin, self.sale, Listing.PublishChannel.WEBSITE
+        )
+        AdminProfile.objects.create(user=self.admin, is_active=False)
+        self._assert_inactive_owner_hidden(listing)
+
+    def test_inactive_admin_user_is_not_an_active_recipient(self):
+        listing = self._listing(
+            "آگهی مدیر غیرفعال", self.admin, self.sale, Listing.PublishChannel.WEBSITE
+        )
+        self.admin.is_active = False
+        self.admin.save(update_fields=["is_active"])
+        self._assert_inactive_owner_hidden(listing)
+
+    def test_non_staff_owner_is_not_an_active_recipient(self):
+        self.other_agent.role = "OTHER"
+        self.other_agent.save(update_fields=["role"])
+        self._assert_inactive_owner_hidden(self.other_listing)
+
+    def test_other_agents_private_listing_stays_inaccessible_for_reads_and_writes(self):
+        path = f"/listings/api/listings/{self.other_listing.id}/"
+        self.assertEqual(self.agent_client.get(path).status_code, 404)
+        response = self.agent_client.patch(path, {"title": "ویرایش غیرمجاز"}, format="json")
+        self.assertEqual(response.status_code, 404)
+        self.other_listing.refresh_from_db()
+        self.assertEqual(self.other_listing.title, "آگهی مشاور دیگر")

@@ -1,12 +1,17 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ListingsPage } from "./pages/ListingsPage";
+import { buildAppPath, parseAppLocation } from "../../shared/lib/appRouting";
 
 const read = (relativePath: string): string =>
   readFileSync(path.resolve(process.cwd(), relativePath), "utf8");
 
 const listingsPage = read("src/features/listings/pages/ListingsPage.tsx");
 const listingExplorer = read("src/features/listings/components/ListingExplorer.tsx");
+const listingDetailModal = read("src/features/listings/components/ListingDetailModal.tsx");
 const sidebar = read("src/features/auth/Sidebar.tsx");
 const app = read("src/app/App.tsx");
 const routing = read("src/shared/lib/appRouting.ts");
@@ -63,7 +68,8 @@ describe("staff listing explorer routes", () => {
 describe("explore tab wiring", () => {
   it("reads the active listings of every consultant", () => {
     expect(listingExplorer).toContain("/listings/api/listings/explore/");
-    expect(listingExplorer).toContain("/listings/api/listings/explore/${detailId}/");
+    expect(listingDetailModal).toContain("/listings/api/listings/explore/${listingId}/");
+    expect(listingExplorer).toContain("<ListingDetailModal");
     expect(listingExplorer).toContain("buildListingExploreParams(");
     expect(listingExplorer).toContain("LISTING_CHANNEL_CODES");
   });
@@ -76,12 +82,76 @@ describe("explore tab wiring", () => {
   });
 
   it("introduces a customer through the ticket inquiry endpoint", () => {
-    expect(listingExplorer).toContain("/tickets/api/listing-inquiries/");
-    expect(listingExplorer).toContain("buildListingInquiryPayload(");
-    expect(listingExplorer).toContain("listingInquiryValidationError(");
+    expect(listingDetailModal).toContain("/tickets/api/listing-inquiries/");
+    expect(listingDetailModal).toContain("buildListingInquiryPayload(");
+    expect(listingDetailModal).toContain("listingInquiryValidationError(");
     expect(listingExplorer).toContain("معرفی به مشتری");
-    expect(listingExplorer).toContain("ticketNumber");
-    expect(listingExplorer).toContain("نام مشتری");
-    expect(listingExplorer).toContain("شماره تماس مشتری");
+    expect(listingDetailModal).toContain("ticketNumber");
+    expect(listingDetailModal).toContain("نام مشتری");
+    expect(listingDetailModal).toContain("شماره تماس مشتری");
+  });
+});
+
+describe("customer recommendation card targets", () => {
+  it("uses ownership-aware targets instead of opening private details directly", () => {
+    const results = listingsPage.slice(
+      listingsPage.indexOf("{matchResults.map((listing) => {"),
+      listingsPage.indexOf('{activeTab === "explore" ? ('),
+    );
+    expect(results).toContain("onClick={() => openMatchListing(listing)}");
+    expect(results).not.toContain('navigate("listing-detail"');
+    expect(listingsPage).toContain("const target = listingCardTarget(listing)");
+    expect(listingsPage).toContain('if (target.kind === "listing-detail") navigate("listing-detail", target.id)');
+    expect(listingsPage).toContain("else setMatchListingId(target.id)");
+    expect(results).toContain('listing.isMine ? "آگهی من" : "فقط‌خواندنی"');
+  });
+
+  it("shares the read-only modal and refreshes customer results on request", () => {
+    expect(listingsPage).toContain("<ListingDetailModal");
+    expect(listingsPage).toContain("listingId={matchListingId}");
+    expect(listingsPage).toContain("onClose={() => setMatchListingId(null)}");
+    expect(listingsPage).toContain("onRefresh={() => {");
+    expect(listingsPage).toContain("setMatchSearchRevision((revision) => revision + 1)");
+    expect(listingExplorer).toContain("listingId={detailId}");
+    expect(listingExplorer).toContain("setRevision((value) => value + 1)");
+    expect(listingExplorer).not.toContain('role="dialog"');
+  });
+
+  it("uses the same ownership rule for explorer detail buttons", () => {
+    expect(listingExplorer).toContain("onClick={() => openListing(listing)}");
+    expect(listingExplorer).toContain("const target = listingCardTarget(listing)");
+    expect(listingExplorer).toContain("else setDetailId(target.id)");
+    expect(listingExplorer).toContain('listing.isMine ? "آگهی من" : "فقط‌خواندنی"');
+  });
+});
+
+describe("listing route rendering", () => {
+  const props = {
+    navigate: () => {},
+    role: "consultant" as const,
+    consultants: [],
+    properties: [],
+    listings: [],
+    onAction: () => {},
+    loading: false,
+  };
+
+  it("renders the own listings section by default without in-page tabs", () => {
+    const html = renderToStaticMarkup(createElement(ListingsPage, props));
+    expect(html).toContain('role="region" aria-label="آگهی‌های من"');
+    expect(html).not.toContain('role="tablist"');
+    expect(html).not.toContain('aria-label="اکسپلور آگهی‌ها"');
+  });
+
+  it("renders explore independently when its shareable route is selected", () => {
+    const route = parseAppLocation(buildAppPath("listings-explore"), "", "consultant-dashboard");
+    const html = renderToStaticMarkup(createElement(ListingsPage, {
+      ...props,
+      initialTab: route.page === "listings-explore" ? "explore" : "mine",
+    }));
+    expect(html).toContain('role="region" aria-label="اکسپلور آگهی‌ها"');
+    expect(html).not.toContain('role="region" aria-label="آگهی‌های من"');
+    expect(html).not.toContain('role="tablist"');
+    expect(html).not.toContain("نمایش آگهی‌های فروخته‌شده");
   });
 });

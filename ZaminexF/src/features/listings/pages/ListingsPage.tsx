@@ -21,35 +21,14 @@ import { apiFetch } from "../../../shared/lib/apiClient";
 import { FileText, Eye, Search, SlidersHorizontal, LayoutGrid, List, Plus, CheckCircle2, Archive, Trash2, Edit2, RefreshCw, Check, Award, Layers, Sparkles, MapPin, Target, X } from "lucide-react";
 import { StatusChangeModal } from "../components/StatusChangeModal";
 import { ListingExplorer } from "../components/ListingExplorer";
+import { ListingDetailModal } from "../components/ListingDetailModal";
+import { listingCardTarget } from "../../../shared/lib/listingCardTarget";
 import {
   EMPTY_LISTING_MATCH_CRITERIA,
   buildListingMatchParams,
   consultantInitials,
 } from "../../../shared/lib/listingExplore";
-import type { ListingMatchCriteria } from "../../../shared/lib/listingExplore";
-type ListingRecommendation = {
-  id: number;
-  title: string;
-  description: string;
-  dealTypeId: number | null;
-  dealTypeName: string | null;
-  dealTypeDisplay: string | null;
-  salePrice: string | null;
-  deposit: string | null;
-  monthlyRent: string | null;
-  propertyTitle: string;
-  propertyType: string;
-  area: number;
-  district: string;
-  city: string;
-  imageUrl: string | null;
-  consultantName: string;
-  consultantAvatar: string | null;
-  isMine: boolean;
-  channel: string;
-  channelDisplay: string;
-};
-
+import type { ListingMatchCriteria, ListingExploreItem as ListingRecommendation } from "../../../shared/lib/listingExplore";
 
 function ListingsPage({
   navigate,
@@ -112,6 +91,17 @@ function ListingsPage({
   const [matchCount, setMatchCount] = useState(0);
   const [matchLoading, setMatchLoading] = useState(false);
   const [matchError, setMatchError] = useState<string | null>(null);
+  const [matchListingId, setMatchListingId] = useState<string | number | null>(null);
+
+  useEffect(() => {
+    setMatchListingId(null);
+  }, [initialTab]);
+
+  const openMatchListing = (listing: ListingRecommendation) => {
+    const target = listingCardTarget(listing);
+    if (target.kind === "listing-detail") navigate("listing-detail", target.id);
+    else setMatchListingId(target.id);
+  };
 
   useEffect(() => {
     if (!submittedMatchCriteria) return;
@@ -557,7 +547,7 @@ function ListingsPage({
                         <button
                           key={listing.id}
                           type="button"
-                          onClick={() => navigate("listing-detail", listing.id)}
+                          onClick={() => openMatchListing(listing)}
                           className="group flex min-w-0 gap-3 rounded-2xl border border-border bg-card p-3 text-right transition hover:border-primary/40 hover:shadow-sm"
                         >
                           {listing.imageUrl ? (
@@ -588,11 +578,9 @@ function ListingsPage({
                               <span className="min-w-0 flex-1 truncate">
                                 {listing.consultantName || "مشاور ثبت نشده"}
                               </span>
-                              {listing.isMine && (
-                                <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                                  آگهی من
-                                </span>
-                              )}
+                              <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-foreground">
+                                {listing.isMine ? "آگهی من" : "فقط‌خواندنی"}
+                              </span>
                             </span>
                           </span>
                         </button>
@@ -1061,6 +1049,18 @@ function ListingsPage({
         </div>
       )}
 
+      {matchListingId !== null && (
+        <ListingDetailModal
+          key={matchListingId}
+          listingId={matchListingId}
+          onClose={() => setMatchListingId(null)}
+          navigate={navigate}
+          onRefresh={() => {
+            setMatchPage(1);
+            setMatchSearchRevision((revision) => revision + 1);
+          }}
+        />
+      )}
       <ConfirmModal
         open={!!confirmDelete}
         title="حذف آگهی؟"

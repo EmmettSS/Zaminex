@@ -515,9 +515,7 @@ class PublicListingDetailSerializer(PublicListingSerializer):
 
 
 class StaffListingOwnerMixin(serializers.Serializer):
-    consultantId = serializers.IntegerField(
-        source="assigned_to_id", read_only=True, allow_null=True
-    )
+    consultantId = serializers.SerializerMethodField()
     consultantName = serializers.SerializerMethodField()
     consultantAvatar = serializers.SerializerMethodField()
     isMine = serializers.SerializerMethodField()
@@ -536,6 +534,10 @@ class StaffListingOwnerMixin(serializers.Serializer):
                 return image.url
         return None
 
+    def get_consultantId(self, obj):
+        owner = self._listing_owner(obj)
+        return owner.pk if owner else None
+
     def get_consultantName(self, obj):
         owner = self._listing_owner(obj)
         if owner is None:
@@ -546,12 +548,11 @@ class StaffListingOwnerMixin(serializers.Serializer):
         return self._profile_image_url(self._listing_owner(obj))
 
     def get_isMine(self, obj):
-        owner = self._listing_owner(obj)
         request = self.context.get("request")
         user = getattr(request, "user", None)
-        if owner is None or user is None or not user.is_authenticated:
+        if user is None or not user.is_authenticated:
             return False
-        return owner.pk == user.pk
+        return obj.assigned_to_id == user.pk
 
 
 class StaffListingCardSerializer(StaffListingOwnerMixin, PublicListingSerializer):
@@ -577,9 +578,26 @@ class StaffListingDetailSerializer(StaffListingOwnerMixin, ListingSerializer):
     channelDisplay = serializers.CharField(
         source="get_publish_channel_display", read_only=True
     )
+    area = serializers.IntegerField(source="property.area", read_only=True)
+    propertyType = serializers.SerializerMethodField()
+    district = serializers.SerializerMethodField()
+    city = serializers.SerializerMethodField()
+
+    def get_propertyType(self, obj):
+        return PublicListingSerializer.get_propertyType(self, obj)
+
+    def get_district(self, obj):
+        return PublicListingSerializer.get_district(self, obj)
+
+    def get_city(self, obj):
+        return PublicListingSerializer.get_city(self, obj)
 
     class Meta(ListingSerializer.Meta):
         fields = ListingSerializer.Meta.fields + [
+            "area",
+            "propertyType",
+            "district",
+            "city",
             "consultantId",
             "consultantName",
             "consultantAvatar",
