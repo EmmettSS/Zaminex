@@ -329,7 +329,7 @@ class PublicListingSerializer(serializers.ModelSerializer):
 
 
 class PublicListingDetailSerializer(PublicListingSerializer):
-    priceDetails = serializers.JSONField(source="price_details", read_only=True)
+    priceDetails = serializers.SerializerMethodField()
     images = serializers.SerializerMethodField()
     listingAttributes = serializers.SerializerMethodField()
     listingAttributeDetails = serializers.SerializerMethodField()

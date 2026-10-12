@@ -4,6 +4,7 @@ from decimal import Decimal
 import jdatetime
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -20,6 +21,8 @@ User = get_user_model()
 
 class ListingSoldAndRevenueTests(TestCase):
     def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
         self.admin = User.objects.create_user(username="admin_user", password="pw", role="ADMIN")
         self.agent = User.objects.create_user(username="agent_user", password="pw", role="AGENT")
         self.client = APIClient()
@@ -547,6 +550,8 @@ class MonthlyRevenueJalaliTests(TestCase):
 
 class ListingListSerializerShapeTests(TestCase):
     def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
         self.admin = User.objects.create_user(
             username="lls-admin", password="pw", role="ADMIN"
         )
@@ -573,7 +578,7 @@ class ListingListSerializerShapeTests(TestCase):
             assigned_to=self.agent,
             status=Listing.Status.ACTIVE,
             sale_price=Decimal("5000000000"),
-            start_date=timezone.now().date(),
+            start_date=timezone.now(),
         )
 
     def test_list_response_uses_the_slim_serializer(self):
@@ -641,7 +646,7 @@ class ListingListSerializerShapeTests(TestCase):
             created_by=self.agent,
             status=Listing.Status.ACTIVE,
             sale_price=Decimal("7000000000"),
-            start_date=timezone.now().date(),
+            start_date=timezone.now(),
         )
         res = self.client.get("/listings/api/listings/", {"page_size": 10})
         rows = res.json()["results"]
@@ -664,7 +669,7 @@ class ListingListSerializerShapeTests(TestCase):
             created_by=self.agent,
             status=Listing.Status.ACTIVE,
             monthly_rent=Decimal("10000000"),
-            start_date=timezone.now().date(),
+            start_date=timezone.now(),
         )
         res = self.client.get(
             "/listings/api/listings/",
@@ -682,6 +687,8 @@ class ListingListSerializerShapeTests(TestCase):
 
 class ListingListQueryCountTests(TestCase):
     def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
         self.admin = User.objects.create_user(
             username="lqc-admin", password="pw", role="ADMIN"
         )
@@ -712,7 +719,7 @@ class ListingListQueryCountTests(TestCase):
                     assigned_to=agent,
                     status=Listing.Status.ACTIVE,
                     sale_price=Decimal(1000000000 * (1 + i % 9)),
-                    start_date=timezone.now().date(),
+                    start_date=timezone.now(),
                 )
 
     def _counted_get(self, page_size):
@@ -762,6 +769,8 @@ class ListingListQueryCountTests(TestCase):
 
 class ListingExploreAndRecommendationTests(TestCase):
     def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
         from apps.basics.models import DealType
 
         self.admin = User.objects.create_user(
@@ -871,6 +880,35 @@ class ListingExploreAndRecommendationTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content[:400])
         rows = response.json()["results"]
         self.assertEqual([row["id"] for row in rows], [self.rent_website_listing.id])
+
+    def test_public_price_details_hide_private_invalid_and_nested_values(self):
+        self.sale_listing.price_details = {
+            "sale_price": 125000,
+            "monthly_rent": "2,000",
+            "owner_amount": 50000,
+            "contact_phone": "09120000000",
+            "internal_price": 75000,
+            "deposit": -1,
+            "fee": True,
+            "payment": "NaN",
+            "amount": {"private": 1000},
+            "price_adjustments": [1000],
+            "note": "توضیحات داخلی",
+        }
+        self.sale_listing.save(update_fields=["price_details"])
+        response = self.client.get(f"/listings/api/public/{self.sale_listing.id}/")
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        self.assertEqual(response.json()["priceDetails"], {
+            "sale_price": 125000,
+            "monthly_rent": "2,000",
+        })
+
+    def test_public_price_details_with_non_dictionary_payload_are_empty(self):
+        self.sale_listing.price_details = [125000]
+        self.sale_listing.save(update_fields=["price_details"])
+        response = self.client.get(f"/listings/api/public/{self.sale_listing.id}/")
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        self.assertEqual(response.json()["priceDetails"], {})
 
     def test_public_listing_detail_is_shareable_and_exposes_only_safe_listing_data(self):
         self.sale_listing.price_details = {
@@ -1082,6 +1120,8 @@ class ListingExploreAndRecommendationTests(TestCase):
 
 class ListingDraftReviewWorkflowTests(TestCase):
     def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
         self.admin = User.objects.create_user(
             username="listing-admin", password="pw", role="ADMIN"
         )
