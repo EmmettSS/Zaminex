@@ -136,7 +136,7 @@ function PublicListingDetailPage({ isAuthenticated }: { isAuthenticated: boolean
             <span><span className="block text-base font-extrabold">زمینکس</span><span className="block text-xs text-muted-foreground">آگهی‌های وب‌سایت</span></span>
           </a>
           <div className="flex items-center gap-2">
-            <ThemeModeSwitch compact />
+            <ThemeModeSwitch />
   <a href={isAuthenticated ? "/" : "/accounts/login/"} className="inline-flex items-center gap-2 rounded-xl border border-border-strong px-4 py-2 text-sm font-semibold text-foreground-soft transition hover:border-emerald-300 dark:hover:border-emerald-500/35 hover:text-emerald-700 dark:hover:text-emerald-300">
               {isAuthenticated ? "ورود به CRM" : "ورود به سامانه"}<ArrowUpRight size={15} />
             </a>
