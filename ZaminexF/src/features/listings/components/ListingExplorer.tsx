@@ -268,7 +268,7 @@ function ListingExplorer({
   );
 
   return (
-    <div role="tabpanel" id="listings-panel-explore" aria-labelledby="listings-tab-explore">
+    <div role="region" aria-label="اکسپلور آگهی‌ها">
       <Card className="mb-5 p-4">
         <form
           onSubmit={(event) => {

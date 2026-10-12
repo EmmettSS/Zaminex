@@ -18,7 +18,7 @@ import { PriceRangeFilter } from "../../../shared/components/ui/PriceRangeFilter
 import { DealTypeCombobox } from "../../../shared/components/ui/DealTypeCombobox";
 import { useBasicsCatalog } from "../../../shared/lib/useAttributeSchema";
 import { apiFetch } from "../../../shared/lib/apiClient";
-import { FileText, Eye, Search, SlidersHorizontal, LayoutGrid, List, Plus, CheckCircle2, Archive, Trash2, Edit2, RefreshCw, Check, Award, Layers, Sparkles, MapPin, Target, X, Compass } from "lucide-react";
+import { FileText, Eye, Search, SlidersHorizontal, LayoutGrid, List, Plus, CheckCircle2, Archive, Trash2, Edit2, RefreshCw, Check, Award, Layers, Sparkles, MapPin, Target, X } from "lucide-react";
 import { StatusChangeModal } from "../components/StatusChangeModal";
 import { ListingExplorer } from "../components/ListingExplorer";
 import {
@@ -59,8 +59,9 @@ function ListingsPage({
   properties,
   onAction,
   loading: initialLoading,
+  initialTab = "mine",
 }: {
-  navigate: (p: any, id?: string | number) => void;
+  navigate: (p: Page, id?: string | number) => void;
   role?: Role;
   currentConsultantId?: string | null;
   consultants: ConsultantItem[];
@@ -68,9 +69,10 @@ function ListingsPage({
   listings: Listing[];
   onAction: (action: any, id: string | number, status?: string, reason?: string) => void | Promise<any>;
   loading: boolean;
+  initialTab?: "mine" | "explore";
 }) {
   const isAdmin = role === "admin";
-  const [activeTab, setActiveTab] = useState<"mine" | "explore">("mine");
+  const activeTab = initialTab;
   const [view, setView] = useState<"table" | "card">("card");
   const [search, setSearch] = useState("");
   const [showSoldOnly, setShowSoldOnly] = useState(false);
@@ -235,8 +237,9 @@ function ListingsPage({
   }, [currentPage, pageSize, search, filters, showSoldOnly]);
 
   useEffect(() => {
-    fetchServerListings();
-  }, [fetchServerListings]);
+    if (activeTab !== "mine") return;
+    void fetchServerListings();
+  }, [activeTab, fetchServerListings]);
 
   const runAction = useCallback(
     (action: any, id: string | number, status?: string, reason?: string) => {
@@ -356,8 +359,8 @@ function ListingsPage({
   return (
     <div className="p-6 max-w-7xl mx-auto">
       <PageHeader
-        title="مرکز آگهی‌ها"
-        subtitle={`${activeCount.toLocaleString("fa-IR")} فعال · ${totalCount.toLocaleString("fa-IR")} یافت شده`}
+        title={activeTab === "explore" ? "اکسپلور آگهی‌ها" : isAdmin ? "همه آگهی‌ها" : "آگهی‌های من"}
+        subtitle={activeTab === "explore" ? "آگهی‌های فعال همهٔ کارشناسان" : `${activeCount.toLocaleString("fa-IR")} فعال · ${totalCount.toLocaleString("fa-IR")} یافت شده`}
         actions={
           <div className="flex items-center gap-3">
             <Btn
@@ -392,36 +395,6 @@ function ListingsPage({
           </div>
         }
       />
-
-      <div
-        role="tablist"
-        aria-label="بخش آگهی‌ها"
-        className="mb-5 inline-flex items-center gap-1 rounded-xl border border-border bg-card p-1"
-      >
-        {[
-          { id: "mine" as const, label: "آگهی‌های من", icon: <FileText size={14} /> },
-          { id: "explore" as const, label: "اکسپلور آگهی‌ها", icon: <Compass size={14} /> },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            id={`listings-tab-${tab.id}`}
-            aria-selected={activeTab === tab.id}
-            aria-controls={`listings-panel-${tab.id}`}
-            onClick={() => setActiveTab(tab.id)}
-            className={cx(
-              "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors",
-              activeTab === tab.id
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-            )}
-          >
-            {tab.icon}
-            {tab.label}
-          </button>
-        ))}
-      </div>
 
       {showCustomerMatches && (
         <Card className="mb-5 overflow-hidden border-primary/20">
@@ -647,7 +620,7 @@ function ListingsPage({
       {activeTab === "explore" ? (
         <ListingExplorer navigate={navigate} />
       ) : (
-        <div role="tabpanel" id="listings-panel-mine" aria-labelledby="listings-tab-mine">
+        <div role="region" aria-label={isAdmin ? "همه آگهی‌ها" : "آگهی‌های من"}>
           <div className="flex flex-wrap items-center gap-2 mb-3">
             <div className="relative min-w-48 flex-1 max-w-64">
               <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -831,7 +804,6 @@ function ListingsPage({
                 />
               </div>
 
-              {/* Card view */}
               {view === "card" && (
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

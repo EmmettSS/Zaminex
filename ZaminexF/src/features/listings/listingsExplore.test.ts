@@ -8,22 +8,41 @@ const read = (relativePath: string): string =>
 const listingsPage = read("src/features/listings/pages/ListingsPage.tsx");
 const listingExplorer = read("src/features/listings/components/ListingExplorer.tsx");
 const sidebar = read("src/features/auth/Sidebar.tsx");
+const app = read("src/app/App.tsx");
+const routing = read("src/shared/lib/appRouting.ts");
 
-describe("staff listing explorer tab", () => {
-  it("lives inside the listings page with the own listings tab as the default", () => {
-    expect(listingsPage).toContain('useState<"mine" | "explore">("mine")');
+describe("staff listing explorer routes", () => {
+  it("defaults to mine and derives the visible section from the current route prop", () => {
+    expect(listingsPage).toContain('initialTab = "mine"');
+    expect(listingsPage).toContain('initialTab?: "mine" | "explore"');
+    expect(listingsPage).toContain("const activeTab = initialTab");
     expect(listingsPage).toContain("آگهی‌های من");
     expect(listingsPage).toContain("اکسپلور آگهی‌ها");
-    expect(listingsPage).toContain('role="tablist"');
-    expect(listingsPage).toContain('role="tab"');
-    expect(listingsPage).toContain('role="tabpanel"');
-    expect(listingsPage).toContain("aria-selected={activeTab === tab.id}");
     expect(listingsPage).toContain("<ListingExplorer navigate={navigate} />");
+    expect(listingsPage).not.toContain('role="tablist"');
+    expect(listingsPage).not.toContain('role="tab"');
+    expect(listingsPage).not.toContain('role="tabpanel"');
+    expect(listingExplorer).toContain('role="region" aria-label="اکسپلور آگهی‌ها"');
   });
 
-  it("keeps the explore tab independent from the own listings tab", () => {
-    expect(listingsPage).toContain("{activeTab === \"mine\" && (");
+  it("keeps the explorer independent from private listing data", () => {
+    expect(listingsPage).toContain('{activeTab === "mine" && (');
     expect(listingsPage).toContain('{activeTab === "explore" ? (');
+    expect(listingsPage).toContain('if (activeTab !== "mine") return;');
+    expect(listingsPage).toContain("[activeTab, fetchServerListings]");
+  });
+
+  it("wires sidebar navigation and browser history to an independent explore route", () => {
+    expect(app).toMatch(/case "listings":\s*case "my-listings":\s*case "listings-explore":/);
+    expect(app).toContain('initialTab={page === "listings-explore" ? "explore" : "mine"}');
+    expect(app).toContain("navigate={navigate}");
+    expect(sidebar).toContain('page: "listings-explore"');
+    expect(sidebar).toContain("navigate(c.page)");
+    expect(sidebar).toContain('["املاک", "آگهی‌ها",');
+    expect(routing).toContain('return "/app/listings/explore/"');
+    expect(app).toContain('window.history.pushState({ page: nextPage }, "", destination)');
+    expect(app).toContain('window.addEventListener("popstate", handlePopState)');
+    expect(app).toContain("setPage(nextRoute.page)");
   });
 
   it("removes the old website listings shortcut from the sidebar", () => {

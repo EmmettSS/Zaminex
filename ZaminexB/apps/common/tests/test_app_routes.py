@@ -16,6 +16,7 @@ class AppShellRouteTests(SimpleTestCase):
             ("/app/my-properties/", "my-properties"),
             ("/app/properties/27/", "properties/27"),
             ("/app/listings/18/edit/", "listings/18/edit"),
+            ("/app/listings/explore/", "listings/explore"),
             ("/app/tickets/received/9/", "tickets/received/9"),
         )
 

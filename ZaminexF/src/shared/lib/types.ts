@@ -4,7 +4,7 @@ type Role = "admin" | "consultant";
 type Page =
   | "login" | "forgot"
   | "admin-dashboard" | "properties" | "property-detail" | "add-property" | "edit-property"
-  | "listings" | "create-listing" | "listing-detail" | "edit-listing"
+  | "listings" | "listings-explore" | "create-listing" | "listing-detail" | "edit-listing"
   | "tasks-kanban" | "tasks-calendar" | "create-task"
   | "consultants" | "add-consultant" | "edit-consultant"
   | "follow-ups" | "create-followup" | "edit-followup"

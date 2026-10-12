@@ -1,14 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 
-// ── Icons ──────────────────────────────────────────────────────────────
 import { Layers } from "lucide-react";
 
-// ── Shared layout primitives ───────────────────────────────────────────
 import { Sidebar } from "../features/auth/Sidebar";
 import { TopBar } from "../features/auth/TopBar";
 
-// ── Page components (extracted from the original App.tsx) ───────────────
 import { LoginPage } from "../features/auth/LoginPage";
 import { AdminDashboard } from "../features/dashboard/AdminDashboard";
 import { ConsultantDashboard } from "../features/dashboard/pages/ConsultantDashboard";
@@ -38,14 +35,12 @@ import { AttributesPage } from "../features/attributes/pages/AttributesPage";
 import { ActivityLogPage } from "../features/activity/pages/ActivityLogPage";
 import { SettingsPage } from "../features/settings/pages/SettingsPage";
 
-// ── Shared components ──────────────────────────────────────────────────
 import { ToastContainer } from "../shared/components/ui/ToastContainer";
 import { ConfirmModal } from "../shared/components/ConfirmModal";
 import { CommandPalette } from "../shared/components/CommandPalette";
 import { NotifDrawer } from "../shared/components/NotifDrawer";
 import { EmptyState } from "../shared/components/ui/EmptyState";
 
-// ── Shared types & helpers ─────────────────────────────────────────────
 import type { Page, Role, Property, PropertyReportPayload, BadgeV, TaskHistoryEntry, ConsultantItem, FollowUp, FollowUpCreatePayload, Listing } from "../shared/lib/types";
 import { PAGE_SIZE, TRANSACTION_TYPES, PROPERTY_STATUSES, PROPERTY_STATUS_TO_BACKEND, LISTING_STATUSES, TASK_TYPES, TASK_STATUSES, TASK_PRIORITIES, DASH_AREA, CHANNEL_PIE, PIE_COLORS, SKILL_RADAR, CHART_COLORS, DELEGATION_COLORS } from "../shared/lib/constants";
 import { fmtShort, cx, requiredFieldMsg, propertyStatusToUI, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianListingStatus, toPersianTaskType, toPersianTaskStatus, toPersianPriority, toPersianFollowupType, toPersianChannel, formatPriceDeviation, delegationLabel, toast, isFollowUpOverdue } from "../shared/lib/utils";
@@ -98,7 +93,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
 
   const [page, setPage] = useState<Page>(initialRoute.page);
 
-  // ── Identity / session state ─────────────────────────────────────────
   const [currentConsultantId, setCurrentConsultantId] = useState<string | null>(
     initialData.currentConsultantId || null);
 
@@ -107,12 +101,10 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   );
   const [userName, setUserName] = useState(initialData.userName || "کاربر");
 
-  // ── Consultant form state ────────────────────────────────────────────
   const [consultantFormSubmitting, setConsultantFormSubmitting] = useState(false);
   const [consultantFormError, setConsultantFormError] = useState<string | null>(null);
   const [selectedConsultantId, setSelectedConsultantId] = useState<string | null>(initialRoute.consultantId ?? null);
 
-  // ── Properties state ─────────────────────────────────────────────────
   const [properties, setProperties] = useState<Property[]>(
     initialData.pageProps?.properties || initialData.pageProps?.items || []);
   const [propertiesLoading, setPropertiesLoading] = useState(false);
@@ -141,24 +133,20 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   const [listingFormSubmitting, setListingFormSubmitting] = useState(false);
   const [listingFormError, setListingFormError] = useState<string | null>(null);
 
-  // ── Consultants state ────────────────────────────────────────────────
   const [consultants, setConsultants] = useState<ConsultantItem[]>(
     initialData.pageProps?.consultants || []);
 
   const [consultantsLoading, setConsultantsLoading] = useState(false);
   const [consultantsError, setConsultantsError] = useState<string | null>(null);
 
-  // ── Admin "My Profile" state (avatar + display name in the shell) ────
   const [adminProfile, setAdminProfile] = useState<any | null>(null);
 
-  // ── Follow-ups state ─────────────────────────────────────────────────
   const [followups, setFollowups] = useState<FollowUp[]>([]);
   const [followupsLoading, setFollowupsLoading] = useState(false);
   const [followupsError, setFollowupsError] = useState<string | null>(null);
   const [selectedFollowupId, setSelectedFollowupId] = useState<string | null>(initialRoute.followupId ?? null);
   const [selectedFollowup, setSelectedFollowup] = useState<FollowUp | undefined>(undefined);
 
-  // ── Tasks state ──────────────────────────────────────────────────────
   const [tasks, setTasks] = useState<any[]>([]);
   const [tasksLoading, setTasksLoading] = useState(false);
   const [tasksError, setTasksError] = useState<string | null>(null);
@@ -167,7 +155,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   const [myTasksRefreshKey, setMyTasksRefreshKey] = useState(0);
   const bumpMyTasks = useCallback(() => setMyTasksRefreshKey((k) => k + 1), []);
 
-  // ── Dashboard summary state ──────────────────────────────────────────
   const [dashboardKpis, setDashboardKpis] = useState({
     totalProperties: 0,
     activeListings: 0,
@@ -189,13 +176,11 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   const [ticketUnreadCount, setTicketUnreadCount] = useState(0);
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(initialRoute.ticketId ?? null);
 
-  // ── UI state ─────────────────────────────────────────────────────────
   const [collapsed, setCollapsed] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [logoutConfirm, setLogoutConfirm] = useState(false);
 
-  // ── Navigation helper ────────────────────────────────────────────────
   const navigate = useCallback(
     (p: Page, paramId?: string | number) => {
       const rawId = paramId == null ? "" : String(paramId).trim();
@@ -309,10 +294,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     }
   }, [page]);
 
-  // ── Authenticated-only data loading ──────────────────────────────────
   const isAuthenticated = initialData.isAuthenticated;
 
-  // ── Fetch Task Types from Backend ──────────────────────────────────────
   useEffect(() => {
     if (!isAuthenticated) return;
     const fetchTaskTypes = async () => {
@@ -329,7 +312,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     fetchTaskTypes();
   }, [isAuthenticated, initialData.csrfToken]);
 
-  // ── Fetch Districts from Backend ───────────────────────────────────────
   useEffect(() => {
     if (!isAuthenticated) return;
     const fetchDistricts = async () => {
@@ -346,7 +328,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     fetchDistricts();
   }, [isAuthenticated, initialData.csrfToken]);
 
-  // ── Fetch Notifications from Backend ───────────────────────────────────
   const fetchNotifications = useCallback(async () => {
     try {
       const res = await apiFetch("/common/api/notifications/", { method: "GET" }, initialData.csrfToken);
@@ -384,7 +365,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     }
   }, [isAuthenticated, fetchNotifications, fetchTicketUnreadCount]);
 
-  // ── Listings state ───────────────────────────────────────────────────
   const listingsLoading = false;
   const listingsError: string | null = null;
 
@@ -566,7 +546,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     [initialData.csrfToken, selectedListingId, refreshDashboard, navigate]
   );
 
-  // ── Follow-ups API integration ───────────────────────────────────────
   const [followupsRefreshKey, setFollowupsRefreshKey] = useState(0);
   const bumpFollowups = useCallback(() => setFollowupsRefreshKey((k) => k + 1), []);
 
@@ -748,7 +727,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     return () => controller.abort();
   }, [page, selectedFollowupId, followups, selectedFollowup, initialData.csrfToken]);
 
-  // ── Consultants API integration ──────────────────────────────────────
   const fetchConsultants = useCallback(async () => {
     setConsultantsLoading(true);
     setConsultantsError(null);
@@ -778,7 +756,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         setAdminProfile(data);
       }
     } catch {
-      // non-fatal: the shell falls back to the initials avatar
     }
   }, [initialData.csrfToken]);
 
@@ -876,7 +853,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     [initialData.csrfToken, fetchConsultants]
   );
 
-  // ── Properties API integration ───────────────────────────────────────
   const openPropertyDetail = useCallback((id: string) => {
     navigate("property-detail", id);
   }, [navigate]);
@@ -1087,7 +1063,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     [initialData.csrfToken]
   );
 
-  // ── Appraisal report ────────────────────────────────
   const uploadAppraisalReport = useCallback(
     async (propertyId: string, file: File) => {
       const formData = new FormData();
@@ -1210,7 +1185,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     }
   }, [initialData.csrfToken]);
 
-  // ── Consultant (account) creation ────────────────────────────────────
   const submitConsultant = useCallback(
     async (payload: Record<string, any>) => {
       try {
@@ -1293,7 +1267,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     [initialData.csrfToken, fetchConsultants]
   );
 
-  // ── Tasks API integration ────────────────────────────────────────────
   const fetchTasks = useCallback(async (filters?: { status?: string; dueDateFrom?: string; dueDateTo?: string }) => {
     setTasksLoading(true);
     setTasksError(null);
@@ -1398,7 +1371,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     }
   }, [page, refreshDashboard]);
 
-  // ── Page renderer ────────────────────────────────────────────────────
   const upcomingFollowups = useMemo(() => {
     const activity = (f: FollowUp) =>
       new Date(f.updatedAt || f.createdAt || f.date || 0).getTime();
@@ -1529,22 +1501,12 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         );
       }
       case "listings":
-        return (
-          <ListingsPage
-            navigate={(p, id) => navigate(p as Page, id)}
-            role={role}
-            currentConsultantId={currentConsultantId}
-            consultants={consultants}
-            properties={properties}
-            listings={listings}
-            onAction={handleListingAction}
-            loading={listingsLoading}
-          />
-        );
       case "my-listings":
+      case "listings-explore":
         return (
           <ListingsPage
-            navigate={(p, id) => navigate(p as Page, id)}
+            navigate={navigate}
+            initialTab={page === "listings-explore" ? "explore" : "mine"}
             role={role}
             currentConsultantId={currentConsultantId}
             consultants={consultants}
@@ -1836,7 +1798,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             cache: "no-store",
           });
         } catch {
-          // Proceed with the current token state.
         }
 
         const res = await apiFetch(logoutUrl, { method: "POST" });

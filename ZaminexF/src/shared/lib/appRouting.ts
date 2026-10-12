@@ -20,6 +20,7 @@ const PAGE_TITLES: Record<Page, string> = {
   "add-property": "ثبت ملک جدید",
   "edit-property": "ویرایش ملک",
   listings: "همه آگهی‌ها",
+  "listings-explore": "اکسپلور آگهی‌ها",
   "create-listing": "ثبت آگهی",
   "listing-detail": "جزئیات آگهی",
   "edit-listing": "ویرایش آگهی",
@@ -97,6 +98,7 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
   }
   if (first === "listings") {
     if (parts.length === 1) return route("listings");
+    if (second === "explore" && parts.length === 2) return route("listings-explore");
     if (second === "new" && parts.length === 2) {
       const propertyId = decodeId(query.get("property") || undefined);
       return route("create-listing", propertyId ? { preselectedPropertyId: propertyId } : {});
@@ -135,6 +137,7 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
     "my-properties": "my-properties",
     "all-properties": "all-properties",
     "my-listings": "my-listings",
+    "listings/explore": "listings-explore",
     "my-tasks": "my-tasks",
     "my-follow-ups": "my-followups",
     "tasks/board": "tasks-kanban",
@@ -181,6 +184,8 @@ export function buildAppPath(page: Page, paramId?: string | number): string {
       return id ? `/app/properties/${id}/reports/` : "/app/properties/";
     case "listings":
       return "/app/listings/";
+    case "listings-explore":
+      return "/app/listings/explore/";
     case "my-listings":
       return "/app/my-listings/";
     case "create-listing":
