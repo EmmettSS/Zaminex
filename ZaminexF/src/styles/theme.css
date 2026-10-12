@@ -14,6 +14,7 @@
   --popover: #ffffff;
   --popover-foreground: #111827;
   --primary: #0bb68a;
+  --theme-switch-accent: #047857;
   --primary-foreground: #ffffff;
   --secondary: #edf0f7;
   --secondary-foreground: #374151;
@@ -67,6 +68,7 @@
   --popover: #18243a;
   --popover-foreground: #e9eff8;
   --primary: #2ad3a6;
+  --theme-switch-accent: #2ad3a6;
   --primary-foreground: #06231b;
   --secondary: #1e2a3e;
   --secondary-foreground: #dce6f3;
@@ -240,6 +242,7 @@
 @layer components {
   .theme-mode-switch {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
     gap: 2px;
     padding: 3px;
@@ -251,9 +254,11 @@
   .theme-mode-switch__option {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 30px;
     height: 30px;
-    padding: 0 12px;
+    padding: 0;
     border-radius: 999px;
     border: 1px solid transparent;
     color: var(--muted-foreground);
@@ -271,31 +276,20 @@
 
   .theme-mode-switch__option[aria-checked="true"] {
     background: var(--card);
-    border-color: var(--border-strong);
+    border-color: var(--theme-switch-accent);
     color: var(--foreground);
     box-shadow: var(--shadow-sm);
   }
 
   .theme-mode-switch__option[aria-checked="true"] svg {
-    color: var(--primary);
+    color: var(--theme-switch-accent);
   }
 
   .theme-mode-switch__option:focus-visible {
-    outline: 2px solid var(--ring);
+    outline: 2px solid var(--theme-switch-accent);
     outline-offset: 1px;
   }
 
-  .theme-mode-switch__label {
-    white-space: nowrap;
-  }
-
-  .theme-mode-switch--compact .theme-mode-switch__label {
-    display: none;
-  }
-
-  .theme-mode-switch--compact .theme-mode-switch__option {
-    padding: 0 9px;
-  }
 }
 
 .dark .leaflet-popup.zaminex-popup .leaflet-popup-content-wrapper,

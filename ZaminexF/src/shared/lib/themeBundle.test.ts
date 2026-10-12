@@ -47,7 +47,9 @@ describe("built theme bundle", () => {
     const css = builtAsset(".css");
     expect(css).toContain(".theme-mode-switch{");
     expect(css).toContain(".theme-mode-switch__option[aria-checked=true]");
-    expect(css).toContain(".theme-mode-switch--compact .theme-mode-switch__label");
+    expect(css).toContain(".theme-mode-switch__option:focus-visible");
+    expect(css).not.toContain(".theme-mode-switch__label");
+    expect(css).not.toContain(".theme-mode-switch--compact");
   });
 
   it("compiles every dark utility used by the application", () => {

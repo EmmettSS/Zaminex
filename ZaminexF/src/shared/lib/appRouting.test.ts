@@ -37,6 +37,7 @@ describe("app route mapping", () => {
       ["consultant-dashboard", "/app/consultant/dashboard/"],
       ["my-properties", "/app/my-properties/"],
       ["my-listings", "/app/my-listings/"],
+      ["listings-explore", "/app/listings/explore/"],
       ["tasks-kanban", "/app/tasks/board/"],
       ["tasks-calendar", "/app/tasks/calendar/"],
       ["my-followups", "/app/my-follow-ups/"],
@@ -49,6 +50,16 @@ describe("app route mapping", () => {
       expect(path).toBe(expectedPath);
       expect(parseAppLocation(path, "", "consultant-dashboard").page).toBe(page);
     });
+  });
+
+  it("resolves explore before treating the second listing segment as an ID", () => {
+    for (const fallback of ["admin-dashboard", "consultant-dashboard"] as const) {
+      expect(parseAppLocation("/app/listings/explore/", "", fallback)).toEqual({ page: "listings-explore" });
+      expect(parseAppLocation("/app/listings/explore", "?q=test", fallback).page).not.toBe("listings");
+      expect(parseAppLocation("/app/listings/", "", fallback)).toEqual({ page: "listings" });
+    }
+    expect(parseAppLocation("/app/listings/explore/1/", "", "admin-dashboard")).toEqual({ page: "listings" });
+    expect(getPageTitle("listings-explore")).toBe("اکسپلور آگهی‌ها | زمینکس");
   });
 
   it("rejects unsafe identifiers and falls back to the relevant list", () => {

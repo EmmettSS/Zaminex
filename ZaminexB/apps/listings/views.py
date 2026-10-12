@@ -22,6 +22,7 @@ from apps.notifications.services import (
     notify_users,
 )
 from apps.properties.models import Property
+from apps.tickets.access import active_recipient_queryset
 from .models import Listing, ListingAttributeValue
 from .serializers import (
     ListingListSerializer,
@@ -203,6 +204,11 @@ def _active_listing_queryset(user=None, params=None):
         status=Listing.Status.ACTIVE,
         property__status__in=(Property.Status.AVAILABLE, Property.Status.RESERVED),
     )
+    active_owners = active_recipient_queryset().order_by().values("pk")
+    queryset = queryset.filter(
+        Q(assigned_to_id__in=active_owners)
+        | Q(assigned_to__isnull=True, property__consultant_id__in=active_owners)
+    )
     scope = ((params or {}).get("scope") or "").strip().lower()
     if user is not None and getattr(user, "role", None) != "ADMIN" and scope == "mine":
         queryset = queryset.filter(assigned_to=user)
@@ -212,6 +218,8 @@ def _active_listing_queryset(user=None, params=None):
         "property__property_type_ref",
         "property__district__city",
         "property__consultant",
+        "property__consultant__consultant_profile",
+        "property__consultant__admin_profile",
         "assigned_to",
         "assigned_to__consultant_profile",
         "assigned_to__admin_profile",

@@ -118,6 +118,21 @@ describe("theme implementation", () => {
   it("ships the mode switch styling used by the header control", () => {
     expect(themeCss).toContain(".theme-mode-switch");
     expect(themeCss).toContain('.theme-mode-switch__option[aria-checked="true"]');
-    expect(themeCss).toContain(".theme-mode-switch--compact");
+    expect(themeCss).not.toContain(".theme-mode-switch--compact");
+    expect(themeCss).not.toContain(".theme-mode-switch__label");
+    expect(block(".theme-mode-switch__option")).toContain("width: 30px");
+    expect(block(".theme-mode-switch__option")).toContain("height: 30px");
+    expect(block(".theme-mode-switch__option:focus-visible")).toContain("outline: 2px solid var(--theme-switch-accent)");
+  });
+});
+
+describe("theme switch icon contrast", () => {
+  it.each([":root", ".dark"])("keeps selected icons, borders and focus visible in %s", (selector) => {
+    const accent = token(selector, "theme-switch-accent");
+    expect(contrast(accent, token(selector, "card"))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(accent, token(selector, "surface-muted"))).toBeGreaterThanOrEqual(3);
+    expect(contrast(token(selector, "muted-foreground"), token(selector, "surface-muted"))).toBeGreaterThanOrEqual(3);
+    expect(block('.theme-mode-switch__option[aria-checked="true"]')).toContain("border-color: var(--theme-switch-accent)");
+    expect(block('.theme-mode-switch__option[aria-checked="true"] svg')).toContain("color: var(--theme-switch-accent)");
   });
 });

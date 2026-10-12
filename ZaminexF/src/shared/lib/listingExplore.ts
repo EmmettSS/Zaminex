@@ -56,6 +56,64 @@ type ListingPriceSource = {
   dealTypeName?: string | null;
 };
 
+type ListingExploreItem = ListingPriceSource & {
+  id: number;
+  title: string;
+  description: string;
+  dealTypeId: number | null;
+  propertyTitle: string;
+  propertyType: string;
+  area: number;
+  district: string;
+  city: string;
+  imageUrl: string | null;
+  consultantId: number | null;
+  consultantName: string;
+  consultantAvatar: string | null;
+  channel: string;
+  channelDisplay: string;
+  propertyId: number;
+  isMine: boolean;
+};
+
+type ListingExploreAttribute = {
+  name: string;
+  displayName: string;
+  unit: string | null;
+  isFacility: boolean;
+  value: unknown;
+  displayValue: string | null;
+};
+
+type ListingExploreDetail = ListingPriceSource & {
+  id: number;
+  title: string;
+  description: string;
+  status: string;
+  publishChannel: string;
+  channelDisplay: string;
+  start_date: string | null;
+  end_date: string | null;
+  created_at: string;
+  area: number;
+  propertyType: string;
+  district: string;
+  city: string;
+  consultantName: string;
+  isMine: boolean;
+  property_detail: {
+    id: number;
+    title: string;
+    district: string;
+    price: string | null;
+    area: number;
+    floor: number | null;
+    internal_code: string;
+    image_url: string | null;
+  } | null;
+  attributeDetails: ListingExploreAttribute[];
+};
+
 type ListingPricePart = { label: string; value: number };
 
 const consultantInitials = (name?: string | null): string => {
@@ -172,4 +230,7 @@ export type {
   ListingInquiryDraft,
   ListingPriceSource,
   ListingPricePart,
+  ListingExploreItem,
+  ListingExploreAttribute,
+  ListingExploreDetail,
 };

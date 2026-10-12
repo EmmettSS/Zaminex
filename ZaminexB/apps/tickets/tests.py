@@ -395,7 +395,22 @@ class TicketSecurityTests(TestCase):
 
         self.assertEqual(response.status_code, 400, response.json())
         self.assertIn("subject_id", response.json())
-        self.assertIn("recipient_ids", response.json())
+        self.assertNotIn("non_field_errors", response.json())
+
+        missing_recipients = self.client.post(
+            "/tickets/api/tickets/",
+            {
+                "ticketType": "REQUEST",
+                "subjectType": "TASK",
+                "subjectId": self.task.id,
+                "message": "گیرنده مشخص نشده",
+            },
+            format="multipart",
+        )
+        self.assertEqual(missing_recipients.status_code, 400, missing_recipients.json())
+        self.assertIn("recipient_ids", missing_recipients.json())
+        self.assertNotIn("subject_id", missing_recipients.json())
+        self.assertNotIn("non_field_errors", missing_recipients.json())
 
     def test_agent_cannot_create_ticket_about_another_agents_task(self):
         response = self._create_ticket(subject_id=self.other_task.id)

@@ -143,7 +143,7 @@ function PublicListingsPage() {
             </span>
           </a>
           <div className="flex items-center gap-2">
-            <ThemeModeSwitch compact />
+            <ThemeModeSwitch />
   <a href="/accounts/login/" className="inline-flex items-center gap-2 rounded-xl border border-border-strong px-4 py-2 text-sm font-semibold text-foreground-soft transition hover:border-emerald-300 dark:hover:border-emerald-500/35 hover:text-emerald-700 dark:hover:text-emerald-300">
               ورود به سامانه
               <ArrowUpRight size={15} />
