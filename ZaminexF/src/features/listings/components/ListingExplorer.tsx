@@ -28,6 +28,7 @@ import {
   Ruler,
   Search,
   Send,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
 
@@ -51,6 +52,7 @@ function ListingExplorer({
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const [detailId, setDetailId] = useState<string | number | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -99,6 +101,11 @@ function ListingExplorer({
     [applied]
   );
 
+  const activeFilterCount = useMemo(
+    () => Object.values(applied).filter((value) => String(value).trim().length > 0).length,
+    [applied]
+  );
+
   const openDetail = (listingId: number) => setDetailId(listingId);
 
   const openListing = (listing: ExploreListing) => {
@@ -109,128 +116,150 @@ function ListingExplorer({
 
   return (
     <div role="region" aria-label="اکسپلور آگهی‌ها">
-      <Card className="mb-5 p-4">
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            applyFilters({ ...filters });
-          }}
-          className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
-        >
-          <label className="text-xs font-medium text-muted-foreground sm:col-span-2">
-            جست‌وجو در آگهی‌ها
-            <span className="relative mt-1.5 block">
-              <Search size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input
-                value={filters.q}
-                onChange={(event) => setFilter("q", event.target.value)}
-                placeholder="عنوان آگهی، ملک، شهر یا محله"
-                className="w-full rounded-xl border border-border bg-card py-2.5 pl-3 pr-9 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
-              />
-            </span>
-          </label>
-          <label className="text-xs font-medium text-muted-foreground">
-            کانال انتشار
-            <select
-              value={filters.channel}
-              onChange={(event) => applyFilters({ ...filters, channel: event.target.value })}
-              className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
-            >
-              <option value="">همه کانال‌ها</option>
-              {LISTING_CHANNEL_CODES.map((code) => (
-                <option key={code} value={code}>{toPersianChannel(code)}</option>
-              ))}
-            </select>
-          </label>
-          <label className="text-xs font-medium text-muted-foreground">
-            نوع معامله
-            <select
-              value={filters.dealType}
-              onChange={(event) => applyFilters({ ...filters, dealType: event.target.value })}
-              className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
-            >
-              <option value="">همه انواع معامله</option>
-              {(catalog?.dealTypes || []).map((dealType) => (
-                <option key={dealType.id} value={String(dealType.id)}>{dealType.displayName}</option>
-              ))}
-            </select>
-          </label>
-          <label className="text-xs font-medium text-muted-foreground">
-            نوع ملک
-            <select
-              value={filters.propertyTypeRef}
-              onChange={(event) => applyFilters({ ...filters, propertyTypeRef: event.target.value })}
-              className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
-            >
-              <option value="">همه انواع ملک</option>
-              {(catalog?.propertyTypes || []).map((propertyType) => (
-                <option key={propertyType.id} value={String(propertyType.id)}>{propertyType.displayName}</option>
-              ))}
-            </select>
-          </label>
-          <label className="text-xs font-medium text-muted-foreground">
-            شهر
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          applyFilters({ ...filters });
+        }}
+        className="mb-5"
+      >
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <div className="relative min-w-48 flex-1 max-w-72">
+            <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input
-              value={filters.city}
-              onChange={(event) => setFilter("city", event.target.value)}
-              placeholder="نام شهر"
-              className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+              value={filters.q}
+              onChange={(event) => setFilter("q", event.target.value)}
+              aria-label="جست‌وجوی آگهی‌ها"
+              placeholder="جست‌وجوی عنوان آگهی، ملک یا محله…"
+              className="w-full rounded-xl border border-border bg-card py-2 pl-10 pr-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
             />
-          </label>
-          <label className="text-xs font-medium text-muted-foreground">
-            محله
-            <input
-              value={filters.district}
-              onChange={(event) => setFilter("district", event.target.value)}
-              placeholder="نام محله"
-              className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
-            />
-          </label>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="text-xs font-medium text-muted-foreground">
-              حداقل متراژ
-              <input
-                type="number"
-                min="0"
-                inputMode="numeric"
-                value={filters.areaMin}
-                onChange={(event) => setFilter("areaMin", event.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
-              />
-            </label>
-            <label className="text-xs font-medium text-muted-foreground">
-              حداکثر متراژ
-              <input
-                type="number"
-                min="0"
-                inputMode="numeric"
-                value={filters.areaMax}
-                onChange={(event) => setFilter("areaMax", event.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
-              />
-            </label>
           </div>
-          <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-4">
-            <Btn type="submit" size="sm" disabled={loading}>
-              <Search size={13} />
-              جست‌وجو
-            </Btn>
-            <Btn
+          <button
+            type="button"
+            onClick={() => setShowFilters((visible) => !visible)}
+            aria-expanded={showFilters}
+            className={
+              showFilters || activeFilterCount > 0
+                ? "flex items-center gap-1.5 rounded-xl border border-primary bg-primary/5 px-3 py-2 text-xs font-medium text-primary transition-colors"
+                : "flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-medium transition-colors hover:bg-secondary"
+            }
+          >
+            <SlidersHorizontal size={12} />
+            فیلترها
+            {activeFilterCount > 0 && (
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+          {hasFilters && (
+            <button
               type="button"
-              variant="secondary"
-              size="sm"
-              disabled={!hasFilters}
               onClick={() => applyFilters(EMPTY_LISTING_EXPLORE_FILTERS)}
+              className="text-xs whitespace-nowrap text-destructive transition-colors hover:underline"
             >
-              <X size={13} />
               پاک کردن فیلترها
-            </Btn>
-            <span className="text-xs text-muted-foreground">
-              {loading ? "در حال بررسی آگهی‌ها…" : `${total.toLocaleString("fa-IR")} آگهی فعال از همهٔ کارشناسان`}
-            </span>
-          </div>
-        </form>
-      </Card>
+            </button>
+          )}
+          <span className="ml-auto text-xs text-muted-foreground">
+            {loading ? "در حال بررسی آگهی‌ها…" : `${total.toLocaleString("fa-IR")} آگهی فعال از همهٔ کارشناسان`}
+          </span>
+        </div>
+
+        {showFilters && (
+          <Card className="p-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="text-xs font-medium text-muted-foreground">
+                کانال انتشار
+                <select
+                  value={filters.channel}
+                  onChange={(event) => applyFilters({ ...filters, channel: event.target.value })}
+                  className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                >
+                  <option value="">همه کانال‌ها</option>
+                  {LISTING_CHANNEL_CODES.map((code) => (
+                    <option key={code} value={code}>{toPersianChannel(code)}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-xs font-medium text-muted-foreground">
+                نوع معامله
+                <select
+                  value={filters.dealType}
+                  onChange={(event) => applyFilters({ ...filters, dealType: event.target.value })}
+                  className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                >
+                  <option value="">همه انواع معامله</option>
+                  {(catalog?.dealTypes || []).map((dealType) => (
+                    <option key={dealType.id} value={String(dealType.id)}>{dealType.displayName}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-xs font-medium text-muted-foreground">
+                نوع ملک
+                <select
+                  value={filters.propertyTypeRef}
+                  onChange={(event) => applyFilters({ ...filters, propertyTypeRef: event.target.value })}
+                  className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                >
+                  <option value="">همه انواع ملک</option>
+                  {(catalog?.propertyTypes || []).map((propertyType) => (
+                    <option key={propertyType.id} value={String(propertyType.id)}>{propertyType.displayName}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-xs font-medium text-muted-foreground">
+                شهر
+                <input
+                  value={filters.city}
+                  onChange={(event) => setFilter("city", event.target.value)}
+                  placeholder="نام شهر"
+                  className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                />
+              </label>
+              <label className="text-xs font-medium text-muted-foreground">
+                محله
+                <input
+                  value={filters.district}
+                  onChange={(event) => setFilter("district", event.target.value)}
+                  placeholder="نام محله"
+                  className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="text-xs font-medium text-muted-foreground">
+                  حداقل متراژ
+                  <input
+                    type="number"
+                    min="0"
+                    inputMode="numeric"
+                    value={filters.areaMin}
+                    onChange={(event) => setFilter("areaMin", event.target.value)}
+                    className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                  />
+                </label>
+                <label className="text-xs font-medium text-muted-foreground">
+                  حداکثر متراژ
+                  <input
+                    type="number"
+                    min="0"
+                    inputMode="numeric"
+                    value={filters.areaMax}
+                    onChange={(event) => setFilter("areaMax", event.target.value)}
+                    className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                  />
+                </label>
+              </div>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Btn type="submit" size="sm" disabled={loading}>
+                <Search size={13} />
+                جست‌وجو
+              </Btn>
+            </div>
+          </Card>
+        )}
+      </form>
 
       {error && (
         <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 dark:border-red-500/35 bg-red-50 dark:bg-red-500/12 px-4 py-3 text-sm text-red-700 dark:text-red-300">

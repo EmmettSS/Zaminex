@@ -1486,6 +1486,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         }
         return (
           <PropertyDetail
+            key={String(selectedProperty.id)}
             navigate={navigate}
             role={role}
             property={selectedProperty}

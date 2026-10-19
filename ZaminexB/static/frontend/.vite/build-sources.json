@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-10-19T15:59:56.878Z",
+  "generatedAt": "2026-10-19T18:28:42.516Z",
   "entry": "src/main.tsx",
   "sources": {
-    "src/app/App.tsx": "40f9a1476db6e15745a45939a66ffb9e5b9d5934bd8935083c0333190e35187b",
+    "src/app/App.tsx": "aa99eb7d76a930a200d7ddf31853b9ab1bc8246f6fe02814acbea633d39c7f2b",
     "src/features/activity/pages/ActivityLogPage.tsx": "310c32c9efd90ca5bdbfac54370e12a145e1feef7905b29b977631a654e4db84",
     "src/features/attributes/pages/AttributesPage.tsx": "583ccfe1980e02bd66ae261a4bf01cef174dbcaccf1d9750e38bf58ff7c747ce",
     "src/features/auth/LoginPage.tsx": "8648600f3a59f96ee538284efd81ad6de3c8059f3a9f7fed34f29555581bf690",
@@ -20,7 +20,7 @@
     "src/features/followups/pages/FollowUpsPage.tsx": "0a69bacf5ae579cc072269fe96f222228cb93fa1683450045ee8a1423af9a42f",
     "src/features/listings/components/CreateListingWizard.tsx": "623c85e40ba00763008b2fb54732f9bca975576cfed01bf7d177e7f559c4fbb2",
     "src/features/listings/components/ListingDetailModal.tsx": "b00bc9b8aec5a8a83bbbcde60c85eae9753d719b45e61567236e6514b4876f68",
-    "src/features/listings/components/ListingExplorer.tsx": "7604616994c9d0139fc872197276d31cc38a73d6093909325044719b67b33792",
+    "src/features/listings/components/ListingExplorer.tsx": "f5f4db22a6343516cda7d37d2376a7430ecded4bc5989e1a7b46902e97c8ac8a",
     "src/features/listings/components/StatusChangeModal.tsx": "df5fe3ae8221bbbdf9fd006dcb93093f6b4b67c1525d99f5c5034998ee621a88",
     "src/features/listings/pages/ListingDetailPage.tsx": "aed7fd6a93133ce0d3ffb0f9cb699475e08d9dfc2deb2c62b5c6ce35acd5ade4",
     "src/features/listings/pages/ListingsPage.tsx": "6bfe5759f124a979780c512ffa87f5f3ae814fdd6d18b26e257f0b444686bc15",
@@ -34,7 +34,7 @@
     "src/features/properties/components/PropertyAISummary.tsx": "8c44d005d04cb427d664a6f9b76cbb2fdfc9f36e2b75f2d27790484da34e21e9",
     "src/features/properties/components/PropertyLocationMap.tsx": "2522ea41c905d546b74f26f18336c63857fa4fa04e8dff1181431e817d46b6ef",
     "src/features/properties/pages/MyPropertiesPage.tsx": "7df75de4e0fa77014639fd8bc2bfcbc46d3c6f134ba3c0cb23e59f923dbf68c6",
-    "src/features/properties/pages/PropertyDetail.tsx": "de638854ecd362803d064224810dc20f806d2b2d5c4dbd9b8cf992a836f02d13",
+    "src/features/properties/pages/PropertyDetail.tsx": "9931c8d91f67367fd1c207f05c67746c2d6f9bc40128096c225ec77c2d879500",
     "src/features/properties/pages/PropertyReportsPage.tsx": "7b2db02fafcebb6f17c00bae118b99bd004c12347c6349203c7fa4c4b9649a94",
     "src/features/properties/PropertiesPage.tsx": "826648aaa9fda75660a8042b87a191725db862a4880389a7215eb1a07e03ef0a",
     "src/features/settings/pages/SettingsPage.tsx": "c981e03bd1f6322db65a9cacbedd8c6b068d2bd525a9c97d4c8959f432f521ae",

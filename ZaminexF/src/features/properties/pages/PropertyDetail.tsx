@@ -76,9 +76,9 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   const tabs = Object.keys(PROPERTY_DETAIL_SECTIONS).filter(
     (label) => label !== "تیکت" || role !== "consultant"
   );
-  const scrollToSection = (label: string) => {
+  const selectTab = (label: string) => {
     setTab(label);
-    document.getElementById(PROPERTY_DETAIL_SECTIONS[label])?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const effectivePrice = (() => {
@@ -99,38 +99,23 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   const propertyStatus = property?.propertyStatus;
 
   useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") return;
-    const sectionElements = Object.entries(PROPERTY_DETAIL_SECTIONS)
-      .map(([label, id]) => ({ label, element: document.getElementById(id) }))
-      .filter((item): item is { label: string; element: HTMLElement } => item.element instanceof HTMLElement);
-    const visibleRatios = new Map<Element, number>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) visibleRatios.set(entry.target, entry.intersectionRatio);
-          else visibleRatios.delete(entry.target);
-        });
-        const activeElement = [...visibleRatios.entries()]
-          .sort((left, right) => right[1] - left[1])[0]?.[0];
-        const current = sectionElements.find((item) => item.element === activeElement);
-        if (current) setTab(current.label);
-      },
-      { root: document.querySelector("main"), rootMargin: "-100px 0px -68% 0px", threshold: [0, 0.1, 0.25, 0.5] }
-    );
-    sectionElements.forEach(({ element }) => observer.observe(element));
-    return () => observer.disconnect();
-  }, [propertyId]);
-
-  useEffect(() => {
     setGallery(buildGallery(propertyImages));
     setPropStatus(propertyStatusToUI(propertyStatus));
   }, [propertyId, propertyImages, propertyStatus]);
 
-  useEffect(() => {
-    if (!propertyId) return;
+  const propertyKey = propertyId != null ? String(propertyId) : null;
+  const loadedTabsRef = useRef<{ listings: string | null; tasks: string | null; followups: string | null }>({
+    listings: null,
+    tasks: null,
+    followups: null,
+  });
 
-    const fetchPropertyListings = async () => {
-      setListingsLoading(true);
+  useEffect(() => {
+    if (!propertyKey || tab !== "آگهی‌ها") return;
+    if (loadedTabsRef.current.listings === propertyKey) return;
+    let cancelled = false;
+    setListingsLoading(true);
+    (async () => {
       try {
         const pageSize = 100;
         const collected: Listing[] = [];
@@ -138,7 +123,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
         let total = Infinity;
         while (collected.length < total) {
           const params = new URLSearchParams({
-            property: String(propertyId),
+            property: propertyKey,
             page: String(page),
             page_size: String(pageSize),
             include_sold: "true",
@@ -152,50 +137,71 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
           if (items.length < pageSize) break;
           page += 1;
         }
+        if (cancelled) return;
         setPropertyListings(collected);
+        loadedTabsRef.current.listings = propertyKey;
       } catch (err) {
         console.error("Error fetching property listings:", err);
       } finally {
-        setListingsLoading(false);
+        if (!cancelled) setListingsLoading(false);
       }
+    })();
+    return () => {
+      cancelled = true;
     };
+  }, [propertyKey, tab]);
 
-    const fetchPropertyTasks = async () => {
-      setTasksLoading(true);
+  useEffect(() => {
+    if (!propertyKey || tab !== "وظایف") return;
+    if (loadedTabsRef.current.tasks === propertyKey) return;
+    let cancelled = false;
+    setTasksLoading(true);
+    (async () => {
       try {
-        const res = await apiFetch(`/tasks/api/tasks/?propertyId=${propertyId}`, { method: "GET" });
+        const res = await apiFetch(`/tasks/api/tasks/?propertyId=${propertyKey}`, { method: "GET" });
+        if (cancelled) return;
         if (res.ok) {
           const data = await res.json();
           const items = Array.isArray(data) ? data : (data.results ?? []);
           setPropertyTasks(items);
+          loadedTabsRef.current.tasks = propertyKey;
         }
       } catch (err) {
         console.error("Error fetching property tasks:", err);
       } finally {
-        setTasksLoading(false);
+        if (!cancelled) setTasksLoading(false);
       }
+    })();
+    return () => {
+      cancelled = true;
     };
+  }, [propertyKey, tab]);
 
-    const fetchPropertyFollowups = async () => {
-      setFollowupsLoading(true);
+  useEffect(() => {
+    if (!propertyKey || tab !== "پیگیری‌ها") return;
+    if (loadedTabsRef.current.followups === propertyKey) return;
+    let cancelled = false;
+    setFollowupsLoading(true);
+    (async () => {
       try {
-        const res = await apiFetch(`/followups/api/followups/?propertyId=${propertyId}`, { method: "GET" });
+        const res = await apiFetch(`/followups/api/followups/?propertyId=${propertyKey}`, { method: "GET" });
+        if (cancelled) return;
         if (res.ok) {
           const data = await res.json();
           const items = Array.isArray(data) ? data : (data.results ?? []);
           setPropertyFollowups(items);
+          loadedTabsRef.current.followups = propertyKey;
         }
       } catch (err) {
         console.error("Error fetching property followups:", err);
       } finally {
-        setFollowupsLoading(false);
+        if (!cancelled) setFollowupsLoading(false);
       }
+    })();
+    return () => {
+      cancelled = true;
     };
-
-    fetchPropertyListings();
-    fetchPropertyTasks();
-    fetchPropertyFollowups();
-  }, [propertyId]);
+  }, [propertyKey, tab]);
 
   const loadPropertyTickets = useCallback(async () => {
     if (!propertyId || role === "consultant") return;
@@ -221,8 +227,9 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   }, [propertyId, role]);
 
   useEffect(() => {
+    if (tab !== "تیکت") return;
     void loadPropertyTickets();
-  }, [loadPropertyTickets]);
+  }, [tab, loadPropertyTickets]);
 
   const handleSaveStatus = async () => {
     if (!onUpdateStatus || statusSaving || !property) return;
@@ -339,7 +346,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
               </Btn>
             )}
             {role !== "consultant" && (
-              <Btn variant="secondary" size="sm" onClick={() => scrollToSection("تیکت")}>
+              <Btn variant="secondary" size="sm" onClick={() => selectTab("تیکت")}>
                 <MessageSquare size={13} />ثبت تیکت
               </Btn>
             )}
@@ -384,9 +391,9 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
             <button
               key={t}
               type="button"
-              onClick={() => scrollToSection(t)}
+              onClick={() => selectTab(t)}
               aria-controls={PROPERTY_DETAIL_SECTIONS[t]}
-              aria-current={tab === t ? "location" : undefined}
+              aria-current={tab === t ? "page" : undefined}
               className={cx(
                 "whitespace-nowrap border-b-2 px-4 py-3 text-xs font-medium transition-colors",
                 tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
@@ -399,37 +406,38 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
       </nav>
 
       <div className="flex-1 space-y-8 bg-background p-6">
-        <section id={PROPERTY_DETAIL_SECTIONS["نمای کلی"]} aria-label="نمای کلی" className="scroll-mt-28">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 max-w-6xl">
-                        <div className="lg:col-span-2 space-y-5">
-              <Card className="p-5">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-sm font-semibold">جزئیات ملک</h3>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">وضعیت:</span>
-                    {canModifyProperty && propStatus !== "Draft" ? (
-                      <>
-                        <select
-                          value={propStatus}
-                          onChange={(e) => setPropStatus(e.target.value)}
-                          className="text-xs rounded-lg border border-border bg-input-background px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-ring"
-                        >
-                          {statusOptions.map((st) => <option key={st} value={st}>{toPersianPropertyStatus(st)}</option>)}
-                        </select>
-                        <Btn variant="primary" size="xs" onClick={handleSaveStatus} disabled={statusSaving}>
-                          <Check size={11} />{statusSaving ? "در حال ذخیره..." : "ذخیره"}
-                        </Btn>
-                      </>
-                    ) : (
-                      <span className="text-xs font-medium">
-                        {toPersianPropertyStatus(propStatus)}
-                        {propStatus === "Draft" && !canReviewProperty ? (
-                          <span className="mr-2 text-[11px] font-normal text-muted-foreground">
-                            پس از تأیید مدیر قابل تغییر است.
-                          </span>
-                        ) : null}
-                      </span>
-                    )}
+        {tab === "نمای کلی" && (
+          <section id={PROPERTY_DETAIL_SECTIONS["نمای کلی"]} aria-label="نمای کلی" className="scroll-mt-28">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 max-w-6xl">
+                          <div className="lg:col-span-2 space-y-5">
+                <Card className="p-5">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-sm font-semibold">جزئیات ملک</h3>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">وضعیت:</span>
+                      {canModifyProperty && propStatus !== "Draft" ? (
+                        <>
+                          <select
+                            value={propStatus}
+                            onChange={(e) => setPropStatus(e.target.value)}
+                            className="text-xs rounded-lg border border-border bg-input-background px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-ring"
+                          >
+                            {statusOptions.map((st) => <option key={st} value={st}>{toPersianPropertyStatus(st)}</option>)}
+                          </select>
+                          <Btn variant="primary" size="xs" onClick={handleSaveStatus} disabled={statusSaving}>
+                            <Check size={11} />{statusSaving ? "در حال ذخیره..." : "ذخیره"}
+                          </Btn>
+                        </>
+                      ) : (
+                        <span className="text-xs font-medium">
+                          {toPersianPropertyStatus(propStatus)}
+                          {propStatus === "Draft" && !canReviewProperty ? (
+                            <span className="mr-2 text-[11px] font-normal text-muted-foreground">
+                              پس از تأیید مدیر قابل تغییر است.
+                            </span>
+                          ) : null}
+                        </span>
+                      )}
                   </div>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
@@ -611,56 +619,62 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
             </div>
           </div>
         </section>
+        )}
 
-        <section id={PROPERTY_DETAIL_SECTIONS["گالری"]} aria-label="گالری" className="scroll-mt-28">
-          <GalleryTab
-            propertyId={String(property.id)}
-            gallery={gallery}
-            setGallery={setGallery}
-            onDeleteImage={onDeleteImage}
-            onUploadImages={onUploadImages}
-            onReorderImages={onReorderImages}
-            readOnly={!canModifyProperty}
-          />
-        </section>
-
-        <section id={PROPERTY_DETAIL_SECTIONS["گزارش کارشناسی"]} aria-label="گزارش کارشناسی" className="scroll-mt-28">
-          {!isOwn ? (
-            <div className="max-w-5xl">
-              <EmptyState
-                icon={<Lock size={28} />}
-                title="دسترسی محدود"
-                description="شما به گزارش کارشناسی این ملک دسترسی ندارید"
-              />
-            </div>
-          ) : (
-            <AppraisalReportTab
+        {tab === "گالری" && (
+          <section id={PROPERTY_DETAIL_SECTIONS["گالری"]} aria-label="گالری" className="scroll-mt-28">
+            <GalleryTab
               propertyId={String(property.id)}
-              report={(property as any).appraisalReport ?? null}
-              canManage={canManageAppraisal}
-              canDownload={canDownloadAppraisal}
-              onUpload={onUploadAppraisalReport}
-              onDelete={onDeleteAppraisalReport}
+              gallery={gallery}
+              setGallery={setGallery}
+              onDeleteImage={onDeleteImage}
+              onUploadImages={onUploadImages}
+              onReorderImages={onReorderImages}
+              readOnly={!canModifyProperty}
             />
-          )}
-        </section>
+          </section>
+        )}
 
-        <section id={PROPERTY_DETAIL_SECTIONS["گزارش"]} aria-label="گزارش" className="scroll-mt-28">
-          <div className="max-w-4xl space-y-4">
-            <Card className="p-5">
-              <div className="flex items-start justify-between gap-4 flex-wrap">
-                <div>
-                  <h3 className="text-sm font-semibold mb-1">گزارش تحلیلی ملک</h3>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    گزارش کامل این ملک شامل ۱۵ شاخص کلیدی، نمودارها و خروجی CSV در صفحه اختصاصی گزارش‌ها در دسترس است.
-                  </p>
-                </div>
+        {tab === "گزارش کارشناسی" && (
+          <section id={PROPERTY_DETAIL_SECTIONS["گزارش کارشناسی"]} aria-label="گزارش کارشناسی" className="scroll-mt-28">
+            {!isOwn ? (
+              <div className="max-w-5xl">
+                <EmptyState
+                  icon={<Lock size={28} />}
+                  title="دسترسی محدود"
+                  description="شما به گزارش کارشناسی این ملک دسترسی ندارید"
+                />
+              </div>
+            ) : (
+              <AppraisalReportTab
+                propertyId={String(property.id)}
+                report={(property as any).appraisalReport ?? null}
+                canManage={canManageAppraisal}
+                canDownload={canDownloadAppraisal}
+                onUpload={onUploadAppraisalReport}
+                onDelete={onDeleteAppraisalReport}
+              />
+            )}
+        </section>
+        )}
+
+        {tab === "گزارش" && (
+          <section id={PROPERTY_DETAIL_SECTIONS["گزارش"]} aria-label="گزارش" className="scroll-mt-28">
+            <div className="max-w-4xl space-y-4">
+              <Card className="p-5">
+                <div className="flex items-start justify-between gap-4 flex-wrap">
+                  <div>
+                    <h3 className="text-sm font-semibold mb-1">گزارش تحلیلی ملک</h3>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      گزارش کامل این ملک شامل ۱۵ شاخص کلیدی، نمودارها و خروجی CSV در صفحه اختصاصی گزارش‌ها در دسترس است.
+                    </p>
+                  </div>
                 
-                {openPropertyReport && canViewPrivateInfo && (
-                  <Btn variant="primary" size="sm" onClick={() => openPropertyReport(String(property.id))}>
-                    <BarChart3 size={13} />مشاهده گزارش کامل
-                  </Btn>
-                )}
+                  {openPropertyReport && canViewPrivateInfo && (
+                    <Btn variant="primary" size="sm" onClick={() => openPropertyReport(String(property.id))}>
+                      <BarChart3 size={13} />مشاهده گزارش کامل
+                    </Btn>
+                  )}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm mt-4">
                 {[
@@ -685,25 +699,27 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
             <PropertyAISummary property={property} />
           </div>
         </section>
+        )}
 
-        <section id={PROPERTY_DETAIL_SECTIONS["آگهی‌ها"]} aria-label="آگهی‌ها" className="scroll-mt-28">
-          {!isOwn ? (
-            <div className="max-w-5xl">
-              <EmptyState
-                icon={<Lock size={28} />}
-                title="دسترسی محدود"
-                description="شما به آگهی‌های این ملک دسترسی ندارید"
-              />
-            </div>
-          ) : (
-          <div className="max-w-5xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold">آگهی‌های این ملک</h3>
-              {canCreateListing && canModifyProperty && (
-                <Btn variant="primary" size="sm" disabled={propStatus === "Draft"} onClick={() => navigate("create-listing", property.id)}>
-                  <Plus size={13} />ساخت آگهی جدید
-                </Btn>
-              )}
+        {tab === "آگهی‌ها" && (
+          <section id={PROPERTY_DETAIL_SECTIONS["آگهی‌ها"]} aria-label="آگهی‌ها" className="scroll-mt-28">
+            {!isOwn ? (
+              <div className="max-w-5xl">
+                <EmptyState
+                  icon={<Lock size={28} />}
+                  title="دسترسی محدود"
+                  description="شما به آگهی‌های این ملک دسترسی ندارید"
+                />
+              </div>
+            ) : (
+            <div className="max-w-5xl space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold">آگهی‌های این ملک</h3>
+                {canCreateListing && canModifyProperty && (
+                  <Btn variant="primary" size="sm" disabled={propStatus === "Draft"} onClick={() => navigate("create-listing", property.id)}>
+                    <Plus size={13} />ساخت آگهی جدید
+                  </Btn>
+                )}
             </div>
             {listingsLoading ? (
               <div className="flex items-center justify-center py-12">
@@ -805,25 +821,27 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
           </div>
           )}
         </section>
+        )}
 
-        <section id={PROPERTY_DETAIL_SECTIONS["وظایف"]} aria-label="وظایف" className="scroll-mt-28">
-          {!isOwn ? (
-            <div className="max-w-5xl">
-              <EmptyState
-                icon={<Lock size={28} />}
-                title="دسترسی محدود"
-                description="شما به وظایف این ملک دسترسی ندارید"
-              />
-            </div>
-          ) : (
-          <div className="max-w-5xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold">وظایف مرتبط با این ملک</h3>
-              {canManageTasks && canModifyProperty && (
-                <Btn variant="primary" size="sm" onClick={() => navigate("tasks-kanban")}>
-                  <Plus size={13} />ایجاد وظیفه
-                </Btn>
-              )}
+        {tab === "وظایف" && (
+          <section id={PROPERTY_DETAIL_SECTIONS["وظایف"]} aria-label="وظایف" className="scroll-mt-28">
+            {!isOwn ? (
+              <div className="max-w-5xl">
+                <EmptyState
+                  icon={<Lock size={28} />}
+                  title="دسترسی محدود"
+                  description="شما به وظایف این ملک دسترسی ندارید"
+                />
+              </div>
+            ) : (
+            <div className="max-w-5xl space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold">وظایف مرتبط با این ملک</h3>
+                {canManageTasks && canModifyProperty && (
+                  <Btn variant="primary" size="sm" onClick={() => navigate("tasks-kanban")}>
+                    <Plus size={13} />ایجاد وظیفه
+                  </Btn>
+                )}
             </div>
             {tasksLoading ? (
               <div className="flex items-center justify-center py-12">
@@ -864,25 +882,27 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
           </div>
           )}
         </section>
+        )}
 
-        <section id={PROPERTY_DETAIL_SECTIONS["پیگیری‌ها"]} aria-label="پیگیری‌ها" className="scroll-mt-28">
-          {!isOwn ? (
-            <div className="max-w-5xl">
-              <EmptyState
-                icon={<Lock size={28} />}
-                title="دسترسی محدود"
-                description="شما به پیگیری‌های این ملک دسترسی ندارید"
-              />
-            </div>
-          ) : (
-          <div className="max-w-5xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold">پیگیری‌های این ملک</h3>
-              {canManageFollowUps && canModifyProperty && (
-                <Btn variant="primary" size="sm" onClick={() => navigate("create-followup")}>
-                  <Plus size={13} />ثبت پیگیری
-                </Btn>
-              )}
+        {tab === "پیگیری‌ها" && (
+          <section id={PROPERTY_DETAIL_SECTIONS["پیگیری‌ها"]} aria-label="پیگیری‌ها" className="scroll-mt-28">
+            {!isOwn ? (
+              <div className="max-w-5xl">
+                <EmptyState
+                  icon={<Lock size={28} />}
+                  title="دسترسی محدود"
+                  description="شما به پیگیری‌های این ملک دسترسی ندارید"
+                />
+              </div>
+            ) : (
+            <div className="max-w-5xl space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold">پیگیری‌های این ملک</h3>
+                {canManageFollowUps && canModifyProperty && (
+                  <Btn variant="primary" size="sm" onClick={() => navigate("create-followup")}>
+                    <Plus size={13} />ثبت پیگیری
+                  </Btn>
+                )}
             </div>
             {followupsLoading ? (
               <div className="flex items-center justify-center py-12">
@@ -924,8 +944,9 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
           </div>
           )}
         </section>
+        )}
 
-        {role !== "consultant" && (
+        {role !== "consultant" && tab === "تیکت" && (
           <section id={PROPERTY_DETAIL_SECTIONS["تیکت"]} aria-label="تیکت" className="scroll-mt-28">
             <div className="max-w-4xl space-y-4">
               <Card className="p-5">
