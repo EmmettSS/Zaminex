@@ -147,7 +147,7 @@ function FollowUpsPage({
   }, [rows]);
 
   const fuActions = useCallback(
-    (fu: FollowUp) => [
+    (fu: FollowUp) => canManage ? [
       { label: "ویرایش", icon: <Edit2 size={12} />, onClick: () => onEdit(fu.id) },
       {
         label: "تکمیل",
@@ -161,8 +161,8 @@ function FollowUpsPage({
         onClick: () => setConfirmDelete(fu.id),
         danger: true,
       },
-    ],
-    [onArchive, onComplete, onEdit]
+    ] : [],
+    [canManage, onArchive, onComplete, onEdit]
   );
 
   return (
@@ -318,9 +318,11 @@ function FollowUpsPage({
                           </div>
                         )}
                       </div>
-                      <div className="flex-shrink-0">
-                        <ActionMenu actions={fuActions(fu)} />
-                      </div>
+                      {canManage && (
+                        <div className="flex-shrink-0">
+                          <ActionMenu actions={fuActions(fu)} />
+                        </div>
+                      )}
                     </div>
                   </Card>
                 </div>

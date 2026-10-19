@@ -74,7 +74,7 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
             if self.instance and self.instance.mobile == mobile:
                 pass
             else:
-                raise serializers.ValidationError({"mobile": "این شماره موبایل قبلاً برای کارشناس دیگری ثبت شده است."})
+                raise serializers.ValidationError({"mobile": "این شماره موبایل قبلاً برای کاربر دیگری ثبت شده است."})
 
         return attrs
 

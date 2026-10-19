@@ -52,6 +52,7 @@ function ConsultantsPage({
 }) {
   const { can } = usePermissions();
   const canManageConsultants = can("consultant.manage");
+  const canViewConsultantAnalytics = can("consultant.analytics");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<any | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
@@ -196,7 +197,7 @@ function ConsultantsPage({
               />
             )}
 
-            {csrfToken && selected && (
+            {csrfToken && selected && canViewConsultantAnalytics && (
               <ConsultantAnalyticsSection consultantId={selected.id} csrfToken={csrfToken} />
             )}
 

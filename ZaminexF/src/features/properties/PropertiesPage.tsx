@@ -528,15 +528,21 @@ function PropertiesPage({
                             <button onClick={() => openPropertyDetail(String(p.id))} className="p-1.5 hover:bg-secondary rounded-lg transition-colors" title="مشاهده">
                               <Eye size={13} className="text-muted-foreground" />
                             </button>
-                            <button onClick={() => openPropertyEdit(String(p.id))} className="p-1.5 hover:bg-secondary rounded-lg transition-colors" title="ویرایش">
-                              <Edit2 size={13} className="text-muted-foreground" />
-                            </button>
-                            <button onClick={() => setConfirmArchive(String(p.id))} className="p-1.5 hover:bg-amber-50 dark:hover:bg-amber-500/12 rounded-lg transition-colors" title="بایگانی">
-                              <Archive size={13} className="text-muted-foreground" />
-                            </button>
-                            <button onClick={() => setConfirmDelete(String(p.id))} className="p-1.5 hover:bg-red-50 dark:hover:bg-red-500/12 rounded-lg transition-colors" title="حذف">
-                              <Trash2 size={13} className="text-muted-foreground" />
-                            </button>
+                            {canEditProperty && (
+                              <button onClick={() => openPropertyEdit(String(p.id))} className="p-1.5 hover:bg-secondary rounded-lg transition-colors" title="ویرایش">
+                                <Edit2 size={13} className="text-muted-foreground" />
+                              </button>
+                            )}
+                            {canArchiveProperty && (
+                              <button onClick={() => setConfirmArchive(String(p.id))} className="p-1.5 hover:bg-amber-50 dark:hover:bg-amber-500/12 rounded-lg transition-colors" title="بایگانی">
+                                <Archive size={13} className="text-muted-foreground" />
+                              </button>
+                            )}
+                            {canDeleteProperty && (
+                              <button onClick={() => setConfirmDelete(String(p.id))} className="p-1.5 hover:bg-red-50 dark:hover:bg-red-500/12 rounded-lg transition-colors" title="حذف">
+                                <Trash2 size={13} className="text-muted-foreground" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>

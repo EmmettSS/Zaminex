@@ -84,10 +84,10 @@ type InitialData = {
 export default function AppRouter({ initialData }: { initialData: InitialData }) {
   const fallbackPage: Page = initialData.initialPage && initialData.initialPage !== "login"
     ? initialData.initialPage === "dashboard"
-      ? initialData.role === "admin" ? "admin-dashboard" : "consultant-dashboard"
+      ? initialData.role === "consultant" ? "consultant-dashboard" : "admin-dashboard"
       : initialData.initialPage as Page
     : initialData.isAuthenticated
-      ? initialData.role === "admin" ? "admin-dashboard" : "consultant-dashboard"
+      ? initialData.role === "consultant" ? "consultant-dashboard" : "admin-dashboard"
       : "login";
   const initialRoute = parseAppLocation(window.location.pathname, window.location.search, fallbackPage);
   const legacyPropertyId = initialData.pageProps?.property?.id != null

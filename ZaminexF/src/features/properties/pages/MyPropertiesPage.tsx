@@ -51,6 +51,8 @@ function PropertiesListView({
 }) {
   const { can } = usePermissions();
   const canCreateProperty = can("property.create");
+  const canEditProperty = can("property.edit");
+  const canArchiveProperty = can("property.archive");
   const [confirmArchive, setConfirmArchive] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -192,13 +194,11 @@ function PropertiesListView({
 
   const rowActions = (p: Property) => [
     { label: "مشاهده جزئیات", icon: <Eye size={12} />, onClick: () => openPropertyDetail(String(p.id)) },
-    ...(canManage(p)
-      ? [
-          { label: "ویرایش", icon: <Edit2 size={12} />, onClick: () => openPropertyEdit(String(p.id)) },
-          ...(isDraftProperty(p)
-            ? []
-            : [{ label: "بایگانی", icon: <Archive size={12} />, onClick: () => setConfirmArchive(String(p.id)) }]),
-        ]
+    ...(canManage(p) && canEditProperty
+      ? [{ label: "ویرایش", icon: <Edit2 size={12} />, onClick: () => openPropertyEdit(String(p.id)) }]
+      : []),
+    ...(canManage(p) && canArchiveProperty && !isDraftProperty(p)
+      ? [{ label: "بایگانی", icon: <Archive size={12} />, onClick: () => setConfirmArchive(String(p.id)) }]
       : []),
   ];
 
@@ -500,12 +500,12 @@ function PropertiesListView({
                             <button onClick={() => openPropertyDetail(String(p.id))} className="p-1.5 hover:bg-secondary rounded-lg transition-colors" title="مشاهده">
                               <Eye size={13} className="text-muted-foreground" />
                             </button>
-                            {canManage(p) && (
+                            {canManage(p) && canEditProperty && (
                               <button onClick={() => openPropertyEdit(String(p.id))} className="p-1.5 hover:bg-secondary rounded-lg transition-colors" title="ویرایش">
                                 <Edit2 size={13} className="text-muted-foreground" />
                               </button>
                             )}
-                            {canManage(p) && (
+                            {canManage(p) && canArchiveProperty && !isDraftProperty(p) && (
                               <button onClick={() => setConfirmArchive(String(p.id))} className="p-1.5 hover:bg-amber-50 dark:hover:bg-amber-500/12 rounded-lg transition-colors" title="بایگانی">
                                 <Archive size={13} className="text-muted-foreground" />
                               </button>

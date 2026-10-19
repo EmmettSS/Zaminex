@@ -248,18 +248,17 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   const canDeleteProperty = can("property.delete");
   const canReviewProperty = can("property.review");
   const canCreateListing = can("listing.create");
+  const canManageTasks = can("task.manage");
+  const canManageFollowUps = can("followup.manage");
 
+  const isStaffUser = role !== "consultant";
   const isOwnerProperty =
-    role !== "admin" &&
     currentUserId != null &&
     String(property?.consultantId ?? property?.consultant ?? "") === String(currentUserId);
 
-  const isOwn =
-    role === "admin" ||
-    (currentUserId != null &&
-      String(property?.consultantId ?? property?.consultant ?? "") === String(currentUserId));
-  const canModifyProperty = canEditProperty && (role === "admin" || isOwnerProperty);
-  const canManageProperty = role === "admin" || isOwnerProperty;
+  const isOwn = isStaffUser || isOwnerProperty;
+  const canModifyProperty = canEditProperty && isOwn;
+  const canManageProperty = isOwn;
   const canViewPrivateInfo = canModifyProperty;
   const statusOptions = [
     ...(propStatus === "Draft" ? ["Draft"] : []),
@@ -269,17 +268,13 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   ];
     
   const canManageAppraisal =
-    can("property.appraisal") &&
-    (role === "admin" ||
-      (currentUserId != null &&
-        property?.consultantId != null &&
-        String(property.consultantId) === String(currentUserId)));
+    can("property.appraisal") && isOwn;
 
   const canDownloadAppraisal = canManageAppraisal;
   const showConsultantDetails = Boolean(consultantRef && isOwn);
   const openConsultantDetails = () => {
     if (!showConsultantDetails) return;
-    if (role === "admin") navigate("consultants", consultantRef as string | number);
+    if (role !== "consultant") navigate("consultants", consultantRef as string | number);
     else navigate("my-profile");
   };
 
@@ -338,9 +333,11 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                 </Btn>
               </>
             )}
-            <Btn variant="secondary" size="sm" disabled={!canModifyProperty} onClick={() => { if (openPropertyEdit) openPropertyEdit(String(property.id)); else navigate("edit-property"); }}>
-              <Edit2 size={13} />ویرایش
-            </Btn>
+            {canEditProperty && isOwn && (
+              <Btn variant="secondary" size="sm" onClick={() => { if (openPropertyEdit) openPropertyEdit(String(property.id)); else navigate("edit-property"); }}>
+                <Edit2 size={13} />ویرایش
+              </Btn>
+            )}
             {role !== "consultant" && (
               <Btn variant="secondary" size="sm" onClick={() => scrollToSection("تیکت")}>
                 <MessageSquare size={13} />ثبت تیکت
@@ -822,9 +819,11 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
           <div className="max-w-5xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold">وظایف مرتبط با این ملک</h3>
-              <Btn variant="primary" size="sm" disabled={!canModifyProperty} onClick={() => navigate("tasks-kanban")}>
-                <Plus size={13} />ایجاد وظیفه
-              </Btn>
+              {canManageTasks && canModifyProperty && (
+                <Btn variant="primary" size="sm" onClick={() => navigate("tasks-kanban")}>
+                  <Plus size={13} />ایجاد وظیفه
+                </Btn>
+              )}
             </div>
             {tasksLoading ? (
               <div className="flex items-center justify-center py-12">
@@ -835,7 +834,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                 icon={<CheckSquare size={28} />}
                 title="وظیفه‌ای وجود ندارد"
                 description="هنوز وظیفه‌ای برای این ملک ثبت نشده است."
-                action={<Btn variant="primary" size="sm" disabled={!canModifyProperty} onClick={() => navigate("tasks-kanban")}><Plus size={13} />ایجاد اولین وظیفه</Btn>}
+                action={canManageTasks && canModifyProperty ? <Btn variant="primary" size="sm" onClick={() => navigate("tasks-kanban")}><Plus size={13} />ایجاد اولین وظیفه</Btn> : undefined}
               />
             ) : (
               <div className="space-y-3">
@@ -879,9 +878,11 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
           <div className="max-w-5xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold">پیگیری‌های این ملک</h3>
-              <Btn variant="primary" size="sm" disabled={!canModifyProperty} onClick={() => navigate("create-followup")}>
-                <Plus size={13} />ثبت پیگیری
-              </Btn>
+              {canManageFollowUps && canModifyProperty && (
+                <Btn variant="primary" size="sm" onClick={() => navigate("create-followup")}>
+                  <Plus size={13} />ثبت پیگیری
+                </Btn>
+              )}
             </div>
             {followupsLoading ? (
               <div className="flex items-center justify-center py-12">
@@ -892,7 +893,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                 icon={<BellRing size={28} />}
                 title="پیگیری‌ای وجود ندارد"
                 description="هنوز پیگیری برای این ملک ثبت نشده است."
-                action={<Btn variant="primary" size="sm" disabled={!canModifyProperty} onClick={() => navigate("create-followup")}><Plus size={13} />ثبت اولین پیگیری</Btn>}
+                action={canManageFollowUps && canModifyProperty ? <Btn variant="primary" size="sm" onClick={() => navigate("create-followup")}><Plus size={13} />ثبت اولین پیگیری</Btn> : undefined}
               />
             ) : (
               <div className="relative">
