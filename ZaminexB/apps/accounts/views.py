@@ -24,7 +24,7 @@ from .models import (
     UserRole,
 )
 from .permission_catalog import PERMISSION_CODES, PERMISSION_DEFINITIONS
-from .permissions import has_permission
+from .permissions import has_permission, permission_codes_for_user
 from .scoping import can_manage_team_member, team_user_ids, user_is_admin
 from .serializers import (
     AdminProfileSerializer,
@@ -446,6 +446,18 @@ class AdminProfileViewSet(viewsets.GenericViewSet):
     @action(detail=False, methods=["post"], url_path="me/change-password")
     def change_password_me(self, request):
         return change_password_for_user(request)
+
+
+class MePermissionsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(
+            {
+                "role": getattr(request.user, "role", ""),
+                "permissions": sorted(permission_codes_for_user(request.user)),
+            }
+        )
 
 
 class RolePermissionMatrixView(APIView):

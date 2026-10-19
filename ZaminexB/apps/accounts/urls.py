@@ -7,6 +7,7 @@ from .views import (
     ConsultantProfileViewSet,
     CustomLoginView,
     LoginOptionsView,
+    MePermissionsView,
     RangeUserOptionsView,
     RolePermissionMatrixView,
     SalesRangeViewSet,
@@ -25,6 +26,11 @@ urlpatterns = [
     path("login/", CustomLoginView.as_view(), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("login-options/", LoginOptionsView.as_view(), name="login-options"),
+    path(
+        "me/permissions/",
+        MePermissionsView.as_view(),
+        name="me-permissions",
+    ),
     path(
         "role-permissions/",
         RolePermissionMatrixView.as_view(),

@@ -104,7 +104,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   const [role, setRole] = useState<Role>(
     initialData.role ?? "consultant"
   );
-  const permissions = initialData.permissions ?? null;
+  const [permissions, setPermissions] = useState<string[] | null>(initialData.permissions ?? null);
   const [userName, setUserName] = useState(initialData.userName || "کاربر");
 
   const [consultantFormSubmitting, setConsultantFormSubmitting] = useState(false);
@@ -260,6 +260,47 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, [fallbackPage]);
+
+  useEffect(() => {
+    if (!initialData.isAuthenticated) return;
+    let cancelled = false;
+    const refreshPermissions = async () => {
+      try {
+        const res = await apiFetch(
+          "/accounts/me/permissions/",
+          { method: "GET" },
+          initialData.csrfToken,
+        );
+        if (!res.ok) return;
+        const data = await readJson(res);
+        if (cancelled || !Array.isArray(data.permissions)) return;
+        const next = [...data.permissions].sort();
+        setPermissions((current) => {
+          const currentSorted = current ? [...current].sort() : null;
+          if (
+            currentSorted
+            && currentSorted.length === next.length
+            && currentSorted.every((code, index) => code === next[index])
+          ) {
+            return current;
+          }
+          return next;
+        });
+      } catch {
+      }
+    };
+    void refreshPermissions();
+    const interval = window.setInterval(refreshPermissions, 20000);
+    const handleFocus = () => {
+      void refreshPermissions();
+    };
+    window.addEventListener("focus", handleFocus);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [initialData.isAuthenticated, initialData.csrfToken]);
 
   useEffect(() => {
     if (!initialData.isAuthenticated) return;
