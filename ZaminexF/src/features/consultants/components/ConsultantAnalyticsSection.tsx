@@ -113,7 +113,7 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
     try {
       const res = await apiFetch(`/common/api/analytics/consultants/${consultantId}/`, { method: "GET" }, csrfToken);
       const payload = await readJson(res);
-      if (!res.ok) throw new Error(apiErrorMessage(payload, "خطا در بارگذاری تحلیل مشاور"));
+      if (!res.ok) throw new Error(apiErrorMessage(payload, "خطا در بارگذاری تحلیل کارشناس"));
       setData(payload);
     } catch (e: any) {
       setError(e?.message || "خطا در ارتباط با سرور");
@@ -170,7 +170,7 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
   return (
     <>
       <div className="grid grid-cols-2 gap-5">
-        <ChartCard title="روند فعالیت ماهانه" subtitle="حجم پیگیری‌ها و وظایف تکمیل‌شده این مشاور در ۶ ماه اخیر؛ شاخصی از پویایی و بهره‌وری عملیاتی.">
+        <ChartCard title="روند فعالیت ماهانه" subtitle="حجم پیگیری‌ها و وظایف تکمیل‌شده این کارشناس در ۶ ماه اخیر؛ شاخصی از پویایی و بهره‌وری عملیاتی.">
           {hasMonthlyData ? (
             <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
@@ -188,10 +188,10 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
                 </AreaChart>
               </ResponsiveContainer>
             </div>
-          ) : <EmptyChart message="فعالیتی در ۶ ماه اخیر برای این مشاور ثبت نشده است." />}
+          ) : <EmptyChart message="فعالیتی در ۶ ماه اخیر برای این کارشناس ثبت نشده است." />}
         </ChartCard>
 
-        <ChartCard title="پروفایل عملکرد" subtitle="امتیاز ترکیبی مشاور در پنج حوزه کلیدی (۰ تا ۱۰۰): تکمیل وظایف، انجام به‌موقع، تکمیل پیگیری، پوشش بازاریابی و تعامل اخیر.">
+        <ChartCard title="پروفایل عملکرد" subtitle="امتیاز ترکیبی کارشناس در پنج حوزه کلیدی (۰ تا ۱۰۰): تکمیل وظایف، انجام به‌موقع، تکمیل پیگیری، پوشش بازاریابی و تعامل اخیر.">
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <RadarChart data={performanceProfile} cx="50%" cy="50%" outerRadius="56%">
@@ -204,7 +204,7 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
           </div>
         </ChartCard>
 
-        <ChartCard title="ترکیب وضعیت وظایف" subtitle="توزیع وظایف محول‌شده به این مشاور بر اساس وضعیت فعلی؛ سهم بزرگ تکمیل‌شده نشان‌دهنده عملکرد مطلوب است.">
+        <ChartCard title="ترکیب وضعیت وظایف" subtitle="توزیع وظایف محول‌شده به این کارشناس بر اساس وضعیت فعلی؛ سهم بزرگ تکمیل‌شده نشان‌دهنده عملکرد مطلوب است.">
           {tasksByStatus.length ? (
             <>
               <div className="h-44">
@@ -228,10 +228,10 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
                 ))}
               </div>
             </>
-          ) : <EmptyChart message="وظیفه‌ای برای این مشاور ثبت نشده است." />}
+          ) : <EmptyChart message="وظیفه‌ای برای این کارشناس ثبت نشده است." />}
         </ChartCard>
 
-        <ChartCard title="نرخ تکمیل پیگیری‌ها" subtitle="درصد پیگیری‌های تکمیل‌شده این مشاور به تفکیک نوع ارتباط؛ بر اساس وضعیت واقعی، نه حدس احتمال.">
+        <ChartCard title="نرخ تکمیل پیگیری‌ها" subtitle="درصد پیگیری‌های تکمیل‌شده این کارشناس به تفکیک نوع ارتباط؛ بر اساس وضعیت واقعی، نه حدس احتمال.">
           {followupsByType.length ? (
             <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
@@ -244,11 +244,11 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          ) : <EmptyChart message="پیگیری‌ای برای این مشاور ثبت نشده است." />}
+          ) : <EmptyChart message="پیگیری‌ای برای این کارشناس ثبت نشده است." />}
         </ChartCard>
       </div>
 
-      <ChartCard title="کانال‌های انتشار آگهی" subtitle="توزیع آگهی‌های این مشاور (ایجادشده یا واگذارشده) در کانال‌های مختلف انتشار.">
+      <ChartCard title="کانال‌های انتشار آگهی" subtitle="توزیع آگهی‌های این کارشناس (ایجادشده یا واگذارشده) در کانال‌های مختلف انتشار.">
         {listingsByChannel.length ? (
           <div className="h-48">
             <ResponsiveContainer width="100%" height="100%">
@@ -265,17 +265,17 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
               </BarChart>
             </ResponsiveContainer>
           </div>
-        ) : <EmptyChart message="آگهی‌ای برای این مشاور ثبت نشده است." />}
+        ) : <EmptyChart message="آگهی‌ای برای این کارشناس ثبت نشده است." />}
       </ChartCard>
 
-      <ChartCard title="نقشه‌ی توزیع املاک" subtitle="موقعیت جغرافیایی املاک واگذارشده به این مشاور روی نقشه؛ رنگ نشانگر بر اساس وضعیت ملک است.">
+      <ChartCard title="نقشه‌ی توزیع املاک" subtitle="موقعیت جغرافیایی املاک واگذارشده به این کارشناس روی نقشه؛ رنگ نشانگر بر اساس وضعیت ملک است.">
         {propertyLocations.length ? (
           <PropertyLocationsMap points={propertyLocations} />
-        ) : <EmptyChart message="برای املاک این مشاور مختصات جغرافیایی ثبت نشده است." />}
+        ) : <EmptyChart message="برای املاک این کارشناس مختصات جغرافیایی ثبت نشده است." />}
       </ChartCard>
 
       <div className="grid grid-cols-2 gap-5">
-        <ChartCard title="ترکیب نوع معامله آگهی‌ها" subtitle="توزیع آگهی‌های این مشاور بر اساس نوع معامله (فروش، رهن و اجاره و …).">
+        <ChartCard title="ترکیب نوع معامله آگهی‌ها" subtitle="توزیع آگهی‌های این کارشناس بر اساس نوع معامله (فروش، رهن و اجاره و …).">
           {listingsByDealType.length ? (
             <div className="h-52">
               <ResponsiveContainer width="100%" height="100%">
@@ -288,10 +288,10 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          ) : <EmptyChart message="آگهی‌ای برای این مشاور ثبت نشده است." />}
+          ) : <EmptyChart message="آگهی‌ای برای این کارشناس ثبت نشده است." />}
         </ChartCard>
 
-        <ChartCard title="وضعیت آگهی‌ها" subtitle="توزیع آگهی‌های این مشاور بر اساس وضعیت فعلی (فعال، فروخته، منقضی و …).">
+        <ChartCard title="وضعیت آگهی‌ها" subtitle="توزیع آگهی‌های این کارشناس بر اساس وضعیت فعلی (فعال، فروخته، منقضی و …).">
           {listingsByStatus.length ? (
             <>
               <div className="h-44">
@@ -315,10 +315,10 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
                 ))}
               </div>
             </>
-          ) : <EmptyChart message="آگهی‌ای برای این مشاور ثبت نشده است." />}
+          ) : <EmptyChart message="آگهی‌ای برای این کارشناس ثبت نشده است." />}
         </ChartCard>
 
-        <ChartCard title="اولویت وظایف" subtitle="توزیع وظایف این مشاور بر اساس سطح اولویت (کم، متوسط، زیاد، فوری).">
+        <ChartCard title="اولویت وظایف" subtitle="توزیع وظایف این کارشناس بر اساس سطح اولویت (کم، متوسط، زیاد، فوری).">
           {tasksByPriority.length ? (
             <div className="h-52">
               <ResponsiveContainer width="100%" height="100%">
@@ -335,10 +335,10 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          ) : <EmptyChart message="وظیفه‌ای برای این مشاور ثبت نشده است." />}
+          ) : <EmptyChart message="وظیفه‌ای برای این کارشناس ثبت نشده است." />}
         </ChartCard>
 
-        <ChartCard title="وضعیت پیگیری‌ها" subtitle="توزیع پیگیری‌های این مشاور بر اساس وضعیت (برنامه‌ریزی‌شده / تکمیل‌شده).">
+        <ChartCard title="وضعیت پیگیری‌ها" subtitle="توزیع پیگیری‌های این کارشناس بر اساس وضعیت (برنامه‌ریزی‌شده / تکمیل‌شده).">
           {followupsByStatus.length ? (
             <>
               <div className="h-44">
@@ -362,11 +362,11 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
                 ))}
               </div>
             </>
-          ) : <EmptyChart message="پیگیری‌ای برای این مشاور ثبت نشده است." />}
+          ) : <EmptyChart message="پیگیری‌ای برای این کارشناس ثبت نشده است." />}
         </ChartCard>
       </div>
 
-      <ChartCard title="ترکیب نوع املاک" subtitle="توزیع املاک این مشاور بر اساس نوع ملک (آپارتمان، ویلا، زمین و …).">
+      <ChartCard title="ترکیب نوع املاک" subtitle="توزیع املاک این کارشناس بر اساس نوع ملک (آپارتمان، ویلا، زمین و …).">
         {propertiesByType.length ? (
           <div className="h-48">
             <ResponsiveContainer width="100%" height="100%">
@@ -383,7 +383,7 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
               </BarChart>
             </ResponsiveContainer>
           </div>
-        ) : <EmptyChart message="برای این مشاور ملکی ثبت نشده است." />}
+        ) : <EmptyChart message="برای این کارشناس ملکی ثبت نشده است." />}
       </ChartCard>
     </>
   );

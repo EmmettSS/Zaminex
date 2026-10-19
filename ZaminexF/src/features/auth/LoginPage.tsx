@@ -162,7 +162,7 @@ function LoginPage({
           <div className="grid grid-cols-2 gap-3 mb-10">
             {[
               [stats ? stats.totalProperties.toLocaleString("fa-IR") : "—", "ملک مدیریت‌شده"],
-              [stats ? stats.activeConsultants.toLocaleString("fa-IR") : "—", "مشاور فعال"],
+              [stats ? stats.activeConsultants.toLocaleString("fa-IR") : "—", "کارشناس فعال"],
               [stats ? stats.soldProperties.toLocaleString("fa-IR") : "—", "املاک فروخته‌شده"],
               [stats ? stats.activeListings.toLocaleString("fa-IR") : "—", "آگهی فعال"],
             ].map(([v, l]) => (

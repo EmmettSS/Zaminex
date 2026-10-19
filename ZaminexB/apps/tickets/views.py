@@ -20,6 +20,8 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.permissions import has_permission
+from apps.accounts.scoping import team_user_ids, user_is_admin
 from apps.activity.activity import log_activity
 from apps.listings.models import Listing
 from apps.properties.models import Property
@@ -211,7 +213,7 @@ class TicketViewSet(viewsets.ModelViewSet):
                 participants__role=TicketParticipantRole.RECIPIENT,
             )
         elif folder == "all":
-            if getattr(user, "role", "") != "ADMIN":
+            if not has_permission(user, "ticket.view_all"):
                 queryset = queryset.filter(
                     Q(created_by_id=user.pk)
                     | Q(
@@ -319,7 +321,7 @@ class TicketViewSet(viewsets.ModelViewSet):
         user_id = self.request.query_params.get(
             "userId"
         ) or self.request.query_params.get("consultantId")
-        if user_id and getattr(user, "role", "") == "ADMIN":
+        if user_id and has_permission(user, "ticket.view_all"):
             user_ids = [
                 int(part)
                 for part in str(user_id).split(",")
@@ -352,7 +354,7 @@ class TicketViewSet(viewsets.ModelViewSet):
                 | Q(related_ticket__title__icontains=q)
                 | Q(related_ticket__ticket_number__icontains=q)
             )
-            if getattr(user, "role", "") != "ADMIN":
+            if not has_permission(user, "ticket.view_all"):
                 visible_message_match &= (
                     Q(created_by_id=user.pk)
                     | Q(messages__thread_recipient__isnull=True)
@@ -404,8 +406,22 @@ class TicketViewSet(viewsets.ModelViewSet):
 
     @staticmethod
     def _visible_reply_count_q(user, *, positive: bool):
-        if getattr(user, "role", "") == "ADMIN":
+        if user_is_admin(user):
             return Q(reply_count__gt=0) if positive else Q(reply_count=0)
+
+        if has_permission(user, "ticket.view_all"):
+            ids = team_user_ids(user) or set()
+            if positive:
+                return Q(created_by_id__in=ids, reply_count__gt=0) | Q(
+                    participants__user_id__in=ids,
+                    participants__role=TicketParticipantRole.RECIPIENT,
+                    visible_reply_count__gt=0,
+                )
+            return Q(created_by_id__in=ids, reply_count=0) | Q(
+                participants__user_id__in=ids,
+                participants__role=TicketParticipantRole.RECIPIENT,
+                visible_reply_count=0,
+            )
 
         if positive:
             return Q(
@@ -484,7 +500,7 @@ class TicketViewSet(viewsets.ModelViewSet):
             .prefetch_related("attachments")
         )
         if (
-            getattr(request.user, "role", "") != "ADMIN"
+            not has_permission(request.user, "ticket.view_all")
             and ticket.created_by_id != request.user.pk
         ):
             messages = messages.filter(
@@ -582,7 +598,7 @@ class TicketViewSet(viewsets.ModelViewSet):
             .prefetch_related("attachments")
         )
         if (
-            getattr(request.user, "role", "") != "ADMIN"
+            not has_permission(request.user, "ticket.view_all")
             and updated.created_by_id != request.user.pk
         ):
             messages = messages.filter(
@@ -621,7 +637,7 @@ class TicketViewSet(viewsets.ModelViewSet):
         ticket = self.get_object()
         events = list(ticket.audit_events.select_related("actor", "ticket").all())
         if (
-            getattr(request.user, "role", "") != "ADMIN"
+            not has_permission(request.user, "ticket.view_all")
             and ticket.created_by_id != request.user.pk
         ):
             visible_events = []
@@ -645,8 +661,8 @@ class TicketViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"])
     def export(self, request):
-        if getattr(request.user, "role", "") != "ADMIN":
-            raise PermissionDenied("فقط مدیران می‌توانند خروجی تیکت‌ها را دریافت کنند.")
+        if not has_permission(request.user, "ticket.export"):
+            raise PermissionDenied("شما اجازه دریافت خروجی تیکت‌ها را ندارید.")
         queryset = self.filter_queryset(self.get_queryset())
 
         def safe_csv(value):
@@ -770,7 +786,8 @@ class TicketSubjectOptionsView(APIView):
             )
         if (
             subject_type == TicketSubject.PROPERTY
-            and getattr(request.user, "role", "") != "ADMIN"
+            and getattr(request.user, "role", "")
+            not in {"ADMIN", "RANGE_MANAGER"}
         ):
             return Response(
                 {"detail": "تیکت مرتبط با ملک فقط برای مدیران در دسترس است."},
@@ -869,7 +886,7 @@ class TicketRecipientOptionsView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        is_admin = getattr(request.user, "role", "") == "ADMIN"
+        is_admin = user_is_admin(request.user)
         include_self = (
             request.query_params.get("includeSelf") in {"true", "1", "yes"} and is_admin
         )
@@ -878,7 +895,7 @@ class TicketRecipientOptionsView(APIView):
             and is_admin
         )
         if include_inactive:
-            queryset = User.objects.filter(role__in=["ADMIN", "AGENT"])
+            queryset = User.objects.filter(role__in=["ADMIN", "AGENT", "RANGE_MANAGER"])
             if not include_self:
                 queryset = queryset.exclude(pk=request.user.pk)
             queryset = queryset.select_related(
@@ -886,6 +903,11 @@ class TicketRecipientOptionsView(APIView):
             ).order_by("first_name", "last_name", "username")
         else:
             queryset = active_recipient_queryset(None if include_self else request.user)
+        if not is_admin:
+            from apps.accounts.scoping import team_user_ids
+
+            ids = team_user_ids(request.user) or set()
+            queryset = queryset.filter(Q(pk__in=ids) | Q(role="ADMIN"))
         q = (request.query_params.get("q") or "").strip()
         if q:
             queryset = queryset.filter(

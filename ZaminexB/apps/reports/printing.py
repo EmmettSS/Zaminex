@@ -156,7 +156,7 @@ def _property_info_rows(prop) -> list[tuple[str, str]]:
         ("طبقه", fa_number(prop.floor) if prop.floor else "—"),
         ("سال ساخت", fa_number(prop.built_year) if prop.built_year else "—"),
         ("مختصات جغرافیایی", coords),
-        ("مشاور مسئول", consultant_name),
+        ("کارشناس مسئول", consultant_name),
         ("مالک", owner),
         ("تعداد تصاویر", fa_number(len(prop.images.all()))),
     ]

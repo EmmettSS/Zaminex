@@ -295,7 +295,7 @@ function PublicListingsPage() {
       <footer className="border-t border-border-strong bg-card">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <span>© زمینکس</span>
-          <a href="/accounts/login/" className="inline-flex items-center gap-1 font-semibold text-foreground-soft hover:text-emerald-700 dark:hover:text-emerald-300">ورود مشاوران و مدیران <ArrowLeft size={13} /></a>
+          <a href="/accounts/login/" className="inline-flex items-center gap-1 font-semibold text-foreground-soft hover:text-emerald-700 dark:hover:text-emerald-300">ورود کارشناسان و مدیران <ArrowLeft size={13} /></a>
         </div>
       </footer>
     </main>

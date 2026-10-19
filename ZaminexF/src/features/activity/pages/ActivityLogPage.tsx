@@ -17,9 +17,12 @@ import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox
 import { ActivityUserCombobox } from "../../../shared/components/ui/ActivityUserCombobox";
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
 import { toast } from "../../../shared/lib/utils";
+import { usePermissions } from "../../../shared/lib/permissions";
 import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, CheckCircle2, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Circle, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, MessageSquare, Sparkles, GripVertical, MoreVertical, Building, History, Flame, Image, Filter } from "lucide-react";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, ReferenceLine, ScatterChart, Scatter, ZAxis, RadialBarChart, RadialBar } from "recharts";
 function ActivityLogPage({ csrfToken }: { csrfToken: string }) {
+  const { can } = usePermissions();
+  const canDeleteActivity = can("activity.delete");
   const [filter, setFilter] = useState("all");
   const [userFilter, setUserFilter] = useState<string>("all");
   const [logUsers, setLogUsers] = useState<ActivityLogUserOption[]>([]);
@@ -178,15 +181,17 @@ function ActivityLogPage({ csrfToken }: { csrfToken: string }) {
         title="گزارش فعالیت"
         subtitle="ردیابی تمام اقدامات انجام‌شده در سیستم"
         actions={
-          <Btn
-            variant="danger"
-            size="sm"
-            onClick={() => setConfirmDeleteAll(true)}
-            disabled={items.length === 0 && summary.total === 0}
-          >
-            <Trash2 size={13} />
-            حذف همه لاگ‌ها
-          </Btn>
+          canDeleteActivity ? (
+            <Btn
+              variant="danger"
+              size="sm"
+              onClick={() => setConfirmDeleteAll(true)}
+              disabled={items.length === 0 && summary.total === 0}
+            >
+              <Trash2 size={13} />
+              حذف همه لاگ‌ها
+            </Btn>
+          ) : undefined
         }
       />
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

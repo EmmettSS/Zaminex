@@ -21,6 +21,7 @@ import { ConsultantCombobox } from "../../../shared/components/ui/ConsultantComb
 import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox";
 import { MultiPropertyCombobox } from "../../../shared/components/ui/MultiPropertyCombobox";
 import { MultiConsultantCombobox } from "../../../shared/components/ui/MultiConsultantCombobox";
+import { usePermissions } from "../../../shared/lib/permissions";
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
 import { toast, requiredFieldMsg, normalizePriceDigits } from "../../../shared/lib/utils";
 import { DynamicAttributeFields } from "../../../shared/components/ui/DynamicAttributeFields";
@@ -56,6 +57,9 @@ function CreateListingWizard({
   csrfToken?: string;
 }) {
   const isEditMode = !!editingListing;
+  const { can } = usePermissions();
+  const canAssign = can("listing.assign");
+  const isConsultant = role === "consultant";
   const [step, setStep] = useState(1);
   const propertyLocked = isEditMode;
   const total = 3;
@@ -137,7 +141,7 @@ function CreateListingWizard({
   };
 
   const consultantProperties = useMemo(() => {
-    if (role !== "consultant") return properties;
+    if (!isConsultant) return properties;
     const uid = String(currentConsultant?.user?.id ?? currentConsultant?.id ?? currentConsultantId ?? "");
     if (!uid) return [];
     return properties.filter(
@@ -154,7 +158,7 @@ function CreateListingWizard({
   }, [consultantProperties, form.propertyId]);
 
   useEffect(() => {
-    if (role === "consultant") {
+    if (!canAssign) {
       const uid = String(currentConsultant?.user?.id ?? currentConsultant?.id ?? currentConsultantId ?? "");
       if (uid) {
         setForm((p) => ({
@@ -164,7 +168,7 @@ function CreateListingWizard({
         }));
       }
     }
-  }, [role, currentConsultant, currentConsultantId, isEditMode]);
+  }, [canAssign, currentConsultant, currentConsultantId, isEditMode]);
 
   const selectedProp = properties.find((p) => String(p.id) === String(form.propertyId));
 
@@ -201,7 +205,7 @@ function CreateListingWizard({
   const ownerUserId = selectedProp?.consultantId ? String(selectedProp.consultantId) : "";
   const ownerProfile = consultants.find((c) => String(c.user?.id || c.id) === ownerUserId);
   const ownerRole = (ownerProfile?.user?.role ?? ownerProfile?.role ?? "").toString().toUpperCase();
-  const autoAssignOwner = !isEditMode && role !== "consultant" && !!ownerUserId && !!ownerProfile && (!ownerRole || ownerRole === "AGENT");
+  const autoAssignOwner = canAssign && !isEditMode && !!ownerUserId && !!ownerProfile && (!ownerRole || ownerRole === "AGENT");
 
   useEffect(() => {
     if (!autoAssignOwner) return;
@@ -235,14 +239,14 @@ function CreateListingWizard({
     if (res.ok) {
       const savedAsDraft = String(res.data?.status || "").toUpperCase() === "DRAFT";
       const message = isEditMode
-        ? role === "consultant" && savedAsDraft
+        ? !canAssign && savedAsDraft
           ? "تغییرات ذخیره شد و آگهی برای بازبینی دوباره در صف تأیید مدیر قرار گرفت."
           : "آگهی با موفقیت ویرایش شد."
-        : role === "consultant"
+        : !canAssign
           ? "آگهی ثبت شد و برای انتشار در انتظار تأیید مدیر است."
           : "آگهی با موفقیت ثبت شد.";
       toast({ type: "success", message });
-      navigate(role === "consultant" ? "my-listings" : "listings");
+      navigate(isConsultant ? "my-listings" : "listings");
     }
   };
 
@@ -343,12 +347,12 @@ function CreateListingWizard({
             </div>
             <div>
               <label className="text-sm font-medium mb-2 block">واگذار به</label>
-              {role === "consultant" ? (
+              {!canAssign ? (
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center gap-2.5 rounded-xl border border-border bg-muted px-3.5 py-2.5 opacity-75 cursor-not-allowed">
                     <ProfileAvatar imageUrl={currentConsultant?.profile_image} initials={(currentConsultant?.full_name || currentConsultant?.user?.first_name || "C").slice(0, 2).toUpperCase()} size="xs" />
                     <span className="flex-1 text-sm font-medium text-foreground truncate">
-                      {currentConsultant?.full_name || `${currentConsultant?.user?.first_name || ""} ${currentConsultant?.user?.last_name || ""}`.trim() || currentConsultant?.user?.username || "مشاور جاری"}
+                      {currentConsultant?.full_name || `${currentConsultant?.user?.first_name || ""} ${currentConsultant?.user?.last_name || ""}`.trim() || currentConsultant?.user?.username || "کارشناس جاری"}
                     </span>
                     <span className="text-xs text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">
                       خودکار
@@ -389,7 +393,7 @@ function CreateListingWizard({
       </Card>
 
       <div className="flex justify-between mt-4">
-        <Btn variant="secondary" onClick={() => step > 1 ? setStep(step - 1) : navigate(role === "consultant" ? "my-listings" : "listings")}><ChevronRight size={14} />{step > 1 ? "قبلی" : "انصراف"}</Btn>
+        <Btn variant="secondary" onClick={() => step > 1 ? setStep(step - 1) : navigate(isConsultant ? "my-listings" : "listings")}><ChevronRight size={14} />{step > 1 ? "قبلی" : "انصراف"}</Btn>
         {step < total
           ? <Btn variant="primary" onClick={goNextStep}>ادامه <ChevronLeft size={14} /></Btn>
           : <Btn variant="primary" disabled={isSubmitting} onClick={handleFinish}>{isSubmitting ? "در حال ثبت…" : "ثبت آگهی"}</Btn>

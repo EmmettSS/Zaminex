@@ -9,6 +9,9 @@ from .models import (
     ConsultantProfile,
     LoginAttempt,
     LoginSettings,
+    Role,
+    RolePermission,
+    SalesRange,
     SmsLoginCode,
     SmsProviderSettings,
     User,
@@ -35,8 +38,76 @@ class UserAdmin(DjangoUserAdmin):
     fieldsets = DjangoUserAdmin.fieldsets + (
         ("نقش کاربری", {"fields": ("role",)}),
     )
+    add_fieldsets = (
+        (
+            None,
+            {
+                "classes": ("wide",),
+                "fields": ("username", "password1", "password2", "role", "is_staff"),
+            },
+        ),
+    )
     list_display = ("username", "email", "first_name", "last_name", "role", "is_staff", "is_active")
     list_filter = ("role", "is_staff", "is_active", "groups")
+
+
+
+
+@admin.register(Role)
+class RoleAdmin(admin.ModelAdmin):
+    list_display = ("name", "code", "permission_count", "is_locked")
+    list_filter = ("is_locked",)
+    filter_horizontal = ("permissions",)
+    readonly_fields = ("code", "name", "sort_order", "is_locked")
+    fieldsets = (
+        ("نقش", {"fields": ("code", "name", "sort_order", "is_locked")}),
+        ("مجوزها", {"fields": ("permissions",)}),
+    )
+
+    def get_readonly_fields(self, request, obj=None):
+        if obj and obj.is_locked:
+            return ("code", "name", "sort_order", "is_locked", "permissions")
+        return self.readonly_fields
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="تعداد مجوز")
+    def permission_count(self, obj):
+        return obj.permissions.count()
+
+
+@admin.register(RolePermission)
+class RolePermissionAdmin(admin.ModelAdmin):
+    list_display = ("name", "code", "group", "group_order", "sort_order")
+    list_filter = ("group",)
+    search_fields = ("name", "code", "group")
+    ordering = ("group_order", "sort_order", "code")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SalesRange)
+class SalesRangeAdmin(admin.ModelAdmin):
+    list_display = ("name", "member_count", "is_active", "created_at")
+    list_filter = ("is_active",)
+    search_fields = ("name", "managers__username", "members__username")
+    filter_horizontal = ("managers", "members")
+    readonly_fields = ("created_at",)
+
+    @admin.display(description="تعداد کارشناس")
+    def member_count(self, obj):
+        return obj.members.count()
 
 
 @admin.register(ConsultantProfile)

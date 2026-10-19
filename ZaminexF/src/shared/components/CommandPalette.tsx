@@ -51,7 +51,7 @@ function pageIcon(page: Page) {
   }
 }
 
-function CommandPalette({ open, onClose, navigate, role }: { open: boolean; onClose: () => void; navigate: (p: Page) => void; role?: Role }) {
+function CommandPalette({ open, onClose, navigate, role, permissions }: { open: boolean; onClose: () => void; navigate: (p: Page) => void; role?: Role; permissions?: string[] | null }) {
   const [q, setQ] = useState("");
   const ref = useRef<HTMLInputElement>(null);
 
@@ -72,7 +72,7 @@ function CommandPalette({ open, onClose, navigate, role }: { open: boolean; onCl
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [open, onClose]);
 
-  const navItems = useMemo(() => getRoleNavPages(role), [role]);
+  const navItems = useMemo(() => getRoleNavPages(role, permissions), [role, permissions]);
   const results = useMemo(
     () => fuzzyFilter(navItems, q, (item) => `${item.label} ${item.section} ${item.keywords || ""}`),
     [navItems, q]

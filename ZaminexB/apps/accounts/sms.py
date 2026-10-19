@@ -104,7 +104,10 @@ def find_user_by_mobile(mobile: str):
     consultant = (
         ConsultantProfile.objects.filter(mobile=mobile).select_related("user").first()
     )
-    if consultant is not None and consultant.user.role == UserRole.AGENT:
+    if consultant is not None and consultant.user.role in (
+        UserRole.AGENT,
+        UserRole.RANGE_MANAGER,
+    ):
         candidates.append(
             (consultant.user, consultant.is_active, _inactive_account_message())
         )

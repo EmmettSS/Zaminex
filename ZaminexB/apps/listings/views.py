@@ -7,11 +7,12 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework import generics, viewsets, permissions, status
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from apps.accounts.permissions import admin_required
+from apps.accounts.permissions import has_permission, require_permission
+from apps.accounts.scoping import team_user_ids, user_in_scope, user_is_admin
 from apps.common.attribute_values import attribute_payload_changed
 from apps.common.fuzzy_search import apply_fuzzy_search
 from apps.common.pagination import StandardResultsSetPagination
@@ -96,6 +97,7 @@ def _notify_listing_pending_review(listing, actor) -> None:
         ),
         metadata=_listing_review_metadata(listing),
         actor=actor,
+        permission_code="listing.review",
     )
 
 
@@ -210,8 +212,8 @@ def _active_listing_queryset(user=None, params=None):
         | Q(assigned_to__isnull=True, property__consultant_id__in=active_owners)
     )
     scope = ((params or {}).get("scope") or "").strip().lower()
-    if user is not None and getattr(user, "role", None) != "ADMIN" and scope == "mine":
-        queryset = queryset.filter(assigned_to=user)
+    if user is not None and not user_is_admin(user) and scope == "mine":
+        queryset = queryset.filter(assigned_to_id__in=team_user_ids(user) or set())
     return queryset.select_related(
         "deal_type",
         "property",
@@ -323,12 +325,14 @@ class ListingViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        if user.role == "ADMIN":
+        if user_is_admin(user):
             qs = Listing.objects.all().select_related(
                 'property', 'created_by', 'assigned_to', 'deal_type'
             )
         else:
-            qs = Listing.objects.filter(assigned_to=user).select_related(
+            qs = Listing.objects.filter(
+                assigned_to_id__in=team_user_ids(user) or set()
+            ).select_related(
                 'property', 'created_by', 'assigned_to', 'deal_type'
             )
 
@@ -384,7 +388,7 @@ class ListingViewSet(viewsets.ModelViewSet):
             qs = qs.exclude(status=Listing.Status.SOLD)
 
         consultant = self.request.query_params.get("consultant") or self.request.query_params.get("assigned_to")
-        if consultant and user.role == "ADMIN":
+        if consultant and user_is_admin(user):
             if str(consultant).isdigit():
                 qs = qs.filter(assigned_to_id=consultant)
             else:
@@ -488,7 +492,8 @@ class ListingViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         user = self.request.user
-        if user.role == "ADMIN":
+        require_permission(user, "listing.create", "شما اجازه ساخت آگهی را ندارید.")
+        if user_is_admin(user):
             serializer.save(
                 created_by=user,
                 status=Listing.Status.ACTIVE,
@@ -496,9 +501,15 @@ class ListingViewSet(viewsets.ModelViewSet):
             )
             return
 
+        assigned_to = serializer.validated_data.get("assigned_to") or user
+        if not has_permission(user, "listing.assign") or not user_in_scope(
+            user, assigned_to.pk
+        ):
+            assigned_to = user
+
         listing = serializer.save(
             created_by=user,
-            assigned_to=user,
+            assigned_to=assigned_to,
             status=Listing.Status.DRAFT,
             rejection_reason="",
             review_requested_at=timezone.now(),
@@ -508,12 +519,22 @@ class ListingViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         user = self.request.user
         instance = serializer.instance
-        if user.role == "ADMIN":
+        require_permission(user, "listing.edit", "شما اجازه ویرایش آگهی را ندارید.")
+        if not user_is_admin(user) and not user_in_scope(
+            user, instance.assigned_to_id
+        ):
+            raise PermissionDenied("شما اجازه ویرایش این آگهی را ندارید.")
+        if user_is_admin(user):
             serializer.save()
             return
 
         payload_changed = _listing_payload_changed(instance, serializer)
-        save_options = {"assigned_to": user}
+        assigned_to = serializer.validated_data.get("assigned_to") or instance.assigned_to
+        if not has_permission(user, "listing.assign") or not user_in_scope(
+            user, assigned_to.pk if assigned_to else None
+        ):
+            assigned_to = instance.assigned_to
+        save_options = {"assigned_to": assigned_to}
         resubmitted = False
 
         if instance.status == Listing.Status.DRAFT:
@@ -537,8 +558,8 @@ class ListingViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     @transaction.atomic
     def approve(self, request, pk=None):
-        if request.user.role != "ADMIN":
-            return Response({"detail": "فقط مدیران می‌توانند آگهی‌ها را تأیید کنند."}, status=status.HTTP_403_FORBIDDEN)
+        if not has_permission(request.user, "listing.review"):
+            return Response({"detail": "شما اجازه تأیید آگهی را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         listing = self.get_object()
         listing = Listing.objects.select_for_update().select_related("property").get(pk=listing.pk)
         if listing.status != Listing.Status.DRAFT:
@@ -562,8 +583,8 @@ class ListingViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     @transaction.atomic
     def reject(self, request, pk=None):
-        if request.user.role != "ADMIN":
-            return Response({"detail": "فقط مدیران می‌توانند آگهی‌ها را برای اصلاح بازگردانند."}, status=status.HTTP_403_FORBIDDEN)
+        if not has_permission(request.user, "listing.review"):
+            return Response({"detail": "شما اجازه بازگرداندن آگهی را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         listing = self.get_object()
         listing = Listing.objects.select_for_update().get(pk=listing.pk)
         reason = str(request.data.get("reason") or "").strip()
@@ -588,7 +609,9 @@ class ListingViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def pause(self, request, pk=None):
         listing = self.get_object()
-        if request.user.role != "ADMIN" and listing.assigned_to_id != request.user.pk:
+        if not has_permission(request.user, "listing.status"):
+            return Response({"detail": "شما اجازه تغییر وضعیت آگهی را ندارید."}, status=status.HTTP_403_FORBIDDEN)
+        if not user_is_admin(request.user) and not user_in_scope(request.user, listing.assigned_to_id):
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         if listing.status == Listing.Status.DRAFT:
             raise ValidationError({"detail": "پیش‌نویس تا زمان تأیید مدیر قابل توقف نیست."})
@@ -606,7 +629,9 @@ class ListingViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def archive(self, request, pk=None):
         listing = self.get_object()
-        if request.user.role != "ADMIN" and listing.assigned_to_id != request.user.pk:
+        if not has_permission(request.user, "listing.status"):
+            return Response({"detail": "شما اجازه تغییر وضعیت آگهی را ندارید."}, status=status.HTTP_403_FORBIDDEN)
+        if not user_is_admin(request.user) and not user_in_scope(request.user, listing.assigned_to_id):
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         if listing.status == Listing.Status.DRAFT:
             raise ValidationError({"detail": "پیش‌نویس را نمی‌توان بایگانی کرد."})
@@ -617,7 +642,9 @@ class ListingViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def unarchive(self, request, pk=None):
         listing = self.get_object()
-        if request.user.role != "ADMIN" and listing.assigned_to_id != request.user.pk:
+        if not has_permission(request.user, "listing.status"):
+            return Response({"detail": "شما اجازه تغییر وضعیت آگهی را ندارید."}, status=status.HTTP_403_FORBIDDEN)
+        if not user_is_admin(request.user) and not user_in_scope(request.user, listing.assigned_to_id):
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         if listing.status != Listing.Status.ARCHIVED:
             return Response({"detail": "آگهی باید بایگانی‌شده باشد."}, status=status.HTTP_400_BAD_REQUEST)
@@ -627,10 +654,20 @@ class ListingViewSet(viewsets.ModelViewSet):
         listing.save(update_fields=['status', 'updated_at'])
         return Response(ListingSerializer(listing).data)
 
+    def destroy(self, request, *args, **kwargs):
+        listing = self.get_object()
+        if not has_permission(request.user, "listing.edit"):
+            return Response({"detail": "شما اجازه حذف آگهی را ندارید."}, status=status.HTTP_403_FORBIDDEN)
+        if not user_is_admin(request.user) and not user_in_scope(request.user, listing.assigned_to_id):
+            return Response({"detail": "شما اجازه حذف این آگهی را ندارید."}, status=status.HTTP_403_FORBIDDEN)
+        return super().destroy(request, *args, **kwargs)
+
     @action(detail=True, methods=['post'])
     def sold(self, request, pk=None):
         listing = self.get_object()
-        if request.user.role != "ADMIN" and listing.assigned_to_id != request.user.pk:
+        if not has_permission(request.user, "listing.status"):
+            return Response({"detail": "شما اجازه تغییر وضعیت آگهی را ندارید."}, status=status.HTTP_403_FORBIDDEN)
+        if not user_is_admin(request.user) and not user_in_scope(request.user, listing.assigned_to_id):
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         if listing.status == Listing.Status.DRAFT:
             raise ValidationError({"detail": "پیش‌نویس تا زمان تأیید مدیر قابل واگذاری نیست."})
@@ -643,7 +680,9 @@ class ListingViewSet(viewsets.ModelViewSet):
     def set_status(self, request, pk=None):
         listing = self.get_object()
         user = request.user
-        if user.role != "ADMIN" and listing.assigned_to_id != user.pk:
+        if not has_permission(user, "listing.status"):
+            return Response({"detail": "شما اجازه تغییر وضعیت آگهی را ندارید."}, status=status.HTTP_403_FORBIDDEN)
+        if not user_is_admin(user) and not user_in_scope(user, listing.assigned_to_id):
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
 
         new_status = request.data.get("status") or request.query_params.get("status")

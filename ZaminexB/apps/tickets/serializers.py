@@ -532,7 +532,7 @@ class TicketCreateSerializer(serializers.Serializer):
             ).first()
             if recipient is None or not is_active_recipient(recipient):
                 raise serializers.ValidationError(
-                    {"subject_id": "مشاور مسئول این ملک فعال نیست و امکان ثبت تیکت وجود ندارد."}
+                    {"subject_id": "کارشناس مسئول این ملک فعال نیست و امکان ثبت تیکت وجود ندارد."}
                 )
             attrs["recipient_ids"] = [recipient.pk]
             attrs["recipients"] = [recipient]

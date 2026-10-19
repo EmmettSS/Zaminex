@@ -50,7 +50,7 @@ function StatusChangeModal({ listing, onClose, onApply, canReject = false }: { l
               className="w-full resize-y rounded-xl border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               placeholder="شرح دهید چه مواردی باید اصلاح شوند."
             />
-            <p className="mt-1 text-xs text-muted-foreground">این توضیح برای مشاور نمایش داده می‌شود.</p>
+            <p className="mt-1 text-xs text-muted-foreground">این توضیح برای کارشناس نمایش داده می‌شود.</p>
           </div>
         )}
         <div className="flex gap-2 justify-end mt-4">

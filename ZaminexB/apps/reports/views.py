@@ -5,6 +5,7 @@ from rest_framework import permissions, serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.permissions import has_permission
 from apps.properties.models import Property
 
 from .caching import cached_consultant_scope_report, cached_property_report
@@ -61,6 +62,11 @@ class PropertyReportExportView(APIView):
     permission_classes = [IsAuthenticatedRole]
 
     def get(self, request, property_id):
+        if not has_permission(request.user, "property.export"):
+            return Response(
+                {"detail": "شما اجازه دریافت خروجی گزارش را ندارید."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         view = PropertyReportView()
         view.request = request
         view.format_kwarg = None
@@ -188,6 +194,11 @@ class ConsultantScopeReportView(APIView):
     permission_classes = [IsAuthenticatedRole]
 
     def get(self, request):
+        if not has_permission(request.user, "analytics.view"):
+            return Response(
+                {"detail": "شما اجازه مشاهده این گزارش را ندارید."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         data = cached_consultant_scope_report(request.user)
         return Response(data)
 

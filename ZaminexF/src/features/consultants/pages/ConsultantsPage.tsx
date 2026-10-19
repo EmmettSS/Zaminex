@@ -23,6 +23,7 @@ import { MultiPropertyCombobox } from "../../../shared/components/ui/MultiProper
 import { MultiConsultantCombobox } from "../../../shared/components/ui/MultiConsultantCombobox";
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
 import { toast } from "../../../shared/lib/utils";
+import { usePermissions, userRoleLabel } from "../../../shared/lib/permissions";
 import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, CheckCircle2, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Circle, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, GripVertical, MoreVertical, Building, History, Flame, Image, Filter } from "lucide-react";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, ReferenceLine, ScatterChart, Scatter, ZAxis, RadialBarChart, RadialBar } from "recharts";
 import { ConsultantAnalyticsSection } from "../components/ConsultantAnalyticsSection";
@@ -49,6 +50,8 @@ function ConsultantsPage({
   csrfToken?: string;
   initialConsultantId?: string | null;
 }) {
+  const { can } = usePermissions();
+  const canManageConsultants = can("consultant.manage");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<any | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
@@ -85,38 +88,44 @@ function ConsultantsPage({
   }, [consultants, initialConsultantId]);
 
   const cActions = (c: any) => [
-    {
-      label: "ویرایش مشاور",
-      icon: <Edit2 size={12} />,
-      onClick: () => onEdit(String(c.id)),
-    },
-    c.is_active
-      ? {
-          label: "بایگانی حساب",
-          icon: <Archive size={12} />,
-          onClick: () => onToggleActive(String(c.id), false),
-        }
-      : {
-          label: "فعال کردن حساب",
-          icon: <CheckCircle2 size={12} />,
-          onClick: () => onToggleActive(String(c.id), true),
-        },
-    {
-      label: "حذف حساب",
-      icon: <Trash2 size={12} />,
-      onClick: () => setConfirmDelete(String(c.id)),
-      danger: true,
-    },
+    ...(canManageConsultants
+      ? [{
+          label: "ویرایش کارشناس",
+          icon: <Edit2 size={12} />,
+          onClick: () => onEdit(String(c.id)),
+        }]
+      : []),
+    ...(canManageConsultants
+      ? [c.is_active
+          ? {
+              label: "بایگانی حساب",
+              icon: <Archive size={12} />,
+              onClick: () => onToggleActive(String(c.id), false),
+            }
+          : {
+              label: "فعال کردن حساب",
+              icon: <CheckCircle2 size={12} />,
+              onClick: () => onToggleActive(String(c.id), true),
+            }]
+      : []),
+    ...(canManageConsultants
+      ? [{
+          label: "حذف حساب",
+          icon: <Trash2 size={12} />,
+          onClick: () => setConfirmDelete(String(c.id)),
+          danger: true,
+        }]
+      : []),
   ];
 
-  if (loading) return <div className="p-6 text-sm text-muted-foreground">در حال بارگذاری مشاوران…</div>;
+  if (loading) return <div className="p-6 text-sm text-muted-foreground">در حال بارگذاری کارشناسان…</div>;
   if (error) return <div className="p-6 text-sm text-red-600 dark:text-red-300">{error}</div>;
 
   return (
     <div className="flex h-full overflow-hidden">
       <div className="w-72 flex-shrink-0 border-r border-border bg-card flex flex-col">
         <div className="p-4 border-b border-border">
-          <div className="flex items-center justify-between mb-3"><h2 className="text-sm font-bold">فضای کاری مشاوران</h2><Btn variant="primary" size="xs" onClick={() => navigate("add-consultant")}><Plus size={11} />افزودن</Btn></div>
+          <div className="flex items-center justify-between mb-3"><h2 className="text-sm font-bold">فضای کاری کارشناسان</h2>{canManageConsultants && <Btn variant="primary" size="xs" onClick={() => navigate("add-consultant")}><Plus size={11} />افزودن</Btn>}</div>
           <p className="text-xs text-muted-foreground mb-3">{consultants.filter((c) => c.is_active).length.toLocaleString("fa-IR")} فعال · {consultants.length.toLocaleString("fa-IR")} کل</p>
           <div className="relative"><Search size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="جستجوی نام، نقش، شعبه…" className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-border bg-secondary outline-none focus:ring-2 focus:ring-ring" /></div>
         </div>
@@ -126,7 +135,7 @@ function ConsultantsPage({
               <div className="relative flex-shrink-0">{c.profile_image ? <img src={c.profile_image} alt={c.full_name} className="w-8 h-8 rounded-full object-cover" /> : <User size={32} />}<div className={cx("absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white", c.is_active ? "bg-emerald-400" : "bg-muted-foreground")} /></div>
               <div className="flex-1 min-w-0 text-right">
                 <div className="flex items-center justify-between"><p className="text-xs font-semibold truncate text-right">{c.full_name}</p><div onClick={(e) => e.stopPropagation()}><ActionMenu actions={cActions(c)} /></div></div>
-                <p className="text-xs text-muted-foreground truncate text-right">{c.user?.role}</p>
+                <p className="text-xs text-muted-foreground truncate text-right">{userRoleLabel(c.user?.role)}</p>
                 <p className="text-xs text-muted-foreground truncate text-right">{c.branch}</p>
               </div>
             </button>
@@ -139,7 +148,7 @@ function ConsultantsPage({
           <div className="max-w-3xl mx-auto">
             <Card className="p-6">
               <p className="text-sm text-muted-foreground">
-                مشاوری انتخاب نشده است.
+                کارشناسی انتخاب نشده است.
               </p>
             </Card>
           </div>
@@ -152,16 +161,16 @@ function ConsultantsPage({
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <h2 className="text-lg font-bold">{selected.full_name}</h2>
-                      <p className="text-sm text-muted-foreground">{selected.user?.role} · {selected.branch}</p>
+                      <p className="text-sm text-muted-foreground">{userRoleLabel(selected.user?.role)} · {selected.branch}</p>
                       <div className="flex items-center gap-2 mt-1"><Badge label={selected?.is_active ? "فعال" : "غیرفعال"} variant={selected?.is_active ? "success" : "muted"} dot /></div>
                     </div>
                     <div className="flex gap-2">
                       <Btn variant="secondary" size="sm" onClick={() => setShowPasswordChange(true)}><Key size={12} />تغییر رمز عبور</Btn>
-                      <Btn variant="secondary" size="sm" onClick={() => onEdit(String(selected.id))}><Edit2 size={12} />ویرایش</Btn>
-                      {selected?.is_active
+                      {canManageConsultants && <Btn variant="secondary" size="sm" onClick={() => onEdit(String(selected.id))}><Edit2 size={12} />ویرایش</Btn>}
+                      {canManageConsultants && (selected?.is_active
                         ? <Btn variant="secondary" size="sm" onClick={() => onToggleActive(String(selected.id), false)}><Archive size={12} />بایگانی</Btn>
-                        : <Btn variant="secondary" size="sm" onClick={() => onToggleActive(String(selected.id), true)}><CheckCircle2 size={12} />فعال کردن</Btn>}
-                      <Btn variant="danger" size="sm" onClick={() => setConfirmDelete(String(selected.id))}><Trash2 size={12} />حذف</Btn>
+                        : <Btn variant="secondary" size="sm" onClick={() => onToggleActive(String(selected.id), true)}><CheckCircle2 size={12} />فعال کردن</Btn>)}
+                      {canManageConsultants && <Btn variant="danger" size="sm" onClick={() => setConfirmDelete(String(selected.id))}><Trash2 size={12} />حذف</Btn>}
                     </div>
                   </div>
                 </div>
@@ -200,7 +209,7 @@ function ConsultantsPage({
                   ["پیگیری‌های تأخیردار", (selected.followupsOverdueCount ?? 0).toLocaleString("fa-IR")],
                   ["معاملات بسته‌شده (۹۰ روز)", (selected.closedDealsCount ?? 0).toLocaleString("fa-IR")],
                   ["کارهای تکمیل‌شده (۳۰ روز)", (selected.completedWorkCount ?? 0).toLocaleString("fa-IR")],
-                  ["شناسه مشاور", String(selected.agentId ?? selected.id)],
+                  ["شناسه کارشناس", String(selected.agentId ?? selected.id)],
                 ].map(([k, v]) => (
                   <div key={k as string} className="p-3 bg-secondary rounded-xl">
                     <p className="text-xs text-muted-foreground mb-1">{k}</p>
@@ -212,12 +221,12 @@ function ConsultantsPage({
 
             <Card className="p-5">
               <h3 className="text-sm font-semibold mb-3">ملک‌های واگذارشده</h3>
-              <p className="text-xs text-muted-foreground">برای مشاهده ملک‌های این مشاور به صفحه املاک بروید و فیلتر مشاور را اعمال کنید.</p>
+              <p className="text-xs text-muted-foreground">برای مشاهده ملک‌های این کارشناس به صفحه املاک بروید و فیلتر کارشناس را اعمال کنید.</p>
             </Card>
           </div>
         )}
       </div>
-      <ConfirmModal open={!!confirmDelete} title="حذف مشاور؟" danger message="این حساب مشاور و تمام داده‌های مرتبط برای همیشه حذف خواهند شد." onConfirm={() => { if (confirmDelete) onDelete(confirmDelete); setConfirmDelete(null); }} onCancel={() => setConfirmDelete(null)} />
+      <ConfirmModal open={!!confirmDelete} title="حذف کارشناس؟" danger message="این حساب کارشناس و تمام داده‌های مرتبط برای همیشه حذف خواهند شد." onConfirm={() => { if (confirmDelete) onDelete(confirmDelete); setConfirmDelete(null); }} onCancel={() => setConfirmDelete(null)} />
       
       <AdminPasswordChangeModal
         open={showPasswordChange}

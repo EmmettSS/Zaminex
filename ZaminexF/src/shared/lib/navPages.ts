@@ -1,4 +1,5 @@
 import type { Page, Role } from "./types";
+import { pageIsAllowed } from "./permissions";
 
 export type NavPageItem = {
   page: Page;
@@ -23,8 +24,8 @@ const ADMIN_PAGES: NavPageItem[] = [
   { page: "tickets-received", label: "تیکت‌های دریافتی", section: "تیکت‌ها", keywords: "تیکت پاسخ" },
   { page: "tickets-all", label: "فهرست همه تیکت‌ها", section: "تیکت‌ها", keywords: "نظارت مدیریت" },
   { page: "create-ticket", label: "ثبت تیکت جدید", section: "تیکت‌ها" },
-  { page: "consultants", label: "فهرست مشاوران", section: "مشاوران", keywords: "مشاور" },
-  { page: "add-consultant", label: "افزودن مشاور", section: "مشاوران" },
+  { page: "consultants", label: "فهرست کارشناسان", section: "کارشناسان", keywords: "کارشناس" },
+  { page: "add-consultant", label: "افزودن کارشناس", section: "کارشناسان" },
   { page: "activity", label: "گزارش فعالیت", section: "هوش کسب‌وکار" },
   { page: "manage-districts", label: "مدیریت مناطق", section: "اطلاعات پایه", keywords: "محله شهر استان" },
   { page: "manage-attributes", label: "مدیریت ویژگی‌ها", section: "اطلاعات پایه" },
@@ -57,6 +58,12 @@ const CONSULTANT_PAGES: NavPageItem[] = [
   { page: "settings-permissions", label: "دسترسی‌ها", section: "سیستم", keywords: "تنظیمات" },
 ];
 
-export function getRoleNavPages(role?: Role): NavPageItem[] {
-  return role === "admin" ? ADMIN_PAGES : CONSULTANT_PAGES;
+export function getRoleNavPages(role?: Role, permissions?: string[] | null): NavPageItem[] {
+  const resolvedRole: Role = role || "consultant";
+  const pages =
+    resolvedRole === "admin" || resolvedRole === "range_manager"
+      ? ADMIN_PAGES
+      : CONSULTANT_PAGES;
+  if (!permissions) return pages;
+  return pages.filter((item) => pageIsAllowed(item.page, resolvedRole, permissions));
 }

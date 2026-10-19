@@ -60,8 +60,8 @@ function PropertyTicketForm({
       toast({
         type: "success",
         message: data?.ticketNumber
-          ? `تیکت ${data.ticketNumber} برای مشاور مسئول ملک ثبت شد.`
-          : "تیکت برای مشاور مسئول ملک ثبت شد.",
+          ? `تیکت ${data.ticketNumber} برای کارشناس مسئول ملک ثبت شد.`
+          : "تیکت برای کارشناس مسئول ملک ثبت شد.",
       });
       setMessage("");
       onCreated?.();
@@ -76,7 +76,7 @@ function PropertyTicketForm({
   return (
     <form onSubmit={submit} className="space-y-4">
       <div className="rounded-xl border border-primary/15 bg-primary/5 px-3 py-2.5 text-xs leading-6 text-muted-foreground">
-        این درخواست به‌صورت خودکار برای مشاور مسئول ملک فرستاده می‌شود. نوع تیکت «درخواست» و اولویت «عادی» است.
+        این درخواست به‌صورت خودکار برای کارشناس مسئول ملک فرستاده می‌شود. نوع تیکت «درخواست» و اولویت «عادی» است.
       </div>
       <div className="flex flex-col gap-1.5">
         <label htmlFor="property-ticket-message" className="text-sm font-medium text-foreground">

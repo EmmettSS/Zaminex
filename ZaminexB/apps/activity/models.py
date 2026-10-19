@@ -20,7 +20,7 @@ class ActivityLog(models.Model):
         TASK = "task", "وظیفه"
         FOLLOWUP = "followup", "پیگیری"
         TICKET = "ticket", "تیکت"
-        CONSULTANT = "consultant", "مشاور"
+        CONSULTANT = "consultant", "کارشناس"
         SYSTEM = "system", "سیستم"
 
     user = models.ForeignKey(

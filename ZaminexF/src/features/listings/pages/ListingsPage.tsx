@@ -19,6 +19,7 @@ import { DealTypeCombobox } from "../../../shared/components/ui/DealTypeCombobox
 import { useBasicsCatalog } from "../../../shared/lib/useAttributeSchema";
 import { apiFetch } from "../../../shared/lib/apiClient";
 import { FileText, Eye, Search, SlidersHorizontal, LayoutGrid, List, Plus, CheckCircle2, Archive, Trash2, Edit2, RefreshCw, Check, Award, Layers, Sparkles, MapPin, Target, X } from "lucide-react";
+import { usePermissions } from "../../../shared/lib/permissions";
 import { StatusChangeModal } from "../components/StatusChangeModal";
 import { ListingExplorer } from "../components/ListingExplorer";
 import { ListingDetailModal } from "../components/ListingDetailModal";
@@ -50,7 +51,12 @@ function ListingsPage({
   loading: boolean;
   initialTab?: "mine" | "explore";
 }) {
-  const isAdmin = role === "admin";
+  const { can } = usePermissions();
+  const isStaff = role === "admin" || role === "range_manager";
+  const canCreate = can("listing.create");
+  const canReview = can("listing.review");
+  const canChangeStatus = can("listing.status");
+  const canEditListing = can("listing.edit");
   const activeTab = initialTab;
   const [view, setView] = useState<"table" | "card">("card");
   const [search, setSearch] = useState("");
@@ -287,17 +293,19 @@ function ListingsPage({
 
   const rowActions = (l: Listing) => [
     { label: "مشاهده جزئیات", icon: <Eye size={12} />, onClick: () => navigate("listing-detail", l.id) },
-    { label: "ویرایش آگهی", icon: <Edit2 size={12} />, onClick: () => navigate("edit-listing", l.id) },
-    ...(l.status === "DRAFT"
-      ? isAdmin ? [{ label: "بازبینی وضعیت", icon: <RefreshCw size={12} />, onClick: () => setStatusModal(l) }] : []
-      : [
-          { label: "تغییر وضعیت", icon: <RefreshCw size={12} />, onClick: () => setStatusModal(l) },
-          { label: "ثبت واگذاری / فروش", icon: <CheckCircle2 size={12} />, onClick: () => runAction("sold", l.id) },
-          l.status === "ARCHIVED"
-            ? { label: "فعال کردن", icon: <CheckCircle2 size={12} />, onClick: () => runAction("unarchive", l.id) }
-            : { label: "بایگانی", icon: <Archive size={12} />, onClick: () => runAction("archive", l.id) },
-        ]),
-    { label: "حذف", icon: <Trash2 size={12} />, onClick: () => setConfirmDelete(String(l.id)), danger: true },
+    ...(canEditListing ? [{ label: "ویرایش آگهی", icon: <Edit2 size={12} />, onClick: () => navigate("edit-listing", l.id) }] : []),
+    ...(canChangeStatus
+      ? l.status === "DRAFT"
+        ? [{ label: "بازبینی وضعیت", icon: <RefreshCw size={12} />, onClick: () => setStatusModal(l) }]
+        : [
+            { label: "تغییر وضعیت", icon: <RefreshCw size={12} />, onClick: () => setStatusModal(l) },
+            { label: "ثبت واگذاری / فروش", icon: <CheckCircle2 size={12} />, onClick: () => runAction("sold", l.id) },
+            l.status === "ARCHIVED"
+              ? { label: "فعال کردن", icon: <CheckCircle2 size={12} />, onClick: () => runAction("unarchive", l.id) }
+              : { label: "بایگانی", icon: <Archive size={12} />, onClick: () => runAction("archive", l.id) },
+          ]
+      : []),
+    ...(canEditListing ? [{ label: "حذف", icon: <Trash2 size={12} />, onClick: () => setConfirmDelete(String(l.id)), danger: true }] : []),
   ];
 
   const currentListings = serverListings;
@@ -349,7 +357,7 @@ function ListingsPage({
   return (
     <div className="p-6 max-w-7xl mx-auto">
       <PageHeader
-        title={activeTab === "explore" ? "اکسپلور آگهی‌ها" : isAdmin ? "همه آگهی‌ها" : "آگهی‌های من"}
+        title={activeTab === "explore" ? "اکسپلور آگهی‌ها" : isStaff ? "همه آگهی‌ها" : "آگهی‌های من"}
         subtitle={activeTab === "explore" ? "آگهی‌های فعال همهٔ کارشناسان" : `${activeCount.toLocaleString("fa-IR")} فعال · ${totalCount.toLocaleString("fa-IR")} یافت شده`}
         actions={
           <div className="flex items-center gap-3">
@@ -376,10 +384,10 @@ function ListingsPage({
                   />
                   <span>نمایش آگهی‌های فروخته‌شده</span>
                 </label>
-                <Btn variant="primary" size="sm" onClick={() => navigate("create-listing")}>
+                {canCreate && <Btn variant="primary" size="sm" onClick={() => navigate("create-listing")}>
                   <Plus size={13} />
                   آگهی جدید
-                </Btn>
+                </Btn>}
               </>
             )}
           </div>
@@ -576,7 +584,7 @@ function ListingsPage({
                                 size="xs"
                               />
                               <span className="min-w-0 flex-1 truncate">
-                                {listing.consultantName || "مشاور ثبت نشده"}
+                                {listing.consultantName || "کارشناس ثبت نشده"}
                               </span>
                               <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-foreground">
                                 {listing.isMine ? "آگهی من" : "فقط‌خواندنی"}
@@ -608,7 +616,7 @@ function ListingsPage({
       {activeTab === "explore" ? (
         <ListingExplorer navigate={navigate} />
       ) : (
-        <div role="region" aria-label={isAdmin ? "همه آگهی‌ها" : "آگهی‌های من"}>
+        <div role="region" aria-label={isStaff ? "همه آگهی‌ها" : "آگهی‌های من"}>
           <div className="flex flex-wrap items-center gap-2 mb-3">
             <div className="relative min-w-48 flex-1 max-w-64">
               <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -695,7 +703,7 @@ function ListingsPage({
           {showFilters && (
             <Card className="p-4 mb-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 items-end">
-                {isAdmin && <ConsultantCombobox value={filters.consultant} onChange={(v) => setFilter("consultant", v)} consultants={consultants} />}
+                {isStaff && <ConsultantCombobox value={filters.consultant} onChange={(v) => setFilter("consultant", v)} consultants={consultants} />}
                 <PropertyCombobox value={filters.property} onChange={(v) => setFilter("property", v)} properties={properties} />
                 <DealTypeCombobox
                   value={filters.dealType}
@@ -801,10 +809,10 @@ function ListingsPage({
                           <FileText size={20} className="text-muted-foreground" />
                         </div>
                         <p className="text-sm font-medium">آگهی‌ای یافت نشد</p>
-                        <Btn variant="primary" size="sm" onClick={() => navigate("create-listing")}>
+                        {canCreate && <Btn variant="primary" size="sm" onClick={() => navigate("create-listing")}>
                           <Plus size={13} />
                           اولین آگهی را بسازید
-                        </Btn>
+                        </Btn>}
                       </div>
                     ) : (
                       paginated.map((l) => {
@@ -888,7 +896,7 @@ function ListingsPage({
                                   size="xs"
                                 />
                                 <span className="text-xs text-muted-foreground truncate flex-1">{consultantName}</span>
-                                {l.status === "DRAFT" && isAdmin && (
+                                {l.status === "DRAFT" && canReview && (
                                   <Btn
                                     variant="primary"
                                     size="xs"
@@ -945,7 +953,7 @@ function ListingsPage({
                             ["dealType", "نوع معامله"],
                             ["channels", "کانال‌ها"],
                             ["created_at", "تاریخ ایجاد"],
-                            ["consultant", "مشاور"],
+                            ["consultant", "کارشناس"],
                           ].map(([col, label]) => (
                             <th
                               key={col}
@@ -968,10 +976,10 @@ function ListingsPage({
                                   <FileText size={20} className="text-muted-foreground" />
                                 </div>
                                 <p className="text-sm font-medium">آگهی‌ای یافت نشد</p>
-                                <Btn variant="primary" size="sm" onClick={() => navigate("create-listing")}>
+                                {canCreate && <Btn variant="primary" size="sm" onClick={() => navigate("create-listing")}>
                                   <Plus size={13} />
                                   اولین آگهی را بسازید
-                                </Btn>
+                                </Btn>}
                               </div>
                             </td>
                           </tr>
@@ -1014,7 +1022,7 @@ function ListingsPage({
                                 </td>
                                 <td className="px-4 py-3">
                                   <div className="flex items-center gap-0.5">
-                                    {l.status === "DRAFT" && isAdmin && (
+                                    {l.status === "DRAFT" && canReview && (
                                       <Btn variant="primary" size="xs" onClick={() => runAction("approve", l.id)}>
                                         <Check size={11} />
                                         تایید
@@ -1076,7 +1084,7 @@ function ListingsPage({
         <StatusChangeModal
           listing={statusModal}
           onClose={() => setStatusModal(null)}
-          canReject={isAdmin}
+          canReject={canReview}
           onApply={(newSt, reason) => {
             if (newSt === "ACTIVE") {
               if (statusModal.status === "DRAFT") runAction("approve", statusModal.id);

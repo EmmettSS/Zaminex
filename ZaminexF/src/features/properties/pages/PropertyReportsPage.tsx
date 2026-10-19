@@ -440,7 +440,7 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
               ) : <EmptyChart message="بازه نمایشی برای آگهی‌ها یافت نشد." />}
             </ChartCard>
 
-            <ChartCard title="شاخص تفویض وظایف" subtitle="این نمودار نشان می‌دهد چه درصدی از آگهی‌ها به مشاوران دیگر تفویض شده است. تفویض مناسب به تعادل کار و استفاده از تخصص‌های مختلف کمک می‌کند.">
+            <ChartCard title="شاخص تفویض وظایف" subtitle="این نمودار نشان می‌دهد چه درصدی از آگهی‌ها به کارشناسان دیگر تفویض شده است. تفویض مناسب به تعادل کار و استفاده از تخصص‌های مختلف کمک می‌کند.">
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ch.delegationByChannel || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>

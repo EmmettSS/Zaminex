@@ -4,6 +4,7 @@ import { Page, Role, Property, Listing, FollowUp, ConsultantItem, BadgeV, Proper
 import { fmtShort, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianTaskStatus, toPersianTaskType, toPersianPriority, toPersianChannel, propertyStatusToUI, toPersianFollowupType, isTaskOverdue, isFollowUpOverdue } from "../../../shared/lib/utils";
 import { Badge } from "../../../shared/components/ui/Badge";
 import { Btn } from "../../../shared/components/ui/Btn";
+import { usePermissions, userRoleLabel } from "../../../shared/lib/permissions";
 import { Input } from "../../../shared/components/ui/Input";
 import { Card } from "../../../shared/components/ui/Card";
 import { SelectField } from "../../../shared/components/ui/SelectField";
@@ -73,7 +74,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   const [followupsLoading, setFollowupsLoading] = useState(false);
 
   const tabs = Object.keys(PROPERTY_DETAIL_SECTIONS).filter(
-    (label) => label !== "تیکت" || role === "admin"
+    (label) => label !== "تیکت" || role !== "consultant"
   );
   const scrollToSection = (label: string) => {
     setTab(label);
@@ -197,7 +198,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   }, [propertyId]);
 
   const loadPropertyTickets = useCallback(async () => {
-    if (!propertyId || role !== "admin") return;
+    if (!propertyId || role === "consultant") return;
     setTicketsLoading(true);
     try {
       const params = new URLSearchParams({
@@ -238,20 +239,26 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   const consultantRef = property?.consultantId ?? property?.consultant ?? null;
   const consultantRoleLabel = (() => {
     const raw = String(property?.consultantRole || "").toUpperCase();
-    if (raw === "ADMIN") return "مدیر";
-    if (raw === "AGENT") return "مشاور";
-    return consultantRef ? "مشاور" : "";
+    if (raw) return userRoleLabel(raw);
+    return consultantRef ? "کارشناس" : "";
   })();
+  const { can } = usePermissions();
+  const canEditProperty = can("property.edit");
+  const canArchiveProperty = can("property.archive");
+  const canDeleteProperty = can("property.delete");
+  const canReviewProperty = can("property.review");
+  const canCreateListing = can("listing.create");
+
   const isOwnerProperty =
-    role === "consultant" &&
+    role !== "admin" &&
     currentUserId != null &&
     String(property?.consultantId ?? property?.consultant ?? "") === String(currentUserId);
-  
+
   const isOwn =
     role === "admin" ||
     (currentUserId != null &&
       String(property?.consultantId ?? property?.consultant ?? "") === String(currentUserId));
-  const canModifyProperty = role === "admin" || isOwnerProperty;
+  const canModifyProperty = canEditProperty && (role === "admin" || isOwnerProperty);
   const canManageProperty = role === "admin" || isOwnerProperty;
   const canViewPrivateInfo = canModifyProperty;
   const statusOptions = [
@@ -262,10 +269,11 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   ];
     
   const canManageAppraisal =
-    role === "admin" ||
-    (currentUserId != null &&
-      property?.consultantId != null &&
-      String(property.consultantId) === String(currentUserId));
+    can("property.appraisal") &&
+    (role === "admin" ||
+      (currentUserId != null &&
+        property?.consultantId != null &&
+        String(property.consultantId) === String(currentUserId)));
 
   const canDownloadAppraisal = canManageAppraisal;
   const showConsultantDetails = Boolean(consultantRef && isOwn);
@@ -316,7 +324,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
             </div>
           </div>
           <div className="flex flex-wrap gap-2 flex-shrink-0">
-            {role === "admin" && propStatus === "Draft" && (
+            {canReviewProperty && propStatus === "Draft" && (
               <>
                 <Btn variant="primary" size="sm" disabled={reviewSaving || !onApprove} onClick={async () => {
                   if (!onApprove || reviewSaving) return;
@@ -333,33 +341,39 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
             <Btn variant="secondary" size="sm" disabled={!canModifyProperty} onClick={() => { if (openPropertyEdit) openPropertyEdit(String(property.id)); else navigate("edit-property"); }}>
               <Edit2 size={13} />ویرایش
             </Btn>
-            {role === "admin" && (
+            {role !== "consultant" && (
               <Btn variant="secondary" size="sm" onClick={() => scrollToSection("تیکت")}>
                 <MessageSquare size={13} />ثبت تیکت
               </Btn>
             )}
-            <Btn
-              variant="secondary"
-              size="sm"
-              disabled={!canManageProperty || (propStatus === "Draft" && role !== "admin")}
-              title={propStatus === "Draft" && role !== "admin" ? "ملک پیش‌نویس تا تأیید مدیر قابل بایگانی نیست" : undefined}
-              onClick={() => setConfirmArchive(true)}
-            >
-              <Archive size={13} />بایگانی
-            </Btn>
-            <Btn variant="danger" size="sm" disabled={!canManageProperty} onClick={() => setConfirmDelete(true)}>
-              <Trash2 size={13} />حذف
-            </Btn>
-            <Btn variant="primary" size="sm" disabled={!canModifyProperty || propStatus === "Draft"} onClick={() => navigate("create-listing", property.id)}>
-              <Plus size={13} />ساخت آگهی
-            </Btn>
+            {canArchiveProperty && isOwn && (
+              <Btn
+                variant="secondary"
+                size="sm"
+                disabled={propStatus === "Draft" && !canReviewProperty}
+                title={propStatus === "Draft" && !canReviewProperty ? "ملک پیش‌نویس تا تأیید مدیر قابل بایگانی نیست" : undefined}
+                onClick={() => setConfirmArchive(true)}
+              >
+                <Archive size={13} />بایگانی
+              </Btn>
+            )}
+            {canDeleteProperty && isOwn && (
+              <Btn variant="danger" size="sm" onClick={() => setConfirmDelete(true)}>
+                <Trash2 size={13} />حذف
+              </Btn>
+            )}
+            {canCreateListing && canModifyProperty && (
+              <Btn variant="primary" size="sm" disabled={propStatus === "Draft"} onClick={() => navigate("create-listing", property.id)}>
+                <Plus size={13} />ساخت آگهی
+              </Btn>
+            )}
           </div>
         </div>
       </div>
 
       {propStatus === "Draft" && (
         <div className="border-b border-amber-200 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-500/12 px-6 py-3 text-sm text-amber-900 dark:text-amber-300" role="status">
-          {property.rejectionReason && role !== "admin" ? (
+          {property.rejectionReason && !canReviewProperty ? (
             <><span className="font-semibold">برای اصلاح بازگردانده شده:</span> {property.rejectionReason} <span className="block mt-1 text-xs">پس از اصلاح، این پیش‌نویس دوباره در صف بررسی مدیر قرار می‌گیرد.</span></>
           ) : (
             <span>این ملک پیش‌نویس است و تا تأیید مدیر منتشر نخواهد شد.</span>
@@ -412,7 +426,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                     ) : (
                       <span className="text-xs font-medium">
                         {toPersianPropertyStatus(propStatus)}
-                        {propStatus === "Draft" && role !== "admin" ? (
+                        {propStatus === "Draft" && !canReviewProperty ? (
                           <span className="mr-2 text-[11px] font-normal text-muted-foreground">
                             پس از تأیید مدیر قابل تغییر است.
                           </span>
@@ -542,7 +556,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
 
             <div className="space-y-4">
               <Card className="p-4">
-                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">مشاور</h3>
+                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">کارشناس</h3>
                 <div className={cx("flex items-center gap-3", showConsultantDetails && "mb-3")}>
                   <Avatar 
                     initials={
@@ -688,9 +702,11 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
           <div className="max-w-5xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold">آگهی‌های این ملک</h3>
-              <Btn variant="primary" size="sm" disabled={!canModifyProperty || propStatus === "Draft"} onClick={() => navigate("create-listing", property.id)}>
-                <Plus size={13} />ساخت آگهی جدید
-              </Btn>
+              {canCreateListing && canModifyProperty && (
+                <Btn variant="primary" size="sm" disabled={propStatus === "Draft"} onClick={() => navigate("create-listing", property.id)}>
+                  <Plus size={13} />ساخت آگهی جدید
+                </Btn>
+              )}
             </div>
             {listingsLoading ? (
               <div className="flex items-center justify-center py-12">
@@ -701,7 +717,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                 icon={<FileText size={28} />}
                 title="آگهی‌ای وجود ندارد"
                 description="هنوز آگهی برای این ملک ثبت نشده است."
-                action={<Btn variant="primary" size="sm" disabled={!canModifyProperty || propStatus === "Draft"} onClick={() => navigate("create-listing", property.id)}><Plus size={13} />ایجاد اولین آگهی</Btn>}
+                action={canCreateListing && canModifyProperty ? <Btn variant="primary" size="sm" disabled={propStatus === "Draft"} onClick={() => navigate("create-listing", property.id)}><Plus size={13} />ایجاد اولین آگهی</Btn> : undefined}
               />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -908,7 +924,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
           )}
         </section>
 
-        {role === "admin" && (
+        {role !== "consultant" && (
           <section id={PROPERTY_DETAIL_SECTIONS["تیکت"]} aria-label="تیکت" className="scroll-mt-28">
             <div className="max-w-4xl space-y-4">
               <Card className="p-5">
@@ -919,7 +935,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                   <div>
                     <h3 className="text-sm font-semibold">ثبت تیکت برای این ملک</h3>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      درخواست شما مستقیم برای مشاور مسئول ملک ارسال می‌شود؛ نتیجه در بخش تیکت‌ها قابل پیگیری است.
+                      درخواست شما مستقیم برای کارشناس مسئول ملک ارسال می‌شود؛ نتیجه در بخش تیکت‌ها قابل پیگیری است.
                     </p>
                   </div>
                 </div>
@@ -972,7 +988,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
       {showRejectModal && onReject && (
         <ReviewReasonModal
           title="بازگرداندن ملک برای اصلاح"
-          description="مشاور با این توضیح می‌تواند اطلاعات را اصلاح کند. ملک تا تأیید دوباره منتشر نمی‌شود."
+          description="کارشناس با این توضیح می‌تواند اطلاعات را اصلاح کند. ملک تا تأیید دوباره منتشر نمی‌شود."
           submitLabel="بازگرداندن برای اصلاح"
           busy={reviewSaving}
           onCancel={() => setShowRejectModal(false)}
@@ -987,7 +1003,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
         />
       )}
       <ConfirmModal 
-        open={confirmArchive && !(propStatus === "Draft" && role !== "admin")}
+        open={confirmArchive && !(propStatus === "Draft" && !canReviewProperty)}
         title="بایگانی ملک؟" 
         message="این ملک بایگانی شده و از آگهی‌های فعال مخفی می‌شود. بعداً قابل بازیابی است." 
         onConfirm={() => { 

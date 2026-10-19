@@ -5,6 +5,7 @@ import { Input } from "./Input";
 import { cx } from "../../lib/utils";
 import { fuzzyFilter } from "../../lib/fuzzySearch";
 import { ConsultantOption } from "../../lib/types";
+import { userRoleLabel } from "../../lib/permissions";
 function MultiConsultantCombobox({
   values,
   onChange,
@@ -24,7 +25,7 @@ function MultiConsultantCombobox({
 
   const assignableConsultants = consultants.filter((u) => {
     const r = (u.user?.role ?? u.role ?? "").toString().toUpperCase();
-    return !r || r === "AGENT";
+    return !r || r === "AGENT" || r === "RANGE_MANAGER";
   });
 
   const consultantItems = assignableConsultants.map((u) => {
@@ -43,7 +44,7 @@ function MultiConsultantCombobox({
       email: u.email || "",
       phone: u.phone || u.mobile || "",
       initials,
-      role: u.role || "",
+      role: userRoleLabel((u.user?.role ?? u.role ?? "").toString()),
       branch: u.branch || "",
       active: u.active ?? u.is_active ?? true,
     };
@@ -140,7 +141,7 @@ function MultiConsultantCombobox({
           <div className="flex-1 flex flex-wrap gap-1 items-center truncate">
             {isAllSelected ? (
               <span className="font-semibold text-primary">
-                همه مشاوران
+                همه کارشناسان
               </span>
             ) : values.length > 0 ? (
               <span className="font-medium text-foreground">
@@ -148,7 +149,7 @@ function MultiConsultantCombobox({
               </span>
             ) : (
               <span className="text-muted-foreground">
-                انتخاب مشاوران…
+                انتخاب کارشناسان…
               </span>
             )}
           </div>
@@ -162,7 +163,7 @@ function MultiConsultantCombobox({
               <input
                 ref={inputRef}
                 type="text"
-                placeholder="جستجوی مشاور..."
+                placeholder="جستجوی کارشناس..."
                 value={q}
                 onChange={(e) => {
                   setQ(e.target.value);
@@ -189,7 +190,7 @@ function MultiConsultantCombobox({
             <div className="flex-1 overflow-y-auto p-1 space-y-0.5">
               {filtered.length === 0 ? (
                 <div className="text-xs text-muted-foreground p-3 text-center">
-                  مشاوری یافت نشد
+                  کارشناسی یافت نشد
                 </div>
               ) : (
                 filtered.map((u, idx) => {

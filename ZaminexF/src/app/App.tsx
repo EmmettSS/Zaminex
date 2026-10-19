@@ -46,6 +46,7 @@ import { PAGE_SIZE, TRANSACTION_TYPES, PROPERTY_STATUSES, PROPERTY_STATUS_TO_BAC
 import { fmtShort, cx, requiredFieldMsg, propertyStatusToUI, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianListingStatus, toPersianTaskType, toPersianTaskStatus, toPersianPriority, toPersianFollowupType, toPersianChannel, formatPriceDeviation, delegationLabel, toast, isFollowUpOverdue } from "../shared/lib/utils";
 import { apiFetch, readJson, apiErrorMessage, onSessionExpired, beginIntentionalLogout, SESSION_EXPIRED_MESSAGE } from "../shared/lib/apiClient";
 import { buildAppPath, getPageTitle, parseAppLocation } from "../shared/lib/appRouting";
+import { PermissionProvider, pageIsAllowed } from "../shared/lib/permissions";
 
 export type { Page, Role, Property, PropertyReportPayload, BadgeV };
 
@@ -54,7 +55,11 @@ type InitialData = {
   loginUrl: string;
   logoutUrl: string;
   csrfToken: string;
-  role: "admin" | "consultant" | null;
+  role: Role | null;
+  roleLabel?: string;
+  roleCode?: string;
+  permissions?: string[];
+  rangeNames?: string[];
   userName: string;
   currentConsultantId: string | null;
   initialPage: string;
@@ -96,9 +101,10 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   const [currentConsultantId, setCurrentConsultantId] = useState<string | null>(
     initialData.currentConsultantId || null);
 
-  const [role, setRole] = useState<"admin" | "consultant">(
+  const [role, setRole] = useState<Role>(
     initialData.role ?? "consultant"
   );
+  const permissions = initialData.permissions ?? null;
   const [userName, setUserName] = useState(initialData.userName || "کاربر");
 
   const [consultantFormSubmitting, setConsultantFormSubmitting] = useState(false);
@@ -254,6 +260,19 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, [fallbackPage]);
+
+  useEffect(() => {
+    if (!initialData.isAuthenticated) return;
+    if (pageIsAllowed(page, role, permissions)) return;
+    const fallback: Page =
+      role === "admin" || (role === "range_manager" && (!permissions || permissions.includes("analytics.view")))
+        ? "admin-dashboard"
+        : role === "range_manager"
+          ? "properties"
+          : "consultant-dashboard";
+    const safePage = pageIsAllowed(fallback, role, permissions) ? fallback : "my-profile";
+    if (page !== safePage) navigate(safePage);
+  }, [page, role, permissions, navigate, initialData.isAuthenticated]);
 
   useEffect(() => {
     const detailTitle = page === "property-detail" || page === "edit-property"
@@ -732,7 +751,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     setConsultantsError(null);
     try {
       const res = await apiFetch("/accounts/consultants/", { method: "GET" }, initialData.csrfToken);
-      if (!res.ok) throw new Error("خطا در دریافت لیست مشاوران");
+      if (!res.ok) throw new Error("خطا در دریافت لیست کارشناسان");
       const data = await res.json();
       const items = Array.isArray(data) ? data : (data.results ?? []);
       setConsultants(items);
@@ -771,8 +790,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         method: "PATCH",
         body: JSON.stringify({ is_active: isActive }),
       }, initialData.csrfToken);
-      if (!res.ok) throw new Error(isActive ? "خطا در فعال‌سازی مجدد مشاور" : "خطا در بایگانی مشاور");
-      toast({ type: "success", message: isActive ? "مشاور دوباره فعال شد." : "مشاور بایگانی شد." });
+      if (!res.ok) throw new Error(isActive ? "خطا در فعال‌سازی مجدد کارشناس" : "خطا در بایگانی کارشناس");
+      toast({ type: "success", message: isActive ? "کارشناس دوباره فعال شد." : "کارشناس بایگانی شد." });
       await fetchConsultants();
     } catch (err: any) {
       toast({ type: "error", message: err?.message || "خطای ناشناخته" });
@@ -782,8 +801,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   const deleteConsultant = useCallback(async (id: string) => {
     try {
       const res = await apiFetch(`/accounts/consultants/${id}/`, { method: "DELETE" }, initialData.csrfToken);
-      if (!res.ok) throw new Error("خطا در حذف مشاور");
-      toast({ type: "success", message: "مشاور حذف شد." });
+      if (!res.ok) throw new Error("خطا در حذف کارشناس");
+      toast({ type: "success", message: "کارشناس حذف شد." });
       await fetchConsultants();
     } catch (err: any) {
       toast({ type: "error", message: err?.message || "خطای ناشناخته" });
@@ -821,7 +840,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
 
           data = await readJson(res).catch(() => null);
           if (!res.ok) {
-            throw new Error(apiErrorMessage(data, "خطا در ویرایش مشاور"));
+            throw new Error(apiErrorMessage(data, "خطا در ویرایش کارشناس"));
           }
         } else {
           const res = await apiFetch(
@@ -833,17 +852,17 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
           if (!res.ok) {
             const message = data && typeof data === "object"
               ? Object.values(data).flat().join(" / ")
-              : "خطا در ویرایش مشاور";
+              : "خطا در ویرایش کارشناس";
             throw new Error(message);
           }
         }
 
         setConsultants((prev) => prev.map((c) => String(c.id) === String(data.id) ? data : c));
         await fetchConsultants();
-        toast({ type: "success", message: "مشاور با موفقیت ویرایش شد." });
+        toast({ type: "success", message: "کارشناس با موفقیت ویرایش شد." });
         return { ok: true, data };
       } catch (error: any) {
-        const message = error?.message || "خطا در ویرایش مشاور";
+        const message = error?.message || "خطا در ویرایش کارشناس";
         setConsultantFormError(message);
         return { ok: false, error: message };
       } finally {
@@ -1176,7 +1195,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       setProperties((previous) => previous.map((property) => String(property.id) === String(id) ? data : property));
       toast({
         type: "success",
-        message: action === "approve" ? "ملک تأیید و منتشر شد." : "ملک برای اصلاح به مشاور بازگردانده شد.",
+        message: action === "approve" ? "ملک تأیید و منتشر شد." : "ملک برای اصلاح به کارشناس بازگردانده شد.",
       });
       return true;
     } catch (error: any) {
@@ -1204,6 +1223,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
           formData.append("branch", payload.branch || "");
           formData.append("full_name", `${payload.first_name || ""} ${payload.last_name || ""}`.trim());
           formData.append("is_active", "true");
+          formData.append("role", payload.role || "AGENT");
           formData.append("profile_image", payload.profile_image);
 
           const res = await apiFetch(
@@ -1215,12 +1235,12 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
           const data = await readJson(res).catch(() => null);
 
           if (!res.ok) {
-            throw new Error(apiErrorMessage(data, "خطا در ثبت مشاور"));
+            throw new Error(apiErrorMessage(data, "خطا در ثبت کارشناس"));
           }
 
           setConsultants((prev) => [data, ...prev]);
           await fetchConsultants();
-          toast({ type: "success", message: "مشاور با موفقیت ایجاد شد." });
+          toast({ type: "success", message: "کارشناس با موفقیت ایجاد شد." });
 
           return { ok: true, data };
         } else {
@@ -1233,6 +1253,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             mobile: payload.mobile,
             branch: payload.branch,
             full_name: `${payload.first_name || ""} ${payload.last_name || ""}`.trim(),
+            role: payload.role || "AGENT",
             is_active: true,
           };
 
@@ -1246,18 +1267,18 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
           if (!res.ok) {
             const message = data && typeof data === "object"
               ? Object.values(data).flat().join(" / ")
-              : "خطا در ثبت مشاور";
+              : "خطا در ثبت کارشناس";
             throw new Error(message);
           }
 
           setConsultants((prev) => [data, ...prev]);
           await fetchConsultants();
-          toast({ type: "success", message: "مشاور با موفقیت ایجاد شد." });
+          toast({ type: "success", message: "کارشناس با موفقیت ایجاد شد." });
 
           return { ok: true, data };
         }
       } catch (error: any) {
-        const message = error?.message || "خطا در ثبت مشاور";
+        const message = error?.message || "خطا در ثبت کارشناس";
         setConsultantFormError(message);
         return { ok: false, error: message };
       } finally {
@@ -1622,6 +1643,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             isSubmitting={consultantFormSubmitting}
             submitError={consultantFormError}
             districtsList={districtsList}
+            role={role}
           />
         );
       case "edit-consultant":
@@ -1832,16 +1854,18 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   }
 
   return (
+    <PermissionProvider permissions={permissions}>
     <div className="flex h-screen overflow-hidden bg-background">
       <Sidebar role={role} page={page} navigate={navigate} collapsed={collapsed} setCollapsed={setCollapsed} userName={userName} userImageUrl={currentUserImageUrl} ticketUnreadCount={ticketUnreadCount} onLogout={() => setLogoutConfirm(true)} />
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
         <TopBar userName={userName} userImageUrl={currentUserImageUrl} role={role} onCmd={() => setCmdOpen(true)} onNotif={() => setNotifOpen((p) => !p)} notifOpen={notifOpen} unreadCount={unreadCount} />
         <main className="flex-1 overflow-y-auto" style={{ scrollbarWidth: "none" }}>{renderPage()}</main>
       </div>
-      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} navigate={navigate} role={role} />
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} navigate={navigate} role={role} permissions={permissions} />
       <NotifDrawer open={notifOpen} onClose={() => setNotifOpen(false)} notifications={notifications} csrfToken={initialData.csrfToken} onOpenTicket={(id, folder) => navigate(folder === "sent" ? "tickets-sent" : "tickets-received", id)} onOpenProperty={(id) => navigate("property-detail", id)} onOpenListing={(id) => navigate("listing-detail", id)} />
       <ConfirmModal open={logoutConfirm} title="خروج از حساب؟" message="به صفحه ورود بازگردانده می‌شوید." onConfirm={handleLogout} onCancel={() => setLogoutConfirm(false)} />
       <ToastContainer />
     </div>
+    </PermissionProvider>
   );
 }

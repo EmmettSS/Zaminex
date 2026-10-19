@@ -129,7 +129,7 @@ class ActivityLogUserFilterTestCase(TestCase):
         self.assertEqual(set(by_id), {self.agent.pk, self.other_admin.pk})
         self.assertEqual(by_id[self.agent.pk]["logCount"], 2)
         self.assertEqual(by_id[self.agent.pk]["role"], "AGENT")
-        self.assertEqual(by_id[self.agent.pk]["roleLabel"], "مشاور")
+        self.assertEqual(by_id[self.agent.pk]["roleLabel"], "کارشناس")
         self.assertEqual(by_id[self.other_admin.pk]["roleLabel"], "مدیر")
         self.assertNotIn(self.agent2.pk, by_id)
 

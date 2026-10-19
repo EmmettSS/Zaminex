@@ -16,6 +16,7 @@ import { ConsultantCombobox } from "../../../shared/components/ui/ConsultantComb
 import { useLocationTree } from "../../../shared/components/ui/LocationSelect";
 import { useBasicsCatalog } from "../../../shared/lib/useAttributeSchema";
 import { apiFetch } from "../../../shared/lib/apiClient";
+import { usePermissions } from "../../../shared/lib/permissions";
 import { toast } from "../../../shared/lib/utils";
 import { PROPERTY_STATUSES } from "../../../shared/lib/constants";
 import { statusBadge } from "../../../shared/components/ui/StatusBadge";
@@ -48,6 +49,8 @@ function PropertiesListView({
   userName?: string;
   variant?: "mine" | "all";
 }) {
+  const { can } = usePermissions();
+  const canCreateProperty = can("property.create");
   const [confirmArchive, setConfirmArchive] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -205,10 +208,12 @@ function PropertiesListView({
         title={pageTitle}
         subtitle={pageSubtitle}
         actions={
-          <Btn variant="primary" size="sm" onClick={() => navigate("add-property")}>
-            <Plus size={13} />
-            افزودن ملک
-          </Btn>
+          canCreateProperty ? (
+            <Btn variant="primary" size="sm" onClick={() => navigate("add-property")}>
+              <Plus size={13} />
+              افزودن ملک
+            </Btn>
+          ) : undefined
         }
       />
 
@@ -324,10 +329,12 @@ function PropertiesListView({
             ? "املاک واگذارشده به شما در اینجا نمایش داده می‌شوند."
             : "هیچ ملکی در سیستم ثبت نشده است."}
           action={
-            <Btn variant="primary" size="sm" onClick={() => navigate("add-property")}>
-              <Plus size={13} />
-              اولین ملک را اضافه کنید
-            </Btn>
+            canCreateProperty ? (
+              <Btn variant="primary" size="sm" onClick={() => navigate("add-property")}>
+                <Plus size={13} />
+                اولین ملک را اضافه کنید
+              </Btn>
+            ) : undefined
           }
         />
       ) : view === "card" ? (
@@ -395,7 +402,7 @@ function PropertiesListView({
                             initials={(p.consultantName || "??").split(" ").map((w) => w[0]).join("").slice(0, 2)}
                             size="xs"
                           />
-                          <span className="text-[10px] text-muted-foreground truncate max-w-24">{p.consultantName || "مشاور"}</span>
+                          <span className="text-[10px] text-muted-foreground truncate max-w-24">{p.consultantName || "کارشناس"}</span>
                         </div>
                       )}
                     </div>
@@ -434,7 +441,7 @@ function PropertiesListView({
                     <th className="text-right px-4 py-3 text-xs font-semibold text-muted-foreground whitespace-nowrap">وضعیت</th>
                     {isMine && <th className="text-right px-4 py-3 text-xs font-semibold text-muted-foreground whitespace-nowrap">مالک</th>}
                     {isMine && <th className="text-right px-4 py-3 text-xs font-semibold text-muted-foreground whitespace-nowrap">شماره موبایل مالک</th>}
-                    <th className="text-right px-4 py-3 text-xs font-semibold text-muted-foreground whitespace-nowrap">مشاور</th>
+                    <th className="text-right px-4 py-3 text-xs font-semibold text-muted-foreground whitespace-nowrap">کارشناس</th>
                     <th className="text-right px-4 py-3 text-xs font-semibold text-muted-foreground whitespace-nowrap">عملیات</th>
                   </tr>
                 </thead>
@@ -532,7 +539,7 @@ function PropertiesListView({
       <ConfirmModal
         open={!!confirmArchive}
         title="بایگانی ملک؟"
-        message="این ملک بایگانی خواهد شد. هر مشاور فقط می‌تواند املاکی را که به او واگذار شده بایگانی کند."
+        message="این ملک بایگانی خواهد شد. هر کارشناس فقط می‌تواند املاکی را که به او واگذار شده بایگانی کند."
         onConfirm={() => {
           if (confirmArchive) {
             const id = confirmArchive;

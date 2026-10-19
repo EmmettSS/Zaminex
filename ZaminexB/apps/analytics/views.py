@@ -12,6 +12,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import ConsultantProfile, UserRole
+from apps.accounts.permissions import has_permission
+from apps.accounts.scoping import team_user_ids, user_in_scope, user_is_admin
 from apps.followups.models import FollowUp, FollowUpStatus
 from apps.listings.models import Listing
 from apps.properties.models import Property
@@ -499,24 +501,38 @@ def consultant_detail_report(profile) -> dict:
     }
 
 
+def _consultant_profiles_for(user):
+    profiles = ConsultantProfile.objects.select_related("user").filter(
+        is_active=True,
+        user__role__in=[UserRole.AGENT, UserRole.RANGE_MANAGER],
+    )
+    if user_is_admin(user):
+        return profiles
+    ids = team_user_ids(user) or set()
+    return profiles.filter(user_id__in=ids)
+
+
 class ConsultantDetailAnalyticsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk=None):
         profile = (
             ConsultantProfile.objects.select_related("user")
-            .filter(pk=pk, user__role=UserRole.AGENT)
+            .filter(pk=pk, user__role__in=[UserRole.AGENT, UserRole.RANGE_MANAGER])
             .first()
         )
         if profile is None:
-            return Response({"error": "مشاور یافت نشد"}, status=404)
-        if (
-            getattr(request.user, "role", "") != "ADMIN"
-            and profile.user_id != request.user.pk
-        ):
-            return Response(
-                {"error": "شما به گزارش این مشاور دسترسی ندارید."}, status=403
-            )
+            return Response({"error": "کارشناس یافت نشد"}, status=404)
+        user = request.user
+        if not user_is_admin(user):
+            if profile.user_id != user.pk:
+                if not has_permission(user, "consultant.analytics") or not user_in_scope(
+                    user, profile.user_id
+                ):
+                    return Response(
+                        {"error": "شما به گزارش این کارشناس دسترسی ندارید."},
+                        status=403,
+                    )
         return Response(consultant_detail_report(profile))
 
 
@@ -524,9 +540,10 @@ class ConsultantAnalyticsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        profiles = ConsultantProfile.objects.select_related("user").filter(
-            is_active=True, user__role=UserRole.AGENT
-        )
+        user = request.user
+        profiles = _consultant_profiles_for(user)
+        if not user_is_admin(user) and not has_permission(user, "consultant.analytics"):
+            profiles = profiles.filter(user_id=user.pk)
         rows = []
         for profile in profiles:
             image = profile.profile_image
@@ -551,8 +568,9 @@ class ConsultantAnalyticsView(APIView):
 
 def _analytics_property_queryset(user):
     qs = Property.objects.prefetch_related("images", "followups", "tasks", "listings")
-    if getattr(user, "role", "") != "ADMIN":
-        qs = qs.filter(consultant=user)
+    ids = team_user_ids(user)
+    if ids is not None:
+        qs = qs.filter(consultant_id__in=ids)
     return qs.order_by("-created_at")
 
 
@@ -562,8 +580,9 @@ def _analytics_listing_queryset(user):
     ).prefetch_related(
         "property__images", "property__followups", "property__tasks"
     )
-    if getattr(user, "role", "") != "ADMIN":
-        qs = qs.filter(assigned_to=user)
+    ids = team_user_ids(user)
+    if ids is not None:
+        qs = qs.filter(assigned_to_id__in=ids)
     return qs.order_by("-created_at")
 
 
@@ -588,8 +607,9 @@ _CHANNEL_SUMMARY_ONLY = (
 
 def _channel_summary_for(user) -> list[dict]:
     qs = Listing.objects.select_related("property").order_by("-created_at")
-    if getattr(user, "role", "") != "ADMIN":
-        qs = qs.filter(assigned_to=user)
+    ids = team_user_ids(user)
+    if ids is not None:
+        qs = qs.filter(assigned_to_id__in=ids)
     listings = list(qs.only(*_CHANNEL_SUMMARY_ONLY))
     property_ids = [lst.property_id for lst in listings]
     return channel_marketing_summary(
@@ -642,7 +662,7 @@ class ListingAnalyticsView(APIView):
 
 
 def _dashboard_kpis(user) -> dict:
-    is_admin = getattr(user, "role", "") == "ADMIN"
+    ids = team_user_ids(user)
     props = Property.active_objects.all()
     listings = Listing.objects.filter(status=Listing.Status.ACTIVE)
     tasks = Task.objects.exclude(
@@ -653,12 +673,15 @@ def _dashboard_kpis(user) -> dict:
         status=FollowUpStatus.SCHEDULED,
         scheduled_at__gte=timezone.now(),
     )
-    if not is_admin:
-        props = props.filter(Q(consultant=user))
-        listings = listings.filter(assigned_to=user)
-        tasks = tasks.filter(Q(assigned_to=user) | Q(created_by=user))
-        followups = followups.filter(consultant=user)
-    consultants = ConsultantProfile.objects.filter(user__role=UserRole.AGENT)
+    consultants = ConsultantProfile.objects.filter(
+        user__role__in=[UserRole.AGENT, UserRole.RANGE_MANAGER]
+    )
+    if ids is not None:
+        props = props.filter(consultant_id__in=ids)
+        listings = listings.filter(assigned_to_id__in=ids)
+        tasks = tasks.filter(Q(assigned_to_id__in=ids) | Q(created_by_id__in=ids))
+        followups = followups.filter(consultant_id__in=ids)
+        consultants = consultants.filter(user_id__in=ids)
     return {
         "totalProperties": props.count(),
         "activeListings": listings.count(),
@@ -694,8 +717,9 @@ def _hot_property_rows(properties: list[dict]) -> list[dict]:
 
 def _located_property_rows(user, is_admin: bool) -> list[dict]:
     qs = Property.objects.filter(latitude__isnull=False, longitude__isnull=False)
-    if not is_admin:
-        qs = qs.filter(Q(consultant=user))
+    ids = team_user_ids(user)
+    if ids is not None:
+        qs = qs.filter(consultant_id__in=ids)
     rows = (
         qs.values(
             "id",
@@ -739,6 +763,14 @@ class AnalyticsDashboardView(APIView):
 
     def get(self, request):
         user = request.user
+        if (
+            getattr(user, "role", "") != UserRole.AGENT
+            and not has_permission(user, "analytics.view")
+        ):
+            return Response(
+                {"detail": "شما اجازه مشاهده داشبورد و تحلیل‌ها را ندارید."},
+                status=403,
+            )
         key = cache_utils.make_key("dashboard", user.pk)
         bundle = cache_utils.cache_or_compute(
             key, lambda: self._bundle(user, request), self.DASHBOARD_TTL
@@ -746,7 +778,7 @@ class AnalyticsDashboardView(APIView):
         return Response(bundle)
 
     def _bundle(self, user, request) -> dict:
-        is_admin = getattr(user, "role", "") == "ADMIN"
+        is_admin = user_is_admin(user)
 
         consultant_view = ConsultantAnalyticsView()
         consultant_view.request = request
@@ -772,14 +804,17 @@ class AnalyticsDashboardView(APIView):
             composition_qs = Property.active_objects.all()
         else:
             composition_qs = Property.active_objects.filter(
-                Q(consultant=user)
+                consultant_id__in=team_user_ids(user) or set()
             )
 
         my_report = None
-        if not is_admin:
+        if getattr(user, "role", "") == UserRole.AGENT:
             profile = (
                 ConsultantProfile.objects.select_related("user")
-                .filter(user=user, user__role=UserRole.AGENT)
+                .filter(
+                    user=user,
+                    user__role__in=[UserRole.AGENT, UserRole.RANGE_MANAGER],
+                )
                 .first()
             )
             if profile is not None:
@@ -869,16 +904,17 @@ class AIInsightView(APIView):
         if entity == "consultant":
             profile = (
                 ConsultantProfile.objects.select_related("user")
-                .filter(pk=pk, user__role=UserRole.AGENT)
+                .filter(pk=pk, user__role__in=[UserRole.AGENT, UserRole.RANGE_MANAGER])
                 .first()
             )
             if profile is None:
-                return Response({"detail": "مشاور یافت نشد."}, status=404)
-            if (
-                getattr(request.user, "role", "") != "ADMIN"
-                and profile.user_id != request.user.pk
-            ):
-                return Response({"detail": "دسترسی مجاز نیست."}, status=403)
+                return Response({"detail": "کارشناس یافت نشد."}, status=404)
+            user = request.user
+            if not user_is_admin(user) and profile.user_id != user.pk:
+                if not has_permission(user, "consultant.analytics") or not user_in_scope(
+                    user, profile.user_id
+                ):
+                    return Response({"detail": "دسترسی مجاز نیست."}, status=403)
             data = _consultant_ai_data(profile)
             entity_id = profile.pk
         elif entity == "property":
@@ -888,11 +924,10 @@ class AIInsightView(APIView):
             if prop is None:
                 return Response({"detail": "ملک یافت نشد."}, status=404)
             user = request.user
-            if getattr(user, "role", "") != "ADMIN":
-                if not PropModel.objects.filter(
-                    pk=pk, consultant=user
-                ).exists():
-                    return Response({"detail": "دسترسی مجاز نیست."}, status=403)
+            from apps.common.access import can_access_property
+
+            if not can_access_property(user, prop):
+                return Response({"detail": "دسترسی مجاز نیست."}, status=403)
             data = _property_ai_data(prop)
             entity_id = prop.pk
         else:

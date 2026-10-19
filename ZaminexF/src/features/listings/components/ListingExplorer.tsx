@@ -307,7 +307,7 @@ function ListingExplorer({
                       size="xs"
                     />
                     <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                      {listing.consultantName || "مشاور ثبت نشده"}
+                      {listing.consultantName || "کارشناس ثبت نشده"}
                     </span>
                     <Badge label={listing.dealTypeDisplay || toPersianDeal(listing.dealTypeName) || "—"} variant="muted" />
                   </div>

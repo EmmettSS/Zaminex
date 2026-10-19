@@ -15,6 +15,7 @@ import type {
 import { apiErrorMessage, apiFetch, readJson } from "../../../shared/lib/apiClient";
 import { cx } from "../../../shared/lib/utils";
 import { formatJalaliDT } from "../../../shared/lib/jdate";
+import { usePermissions, userRoleLabel } from "../../../shared/lib/permissions";
 import { toast, saveBlob } from "../../../shared/lib/utils";
 import { Badge } from "../../../shared/components/ui/Badge";
 import { Btn } from "../../../shared/components/ui/Btn";
@@ -379,7 +380,7 @@ function RemoteRecipientPicker({
                       </span>
                       <span className="flex-1 min-w-0">
                         <span className="block text-sm truncate">{displayUser(option)}</span>
-                        <span className="block text-[11px] text-muted-foreground">{option.role === "ADMIN" ? "مدیر" : "کارشناس"} · {option.username}</span>
+                        <span className="block text-[11px] text-muted-foreground">{userRoleLabel(option.role)} · {option.username}</span>
                       </span>
                     </button>
                   );
@@ -508,7 +509,7 @@ function MultiUserFilter({
                       </span>
                       <span className="flex-1 min-w-0">
                         <span className="block text-sm truncate">{displayUser(user)}</span>
-                        <span className="block text-[11px] text-muted-foreground">{user.role === "ADMIN" ? "مدیر" : "کارشناس"} · {user.username}</span>
+                        <span className="block text-[11px] text-muted-foreground">{userRoleLabel(user.role)} · {user.username}</span>
                       </span>
                     </button>
                   );
@@ -531,10 +532,12 @@ function TicketCreateForm({
   role: Role;
   csrfToken: string;
 }) {
+  const { can } = usePermissions();
+  const canViewAllTickets = can("ticket.view_all");
   const [ticketType, setTicketType] = useState<TicketType>("REQUEST");
   const [priority, setPriority] = useState<TicketPriority>("NORMAL");
-  const [subjectType, setSubjectType] = useState<TicketSubjectType>(role === "admin" ? "PROPERTY" : "TASK");
-  const subjectOptions = role === "admin" ? SUBJECT_OPTIONS : SUBJECT_OPTIONS.filter((option) => option.value !== "PROPERTY");
+  const [subjectType, setSubjectType] = useState<TicketSubjectType>(canViewAllTickets ? "PROPERTY" : "TASK");
+  const subjectOptions = canViewAllTickets ? SUBJECT_OPTIONS : SUBJECT_OPTIONS.filter((option) => option.value !== "PROPERTY");
   const [subjectId, setSubjectId] = useState("");
   const [recipientIds, setRecipientIds] = useState<string[]>([]);
   const [title, setTitle] = useState("");
@@ -580,7 +583,7 @@ function TicketCreateForm({
 
   const submit = async () => {
     setError(null);
-    const propertyAutoRoute = role === "admin" && subjectType === "PROPERTY";
+    const propertyAutoRoute = canViewAllTickets && subjectType === "PROPERTY";
     if (!subjectId) return setError("انتخاب رکورد مرتبط الزامی است.");
     if (!propertyAutoRoute && recipientIds.length === 0) return setError("حداقل یک گیرنده انتخاب کنید.");
     if (!message.trim()) return setError("متن پیام الزامی است.");
@@ -627,7 +630,7 @@ function TicketCreateForm({
         <span>‹</span>
         <span className="text-foreground font-medium">ثبت تیکت جدید</span>
       </div>
-      <PageHeader title="ثبت تیکت جدید" subtitle={role === "admin" ? "ارسال پیام مدیریتی به یک یا چند کاربر فعال" : "ارسال درخواست یا پیام به ادمین یا کارشناسان دیگر"} />
+      <PageHeader title="ثبت تیکت جدید" subtitle={canViewAllTickets ? "ارسال پیام مدیریتی به یک یا چند کاربر فعال" : "ارسال درخواست یا پیام به ادمین یا کارشناسان دیگر"} />
       <Card className="p-6 space-y-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <SelectField label="نوع تیکت" value={ticketType} onChange={(value) => setTicketType(value as TicketType)} options={TYPE_OPTIONS} required />
@@ -638,9 +641,9 @@ function TicketCreateForm({
           <Input label="عنوان تیکت (اختیاری)" value={title} onChange={setTitle} placeholder="مثلاً درخواست بررسی آگهی" />
         </div>
         <RemoteSubjectSelect type={subjectType} value={subjectId} onChange={setSubjectId} csrfToken={csrfToken} />
-        {role === "admin" && subjectType === "PROPERTY" ? (
+        {canViewAllTickets && subjectType === "PROPERTY" ? (
           <div className="rounded-xl border border-primary/15 bg-primary/5 px-3 py-2.5 text-xs leading-6 text-muted-foreground">
-            این تیکت به‌صورت خودکار برای مشاور مسئول ملک فرستاده می‌شود.
+            این تیکت به‌صورت خودکار برای کارشناس مسئول ملک فرستاده می‌شود.
           </div>
         ) : (
           <RemoteRecipientPicker values={recipientIds} onChange={setRecipientIds} csrfToken={csrfToken} />
@@ -700,6 +703,8 @@ function TicketFilters({
   userOptions: TicketUser[];
   userLoading: boolean;
 }) {
+  const { can } = usePermissions();
+  const canViewAllTickets = can("ticket.view_all");
   const hasFilters = Object.entries(filters)
     .filter(([key, value]) => key !== "q" && Boolean(value))
     .length > 0;
@@ -717,7 +722,7 @@ function TicketFilters({
         <SelectField label="نوع تیکت" value={filters.ticketType || "all"} onChange={(value) => setFilter("ticketType", value === "all" ? "" : value)} options={[{ value: "all", label: "همه انواع" }, ...TYPE_OPTIONS]} />
         <SelectField label="موضوع" value={filters.subjectType || "all"} onChange={(value) => setFilter("subjectType", value === "all" ? "" : value)} options={[{ value: "all", label: "همه موضوع‌ها" }, ...SUBJECT_OPTIONS]} />
         <SelectField label="اولویت" value={filters.priority || "all"} onChange={(value) => setFilter("priority", value === "all" ? "" : value)} options={[{ value: "all", label: "همه اولویت‌ها" }, ...PRIORITY_OPTIONS]} />
-        {role === "admin" && (
+        {canViewAllTickets && (
           <MultiUserFilter
             values={selectedUserIds}
             onChange={(ids) => setFilter("userId", ids.join(","))}
@@ -727,7 +732,7 @@ function TicketFilters({
         )}
         <JalaliDateInput label="از تاریخ ایجاد" value={filters.createdFrom} onChange={(value) => setFilter("createdFrom", value)} />
         <JalaliDateInput label="تا تاریخ ایجاد" value={filters.createdTo} onChange={(value) => setFilter("createdTo", value)} />
-        {role === "admin" && (
+        {canViewAllTickets && (
           <SelectField
             label="مهلت پاسخ"
             value={filters.overdue || "all"}
@@ -759,6 +764,8 @@ function TicketDetailPanel({
   csrfToken: string;
   onRefresh: () => Promise<void>;
 }) {
+  const { can } = usePermissions();
+  const canViewAllTickets = can("ticket.view_all");
   const [message, setMessage] = useState("");
   const [target, setTarget] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -786,8 +793,8 @@ function TicketDetailPanel({
 
   const isOwner = String(detail.createdBy?.id || "") === String(currentUserId || "");
   const isRecipient = detail.recipients.some((recipient) => String(recipient.id) === String(currentUserId || ""));
-  const canTarget = isOwner || (role === "admin" && !isRecipient);
-  const canClose = role === "admin" || isOwner || isRecipient;
+  const canTarget = isOwner || (canViewAllTickets && !isRecipient);
+  const canClose = canViewAllTickets || isOwner || isRecipient;
 
   const onReplyFiles = (event: React.ChangeEvent<HTMLInputElement>) => {
     const next: File[] = [];
@@ -908,6 +915,9 @@ function TicketListPage({
   initialTicketId?: string | null;
   onUnreadChanged?: () => void;
 }) {
+  const { can } = usePermissions();
+  const canViewAllTickets = can("ticket.view_all");
+  const canExportTickets = can("ticket.export");
   const folder = getFolder(page);
   const [rows, setRows] = useState<TicketRow[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(initialTicketId ? String(initialTicketId) : null);
@@ -1005,7 +1015,7 @@ function TicketListPage({
   }, [selectedId]);
 
   useEffect(() => {
-    if (role !== "admin") return;
+    if (!canViewAllTickets) return;
     const controller = new AbortController();
     setUserLoading(true);
     void apiFetch("/tickets/api/recipients/?limit=100&includeSelf=true&includeInactive=true", { method: "GET", signal: controller.signal }, csrfToken)
@@ -1017,7 +1027,7 @@ function TicketListPage({
         if (!controller.signal.aborted) setUserLoading(false);
       });
     return () => controller.abort();
-  }, [role, csrfToken]);
+  }, [canViewAllTickets, csrfToken]);
 
   const exportCsv = async () => {
     try {
@@ -1036,7 +1046,7 @@ function TicketListPage({
 
   const pageTitle = getPageTitle(page);
   const activeFilterCount = Object.entries(filters).filter(([key, value]) => key !== "q" && Boolean(value)).length;
-  const tabs: Array<{ page: Page; label: string }> = role === "admin" ? [
+  const tabs: Array<{ page: Page; label: string }> = canViewAllTickets ? [
     { page: "tickets-sent", label: "تیکت‌های ارسالی" },
     { page: "tickets-received", label: "تیکت‌های دریافتی" },
     { page: "tickets-all", label: "فهرست همه تیکت‌ها" },
@@ -1052,7 +1062,7 @@ function TicketListPage({
       <PageHeader
         title={pageTitle}
         subtitle={`${total.toLocaleString("fa-IR")} تیکت`}
-        actions={<div className="flex items-center gap-2">{role === "admin" && <Btn variant="secondary" onClick={exportCsv}><Download size={14} />خروجی CSV</Btn>}<Btn variant="primary" onClick={() => navigate("create-ticket")}><Plus size={14} />ثبت تیکت جدید</Btn></div>}
+        actions={<div className="flex items-center gap-2">{canExportTickets && <Btn variant="secondary" onClick={exportCsv}><Download size={14} />خروجی CSV</Btn>}<Btn variant="primary" onClick={() => navigate("create-ticket")}><Plus size={14} />ثبت تیکت جدید</Btn></div>}
       />
       <div className="flex items-center gap-2 mb-5 flex-wrap border-b border-border pb-3">
         <div className="relative w-full sm:w-72">

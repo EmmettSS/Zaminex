@@ -5,7 +5,7 @@ from rest_framework import serializers
 
 from apps.analytics.metrics import consultant_performance_metrics
 
-from .models import AdminProfile, ConsultantProfile, UserRole
+from .models import AdminProfile, ConsultantProfile, SalesRange, UserRole
 
 User = get_user_model()
 
@@ -24,6 +24,11 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
             "blank": "رمز عبور نمی‌تواند خالی باشد.",
         },
     )
+    role = serializers.ChoiceField(
+        choices=[UserRole.AGENT, UserRole.RANGE_MANAGER],
+        write_only=True,
+        required=False,
+    )
 
     class Meta:
         model = ConsultantProfile
@@ -34,6 +39,7 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
             "username",
             "email",
             "password",
+            "role",
             "full_name",
             "mobile",
             "branch",
@@ -68,7 +74,7 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
             if self.instance and self.instance.mobile == mobile:
                 pass
             else:
-                raise serializers.ValidationError({"mobile": "این شماره موبایل قبلاً برای مشاور دیگری ثبت شده است."})
+                raise serializers.ValidationError({"mobile": "این شماره موبایل قبلاً برای کارشناس دیگری ثبت شده است."})
 
         return attrs
 
@@ -79,9 +85,10 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
         username = validated_data.pop("username", None) or validated_data.get("email", "")
         email = validated_data.pop("email", "")
         password = validated_data.pop("password", None)
+        role = validated_data.pop("role", UserRole.AGENT)
 
         if not password:
-            raise serializers.ValidationError({"password": "وارد کردن رمز عبور برای ایجاد مشاور الزامی است."})
+            raise serializers.ValidationError({"password": "وارد کردن رمز عبور برای ایجاد کارشناس الزامی است."})
 
         full_name = validated_data.get("full_name") or f"{first_name} {last_name}".strip()
 
@@ -91,7 +98,7 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
             password=password,
             first_name=first_name,
             last_name=last_name,
-            role=UserRole.AGENT,
+            role=role,
         )
 
         consultant_profile = ConsultantProfile.objects.create(
@@ -116,9 +123,12 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
         last_name = validated_data.pop("last_name", None)
         username = validated_data.pop("username", None)
         email = validated_data.pop("email", None)
+        role = validated_data.pop("role", None)
         validated_data.pop("password", None)
 
         user = instance.user
+        if role and self.context.get("is_admin_request"):
+            user.role = role
         if first_name is not None:
             user.first_name = first_name
         if last_name is not None:
@@ -255,3 +265,58 @@ class AdminProfileSerializer(serializers.ModelSerializer):
             "role": user.role,
         }
         return data
+
+
+class RangeUserSerializer(serializers.ModelSerializer):
+    name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = ["id", "username", "name", "role"]
+
+    def get_name(self, obj):
+        return obj.get_full_name().strip() or obj.username
+
+
+class SalesRangeSerializer(serializers.ModelSerializer):
+    managers = RangeUserSerializer(many=True, read_only=True)
+    members = RangeUserSerializer(many=True, read_only=True)
+    manager_ids = serializers.PrimaryKeyRelatedField(
+        many=True,
+        source="managers",
+        write_only=True,
+        required=False,
+        queryset=User.objects.filter(role=UserRole.RANGE_MANAGER, is_active=True),
+    )
+    member_ids = serializers.PrimaryKeyRelatedField(
+        many=True,
+        source="members",
+        write_only=True,
+        required=False,
+        queryset=User.objects.filter(role=UserRole.AGENT, is_active=True),
+    )
+
+    class Meta:
+        model = SalesRange
+        fields = [
+            "id",
+            "name",
+            "is_active",
+            "managers",
+            "members",
+            "manager_ids",
+            "member_ids",
+            "created_at",
+        ]
+        read_only_fields = ["id", "created_at"]
+
+    def validate_name(self, value):
+        name = (value or "").strip()
+        if not name:
+            raise serializers.ValidationError("نام رنج الزامی است.")
+        queryset = SalesRange.objects.filter(name=name)
+        if self.instance is not None:
+            queryset = queryset.exclude(pk=self.instance.pk)
+        if queryset.exists():
+            raise serializers.ValidationError("رنجی با این نام وجود دارد.")
+        return name

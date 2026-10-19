@@ -13,13 +13,14 @@ import { ConfirmModal } from "../../shared/components/ConfirmModal";
 import { toast } from "../../shared/lib/utils";
 import { PasswordResetModal } from "../../shared/components/PasswordResetModal";
 import { Page, Role, NavSection } from "../../shared/lib/types";
+import { pageIsAllowed, roleLabel, usePermissions } from "../../shared/lib/permissions";
 function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, userImageUrl, onLogout, ticketUnreadCount = 0 }: {
   role: Role; page: Page; navigate: (p: Page) => void; collapsed: boolean; setCollapsed: (v: boolean) => void; userName: string; userImageUrl?: string | null; onLogout: () => void; ticketUnreadCount?: number;
 }) {
   const adminSections: NavSection[] = [
     { items: [{ label: "داشبورد", icon: <LayoutDashboard size={16} />, page: "admin-dashboard" }, { label: "املاک", icon: <Building2 size={16} />, children: [{ label: "همه املاک", page: "properties" }, { label: "افزودن ملک", page: "add-property" }] }, { label: "آگهی‌ها", icon: <FileText size={16} />, children: [{ label: "همه آگهی‌ها", page: "listings" }, { label: "اکسپلور آگهی‌ها", page: "listings-explore" }, { label: "ساخت آگهی", page: "create-listing" }] }] },
     { heading: "عملیات", items: [{ label: "وظایف", icon: <CheckSquare size={16} />, children: [{ label: "تخته کانبان", page: "tasks-kanban" }, { label: "افزودن وظیفه", page: "create-task" }] }, { label: "پیگیری‌ها", icon: <BellRing size={16} />, children: [{ label: "فهرست", page: "follow-ups" }, { label: "ایجاد", page: "create-followup" }] }, { label: "تقویم", icon: <Calendar size={16} />, page: "tasks-calendar" }, { label: "تیکت‌ها", icon: <MessageSquare size={16} />, badge: ticketUnreadCount || undefined, children: [{ label: "تیکت‌های ارسالی", page: "tickets-sent" }, { label: "تیکت‌های دریافتی", page: "tickets-received" }, { label: "فهرست همه تیکت‌ها", page: "tickets-all" }, { label: "ثبت تیکت جدید", page: "create-ticket" }] }] },
-    { heading: "افراد", items: [{ label: "مشاوران", icon: <Users size={16} />, children: [{ label: "فهرست", page: "consultants" }, { label: "افزودن مشاور", page: "add-consultant" }] }] },
+    { heading: "افراد", items: [{ label: "کارشناسان", icon: <Users size={16} />, children: [{ label: "فهرست", page: "consultants" }, { label: "افزودن کارشناس", page: "add-consultant" }] }] },
     { heading: "هوش کسب‌وکار", items: [{ label: "گزارش فعالیت", icon: <Activity size={16} />, page: "activity" }] },
     { heading: "اطلاعات پایه", items: [{ label: "مدیریت مناطق", icon: <MapPin size={16} />, page: "manage-districts" }, { label: "مدیریت ویژگی‌ها", icon: <SlidersHorizontal size={16} />, page: "manage-attributes" }] },
     { heading: "پروفایل", items: [{ label: "پروفایل من", icon: <User size={16} />, children: [{ label: "نمای کلی", page: "my-profile" }, { label: "ویرایش پروفایل", page: "my-profile-edit" }, { label: "امنیت", page: "my-profile-security" }] }] },
@@ -29,7 +30,22 @@ function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, user
     { heading: "عملیات", items: [{ label: "وظایف", icon: <CheckSquare size={16} />, children: [{ label: "وظایف من", page: "my-tasks" }, { label: "تخته کانبان", page: "tasks-kanban" }] }, { label: "پیگیری‌های من", icon: <BellRing size={16} />, children: [{ label: "فهرست", page: "my-followups" }, { label: "ایجاد", page: "create-followup" }] }, { label: "تیکت‌ها", icon: <MessageSquare size={16} />, badge: ticketUnreadCount || undefined, children: [{ label: "تیکت‌های ارسالی", page: "tickets-sent" }, { label: "تیکت‌های دریافتی", page: "tickets-received" }, { label: "ثبت تیکت جدید", page: "create-ticket" }] }] },
     { heading: "پروفایل", items: [{ label: "پروفایل من", icon: <User size={16} />, children: [{ label: "نمای کلی", page: "my-profile" }, { label: "ویرایش پروفایل", page: "my-profile-edit" }, { label: "امنیت", page: "my-profile-security" }] }] },
   ];
-  const sections = role === "admin" ? adminSections : consultantSections;
+  const { permissions } = usePermissions();
+  const baseSections = role === "admin" || role === "range_manager" ? adminSections : consultantSections;
+  const sections = baseSections
+    .map((section) => {
+      const items = section.items
+        .map((item: any) => {
+          if (item.page) return pageIsAllowed(item.page, role, permissions) ? item : null;
+          const children = (item.children || []).filter((child: any) =>
+            pageIsAllowed(child.page, role, permissions)
+          );
+          return children.length ? { ...item, children } : null;
+        })
+        .filter(Boolean);
+      return { ...section, items };
+    })
+    .filter((section) => section.items.length > 0);
   const [expanded, setExpanded] = useState<string[]>(["املاک", "آگهی‌ها", "وظایف", "گزارش‌ها", "تیکت‌ها"]);
   const toggle = (l: string) => setExpanded((p) => p.includes(l) ? p.filter((x) => x !== l) : [...p, l]);
   const isActive = (p: Page) => page === p;
@@ -74,7 +90,7 @@ function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, user
         {!collapsed && (
           <div className="flex items-center gap-2.5 px-2.5 pt-2 mt-1 border-t border-sidebar-border">
             <ProfileAvatar imageUrl={userImageUrl} initials={userName.split(" ").map((w) => w[0]).join("").slice(0, 2)} size="sm" />
-            <div className="flex-1 min-w-0"><p className="text-xs font-semibold text-white truncate">{userName}</p><p className="text-xs text-white/35">{role === "admin" ? "مدیر ارشد" : "مشاور"}</p></div>
+            <div className="flex-1 min-w-0"><p className="text-xs font-semibold text-white truncate">{userName}</p><p className="text-xs text-white/35">{roleLabel(role)}</p></div>
           </div>
         )}
       </div>

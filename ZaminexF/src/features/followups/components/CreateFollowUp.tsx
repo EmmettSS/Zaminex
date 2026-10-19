@@ -105,7 +105,7 @@ function CreateFollowUp({
       return;
     }
     if (!form.consultantId) {
-      toast({ type: "error", message: "انتخاب مشاور الزامی است." });
+      toast({ type: "error", message: "انتخاب کارشناس الزامی است." });
       return;
     }
     try {
@@ -159,14 +159,14 @@ function CreateFollowUp({
             <div className="flex items-center gap-2.5 rounded-xl border border-border bg-muted px-3.5 py-2.5 opacity-75 cursor-not-allowed">
               <ProfileAvatar imageUrl={currentConsultant?.profile_image} initials={(currentConsultant?.full_name || userName || "U").slice(0, 2).toUpperCase()} size="xs" />
               <span className="flex-1 text-sm font-medium text-foreground">
-                {currentConsultant?.full_name || userName || "مشاور جاری"}
+                {currentConsultant?.full_name || userName || "کارشناس جاری"}
               </span>
               <span className="text-xs text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">خودکار</span>
             </div>
-            <p className="text-xs text-muted-foreground">پیگیری‌ها به‌طور خودکار به حساب مشاور لاگین‌شده واگذار می‌شوند.</p>
+            <p className="text-xs text-muted-foreground">پیگیری‌ها به‌طور خودکار به حساب کارشناس لاگین‌شده واگذار می‌شوند.</p>
           </div>
         ) : (
-          <ConsultantCombobox label="مشاور مسئول" value={form.consultantId} onChange={(v) => setForm((p) => {
+          <ConsultantCombobox label="کارشناس مسئول" value={form.consultantId} onChange={(v) => setForm((p) => {
             if (v === p.consultantId) return p;
             const keepProperty = !p.propertyId || !v || properties.some((x) => String(x.id) === String(p.propertyId) && String(x.consultantId ?? "") === String(v));
             return { ...p, consultantId: v, propertyId: keepProperty ? p.propertyId : "" };

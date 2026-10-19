@@ -8,17 +8,19 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import UserRole
+from apps.accounts.permissions import has_permission
+from apps.accounts.scoping import team_user_ids, user_is_admin
 
 from .labels import translate_description
 from .models import ActivityLog
 
 User = get_user_model()
 
-_ROLE_LABELS = {UserRole.ADMIN: "مدیر", UserRole.AGENT: "مشاور"}
-
-
-def _is_admin(request) -> bool:
-    return getattr(request.user, "role", "") == UserRole.ADMIN
+_ROLE_LABELS = {
+    UserRole.ADMIN: "مدیر",
+    UserRole.RANGE_MANAGER: "مدیر رنج",
+    UserRole.AGENT: "کارشناس",
+}
 
 
 class ActivityLogPagination(PageNumberPagination):
@@ -32,7 +34,11 @@ class ActivityLogListView(APIView):
 
     def get(self, request):
         qs = ActivityLog.objects.select_related("user").all()
-        admin = _is_admin(request)
+        admin = user_is_admin(request.user)
+        can_view_all = admin or (
+            getattr(request.user, "role", "") == UserRole.RANGE_MANAGER
+            and has_permission(request.user, "activity.view")
+        )
 
         action = request.query_params.get("action")
         if action and action != "all":
@@ -42,15 +48,19 @@ class ActivityLogListView(APIView):
         if target_type and target_type != "all":
             qs = qs.filter(target_type=target_type)
 
+        if can_view_all:
+            ids = team_user_ids(request.user)
+            if ids is not None:
+                qs = qs.filter(Q(user_id__in=ids) | Q(user__isnull=True))
+        else:
+            qs = qs.filter(Q(user=request.user) | Q(user__isnull=True))
+
         user_id = request.query_params.get("user_id")
-        if admin and user_id and user_id != "all":
+        if can_view_all and user_id and user_id != "all":
             if user_id == "system":
                 qs = qs.filter(user__isnull=True)
             elif user_id.isdigit() and int(user_id) > 0:
                 qs = qs.filter(user_id=int(user_id))
-
-        if not admin:
-            qs = qs.filter(Q(user=request.user) | Q(user__isnull=True))
 
         days = request.query_params.get("days")
         if days:
@@ -103,13 +113,17 @@ class ActivityLogListView(APIView):
         return Response(response_data)
 
     def delete(self, request):
-        if getattr(request.user, "role", "") != "ADMIN":
+        if not has_permission(request.user, "activity.delete"):
             return Response(
-                {"detail": "فقط مدیران سیستم می‌توانند تمامی گزارش‌های فعالیت را حذف کنند."},
+                {"detail": "شما اجازه حذف گزارش فعالیت را ندارید."},
                 status=403,
             )
 
-        deleted_count, _ = ActivityLog.objects.all().delete()
+        qs = ActivityLog.objects.all()
+        ids = team_user_ids(request.user)
+        if ids is not None:
+            qs = qs.filter(user_id__in=ids)
+        deleted_count, _ = qs.delete()
         return Response(
             {
                 "detail": "تمامی گزارش‌های فعالیت با موفقیت حذف شدند.",
@@ -123,16 +137,17 @@ class ActivityLogUserListView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        if not _is_admin(request):
+        if not has_permission(request.user, "activity.view"):
             return Response(
-                {"detail": "فقط مدیران به این بخش دسترسی دارند."},
+                {"detail": "شما اجازه مشاهده گزارش فعالیت را ندارید."},
                 status=403,
             )
 
-        rows = (
-            ActivityLog.objects.values("user_id")
-            .annotate(log_count=Count("id"))
-        )
+        logs = ActivityLog.objects.all()
+        ids = team_user_ids(request.user)
+        if ids is not None:
+            logs = logs.filter(user_id__in=ids)
+        rows = logs.values("user_id").annotate(log_count=Count("id"))
         log_counts: dict[int, int] = {}
         system_count = 0
         for row in rows:
@@ -141,6 +156,9 @@ class ActivityLogUserListView(APIView):
             else:
                 log_counts[row["user_id"]] = row["log_count"]
 
+        user_qs = User.objects.filter(pk__in=log_counts)
+        if ids is not None:
+            user_qs = user_qs.filter(pk__in=ids)
         users = [
             {
                 "id": user.id,
@@ -149,7 +167,7 @@ class ActivityLogUserListView(APIView):
                 "roleLabel": _ROLE_LABELS.get(user.role, user.role),
                 "logCount": log_counts[user.id],
             }
-            for user in User.objects.filter(pk__in=log_counts)
+            for user in user_qs
         ]
         users.sort(key=lambda item: (-item["logCount"], item["name"]))
 

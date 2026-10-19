@@ -18,6 +18,7 @@ import { BulkActionBar } from "../../../shared/components/BulkActionBar";
 import { PropertyCombobox } from "../../../shared/components/ui/PropertyCombobox";
 import { ConsultantCombobox } from "../../../shared/components/ui/ConsultantCombobox";
 import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox";
+import { usePermissions } from "../../../shared/lib/permissions";
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
 import { toast, requiredFieldMsg, validateCoordinatePair, ownerPhoneError, normalizePhone } from "../../../shared/lib/utils";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, ReferenceLine, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis } from "recharts";
@@ -100,9 +101,12 @@ function AddPropertyWizard({
     return () => { cancelled = true; };
   }, [csrfToken]);
 
+  const { can } = usePermissions();
+  const canAssignProperty = can("property.assign");
+  const isStaff = role !== "consultant";
   const total = 4;
   const labels = ["اطلاعات پایه", "جزئیات", "موقعیت", "رسانه و بررسی نهایی"];
-  const propertiesPage = role === "admin" ? "properties" : "my-properties";
+  const propertiesPage = isStaff ? "properties" : "my-properties";
 
   const REQUIRED_LABELS: Record<string, string> = {
     title: "عنوان ملک",
@@ -113,7 +117,7 @@ function AddPropertyWizard({
     cityId: "شهر",
     districtId: "محله",
     fullAddress: "آدرس کامل",
-    consultant: "واگذار به مشاور",
+    consultant: "واگذار به کارشناس",
     ownerFirstName: "نام مالک",
     ownerLastName: "نام خانوادگی مالک",
     ownerPhone: "شماره موبایل مالک",
@@ -121,7 +125,7 @@ function AddPropertyWizard({
   const OWNER_REQUIRED = ["ownerFirstName", "ownerLastName", "ownerPhone"];
   const requiredForStep = (s: number): string[] => {
     if (s === 1) {
-      return role === "admin"
+      return canAssignProperty
         ? ["title", "propertyTypeRef", "consultant", ...OWNER_REQUIRED]
         : ["title", "propertyTypeRef", ...OWNER_REQUIRED];
     }
@@ -277,7 +281,7 @@ function AddPropertyWizard({
       type: imageUploadFailed ? "error" : "success",
       message: imageUploadFailed
         ? "ملک ذخیره شد، اما بارگذاری تصویرها کامل نشد. از گالری همین ملک دوباره تلاش کنید."
-        : role === "consultant"
+        : !canAssignProperty
           ? "ملک با موفقیت ثبت شد و تا تأیید مدیر به‌صورت پیش‌نویس می‌ماند."
           : "ملک با موفقیت ثبت شد.",
     });
@@ -285,10 +289,10 @@ function AddPropertyWizard({
   };
 
   const handleSaveDraft = async () => {
-    if (role !== "admin") return;
+    if (!canAssignProperty) return;
     const errors: Record<string, string> = {};
     if (!form.title.trim()) errors.title = requiredFieldMsg("عنوان ملک");
-    if (!form.consultant) errors.consultant = requiredFieldMsg("واگذار به مشاور");
+    if (!form.consultant) errors.consultant = requiredFieldMsg("واگذار به کارشناس");
     setFieldErrors((previous) => ({ ...previous, ...errors }));
     if (Object.keys(errors).length) return;
 
@@ -330,7 +334,7 @@ function AddPropertyWizard({
       type: imageUploadFailed ? "error" : "success",
       message: imageUploadFailed
         ? "پیش‌نویس واگذار شد، اما بارگذاری تصاویر کامل نشد."
-        : "پیش‌نویس ملک به مشاور واگذار شد.",
+        : "پیش‌نویس ملک به کارشناس واگذار شد.",
     });
     navigate(imageUploadFailed ? "property-detail" : propertiesPage);
   };
@@ -439,9 +443,9 @@ function AddPropertyWizard({
               <Info size={14} className="text-blue-600 dark:text-blue-300 flex-shrink-0 mt-0.5" />
               <p className="text-xs text-blue-700 dark:text-blue-300">قیمت و نوع معامله هنگام ثبت آگهی مشخص می‌شوند؛ یک ملک می‌تواند همزمان چند آگهی با شرایط متفاوت داشته باشد.</p>
             </div>
-            {role === "admin" && 
+            {canAssignProperty && 
               <ConsultantCombobox
-                label="واگذار به مشاور"
+                label="واگذار به کارشناس"
                 value={form.consultant}
                 onChange={(v) => set("consultant", v)}
                 error={fieldErrors.consultant}
@@ -449,7 +453,7 @@ function AddPropertyWizard({
                 consultants={consultants}
               />
             }
-            {role === "consultant" && <div className="p-3 bg-primary/5 border border-primary/20 rounded-xl flex items-center gap-2 text-xs text-primary"><User size={13} />این ملک به‌طور خودکار به شما واگذار می‌شود.</div>}
+            {!canAssignProperty && <div className="p-3 bg-primary/5 border border-primary/20 rounded-xl flex items-center gap-2 text-xs text-primary"><User size={13} />این ملک به‌طور خودکار به شما واگذار می‌شود.</div>}
 
             <div className="pt-2 border-t border-border">
               <h3 className="text-sm font-semibold mb-3 flex items-center gap-1.5">
@@ -606,7 +610,7 @@ function AddPropertyWizard({
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <Btn variant="secondary" onClick={() => step > 1 ? setStep(step - 1) : navigate(propertiesPage)}><ChevronRight size={14} />{step > 1 ? "قبلی" : "انصراف"}</Btn>
         <div className="flex flex-wrap items-center gap-2">
-          {role === "admin" && <Btn variant="outline" onClick={handleSaveDraft} disabled={isSubmitting}><Check size={14} />واگذاری پیش‌نویس به مشاور</Btn>}
+          {canAssignProperty && <Btn variant="outline" onClick={handleSaveDraft} disabled={isSubmitting}><Check size={14} />واگذاری پیش‌نویس به کارشناس</Btn>}
           {step < total ? <Btn variant="primary" onClick={goNextStep}>ادامه <ChevronLeft size={14} /></Btn> : <Btn variant="primary" onClick={handleCreateSubmit} disabled={isSubmitting}><Check size={14} />{isSubmitting ? "در حال ذخیره…" : "ثبت ملک"}</Btn>}
         </div>
       </div>
