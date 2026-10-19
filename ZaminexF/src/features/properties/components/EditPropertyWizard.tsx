@@ -18,6 +18,7 @@ import { BulkActionBar } from "../../../shared/components/BulkActionBar";
 import { PropertyCombobox } from "../../../shared/components/ui/PropertyCombobox";
 import { ConsultantCombobox } from "../../../shared/components/ui/ConsultantCombobox";
 import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox";
+import { usePermissions } from "../../../shared/lib/permissions";
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
 import { toast, requiredFieldMsg, validateCoordinatePair, ownerPhoneError, normalizePhone } from "../../../shared/lib/utils";
 import { DynamicAttributeFields } from "../../../shared/components/ui/DynamicAttributeFields";
@@ -53,6 +54,8 @@ function EditPropertyWizard({
   properties?: Property[];
   csrfToken?: string;
 }) {
+  const { can } = usePermissions();
+  const canAssignProperty = can("property.assign");
   const existing = property;
   const isDraft = String(existing?.propertyStatus || "").toUpperCase() === "DRAFT";
   const [step, setStep] = useState(1);
@@ -162,14 +165,14 @@ function EditPropertyWizard({
     cityId: "شهر",
     districtId: "محله",
     fullAddress: "آدرس کامل",
-    consultant: "مشاور واگذارشده",
+    consultant: "کارشناس واگذارشده",
     ownerFirstName: "نام مالک",
     ownerLastName: "نام خانوادگی مالک",
     ownerPhone: "شماره موبایل مالک",
   };
   const requiredForStep = (s: number): string[] => {
     if (s === 1) {
-      const base = role === "admin"
+      const base = canAssignProperty
         ? ["title", "propertyTypeRef", "consultant"]
         : ["title", "propertyTypeRef"];
       return isDraft ? [...base, "ownerFirstName", "ownerLastName", "ownerPhone"] : base;
@@ -292,7 +295,7 @@ function EditPropertyWizard({
       toast({
         type: "success",
         message: savedAsDraft
-          ? role === "consultant"
+          ? !canAssignProperty
             ? "تغییرات ذخیره شد و ملک برای بازبینی دوباره در صف تأیید مدیر قرار گرفت."
             : "پیش‌نویس به‌روزرسانی شد و تا تأیید مدیر منتشر نمی‌شود."
           : "تغییرات با موفقیت ذخیره شد.",
@@ -374,7 +377,7 @@ function EditPropertyWizard({
               <Info size={14} className="text-blue-600 dark:text-blue-300 flex-shrink-0 mt-0.5" />
               <p className="text-xs text-blue-700 dark:text-blue-300">قیمت و نوع معامله در آگهی‌های این ملک ثبت می‌شوند.</p>
             </div>
-            {role === "admin" && <ConsultantCombobox label="مشاور واگذارشده" value={String(form.consultant ?? "")} onChange={(v) => set("consultant", v)} error={fieldErrors.consultant} required consultants={consultants}/>}
+            {canAssignProperty && <ConsultantCombobox label="کارشناس واگذارشده" value={String(form.consultant ?? "")} onChange={(v) => set("consultant", v)} error={fieldErrors.consultant} required consultants={consultants}/>}
 
             <div className="pt-2 border-t border-border">
               <h3 className="text-sm font-semibold mb-3 flex items-center gap-1.5">

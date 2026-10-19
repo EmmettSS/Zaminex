@@ -1,6 +1,8 @@
-
 from functools import wraps
+
 from django.shortcuts import redirect
+
+from apps.accounts.models import UserRole
 
 
 def consultant_required(view_func):
@@ -9,7 +11,10 @@ def consultant_required(view_func):
         if not request.user.is_authenticated:
             return redirect("accounts:login")
 
-        if getattr(request.user, "role", None) != "AGENT":
+        if getattr(request.user, "role", None) not in (
+            UserRole.AGENT,
+            UserRole.RANGE_MANAGER,
+        ):
             return redirect("accounts:login")
 
         return view_func(request, *args, **kwargs)

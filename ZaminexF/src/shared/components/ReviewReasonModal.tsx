@@ -71,7 +71,7 @@ function ReviewReasonModal({
           placeholder="شرح دهید چه مواردی باید اصلاح شوند."
         />
         <div className="mt-1 flex items-center justify-between gap-3">
-          <p id="review-reason-help" className="text-xs text-muted-foreground">این توضیح برای مشاور نمایش داده می‌شود.</p>
+          <p id="review-reason-help" className="text-xs text-muted-foreground">این توضیح برای کارشناس نمایش داده می‌شود.</p>
           <span id="review-reason-count" className="text-xs tabular-nums text-muted-foreground">{reason.length.toLocaleString("fa-IR")} از ۱۰۰۰</span>
         </div>
         <div className="mt-5 flex justify-end gap-2">

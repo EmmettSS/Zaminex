@@ -50,8 +50,8 @@ class Property(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="properties",
-        limit_choices_to={"role": "AGENT"},
-        verbose_name="مشاور مسئول",
+        limit_choices_to={"role__in": ["AGENT", "RANGE_MANAGER"]},
+        verbose_name="کارشناس مسئول",
     )
 
     property_type = models.CharField(
@@ -143,8 +143,8 @@ class Property(models.Model):
 
     is_shared = models.BooleanField(
         default=False,
-        verbose_name="نمایش برای همه مشاوران",
-        help_text="وقتی فعال باشد، همه مشاوران ملک را می‌بینند و می‌توانند ویرایش کنند (به جز تغییر مشاور مسئول).",
+        verbose_name="نمایش برای همه کارشناسان",
+        help_text="وقتی فعال باشد، همه کارشناسان ملک را می‌بینند و می‌توانند ویرایش کنند (به جز تغییر کارشناس مسئول).",
     )
 
     owner_first_name = models.CharField(

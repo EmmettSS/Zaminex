@@ -15,6 +15,7 @@ import { PropertyCombobox } from "../../../shared/components/ui/PropertyCombobox
 import { statusBadge } from "../../../shared/components/ui/StatusBadge";
 import { ActionMenu } from "../../../shared/components/ActionMenu";
 import { BellRing, Phone, Users, Mail, MapPin, Edit2, Check, Archive, Trash2 } from "lucide-react";
+import { usePermissions } from "../../../shared/lib/permissions";
 
 type FollowUpFilters = {
   type?: string;
@@ -54,7 +55,9 @@ function FollowUpsPage({
   consultants?: ConsultantItem[];
   properties?: Property[];
 }) {
-  const isAdminList = role === "admin" && page === "follow-ups";
+  const { can } = usePermissions();
+  const canManage = can("followup.manage");
+  const isAdminList = role !== "consultant" && page === "follow-ups";
   const isMyFollowupsList = page === "my-followups";
 
   const [typeFilter, setTypeFilter] = useState("all");
@@ -144,7 +147,7 @@ function FollowUpsPage({
   }, [rows]);
 
   const fuActions = useCallback(
-    (fu: FollowUp) => [
+    (fu: FollowUp) => canManage ? [
       { label: "ویرایش", icon: <Edit2 size={12} />, onClick: () => onEdit(fu.id) },
       {
         label: "تکمیل",
@@ -158,8 +161,8 @@ function FollowUpsPage({
         onClick: () => setConfirmDelete(fu.id),
         danger: true,
       },
-    ],
-    [onArchive, onComplete, onEdit]
+    ] : [],
+    [canManage, onArchive, onComplete, onEdit]
   );
 
   return (
@@ -169,7 +172,7 @@ function FollowUpsPage({
         subtitle={`${shown
           .filter((f) => f.status === "scheduled")
           .length.toLocaleString("fa-IR")} زمان‌بندی‌شده · ${shown.length.toLocaleString("fa-IR")} یافت شده`}
-        actions={<Btn onClick={() => navigate("create-followup")}>زمان‌بندی پیگیری</Btn>}
+        actions={canManage ? <Btn onClick={() => navigate("create-followup")}>زمان‌بندی پیگیری</Btn> : undefined}
       />
       <div className="flex gap-1.5 mb-5 flex-wrap">
         {["all", "Call", "Meeting", "Email", "Site Visit"].map((t) => (
@@ -193,7 +196,7 @@ function FollowUpsPage({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
             {isAdminList && (
               <ConsultantCombobox
-                label="مشاور"
+                label="کارشناس"
                 value={consultantFilter}
                 onChange={setConsultantFilter}
                 consultants={consultants}
@@ -315,9 +318,11 @@ function FollowUpsPage({
                           </div>
                         )}
                       </div>
-                      <div className="flex-shrink-0">
-                        <ActionMenu actions={fuActions(fu)} />
-                      </div>
+                      {canManage && (
+                        <div className="flex-shrink-0">
+                          <ActionMenu actions={fuActions(fu)} />
+                        </div>
+                      )}
                     </div>
                   </Card>
                 </div>

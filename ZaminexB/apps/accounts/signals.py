@@ -11,6 +11,7 @@ def ensure_auth_groups(sender, **kwargs):
         return
 
     Group.objects.get_or_create(name=UserRole.ADMIN)
+    Group.objects.get_or_create(name=UserRole.RANGE_MANAGER)
     Group.objects.get_or_create(name=UserRole.AGENT)
 
 

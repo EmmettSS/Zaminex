@@ -1,0 +1,145 @@
+import React, { createContext, useContext, useMemo } from "react";
+
+import type { Page, Role } from "./types";
+
+export type PermissionCode =
+  | "property.create"
+  | "property.edit"
+  | "property.archive"
+  | "property.delete"
+  | "property.assign"
+  | "property.review"
+  | "property.export"
+  | "property.appraisal"
+  | "listing.create"
+  | "listing.edit"
+  | "listing.assign"
+  | "listing.review"
+  | "listing.status"
+  | "followup.manage"
+  | "task.manage"
+  | "consultant.manage"
+  | "consultant.analytics"
+  | "ticket.view_all"
+  | "ticket.export"
+  | "activity.view"
+  | "activity.delete"
+  | "analytics.view"
+  | "company.edit"
+  | "basics.manage"
+  | "login.settings"
+  | "profile.edit";
+
+export const ALL_PERMISSION_CODES: PermissionCode[] = [
+  "property.create",
+  "property.edit",
+  "property.archive",
+  "property.delete",
+  "property.assign",
+  "property.review",
+  "property.export",
+  "property.appraisal",
+  "listing.create",
+  "listing.edit",
+  "listing.assign",
+  "listing.review",
+  "listing.status",
+  "followup.manage",
+  "task.manage",
+  "consultant.manage",
+  "consultant.analytics",
+  "ticket.view_all",
+  "ticket.export",
+  "activity.view",
+  "activity.delete",
+  "analytics.view",
+  "company.edit",
+  "basics.manage",
+  "login.settings",
+  "profile.edit",
+];
+
+const PAGE_PERMISSIONS: Partial<Record<Page, PermissionCode[]>> = {
+  "admin-dashboard": ["analytics.view"],
+  "add-property": ["property.create"],
+  "edit-property": ["property.edit"],
+  "create-listing": ["listing.create"],
+  "edit-listing": ["listing.edit"],
+  "create-task": ["task.manage"],
+  "create-followup": ["followup.manage"],
+  "tickets-all": ["ticket.view_all"],
+  consultants: ["consultant.manage"],
+  "add-consultant": ["consultant.manage"],
+  "edit-consultant": ["consultant.manage"],
+  activity: ["activity.view"],
+  "manage-districts": ["basics.manage"],
+  "manage-attributes": ["basics.manage"],
+  "settings-login-options": ["login.settings"],
+  "my-profile-edit": ["profile.edit"],
+  "my-profile-security": ["profile.edit"],
+};
+
+export function roleLabel(role?: Role | null): string {
+  if (role === "admin") return "مدیر";
+  if (role === "range_manager") return "مدیر رنج";
+  return "کارشناس";
+}
+
+export function userRoleLabel(code?: string | null): string {
+  if (code === "ADMIN") return "مدیر";
+  if (code === "RANGE_MANAGER") return "مدیر رنج";
+  if (code === "AGENT") return "کارشناس";
+  return code || "";
+}
+
+export function isStaffRole(role?: Role | null): boolean {
+  return role === "admin" || role === "range_manager";
+}
+
+export function pageIsAllowed(
+  page: Page,
+  role: Role,
+  permissions?: string[] | null,
+): boolean {
+  if (role === "admin") return true;
+  if (!permissions) return true;
+  const required = PAGE_PERMISSIONS[page];
+  if (!required) return true;
+  return required.some((code) => permissions.includes(code));
+}
+
+type PermissionContextValue = {
+  permissions: string[] | null;
+  can: (code: PermissionCode) => boolean;
+};
+
+const PermissionContext = createContext<PermissionContextValue>({
+  permissions: null,
+  can: () => true,
+});
+
+export function PermissionProvider({
+  permissions,
+  children,
+}: {
+  permissions: string[] | null;
+  children: React.ReactNode;
+}) {
+  const value = useMemo(
+    () => ({
+      permissions,
+      can: (code: PermissionCode) =>
+        !permissions || permissions.includes(code),
+    }),
+    [permissions],
+  );
+  return (
+    <PermissionContext.Provider value={value}>
+      {children}
+    </PermissionContext.Provider>
+  );
+}
+
+export function usePermissions(): PermissionContextValue {
+  return useContext(PermissionContext);
+}

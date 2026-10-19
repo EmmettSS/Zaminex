@@ -56,11 +56,40 @@ def admin_recipients(actor=None):
     return list(queryset)
 
 
+def permission_recipients(permission_code, actor=None):
+    from apps.accounts.models import Role, User
+    from apps.accounts.scoping import user_is_admin, user_in_scope
+
+    role_codes = list(
+        Role.objects.filter(permissions__code=permission_code).values_list(
+            "code", flat=True
+        )
+    )
+    if not role_codes:
+        return []
+    users = User.objects.filter(role__in=role_codes, is_active=True).distinct()
+    actor_id = getattr(actor, "pk", None)
+    recipients = []
+    for user in users:
+        if actor_id and user.pk == actor_id:
+            continue
+        if not user_is_admin(user) and actor_id and not user_in_scope(user, actor_id):
+            continue
+        recipients.append(user)
+    return recipients
+
+
 def notify_admins_pending_review(
-    *, notification_type, title, message, metadata=None, actor=None
+    *, notification_type, title, message, metadata=None, actor=None,
+    permission_code=None,
 ):
+    recipients = (
+        permission_recipients(permission_code, actor)
+        if permission_code
+        else admin_recipients(actor)
+    )
     return notify_users(
-        admin_recipients(actor),
+        recipients,
         notification_type=notification_type,
         title=title,
         message=message,

@@ -14,6 +14,7 @@ import { PageHeader } from "../../../shared/components/ui/PageHeader";
 import { ConfirmModal } from "../../../shared/components/ConfirmModal";
 import { Pagination } from "../../../shared/components/Pagination";
 import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox";
+import { roleLabel } from "../../../shared/lib/permissions";
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
 import { toast } from "../../../shared/lib/utils";
 import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, CheckCircle2, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Circle, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, MessageSquare, Sparkles, GripVertical, MoreVertical, Building, History, Flame, Image, Filter } from "lucide-react";
@@ -211,7 +212,7 @@ function MyProfilePage({
                 <ProfileAvatar imageUrl={profile?.profile_image} initials={(profile?.full_name || userName || "U").split(" ").map((w: string) => w[0]).join("").slice(0, 2).toUpperCase()} size="lg" />
                 <div>
                   <h2 className="text-lg font-bold">{profile?.full_name || userName}</h2>
-                  <p className="text-sm text-muted-foreground">{role === "admin" ? "مدیر ارشد" : "مشاور املاک"} · {profile?.branch || "شعبه مرکزی"}</p>
+                  <p className="text-sm text-muted-foreground">{roleLabel(role)} · {profile?.branch || "شعبه مرکزی"}</p>
                   <div className="flex items-center gap-2 mt-2">
                     <Badge label={profile?.is_active !== false ? "فعال" : "غیرفعال"} variant={profile?.is_active !== false ? "success" : "muted"} dot />
                     {profile?.user?.email && <span className="text-xs text-muted-foreground bg-secondary px-2.5 py-0.5 rounded-full">{profile.user.email}</span>}

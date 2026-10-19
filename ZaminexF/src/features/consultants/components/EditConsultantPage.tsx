@@ -110,15 +110,15 @@ function EditConsultantPage({
     <div className="mx-auto max-w-2xl p-6">
       <div className="mb-6 flex items-center gap-1.5 text-xs text-muted-foreground">
         <button onClick={() => navigate("consultants")} className="hover:text-foreground">
-          مشاوران
+          کارشناسان
         </button>
         <ChevronRight size={12} />
-        <span className="font-medium text-foreground">ویرایش مشاور</span>
+        <span className="font-medium text-foreground">ویرایش کارشناس</span>
       </div>
 
       <Card className="space-y-5 p-6">
         <div>
-          <h2 className="text-base font-semibold">ویرایش حساب مشاور</h2>
+          <h2 className="text-base font-semibold">ویرایش حساب کارشناس</h2>
           <p className="mt-1 text-xs text-muted-foreground">
             اطلاعات پروفایل و حساب کاربری {consultant.full_name} را ویرایش کنید.
           </p>

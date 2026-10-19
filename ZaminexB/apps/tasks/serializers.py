@@ -91,6 +91,31 @@ class TaskSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["created_by", "created_at", "updated_at", "completed_at"]
 
+    def validate(self, attrs):
+        from apps.accounts.scoping import user_in_scope, user_is_admin
+        from apps.common.access import can_access_property
+
+        request = self.context.get("request")
+        user = getattr(request, "user", None) if request else None
+        if not user or not getattr(user, "is_authenticated", False):
+            return attrs
+
+        assigned_to = attrs.get(
+            "assigned_to", self.instance.assigned_to if self.instance else None
+        )
+        if assigned_to is not None and not user_is_admin(user):
+            if not user_in_scope(user, assigned_to.pk):
+                raise serializers.ValidationError(
+                    {"assigned_to": "این کاربر در رنج شما نیست."}
+                )
+
+        prop = attrs.get("property", self.instance.property if self.instance else None)
+        if prop is not None and not can_access_property(user, prop):
+            raise serializers.ValidationError(
+                {"property": "شما به این ملک دسترسی ندارید."}
+            )
+        return attrs
+
     def get_taskType(self, obj):
         return obj.get_task_type_display()
 

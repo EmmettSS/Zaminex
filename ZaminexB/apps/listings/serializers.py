@@ -68,7 +68,7 @@ class ListingSerializer(AttributeValuesMixin, serializers.ModelSerializer):
     attributes = serializers.SerializerMethodField()
     attributeDetails = serializers.SerializerMethodField()
     assigned_to = serializers.PrimaryKeyRelatedField(
-        queryset=User.objects.filter(role="AGENT"),
+        queryset=User.objects.filter(role__in=["AGENT", "RANGE_MANAGER"]),
         required=False,
         allow_null=True,
     )
@@ -192,16 +192,22 @@ class ListingSerializer(AttributeValuesMixin, serializers.ModelSerializer):
             prop = self.instance.property
         if prop is not None and prop.status == Property.Status.DRAFT:
             raise serializers.ValidationError(
-                {"property": "پیش‌نویس باید پیش از ایجاد آگهی توسط مشاور تکمیل شود."}
+                {"property": "پیش‌نویس باید پیش از ایجاد آگهی توسط کارشناس تکمیل شود."}
             )
         if user and prop is not None and not can_access_property(user, prop):
             raise serializers.ValidationError({"property": "شما به این ملک دسترسی ندارید."})
         if user and getattr(user, "role", "") != "ADMIN":
             assigned_to = attrs.get("assigned_to")
             if assigned_to is not None and assigned_to.pk != user.pk:
-                raise serializers.ValidationError(
-                    {"assigned_to": "مشاور نمی‌تواند آگهی را به مشاور دیگری واگذار کند."}
-                )
+                from apps.accounts.permissions import has_permission
+                from apps.accounts.scoping import user_in_scope
+
+                if not has_permission(user, "listing.assign") or not user_in_scope(
+                    user, assigned_to.pk
+                ):
+                    raise serializers.ValidationError(
+                        {"assigned_to": "واگذاری آگهی به این کارشناس مجاز نیست."}
+                    )
         return attrs
 
     @transaction.atomic

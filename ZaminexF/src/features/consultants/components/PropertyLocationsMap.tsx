@@ -77,7 +77,7 @@ function PropertyLocationsMap({ points }: { points: MapPoint[] }) {
           {points.length.toLocaleString("fa-IR")} موقعیت ثبت‌شده
         </div>
         <div className="pointer-events-none absolute top-2 right-2 bg-card/95 rounded-lg px-2 py-1 text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-1 shadow-sm">
-          <MapPin size={11} />نقشهٔ املاک مشاور
+          <MapPin size={11} />نقشهٔ املاک کارشناس
         </div>
       </div>
       <div className="flex flex-wrap gap-3 text-[11px] text-muted-foreground">

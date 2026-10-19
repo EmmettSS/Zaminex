@@ -4,6 +4,7 @@ import { Page, Role, Property, Listing, FollowUp, ConsultantItem, BadgeV } from 
 import { fmtShort, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianTaskStatus, toPersianTaskType, toPersianPriority, toPersianChannel, propertyStatusToUI, toPersianFollowupType, toPersianListingStatus } from "../../../shared/lib/utils";
 import { Badge } from "../../../shared/components/ui/Badge";
 import { Btn } from "../../../shared/components/ui/Btn";
+import { usePermissions } from "../../../shared/lib/permissions";
 import { Input } from "../../../shared/components/ui/Input";
 import { Card } from "../../../shared/components/ui/Card";
 import { SelectField } from "../../../shared/components/ui/SelectField";
@@ -40,7 +41,10 @@ function ListingDetailPage({
     return <div className="p-6 text-center text-sm text-muted-foreground">در حال بارگذاری جزئیات…</div>;
   }
 
-  const isAdmin = role === "admin";
+  const { can } = usePermissions();
+  const canEditListing = can("listing.edit");
+  const canReviewListing = can("listing.review");
+  const canChangeStatus = can("listing.status");
   const [statusModal, setStatusModal] = useState(false);
   const consultantName = listing.assigned_to_detail?.name || "واگذار نشده";
 
@@ -72,14 +76,14 @@ function ListingDetailPage({
             </div>
           </div>
           <div className="flex gap-2 flex-shrink-0">
-            <Btn variant="secondary" size="sm" onClick={() => navigate("edit-listing", listing.id)}><Edit2 size={13} />ویرایش</Btn>
-            <Btn variant="outline" size="sm" onClick={() => setStatusModal(true)} disabled={listing.status === "DRAFT" && !isAdmin}><RefreshCw size={13} />تغییر وضعیت</Btn>
-            <Btn variant="danger" size="sm" onClick={() => onAction("delete", listing.id)}><Trash2 size={13} />حذف</Btn>
+            {canEditListing && <Btn variant="secondary" size="sm" onClick={() => navigate("edit-listing", listing.id)}><Edit2 size={13} />ویرایش</Btn>}
+            {canChangeStatus && <Btn variant="outline" size="sm" onClick={() => setStatusModal(true)} disabled={listing.status === "DRAFT" && !canReviewListing}><RefreshCw size={13} />تغییر وضعیت</Btn>}
+            {canEditListing && <Btn variant="danger" size="sm" onClick={() => onAction("delete", listing.id)}><Trash2 size={13} />حذف</Btn>}
           </div>
         </div>
       </div>
 
-      {listing.status === "DRAFT" && listing.rejectionReason && role !== "admin" && (
+      {listing.status === "DRAFT" && listing.rejectionReason && !canReviewListing && (
         <div className="border-b border-amber-200 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-500/12 px-6 py-3 text-sm text-amber-900 dark:text-amber-300" role="status">
           <span className="font-semibold">برای اصلاح بازگردانده شده:</span> {listing.rejectionReason}
         </div>
@@ -122,7 +126,7 @@ function ListingDetailPage({
                   ["آگهی ویژه", listing.is_featured === true ? "بله" : null],
                   ["وضعیت", listing.status ? toPersianListingStatus(listing.status) : null],
                   ["کانال انتشار", listing.publishChannel ? toPersianChannel(listing.publishChannel) : null],
-                  ["مشاور", consultantName || null],
+                  ["کارشناس", consultantName || null],
                 ].filter(([, v]) => v !== null && v !== '').map(([k, v]) => (
                   <div key={k} className="p-3 bg-secondary rounded-xl"><p className="text-xs text-muted-foreground mb-1">{k}</p><p className="text-sm font-semibold">{v}</p></div>
                 ))}
@@ -238,7 +242,7 @@ function ListingDetailPage({
                   ["تاریخ شروع", listing.start_date ? new Date(listing.start_date).toLocaleDateString("fa-IR", { year: 'numeric', month: 'long', day: 'numeric' }) : null],
                   ["تاریخ پایان", listing.end_date ? new Date(listing.end_date).toLocaleDateString("fa-IR", { year: 'numeric', month: 'long', day: 'numeric' }) : null],
                   ["کانال", listing.publishChannel ? toPersianChannel(listing.publishChannel) : null],
-                  ["مشاور", consultantName || null],
+                  ["کارشناس", consultantName || null],
                   ["تاریخ ایجاد آگهی", listing.created_at ? new Date(listing.created_at).toLocaleDateString("fa-IR", { year: 'numeric', month: 'long', day: 'numeric' }) : null],
                 ].filter(([, v]) => v !== null && v !== '').map(([k, v]) => (
                   <div key={k} className="p-3 bg-secondary rounded-xl"><p className="text-xs text-muted-foreground mb-1">{k}</p><p className="text-sm font-semibold">{v}</p></div>
@@ -273,7 +277,7 @@ function ListingDetailPage({
             <Card className="p-4">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">عملیات سریع</h3>
               <div className="space-y-2">
-                {isAdmin && listing.status === "DRAFT" && <Btn variant="primary" size="sm" fullWidth onClick={() => onAction("approve", listing.id)}><Check size={13} />تایید و انتشار</Btn>}
+                {canReviewListing && listing.status === "DRAFT" && <Btn variant="primary" size="sm" fullWidth onClick={() => onAction("approve", listing.id)}><Check size={13} />تایید و انتشار</Btn>}
                 {listing.status === "ARCHIVED"
                   ? <Btn variant="secondary" size="sm" fullWidth onClick={() => onAction("unarchive", listing.id)}><CheckCircle2 size={13} />فعال کردن آگهی</Btn>
                   : <Btn variant="secondary" size="sm" fullWidth disabled={listing.status === "DRAFT"} onClick={() => onAction("archive", listing.id)}><Archive size={13} />بایگانی آگهی</Btn>}
@@ -286,11 +290,11 @@ function ListingDetailPage({
       {statusModal && (
         <StatusChangeModal
           listing={listing}
-          canReject={isAdmin}
+          canReject={canReviewListing}
           onClose={() => setStatusModal(false)}
           onApply={(newSt, reason) => {
-            if (newSt === "DRAFT" && isAdmin) onAction("reject", listing.id, undefined, reason);
-            else if (newSt === "ACTIVE" && listing.status === "DRAFT" && isAdmin) onAction("approve", listing.id);
+            if (newSt === "DRAFT" && canReviewListing) onAction("reject", listing.id, undefined, reason);
+            else if (newSt === "ACTIVE" && listing.status === "DRAFT" && canReviewListing) onAction("approve", listing.id);
             else if (newSt === "PAUSED" && listing.status === "ACTIVE") onAction("pause", listing.id);
             else if (newSt === "ACTIVE" && listing.status === "PAUSED") onAction("set_status", listing.id, newSt);
             else if (newSt === "ACTIVE" && listing.status === "ARCHIVED") onAction("unarchive", listing.id);

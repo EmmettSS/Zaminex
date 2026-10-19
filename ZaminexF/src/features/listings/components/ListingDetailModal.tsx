@@ -336,9 +336,9 @@ function ListingDetailModal({
                   <div className="flex items-center gap-2 rounded-2xl border border-border bg-card px-3 py-2">
                     <UserRound size={15} className="text-primary" />
                     <span className="min-w-0 flex-1 truncate text-xs font-semibold">
-                      {detail.consultantName || "مشاور ثبت نشده"}
+                      {detail.consultantName || "کارشناس ثبت نشده"}
                     </span>
-                    <span className="text-[11px] text-muted-foreground">مشاور مسئول</span>
+                    <span className="text-[11px] text-muted-foreground">کارشناس مسئول</span>
                   </div>
                   <div className="rounded-2xl border border-border bg-card px-3 py-2 text-xs">
                     <span className="text-muted-foreground">انتشار: </span>
@@ -359,13 +359,13 @@ function ListingDetailModal({
                     <div className="flex items-start gap-3">
                       <CheckCircle2 size={18} className="mt-0.5 text-emerald-700 dark:text-emerald-300" />
                       <div className="text-xs leading-6 text-emerald-900 dark:text-emerald-200">
-                        <p className="text-sm font-bold">استعلام برای مشاور مسئول ثبت شد</p>
+                        <p className="text-sm font-bold">استعلام برای کارشناس مسئول ثبت شد</p>
                         {ticketNumber && (
                           <p className="mt-1">
                             شماره پیگیری: <span className="font-mono font-semibold">{ticketNumber}</span>
                           </p>
                         )}
-                        <p className="mt-1">پاسخ مشاور در بخش تیکت‌های شما نمایش داده می‌شود.</p>
+                        <p className="mt-1">پاسخ کارشناس در بخش تیکت‌های شما نمایش داده می‌شود.</p>
                       </div>
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -380,7 +380,7 @@ function ListingDetailModal({
                   <form onSubmit={submitInquiry} className="rounded-2xl border border-border bg-card p-4">
                     <h3 className="text-sm font-bold">معرفی / استعلام به مشتری</h3>
                     <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                      مشخصات مشتری را وارد کنید؛ یک تیکت درخواست برای مشاور مسئول آگهی
+                      مشخصات مشتری را وارد کنید؛ یک تیکت درخواست برای کارشناس مسئول آگهی
                       ({detail.consultantName || "ثبت نشده"}) ساخته می‌شود.
                     </p>
                     <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -407,7 +407,7 @@ function ListingDetailModal({
                       </label>
                     </div>
                     <label className="mt-3 block text-xs font-medium text-muted-foreground">
-                      یادداشت برای مشاور مسئول
+                      یادداشت برای کارشناس مسئول
                       <textarea
                         value={inquiry.message}
                         onChange={(event) => setInquiry((current) => ({ ...current, message: event.target.value }))}
@@ -424,7 +424,7 @@ function ListingDetailModal({
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <Btn type="submit" size="sm" disabled={inquirySending}>
                         <Send size={13} />
-                        {inquirySending ? "در حال ارسال…" : "ثبت و ارسال به مشاور"}
+                        {inquirySending ? "در حال ارسال…" : "ثبت و ارسال به کارشناس"}
                       </Btn>
                       {detail.isMine && (
                         <Btn variant="secondary" size="sm" onClick={() => navigate("listing-detail", detail.id)}>

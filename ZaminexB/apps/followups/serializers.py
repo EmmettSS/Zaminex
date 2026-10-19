@@ -63,7 +63,7 @@ class FollowUpWriteSerializer(serializers.ModelSerializer):
     )
     
     consultantId = serializers.PrimaryKeyRelatedField(
-        queryset=User.objects.filter(role="AGENT"),
+        queryset=User.objects.filter(role__in=["AGENT", "RANGE_MANAGER"]),
         source="consultant",
         required=True,
     )
@@ -110,8 +110,20 @@ class FollowUpWriteSerializer(serializers.ModelSerializer):
 
         request = self.context.get("request")
         user = getattr(request, "user", None) if request else None
-        if user and getattr(user, "is_authenticated", False) and getattr(user, "role", "") != "ADMIN":
-            attrs["consultant"] = user
+        if user and getattr(user, "is_authenticated", False):
+            from apps.accounts.permissions import has_permission
+            from apps.accounts.scoping import user_in_scope, user_is_admin
+
+            if not user_is_admin(user):
+                requested = attrs.get("consultant")
+                allowed = (
+                    getattr(user, "role", "") == "RANGE_MANAGER"
+                    and has_permission(user, "followup.manage")
+                    and requested is not None
+                    and user_in_scope(user, requested.pk)
+                )
+                if not allowed:
+                    attrs["consultant"] = user
 
         prop = attrs.get("property")
         if prop is None and self.instance is not None:

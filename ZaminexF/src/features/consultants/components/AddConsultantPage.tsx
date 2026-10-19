@@ -30,12 +30,14 @@ function AddConsultantPage({
   isSubmitting,
   submitError,
   districtsList,
+  role,
 }: {
   navigate: (p: Page) => void;
   onSubmit: (payload: Record<string, any>) => Promise<any>;
   isSubmitting: boolean;
   submitError: string | null;
   districtsList: string[];
+  role?: Role;
 }) {
   const [form, setForm] = useState<AddConsultantFormState>({
     firstName: "",
@@ -91,6 +93,7 @@ function AddConsultantPage({
       mobile: form.phone.trim(),
       branch: form.branch,
       password,
+      role: form.role,
     };
 
     if (form.profile_image) {
@@ -100,12 +103,17 @@ function AddConsultantPage({
     const result = await onSubmit(payload);
 
     if (result?.ok) {
-      toast({ type: "success", message: "مشاور با موفقیت ایجاد شد." });
+      toast({ type: "success", message: "کاربر با موفقیت ایجاد شد." });
       navigate("consultants");
     }
   };
 
-  const roleOptions = [{ label: "مشاور", value: "AGENT" }];
+  const roleOptions = role === "admin"
+    ? [
+        { label: "کارشناس", value: "AGENT" },
+        { label: "مدیر رنج", value: "RANGE_MANAGER" },
+      ]
+    : [{ label: "کارشناس", value: "AGENT" }];
 
   return (
     <div className="mx-auto max-w-2xl p-6">
@@ -114,17 +122,17 @@ function AddConsultantPage({
           onClick={() => navigate("consultants")}
           className="hover:text-foreground"
         >
-          مشاوران
+          کارشناسان
         </button>
         <ChevronRight size={12} />
-        <span className="font-medium text-foreground">افزودن مشاور</span>
+        <span className="font-medium text-foreground">افزودن کاربر</span>
       </div>
 
       <Card className="space-y-5 p-6">
         <div>
-          <h2 className="text-base font-semibold">ساخت حساب مشاور جدید</h2>
+          <h2 className="text-base font-semibold">ساخت حساب کاربری جدید</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            یک حساب کاربری جدید برای مشاور ایجاد کرده و شعبه، نقش و دسترسی‌ها را تعیین کنید.
+            یک حساب کاربری جدید برای همکار خود ایجاد کرده و نقش، شعبه و دسترسی‌ها را تعیین کنید.
           </p>
         </div>
 

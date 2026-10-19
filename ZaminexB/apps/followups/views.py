@@ -2,6 +2,8 @@ from rest_framework import filters, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.accounts.permissions import require_permission
+from apps.accounts.scoping import team_user_ids
 from apps.common.date_filters import (
     apply_datetime_field_range,
     parse_gregorian_date,
@@ -39,8 +41,9 @@ class FollowUpViewSet(viewsets.ModelViewSet):
         queryset = super().get_queryset()
         user = self.request.user
 
-        if getattr(user, "role", "") != "ADMIN":
-            queryset = queryset.filter(consultant=user)
+        ids = team_user_ids(user)
+        if ids is not None:
+            queryset = queryset.filter(consultant_id__in=ids)
 
         archived = self.request.query_params.get("archived")
         consultant_id = self.request.query_params.get("consultantId")
@@ -89,6 +92,9 @@ class FollowUpViewSet(viewsets.ModelViewSet):
         return FollowUpWriteSerializer
 
     def create(self, request, *args, **kwargs):
+        require_permission(
+            request.user, "followup.manage", "شما اجازه ثبت پیگیری را ندارید."
+        )
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         instance = serializer.save()
@@ -96,6 +102,9 @@ class FollowUpViewSet(viewsets.ModelViewSet):
         return Response(output.data, status=status.HTTP_201_CREATED)
 
     def update(self, request, *args, **kwargs):
+        require_permission(
+            request.user, "followup.manage", "شما اجازه ویرایش پیگیری را ندارید."
+        )
         partial = kwargs.pop("partial", False)
         instance = self.get_object()
         serializer = self.get_serializer(instance, data=request.data, partial=partial)
@@ -108,8 +117,18 @@ class FollowUpViewSet(viewsets.ModelViewSet):
         kwargs["partial"] = True
         return self.update(request, *args, **kwargs)
 
+
+    def destroy(self, request, *args, **kwargs):
+        require_permission(
+            request.user, "followup.manage", "شما اجازه حذف پیگیری را ندارید."
+        )
+        return super().destroy(request, *args, **kwargs)
+
     @action(detail=True, methods=["post"])
     def archive(self, request, pk=None):
+        require_permission(
+            request.user, "followup.manage", "شما اجازه بایگانی پیگیری را ندارید."
+        )
         instance = self.get_object()
         instance.archive()
         serializer = FollowUpArchiveSerializer({"is_archived": instance.is_archived})
@@ -117,6 +136,9 @@ class FollowUpViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"])
     def unarchive(self, request, pk=None):
+        require_permission(
+            request.user, "followup.manage", "شما اجازه بازگردانی پیگیری را ندارید."
+        )
         instance = self.get_object()
         instance.unarchive()
         serializer = FollowUpArchiveSerializer({"is_archived": instance.is_archived})

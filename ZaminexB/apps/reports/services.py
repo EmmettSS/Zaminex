@@ -113,9 +113,12 @@ def _round(value, digits=2):
 
 
 def accessible_properties(user) -> Any:
+    from apps.accounts.scoping import team_user_ids
+
     qs = Property.objects.select_related("consultant")
-    if getattr(user, "role", None) != "ADMIN":
-        qs = qs.filter(consultant=user)
+    ids = team_user_ids(user)
+    if ids is not None:
+        qs = qs.filter(consultant_id__in=ids)
     return qs
 
 
@@ -756,7 +759,13 @@ def compute_consultant_scope_report(user) -> dict[str, Any]:
         },
         "warnings": warnings,
         "meta": {
-            "scope": "ALL" if getattr(user, "role", None) == "ADMIN" else "OWNED",
+            "scope": (
+                "ALL"
+                if getattr(user, "role", None) == "ADMIN"
+                else "TEAM"
+                if getattr(user, "role", None) == "RANGE_MANAGER"
+                else "OWNED"
+            ),
             "generatedAt": timezone.now().isoformat(),
         },
     }

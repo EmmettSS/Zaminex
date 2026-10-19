@@ -181,7 +181,7 @@ function AdminDashboard({
         <KpiCard label="آگهی‌های فعال" value={kpis.activeListings.toLocaleString("fa-IR")} icon={<FileText size={18} />} color="bg-amber-50 dark:bg-amber-500/12 text-amber-600 dark:text-amber-300" />
         <KpiCard label="وظایف باز" value={kpis.openTasks.toLocaleString("fa-IR")} icon={<CheckSquare size={18} />} color="bg-orange-50 dark:bg-orange-500/12 text-orange-600 dark:text-orange-300" />
         <KpiCard label="پیگیری‌های پیش‌رو" value={kpis.followUpsDue.toLocaleString("fa-IR")} icon={<BellRing size={18} />} color="bg-purple-50 dark:bg-purple-500/12 text-purple-600 dark:text-purple-300" />
-        <KpiCard label="مشاوران" value={kpis.consultants.toLocaleString("fa-IR")} sub={`${kpis.consultantsActive} فعال`} icon={<Users size={18} />} color="bg-primary/10 text-primary" />
+        <KpiCard label="کارشناسان" value={kpis.consultants.toLocaleString("fa-IR")} sub={`${kpis.consultantsActive} فعال`} icon={<Users size={18} />} color="bg-primary/10 text-primary" />
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2 p-5">
@@ -324,7 +324,7 @@ function AdminDashboard({
       <Card className="p-5">
         <div className="mb-4">
           <h2 className="text-sm font-semibold">نقشه توزیع املاک</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">موقعیت جغرافیایی املاک واگذارشده به مشاورها روی نقشه؛ رنگ نشانگر بر اساس مشاور است.</p>
+          <p className="text-xs text-muted-foreground mt-0.5">موقعیت جغرافیایی املاک واگذارشده به کارشناسها روی نقشه؛ رنگ نشانگر بر اساس کارشناس است.</p>
         </div>
         {locatedProperties.length === 0 ? (
           <p className="py-10 text-center text-xs text-muted-foreground">هنوز موقعیت جغرافیایی ملکی ثبت نشده است.</p>
@@ -345,10 +345,10 @@ function AdminDashboard({
       </Card>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="p-5">
-          <div className="flex items-center justify-between mb-3"><h2 className="text-sm font-semibold">مشاوران برتر</h2><button onClick={() => navigate("consultants")} className="text-xs text-primary hover:underline">مشاهده همه</button></div>
+          <div className="flex items-center justify-between mb-3"><h2 className="text-sm font-semibold">کارشناسان برتر</h2><button onClick={() => navigate("consultants")} className="text-xs text-primary hover:underline">مشاهده همه</button></div>
           <div className="space-y-3">
             {topConsultants.length === 0 ? (
-              <p className="text-xs text-muted-foreground">برای مشاهده رتبه‌بندی به صفحه مشاوران بروید.</p>
+              <p className="text-xs text-muted-foreground">برای مشاهده رتبه‌بندی به صفحه کارشناسان بروید.</p>
             ) : (
               topConsultants.map((c, i) => (
                 <div key={`${c.fullName}-${i}`} className="flex items-center justify-between gap-2">

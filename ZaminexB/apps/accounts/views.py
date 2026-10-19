@@ -14,8 +14,24 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .forms import INACTIVE_ACCOUNT_MESSAGE, ZaminexAuthenticationForm
-from .models import AdminProfile, ConsultantProfile, LoginMethod, UserRole
-from .serializers import AdminProfileSerializer, ConsultantProfileSerializer
+from .models import (
+    AdminProfile,
+    ConsultantProfile,
+    LoginMethod,
+    Role,
+    RolePermission,
+    SalesRange,
+    UserRole,
+)
+from .permission_catalog import PERMISSION_CODES, PERMISSION_DEFINITIONS
+from .permissions import has_permission, permission_codes_for_user
+from .scoping import can_manage_team_member, team_user_ids, user_is_admin
+from .serializers import (
+    AdminProfileSerializer,
+    ConsultantProfileSerializer,
+    RangeUserSerializer,
+    SalesRangeSerializer,
+)
 from .sms import (
     OtpVerificationError,
     SmsSendError,
@@ -102,14 +118,24 @@ class IsAdminRole(BasePermission):
 
 
 class LoginOptionsView(APIView):
-    permission_classes = [IsAuthenticated, IsAdminRole]
+    permission_classes = [IsAuthenticated]
+
+    def _forbidden(self):
+        return Response(
+            {"detail": "شما اجازه تغییر روش ورود را ندارید."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
 
     def get(self, request):
+        if not has_permission(request.user, "login.settings"):
+            return self._forbidden()
         return Response(
             {"method": active_login_method(), "smsConfigured": is_sms_configured()}
         )
 
     def patch(self, request):
+        if not has_permission(request.user, "login.settings"):
+            return self._forbidden()
         method = (request.data.get("method") or "").strip()
         if method not in LoginMethod.values:
             return Response(
@@ -203,6 +229,11 @@ class SmsLoginVerifyView(APIView):
 
 def change_password_for_user(request) -> Response:
     user = request.user
+    if not has_permission(user, "profile.edit"):
+        return Response(
+            {"detail": "شما اجازه تغییر رمز عبور را ندارید."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
     current_password = request.data.get("current_password") or request.data.get("currentPassword")
     new_password = request.data.get("new_password") or request.data.get("newPassword")
 
@@ -239,39 +270,83 @@ class ConsultantProfileViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return (
-            ConsultantProfile.objects.select_related("user")
-            .filter(user__role=UserRole.AGENT)
+        user = self.request.user
+        queryset = ConsultantProfile.objects.select_related("user").filter(
+            user__role__in=[UserRole.AGENT, UserRole.RANGE_MANAGER]
         )
+        if user_is_admin(user):
+            return queryset
+        if getattr(user, "role", "") == UserRole.RANGE_MANAGER:
+            return queryset.filter(user_id__in=team_user_ids(user) or set())
+        return queryset.filter(user=user)
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
-        context["is_admin_request"] = (
-            getattr(self.request.user, "role", "") == UserRole.ADMIN
-        )
+        context["is_admin_request"] = user_is_admin(self.request.user)
         return context
 
     def create(self, request, *args, **kwargs):
-        if getattr(request.user, "role", "") != UserRole.ADMIN:
+        if not has_permission(request.user, "consultant.manage"):
             return Response(
-                {"detail": "فقط مدیر می‌تواند مشاور جدید اضافه کند."},
+                {"detail": "شما اجازه افزودن کارشناس را ندارید."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        role = (request.data.get("role") or UserRole.AGENT).strip()
+        if not user_is_admin(request.user) and role != UserRole.AGENT:
+            return Response(
+                {"detail": "فقط مدیر می‌تواند مدیر رنج ایجاد کند."},
                 status=status.HTTP_403_FORBIDDEN,
             )
         return super().create(request, *args, **kwargs)
 
+    def perform_create(self, serializer):
+        profile = serializer.save()
+        user = self.request.user
+        if getattr(user, "role", "") == UserRole.RANGE_MANAGER:
+            managed_range = (
+                SalesRange.objects.filter(managers=user, is_active=True)
+                .order_by("pk")
+                .first()
+            )
+            if managed_range is not None:
+                managed_range.members.add(profile.user)
+
     def update(self, request, *args, **kwargs):
         instance = self.get_object()
-        if getattr(request.user, "role", "") != UserRole.ADMIN and instance.user != request.user:
+        is_self = instance.user_id == request.user.pk
+        if is_self:
+            if not has_permission(request.user, "profile.edit"):
+                return Response(
+                    {"detail": "شما اجازه ویرایش این پروفایل را ندارید."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+        elif not has_permission(request.user, "consultant.manage"):
             return Response(
                 {"detail": "شما اجازه ویرایش این پروفایل را ندارید."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if not is_self and not can_manage_team_member(request.user, instance.user):
+            return Response(
+                {"detail": "این کاربر در رنج شما نیست."},
                 status=status.HTTP_403_FORBIDDEN,
             )
         return super().update(request, *args, **kwargs)
 
     def destroy(self, request, *args, **kwargs):
-        if getattr(request.user, "role", "") != UserRole.ADMIN:
+        instance = self.get_object()
+        if instance.user_id == request.user.pk:
             return Response(
-                {"detail": "فقط مدیر می‌تواند مشاور را حذف کند."},
+                {"detail": "حذف حساب کاربری خودتان مجاز نیست."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not has_permission(request.user, "consultant.manage"):
+            return Response(
+                {"detail": "شما اجازه حذف کارشناس را ندارید."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if not can_manage_team_member(request.user, instance.user):
+            return Response(
+                {"detail": "این کاربر در رنج شما نیست."},
                 status=status.HTTP_403_FORBIDDEN,
             )
         return super().destroy(request, *args, **kwargs)
@@ -313,6 +388,11 @@ class ConsultantProfileViewSet(viewsets.ModelViewSet):
             return Response(serializer.data)
 
         elif request.method == "PATCH":
+            if not has_permission(request.user, "profile.edit"):
+                return Response(
+                    {"detail": "شما اجازه ویرایش پروفایل را ندارید."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             serializer = self.get_serializer(profile, data=request.data, partial=True)
             serializer.is_valid(raise_exception=True)
             serializer.save()
@@ -366,3 +446,155 @@ class AdminProfileViewSet(viewsets.GenericViewSet):
     @action(detail=False, methods=["post"], url_path="me/change-password")
     def change_password_me(self, request):
         return change_password_for_user(request)
+
+
+class MePermissionsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(
+            {
+                "role": getattr(request.user, "role", ""),
+                "permissions": sorted(permission_codes_for_user(request.user)),
+            }
+        )
+
+
+class RolePermissionMatrixView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def _payload(self, user):
+        roles = Role.objects.prefetch_related("permissions").order_by("sort_order", "code")
+        role_rows = []
+        for role in roles:
+            if role.is_locked or role.code == UserRole.ADMIN:
+                codes = list(PERMISSION_CODES)
+            else:
+                codes = sorted(role.permissions.values_list("code", flat=True))
+            role_rows.append(
+                {
+                    "code": role.code,
+                    "name": role.name,
+                    "isLocked": bool(role.is_locked or role.code == UserRole.ADMIN),
+                    "permissions": codes,
+                }
+            )
+        permissions = [
+            {
+                "code": code,
+                "label": label,
+                "group": group,
+                "groupOrder": group_order,
+                "order": sort_order,
+            }
+            for code, label, group, group_order, sort_order in PERMISSION_DEFINITIONS
+        ]
+        return {
+            "permissions": permissions,
+            "roles": role_rows,
+            "canEdit": user_is_admin(user),
+        }
+
+    def get(self, request):
+        return Response(self._payload(request.user))
+
+    def patch(self, request):
+        if not user_is_admin(request.user):
+            return Response(
+                {"detail": "فقط مدیر می‌تواند دسترسی نقش‌ها را تغییر دهد."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        role_code = (request.data.get("role") or "").strip()
+        role = Role.objects.filter(code=role_code).first()
+        if role is None:
+            return Response(
+                {"detail": "نقش انتخاب‌شده معتبر نیست."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if role.is_locked or role.code == UserRole.ADMIN:
+            return Response(
+                {"detail": "دسترسی نقش مدیر قابل تغییر نیست."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        codes = request.data.get("permissions")
+        if not isinstance(codes, list):
+            return Response(
+                {"detail": "فهرست دسترسی‌ها معتبر نیست."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        normalized = {str(code).strip() for code in codes if str(code).strip()}
+        unknown = normalized - set(PERMISSION_CODES)
+        if unknown:
+            return Response(
+                {"detail": "برخی از دسترسی‌های انتخاب‌شده معتبر نیستند."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        role.permissions.set(RolePermission.objects.filter(code__in=normalized))
+        return Response(self._payload(request.user))
+
+
+class SalesRangeViewSet(viewsets.ModelViewSet):
+    serializer_class = SalesRangeSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = None
+
+    def get_queryset(self):
+        queryset = SalesRange.objects.prefetch_related("managers", "members").all()
+        user = self.request.user
+        if user_is_admin(user):
+            return queryset
+        if getattr(user, "role", "") == UserRole.RANGE_MANAGER:
+            return queryset.filter(managers=user)
+        return queryset.filter(members=user)
+
+    def _forbidden(self):
+        return Response(
+            {"detail": "فقط مدیر می‌تواند رنج‌ها را تغییر دهد."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    def create(self, request, *args, **kwargs):
+        if not user_is_admin(request.user):
+            return self._forbidden()
+        return super().create(request, *args, **kwargs)
+
+    def update(self, request, *args, **kwargs):
+        if not user_is_admin(request.user):
+            return self._forbidden()
+        return super().update(request, *args, **kwargs)
+
+    def partial_update(self, request, *args, **kwargs):
+        if not user_is_admin(request.user):
+            return self._forbidden()
+        return super().partial_update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        if not user_is_admin(request.user):
+            return self._forbidden()
+        return super().destroy(request, *args, **kwargs)
+
+
+class RangeUserOptionsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if not user_is_admin(request.user):
+            return Response(
+                {"detail": "فقط مدیر به فهرست کاربران دسترسی دارد."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+        managers = User.objects.filter(
+            role=UserRole.RANGE_MANAGER, is_active=True
+        ).order_by("first_name", "last_name", "username")
+        members = User.objects.filter(
+            role=UserRole.AGENT, is_active=True
+        ).order_by("first_name", "last_name", "username")
+        return Response(
+            {
+                "managers": RangeUserSerializer(managers, many=True).data,
+                "members": RangeUserSerializer(members, many=True).data,
+            }
+        )

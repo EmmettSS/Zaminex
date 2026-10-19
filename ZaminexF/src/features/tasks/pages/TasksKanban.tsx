@@ -28,6 +28,7 @@ import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContaine
 import { statusBadge, TaskStatusIcon } from "../../../shared/components/ui/StatusBadge";
 import { TaskDetailModal } from "../../../shared/components/TaskDetailModal";
 import { JalaliDateInput } from "../../../shared/components/ui/JalaliDateInput";
+import { usePermissions } from "../../../shared/lib/permissions";
 import { formatJalali } from "../../../shared/lib/jdate";
 function TasksKanban({
   tasks,
@@ -58,7 +59,10 @@ function TasksKanban({
   initialCreateOpen?: boolean;
   onCreateDismiss?: () => void;
 }) {
-  const [createOpen, setCreateOpen] = useState(initialCreateOpen && role === "admin");
+  const { can } = usePermissions();
+  const canManageTasks = can("task.manage");
+  const isStaff = role !== "consultant";
+  const [createOpen, setCreateOpen] = useState(initialCreateOpen && canManageTasks);
   const closeCreate = () => {
     setCreateOpen(false);
     onCreateDismiss?.();
@@ -145,7 +149,7 @@ function TasksKanban({
   const taskActions = (t: any) => [
     { label: "مشاهده و ویرایش", icon: <Edit2 size={12} />, onClick: () => setSelectedTask(t) },
     { label: "تکمیل سریع", icon: <Check size={12} />, onClick: () => move(String(t.id), "COMPLETED") },
-    ...(role === "admin"
+    ...(canManageTasks
       ? [{ label: "حذف", icon: <Trash2 size={12} />, onClick: () => setConfirmDeleteTask(String(t.id)), danger: true }]
       : []),
   ];
@@ -179,7 +183,7 @@ function TasksKanban({
       return;
     }
     if (!newTask.assignee) {
-      toast({ type: "error", message: "انتخاب مشاور الزامی است." });
+      toast({ type: "error", message: "انتخاب کارشناس الزامی است." });
       return;
     }
     try {
@@ -206,9 +210,9 @@ function TasksKanban({
     <div className="p-6 h-full flex flex-col">
       <div className="flex items-center gap-2 mb-5">
         <div className="flex-1">
-          <h1 className="text-xl font-bold">{role === "admin" ? "مدیریت وظایف" : "تخته وظایف من"}</h1>
+          <h1 className="text-xl font-bold">{isStaff ? "مدیریت وظایف" : "تخته وظایف من"}</h1>
           <p className="text-sm text-muted-foreground">
-            {filtered.length.toLocaleString("fa-IR")} {role === "admin" ? "وظیفه در همه مشاوران" : "وظیفه واگذارشده به شما"}
+            {filtered.length.toLocaleString("fa-IR")} {isStaff ? "وظیفه در تیم" : "وظیفه واگذارشده به شما"}
           </p>
         </div>
 
@@ -256,7 +260,7 @@ function TasksKanban({
           </button>
         )}
 
-        {role === "admin" && (
+        {canManageTasks && (
           <Btn variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
             <Plus size={13} />
             وظیفه جدید
@@ -301,7 +305,7 @@ function TasksKanban({
               </select>
             </div>
 
-            {role === "admin" && (
+            {isStaff && (
               <div>
                 <label className="block text-[10px] font-medium text-muted-foreground mb-1">مسئول</label>
                 <MultiConsultantCombobox
@@ -386,7 +390,7 @@ function TasksKanban({
                       )}
                     </Card>
                   ))}
-                  {role === "admin" && <button onClick={() => setCreateOpen(true)} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground px-2 py-2 rounded-xl hover:bg-secondary transition-colors border border-dashed border-border"><Plus size={12} />افزودن وظیفه</button>}
+                  {canManageTasks && <button onClick={() => setCreateOpen(true)} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground px-2 py-2 rounded-xl hover:bg-secondary transition-colors border border-dashed border-border"><Plus size={12} />افزودن وظیفه</button>}
                 </div>
               </div>
             );
@@ -417,7 +421,7 @@ function TasksKanban({
               </div>
               <div className="space-y-3">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">واگذاری</p>
-                <ConsultantCombobox label="واگذار به مشاور" value={newTask.assignee} onChange={(v) => setNewTask((p) => {
+                <ConsultantCombobox label="واگذار به کارشناس" value={newTask.assignee} onChange={(v) => setNewTask((p) => {
                   if (v === p.assignee) return p;
                   const keepProperty = !p.propertyId || !v || properties.some((x) => String(x.id) === String(p.propertyId) && String(x.consultantId ?? "") === String(v));
                   return { ...p, assignee: v, propertyId: keepProperty ? p.propertyId : "" };
@@ -438,7 +442,7 @@ function TasksKanban({
           </Card>
         </div>
       )}
-      {selectedTask && <TaskDetailModal task={selectedTask} canDelete={role === "admin"} onClose={() => setSelectedTask(null)} onSave={async (patch) => { await onSave(String(selectedTask.id), patch); }} onDelete={async () => { await onDelete(String(selectedTask.id)); }} />}
+      {selectedTask && <TaskDetailModal task={selectedTask} canDelete={canManageTasks} onClose={() => setSelectedTask(null)} onSave={async (patch) => { await onSave(String(selectedTask.id), patch); }} onDelete={async () => { await onDelete(String(selectedTask.id)); }} />}
       <ConfirmModal open={!!confirmDeleteTask} title="حذف وظیفه؟" danger message="این وظیفه برای همیشه حذف خواهد شد. این عملیات قابل بازگشت نیست." onConfirm={handleDeleteConfirm} onCancel={() => setConfirmDeleteTask(null)} />
     </div>
   );

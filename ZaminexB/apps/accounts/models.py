@@ -7,7 +7,8 @@ import datetime
 
 class UserRole(models.TextChoices):
     ADMIN = "ADMIN", "مدیر"
-    AGENT = "AGENT", "مشاور"
+    RANGE_MANAGER = "RANGE_MANAGER", "مدیر رنج"
+    AGENT = "AGENT", "کارشناس"
 
 
 class User(AbstractUser):
@@ -28,8 +29,86 @@ class User(AbstractUser):
         return self.role == UserRole.ADMIN
 
     @property
+    def is_range_manager_role(self):
+        return self.role == UserRole.RANGE_MANAGER
+
+    @property
     def is_agent_role(self):
         return self.role == UserRole.AGENT
+
+    @property
+    def is_staff_member(self):
+        return self.role in (UserRole.RANGE_MANAGER, UserRole.AGENT)
+
+
+class RolePermission(models.Model):
+    code = models.CharField(max_length=64, unique=True, verbose_name="کد مجوز")
+    name = models.CharField(max_length=160, verbose_name="نام مجوز")
+    group = models.CharField(max_length=80, verbose_name="گروه")
+    group_order = models.PositiveSmallIntegerField(default=0, verbose_name="ترتیب گروه")
+    sort_order = models.PositiveSmallIntegerField(default=0, verbose_name="ترتیب نمایش")
+
+    class Meta:
+        verbose_name = "مجوز"
+        verbose_name_plural = "مجوزها"
+        ordering = ["group_order", "sort_order", "code"]
+
+    def __str__(self):
+        return self.name
+
+
+class Role(models.Model):
+    code = models.CharField(
+        max_length=20,
+        unique=True,
+        choices=UserRole.choices,
+        verbose_name="کد نقش",
+    )
+    name = models.CharField(max_length=80, verbose_name="نام نقش")
+    sort_order = models.PositiveSmallIntegerField(default=0, verbose_name="ترتیب نمایش")
+    is_locked = models.BooleanField(default=False, verbose_name="دسترسی کامل و غیرقابل تغییر")
+    permissions = models.ManyToManyField(
+        RolePermission,
+        blank=True,
+        related_name="roles",
+        verbose_name="مجوزها",
+    )
+
+    class Meta:
+        verbose_name = "نقش"
+        verbose_name_plural = "نقش‌ها"
+        ordering = ["sort_order", "code"]
+
+    def __str__(self):
+        return self.name
+
+
+class SalesRange(models.Model):
+    name = models.CharField(max_length=120, unique=True, verbose_name="نام رنج")
+    managers = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="managed_ranges",
+        limit_choices_to={"role": UserRole.RANGE_MANAGER},
+        verbose_name="مدیران رنج",
+    )
+    members = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="sales_ranges",
+        limit_choices_to={"role": UserRole.AGENT},
+        verbose_name="کارشناسان رنج",
+    )
+    is_active = models.BooleanField(default=True, verbose_name="فعال")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
+
+    class Meta:
+        verbose_name = "رنج"
+        verbose_name_plural = "رنج‌ها"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
 
 
 class LoginAttempt(models.Model):
@@ -72,8 +151,8 @@ class ConsultantProfile(models.Model):
     is_active = models.BooleanField(default=True, verbose_name="فعال")
 
     class Meta:
-        verbose_name = "پروفایل مشاور"
-        verbose_name_plural = "پروفایل‌های مشاوران"
+        verbose_name = "پروفایل کارشناس"
+        verbose_name_plural = "پروفایل‌های کارشناسان"
         ordering = ["full_name"]
 
     def __str__(self):

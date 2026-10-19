@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import UserRole
+from apps.accounts.permissions import has_permission
 from apps.common import cache_utils
 
 logger = logging.getLogger(__name__)
@@ -55,7 +56,7 @@ class ReadAnyWriteAdmin(IsAuthenticated):
             return False
         if request.method in self.SAFE_METHODS:
             return True
-        return getattr(request.user, "role", "") == UserRole.ADMIN
+        return has_permission(request.user, "basics.manage")
 
 
 class BasicsViewSet(viewsets.ModelViewSet):
@@ -204,7 +205,7 @@ class AttributeViewSet(BasicsViewSet):
             options = attribute.options.all()
             return Response(AttributeOptionSerializer(options, many=True).data)
 
-        if getattr(request.user, "role", "") != UserRole.ADMIN:
+        if not has_permission(request.user, "basics.manage"):
             return Response(
                 {"detail": "فقط مدیر می‌تواند گزینه‌ها را ویرایش کند."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -223,7 +224,7 @@ class AttributeViewSet(BasicsViewSet):
         url_path=r"options/(?P<option_id>\d+)",
     )
     def delete_option(self, request, pk=None, option_id=None):
-        if getattr(request.user, "role", "") != UserRole.ADMIN:
+        if not has_permission(request.user, "basics.manage"):
             return Response(
                 {"detail": "فقط مدیر می‌تواند گزینه‌ها را ویرایش کند."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -323,7 +324,7 @@ class PropertyTypeAttributeViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["post"], url_path="reorder")
     def reorder(self, request):
-        if getattr(request.user, "role", "") != UserRole.ADMIN:
+        if not has_permission(request.user, "basics.manage"):
             return Response(
                 {"detail": "فقط مدیر می‌تواند ترتیب را تغییر دهد."},
                 status=status.HTTP_403_FORBIDDEN,

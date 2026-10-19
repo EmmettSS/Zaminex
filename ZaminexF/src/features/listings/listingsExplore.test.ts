@@ -10,6 +10,7 @@ const read = (relativePath: string): string =>
   readFileSync(path.resolve(process.cwd(), relativePath), "utf8");
 
 const listingsPage = read("src/features/listings/pages/ListingsPage.tsx");
+const matchAssistant = read("src/features/listings/components/MatchAssistantDrawer.tsx");
 const listingExplorer = read("src/features/listings/components/ListingExplorer.tsx");
 const listingDetailModal = read("src/features/listings/components/ListingDetailModal.tsx");
 const sidebar = read("src/features/auth/Sidebar.tsx");
@@ -55,13 +56,23 @@ describe("staff listing explorer routes", () => {
     expect(sidebar).not.toContain("آگهی‌های وب‌سایت");
   });
 
-  it("defaults the customer matching panel to every consultant with an own listings switch", () => {
-    expect(listingsPage).toContain("فقط آگهی‌های خودم");
-    expect(listingsPage).toContain("useState(false)");
-    expect(listingsPage).toContain("buildListingMatchParams(");
-    expect(listingsPage).toContain("onlyMyListings");
-    expect(listingsPage).toContain("listing.consultantName");
-    expect(listingsPage).toContain("listing.consultantAvatar");
+  it("opens the matching assistant from the explore route only", () => {
+    expect(listingsPage).toContain('{activeTab === "explore" && (');
+    expect(listingsPage).toContain("دستیار تطبیق");
+    expect(listingsPage).toContain("<MatchAssistantDrawer");
+    expect(matchAssistant).toContain('role="dialog"');
+    expect(matchAssistant).toContain("فقط آگهی‌های خودم");
+    expect(matchAssistant).toContain("buildMatchEngineParams(");
+    expect(matchAssistant).toContain("rankListingMatches(");
+    expect(matchAssistant).toContain("listing.consultantName");
+    expect(matchAssistant).toContain("listing.consultantAvatar");
+  });
+
+  it("keeps the assistant a suggestion surface without a lead form", () => {
+    expect(matchAssistant).not.toContain("clientName");
+    expect(matchAssistant).not.toContain("clientPhone");
+    expect(matchAssistant).not.toContain("/tickets/api/");
+    expect(matchAssistant).toContain("معرفی به مشتری");
   });
 });
 
@@ -94,11 +105,11 @@ describe("explore tab wiring", () => {
 
 describe("customer recommendation card targets", () => {
   it("uses ownership-aware targets instead of opening private details directly", () => {
-    const results = listingsPage.slice(
-      listingsPage.indexOf("{matchResults.map((listing) => {"),
-      listingsPage.indexOf('{activeTab === "explore" ? ('),
+    const results = matchAssistant.slice(
+      matchAssistant.indexOf("{visibleResults.map((entry, index) => {"),
+      matchAssistant.indexOf("</ul>"),
     );
-    expect(results).toContain("onClick={() => openMatchListing(listing)}");
+    expect(results).toContain("onClick={() => onOpenListing(listing)}");
     expect(results).not.toContain('navigate("listing-detail"');
     expect(listingsPage).toContain("const target = listingCardTarget(listing)");
     expect(listingsPage).toContain('if (target.kind === "listing-detail") navigate("listing-detail", target.id)');
@@ -110,7 +121,7 @@ describe("customer recommendation card targets", () => {
     expect(listingsPage).toContain("<ListingDetailModal");
     expect(listingsPage).toContain("listingId={matchListingId}");
     expect(listingsPage).toContain("onClose={() => setMatchListingId(null)}");
-    expect(listingsPage).toContain("onRefresh={() => {");
+    expect(listingsPage).toContain("onRefresh={() => setMatchSearchRevision((revision) => revision + 1)}");
     expect(listingsPage).toContain("setMatchSearchRevision((revision) => revision + 1)");
     expect(listingExplorer).toContain("listingId={detailId}");
     expect(listingExplorer).toContain("setRevision((value) => value + 1)");
@@ -141,6 +152,16 @@ describe("listing route rendering", () => {
     expect(html).toContain('role="region" aria-label="آگهی‌های من"');
     expect(html).not.toContain('role="tablist"');
     expect(html).not.toContain('aria-label="اکسپلور آگهی‌ها"');
+  });
+
+  it("shows the matching assistant trigger only on the explore route", () => {
+    const mineHtml = renderToStaticMarkup(createElement(ListingsPage, props));
+    expect(mineHtml).not.toContain("دستیار تطبیق");
+    const exploreHtml = renderToStaticMarkup(
+      createElement(ListingsPage, { ...props, initialTab: "explore" })
+    );
+    expect(exploreHtml).toContain("دستیار تطبیق");
+    expect(exploreHtml).not.toContain('role="dialog"');
   });
 
   it("renders explore independently when its shareable route is selected", () => {

@@ -359,7 +359,7 @@ def log_consultant_save(sender, instance, created, **kwargs):
             action="create",
             target_type="consultant",
             target_id=instance.pk,
-            description=f"مشاور «{instance.full_name}» به سیستم اضافه شد",
+            description=f"کارشناس «{instance.full_name}» به سیستم اضافه شد",
             metadata={"full_name": instance.full_name, "branch": instance.branch},
         )
     else:
@@ -372,7 +372,7 @@ def log_consultant_save(sender, instance, created, **kwargs):
                 action=action,
                 target_type="consultant",
                 target_id=instance.pk,
-                description=f"حساب مشاور «{instance.full_name}» {status_text} شد",
+                description=f"حساب کارشناس «{instance.full_name}» {status_text} شد",
                 metadata={"is_active": instance.is_active},
             )
         else:
@@ -381,6 +381,6 @@ def log_consultant_save(sender, instance, created, **kwargs):
                 action="update",
                 target_type="consultant",
                 target_id=instance.pk,
-                description=f"اطلاعات مشاور «{instance.full_name}» ویرایش شد",
+                description=f"اطلاعات کارشناس «{instance.full_name}» ویرایش شد",
                 metadata={"full_name": instance.full_name, "branch": instance.branch},
             )

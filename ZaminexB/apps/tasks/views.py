@@ -5,6 +5,8 @@ from rest_framework import filters, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.accounts.permissions import require_permission
+from apps.accounts.scoping import team_user_ids
 from apps.common.date_filters import (
     apply_date_field_range,
     parse_gregorian_date,
@@ -55,8 +57,9 @@ class TaskViewSet(viewsets.ModelViewSet):
             )
         )
 
-        if getattr(user, "role", "") != "ADMIN":
-            qs = qs.filter(Q(assigned_to=user) | Q(created_by=user))
+        ids = team_user_ids(user)
+        if ids is not None:
+            qs = qs.filter(Q(assigned_to_id__in=ids) | Q(created_by_id__in=ids))
 
         scope = self.request.query_params.get("scope")
         if scope == "mine":
@@ -103,6 +106,9 @@ class TaskViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         self._bind_actor()
         user = self.request.user
+        require_permission(
+            user, "task.manage", "شما اجازه ساخت وظیفه را ندارید."
+        )
         if not serializer.validated_data.get("created_by"):
             serializer.save(created_by=user)
         else:
@@ -110,15 +116,24 @@ class TaskViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         self._bind_actor()
+        require_permission(
+            self.request.user, "task.manage", "شما اجازه ویرایش وظیفه را ندارید."
+        )
         serializer.save()
 
     def perform_destroy(self, instance):
         self._bind_actor()
+        require_permission(
+            self.request.user, "task.manage", "شما اجازه حذف وظیفه را ندارید."
+        )
         instance.delete()
 
     @action(detail=True, methods=["post"])
     def complete(self, request, pk=None):
         self._bind_actor()
+        require_permission(
+            request.user, "task.manage", "شما اجازه تکمیل وظیفه را ندارید."
+        )
         instance = self.get_object()
         instance.mark_completed()
         return Response(TaskSerializer(instance).data, status=status.HTTP_200_OK)

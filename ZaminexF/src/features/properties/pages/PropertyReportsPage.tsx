@@ -23,6 +23,7 @@ import { ConsultantCombobox } from "../../../shared/components/ui/ConsultantComb
 import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox";
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
 import { toast, saveBlob } from "../../../shared/lib/utils";
+import { usePermissions } from "../../../shared/lib/permissions";
 import {
   CHART_AXIS_COLOR,
   CHART_COLORS,
@@ -40,6 +41,8 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
   const [dateFrom, setDateFrom] = useState<string>("");
   const [dateTo, setDateTo] = useState<string>("");
   const [exporting, setExporting] = useState(false);
+  const { can } = usePermissions();
+  const canExport = can("property.export");
 
   const load = useCallback(async () => {
     if (!propertyId) return;
@@ -123,8 +126,12 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
         actions={
           <div className="flex gap-2">
             <Btn variant="ghost" size="sm" onClick={onBack}><ChevronRight size={13} />بازگشت به ملک</Btn>
-            <Btn variant="secondary" size="sm" onClick={handleExportPdf} disabled={!data}><Download size={13} />خروجی PDF</Btn>
-            <Btn variant="secondary" size="sm" onClick={handleExport} disabled={exporting || !data}><Download size={13} />{exporting ? "در حال تهیه…" : "خروجی CSV"}</Btn>
+            {canExport && (
+              <>
+                <Btn variant="secondary" size="sm" onClick={handleExportPdf} disabled={!data}><Download size={13} />خروجی PDF</Btn>
+                <Btn variant="secondary" size="sm" onClick={handleExport} disabled={exporting || !data}><Download size={13} />{exporting ? "در حال تهیه…" : "خروجی CSV"}</Btn>
+              </>
+            )}
           </div>
         }
       />
@@ -440,7 +447,7 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
               ) : <EmptyChart message="بازه نمایشی برای آگهی‌ها یافت نشد." />}
             </ChartCard>
 
-            <ChartCard title="شاخص تفویض وظایف" subtitle="این نمودار نشان می‌دهد چه درصدی از آگهی‌ها به مشاوران دیگر تفویض شده است. تفویض مناسب به تعادل کار و استفاده از تخصص‌های مختلف کمک می‌کند.">
+            <ChartCard title="شاخص تفویض وظایف" subtitle="این نمودار نشان می‌دهد چه درصدی از آگهی‌ها به کارشناسان دیگر تفویض شده است. تفویض مناسب به تعادل کار و استفاده از تخصص‌های مختلف کمک می‌کند.">
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ch.delegationByChannel || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>

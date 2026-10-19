@@ -3,6 +3,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.permissions import has_permission
+
 from .throttles import PasswordResetRateThrottle, ResilientScopedRateThrottle
 
 from .models import CompanySettings
@@ -34,16 +36,16 @@ class DistrictManageView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        if getattr(request.user, "role", "") != "ADMIN":
-            return Response({"detail": "فقط مدیر می‌تواند محله‌ها را مدیریت کند."}, status=status.HTTP_403_FORBIDDEN)
+        if not has_permission(request.user, "basics.manage"):
+            return Response({"detail": "شما اجازه مدیریت مناطق را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         
         from .serializers import DistrictSerializer
         districts = CompanySettings.DistrictModel.objects.all().order_by("name")
         return Response(DistrictSerializer(districts, many=True).data)
 
     def post(self, request):
-        if getattr(request.user, "role", "") != "ADMIN":
-            return Response({"detail": "فقط مدیر می‌تواند محله‌ها را مدیریت کند."}, status=status.HTTP_403_FORBIDDEN)
+        if not has_permission(request.user, "basics.manage"):
+            return Response({"detail": "شما اجازه مدیریت مناطق را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         
         from .serializers import DistrictSerializer
         name = request.data.get("name", "").strip()
@@ -57,8 +59,8 @@ class DistrictManageView(APIView):
         return Response(DistrictSerializer(district).data, status=status.HTTP_201_CREATED)
 
     def delete(self, request, pk=None):
-        if getattr(request.user, "role", "") != "ADMIN":
-            return Response({"detail": "فقط مدیر می‌تواند محله‌ها را مدیریت کند."}, status=status.HTTP_403_FORBIDDEN)
+        if not has_permission(request.user, "basics.manage"):
+            return Response({"detail": "شما اجازه مدیریت مناطق را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         
         try:
             district = CompanySettings.DistrictModel.objects.get(pk=pk)
@@ -68,8 +70,8 @@ class DistrictManageView(APIView):
             return Response({"detail": "محله یافت نشد."}, status=status.HTTP_404_NOT_FOUND)
 
     def patch(self, request, pk=None):
-        if getattr(request.user, "role", "") != "ADMIN":
-            return Response({"detail": "فقط مدیر می‌تواند محله‌ها را مدیریت کند."}, status=status.HTTP_403_FORBIDDEN)
+        if not has_permission(request.user, "basics.manage"):
+            return Response({"detail": "شما اجازه مدیریت مناطق را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         
         from .serializers import DistrictSerializer
         try:
@@ -90,9 +92,9 @@ class CompanySettingsView(APIView):
         return Response(CompanySettingsSerializer(obj).data)
 
     def _update(self, request):
-        if getattr(request.user, "role", "") != "ADMIN":
+        if not has_permission(request.user, "company.edit"):
             return Response(
-                {"detail": "فقط مدیر می‌تواند اطلاعات شرکت را ویرایش کند."},
+                {"detail": "شما اجازه ویرایش اطلاعات شرکت را ندارید."},
                 status=status.HTTP_403_FORBIDDEN,
             )
         obj = CompanySettings.get_solo()
@@ -151,7 +153,8 @@ class LoginStatsView(APIView):
         return Response({
             "totalProperties": Property.active_objects.count(),
             "activeConsultants": ConsultantProfile.objects.filter(
-                is_active=True, user__role=UserRole.AGENT
+                is_active=True,
+                user__role__in=[UserRole.AGENT, UserRole.RANGE_MANAGER],
             ).count(),
             "soldProperties": Property.objects.filter(
                 status=Property.Status.SOLD
@@ -171,8 +174,11 @@ class AdminPasswordChangeView(APIView):
         
         User = get_user_model()
         
-        if getattr(request.user, "role", "") != "ADMIN":
-            return Response({"error": "فقط مدیران می‌توانند رمز عبور را تغییر دهند"}, status=403)
+        if not has_permission(request.user, "consultant.manage"):
+            return Response(
+                {"error": "شما اجازه تغییر رمز عبور کاربران را ندارید"},
+                status=403,
+            )
         
         new_password = request.data.get("new_password", "")
         confirm_password = request.data.get("confirm_password", "")
@@ -190,7 +196,17 @@ class AdminPasswordChangeView(APIView):
             target_user = User.objects.get(pk=user_id)
         except User.DoesNotExist:
             return Response({"error": "کاربر یافت نشد"}, status=404)
-        
+
+        from apps.accounts.scoping import user_in_scope, user_is_admin
+
+        if not user_is_admin(request.user) and not user_in_scope(
+            request.user, target_user.pk
+        ):
+            return Response(
+                {"error": "این کاربر در رنج شما نیست"},
+                status=403,
+            )
+
         target_user.set_password(new_password)
         target_user.save()
         
@@ -203,7 +219,7 @@ class AdminPasswordChangeView(APIView):
                 user=admin,
                 type=Notification.NotificationType.PASSWORD_CHANGED,
                 title="تغییر رمز عبور",
-                message=f"مدیر {admin_name} رمز عبور کاربر {target_name} را تغییر داد.",
+                message=f"{admin_name} رمز عبور کاربر {target_name} را تغییر داد.",
                 metadata={"changed_user_id": target_user.id, "changed_by_id": request.user.id}
             )
         

@@ -16,6 +16,7 @@ import { ConsultantCombobox } from "../../shared/components/ui/ConsultantCombobo
 import { DistrictCombobox } from "../../shared/components/ui/DistrictCombobox";
 import { CityCombobox } from "../../shared/components/ui/CityCombobox";
 import { useLocationTree } from "../../shared/components/ui/LocationSelect";
+import { usePermissions } from "../../shared/lib/permissions";
 import { apiFetch } from "../../shared/lib/apiClient";
 import { consultantLabel } from "../../shared/lib/utils";
 import { Building2, Eye, Edit2, Trash2, Archive, MapPin, Search, SlidersHorizontal, LayoutGrid, List, Plus } from "lucide-react";
@@ -37,6 +38,12 @@ function PropertiesPage({
   districtsList = [],
   csrfToken,
 }: PropertiesPageProps) {
+  const { can } = usePermissions();
+  const canCreateProperty = can("property.create");
+  const canEditProperty = can("property.edit");
+  const canArchiveProperty = can("property.archive");
+  const canDeleteProperty = can("property.delete");
+  const isStaff = role === "admin" || role === "range_manager";
   const [view, setView] = useState<"card" | "table">("card");
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({
@@ -214,13 +221,13 @@ function PropertiesPage({
       icon: <Eye size={12} />,
       onClick: () => openPropertyDetail(String(p.id)),
     },
-    {
+    ...(canEditProperty ? [{
       label: "ویرایش ملک",
       icon: <Edit2 size={12} />,
       onClick: () => openPropertyEdit(String(p.id)),
-    },
-    { label: "بایگانی", icon: <Archive size={12} />, onClick: () => setConfirmArchive(String(p.id)) },
-    { label: "حذف", icon: <Trash2 size={12} />, onClick: () => setConfirmDelete(String(p.id)), danger: true },
+    }] : []),
+    ...(canArchiveProperty ? [{ label: "بایگانی", icon: <Archive size={12} />, onClick: () => setConfirmArchive(String(p.id)) }] : []),
+    ...(canDeleteProperty ? [{ label: "حذف", icon: <Trash2 size={12} />, onClick: () => setConfirmDelete(String(p.id)), danger: true }] : []),
   ];
 
   const isLoading = initialLoading || serverLoading;
@@ -231,10 +238,12 @@ function PropertiesPage({
         title="مرکز املاک"
         subtitle={`${totalCount.toLocaleString("fa-IR")} ملک یافت شد`}
         actions={
-          <Btn variant="primary" size="sm" onClick={() => navigate("add-property")}>
-            <Plus size={13} />
-            افزودن ملک
-          </Btn>
+          canCreateProperty ? (
+            <Btn variant="primary" size="sm" onClick={() => navigate("add-property")}>
+              <Plus size={13} />
+              افزودن ملک
+            </Btn>
+          ) : undefined
         }
       />
       <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -295,7 +304,7 @@ function PropertiesPage({
       {showFilters && (
         <Card className="p-4 mb-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 items-end">
-            {role === "admin" && <ConsultantCombobox value={filters.consultant} onChange={(v) => setFilter("consultant", v)} consultants={consultants} />}
+            {isStaff && <ConsultantCombobox value={filters.consultant} onChange={(v) => setFilter("consultant", v)} consultants={consultants} />}
             <SelectField
               placeholder="همه انواع"
               value={propertyTypeRef}
@@ -415,7 +424,7 @@ function PropertiesPage({
         </>
       ) : (
         <div className="flex flex-col">
-          {selected.size > 0 && (
+          {selected.size > 0 && (canArchiveProperty || canDeleteProperty) && (
             <div className="mb-3">
               <BulkActionBar
                 count={selected.size}
@@ -457,7 +466,7 @@ function PropertiesPage({
                       ["floor", "طبقه"],
                       ["constructionYear", "سال ساخت"],
                       ["propertyStatus", "وضعیت"],
-                      ["consultant", "مشاور"],
+                      ["consultant", "کارشناس"],
                     ].map(([col, label]) => (
                       <th
                         key={col}
@@ -519,15 +528,21 @@ function PropertiesPage({
                             <button onClick={() => openPropertyDetail(String(p.id))} className="p-1.5 hover:bg-secondary rounded-lg transition-colors" title="مشاهده">
                               <Eye size={13} className="text-muted-foreground" />
                             </button>
-                            <button onClick={() => openPropertyEdit(String(p.id))} className="p-1.5 hover:bg-secondary rounded-lg transition-colors" title="ویرایش">
-                              <Edit2 size={13} className="text-muted-foreground" />
-                            </button>
-                            <button onClick={() => setConfirmArchive(String(p.id))} className="p-1.5 hover:bg-amber-50 dark:hover:bg-amber-500/12 rounded-lg transition-colors" title="بایگانی">
-                              <Archive size={13} className="text-muted-foreground" />
-                            </button>
-                            <button onClick={() => setConfirmDelete(String(p.id))} className="p-1.5 hover:bg-red-50 dark:hover:bg-red-500/12 rounded-lg transition-colors" title="حذف">
-                              <Trash2 size={13} className="text-muted-foreground" />
-                            </button>
+                            {canEditProperty && (
+                              <button onClick={() => openPropertyEdit(String(p.id))} className="p-1.5 hover:bg-secondary rounded-lg transition-colors" title="ویرایش">
+                                <Edit2 size={13} className="text-muted-foreground" />
+                              </button>
+                            )}
+                            {canArchiveProperty && (
+                              <button onClick={() => setConfirmArchive(String(p.id))} className="p-1.5 hover:bg-amber-50 dark:hover:bg-amber-500/12 rounded-lg transition-colors" title="بایگانی">
+                                <Archive size={13} className="text-muted-foreground" />
+                              </button>
+                            )}
+                            {canDeleteProperty && (
+                              <button onClick={() => setConfirmDelete(String(p.id))} className="p-1.5 hover:bg-red-50 dark:hover:bg-red-500/12 rounded-lg transition-colors" title="حذف">
+                                <Trash2 size={13} className="text-muted-foreground" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>

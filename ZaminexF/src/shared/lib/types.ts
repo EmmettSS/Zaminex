@@ -1,6 +1,6 @@
 import type React from "react";
 
-type Role = "admin" | "consultant";
+type Role = "admin" | "range_manager" | "consultant";
 type Page =
   | "login" | "forgot"
   | "admin-dashboard" | "properties" | "property-detail" | "add-property" | "edit-property"
@@ -294,7 +294,7 @@ type ActivityLogUserOption = {
   logCount: number;
 };
 
-type ConsultantRole = "AGENT";
+type ConsultantRole = "AGENT" | "RANGE_MANAGER";
 
 type AddConsultantFormState = {
   firstName: string;

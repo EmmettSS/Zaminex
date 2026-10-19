@@ -227,7 +227,7 @@ function PublicListingDetailPage({ isAuthenticated }: { isAuthenticated: boolean
               <section className="rounded-3xl border border-emerald-100 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-500/12 p-5">
                 <div className="flex items-start gap-3">
                   <span className="rounded-xl bg-card p-2 text-emerald-700 dark:text-emerald-300"><MessageSquare size={17} /></span>
-                  <div><h2 className="text-sm font-extrabold text-emerald-950 dark:text-emerald-300">نیاز به اطلاعات بیشتر دارید؟</h2><p className="mt-1 text-xs leading-6 text-emerald-900/75 dark:text-emerald-300/75">برای پیگیری این آگهی، درخواست خود را ثبت کنید تا به مشاور مسئول برسد.</p></div>
+                  <div><h2 className="text-sm font-extrabold text-emerald-950 dark:text-emerald-300">نیاز به اطلاعات بیشتر دارید؟</h2><p className="mt-1 text-xs leading-6 text-emerald-900/75 dark:text-emerald-300/75">برای پیگیری این آگهی، درخواست خود را ثبت کنید تا به کارشناس مسئول برسد.</p></div>
                 </div>
               </section>
             </aside>

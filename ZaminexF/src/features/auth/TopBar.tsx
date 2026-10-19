@@ -13,6 +13,7 @@ import { ConfirmModal } from "../../shared/components/ConfirmModal";
 import { toast } from "../../shared/lib/utils";
 import { PasswordResetModal } from "../../shared/components/PasswordResetModal";
 import { Page, Role } from "../../shared/lib/types";
+import { roleLabel } from "../../shared/lib/permissions";
 import { ThemeModeSwitch } from "../../shared/components/ThemeModeSwitch";
 function TopBar({ userName, userImageUrl, role, onCmd, onNotif, notifOpen, unreadCount = 0 }: { userName: string; userImageUrl?: string | null; role: Role; onCmd: () => void; onNotif: () => void; notifOpen: boolean; unreadCount?: number }) {
   return (
@@ -32,7 +33,7 @@ function TopBar({ userName, userImageUrl, role, onCmd, onNotif, notifOpen, unrea
           <ProfileAvatar imageUrl={userImageUrl} initials={userName.split(" ").map((w) => w[0]).join("").slice(0, 2)} size="sm" />
           <div className="text-right">
             <p className="text-xs font-semibold leading-tight">{userName}</p>
-            <p className="text-xs text-muted-foreground leading-none">{role === "admin" ? "مدیر ارشد" : "مشاور"}</p>
+            <p className="text-xs text-muted-foreground leading-none">{roleLabel(role)}</p>
           </div>
         </div>
         <ThemeModeSwitch />

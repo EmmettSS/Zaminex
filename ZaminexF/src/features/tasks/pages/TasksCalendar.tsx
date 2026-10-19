@@ -249,7 +249,7 @@ function TasksCalendar({ tasks }: { tasks: any[] }) {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold leading-snug">{task.title || "—"}</p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      مشاور: {task.assignee || task.assigned_to_detail?.name || "واگذار نشده"}
+                      کارشناس: {task.assignee || task.assigned_to_detail?.name || "واگذار نشده"}
                     </p>
                   </div>
                   <div className="flex-shrink-0">{statusBadge(task.status)}</div>

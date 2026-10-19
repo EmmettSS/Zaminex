@@ -13,6 +13,9 @@ from django.middleware.csrf import get_token
 from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 
+from apps.accounts.permissions import has_permission, permission_required, require_permission
+from apps.accounts.presentation import build_initial_data
+from apps.accounts.scoping import team_user_ids, user_in_scope, user_is_admin
 from apps.basics.models import Attribute
 from apps.common.attribute_filters import apply_attribute_filters
 from apps.common.fuzzy_search import apply_fuzzy_search
@@ -108,6 +111,7 @@ def _notify_property_pending_review(property_obj, actor) -> None:
         ),
         metadata=_property_review_metadata(property_obj),
         actor=actor,
+        permission_code="property.review",
     )
 
 
@@ -154,7 +158,6 @@ class PropertyViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        django_role = getattr(user, "role", "")
 
         qs = Property.objects.select_related(
             "consultant",
@@ -178,8 +181,8 @@ class PropertyViewSet(viewsets.ModelViewSet):
                 "attribute_values__attribute",
             )
 
-        if django_role != "ADMIN":
-            qs = qs.filter(consultant=user)
+        if not user_is_admin(user):
+            qs = qs.filter(consultant_id__in=team_user_ids(user) or set())
 
         search_query = self.request.query_params.get("q")
         fuzzy_search_active = bool(search_query and search_query.strip())
@@ -246,7 +249,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
             qs = self._filter_by_price(qs, price_min, price_max)
 
         consultant_id = self.request.query_params.get("consultantId")
-        if consultant_id and django_role == "ADMIN":
+        if consultant_id and user_is_admin(user):
             qs = qs.filter(consultant_id=consultant_id)
 
         qs = apply_attribute_filters(
@@ -286,18 +289,23 @@ class PropertyViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         user = self.request.user
-        django_role = getattr(user, "role", "")
+        require_permission(user, "property.create", "شما اجازه ساخت ملک را ندارید.")
+        is_admin = user_is_admin(user)
 
-        if django_role == "ADMIN":
+        if is_admin:
             consultant = serializer.validated_data.get("consultant")
             if consultant is None:
-                raise ValidationError({"consultant": "انتخاب مشاور مسئول الزامی است."})
+                raise ValidationError({"consultant": "انتخاب کارشناس مسئول الزامی است."})
+        elif has_permission(user, "property.assign"):
+            consultant = serializer.validated_data.get("consultant") or user
+            if not user_in_scope(user, consultant.pk):
+                raise ValidationError({"consultant": "این کارشناس در رنج شما نیست."})
         else:
             consultant = user
 
         initial_status = (
             serializer.validated_data.get("status", Property.Status.AVAILABLE)
-            if django_role == "ADMIN"
+            if is_admin
             else Property.Status.DRAFT
         )
         review_requested_at = (
@@ -310,18 +318,21 @@ class PropertyViewSet(viewsets.ModelViewSet):
             rejection_reason="",
             review_requested_at=review_requested_at,
         )
-        if django_role != "ADMIN" and property_obj.status == Property.Status.DRAFT:
+        if not is_admin and property_obj.status == Property.Status.DRAFT:
             _notify_property_pending_review(property_obj, user)
 
     def perform_update(self, serializer):
         user = self.request.user
-        django_role = getattr(user, "role", "")
+        is_admin = user_is_admin(user)
         instance = serializer.instance
+        require_permission(user, "property.edit", "شما اجازه ویرایش ملک را ندارید.")
+        if not can_manage_property(user, instance):
+            raise PermissionDenied("شما اجازه ویرایش این ملک را ندارید.")
 
-        if django_role == "ADMIN":
+        if is_admin:
             consultant = serializer.validated_data.get("consultant", instance.consultant)
             if consultant is None:
-                raise ValidationError({"consultant": "انتخاب مشاور مسئول الزامی است."})
+                raise ValidationError({"consultant": "انتخاب کارشناس مسئول الزامی است."})
             serializer.save(consultant=consultant, is_shared=False)
             return
 
@@ -342,7 +353,13 @@ class PropertyViewSet(viewsets.ModelViewSet):
                 )
 
         payload_changed = _property_payload_changed(instance, serializer)
-        save_options = {"consultant": user, "is_shared": False}
+        consultant = serializer.validated_data.get("consultant", instance.consultant)
+        if consultant is not None and has_permission(user, "property.assign"):
+            if not user_in_scope(user, consultant.pk):
+                raise ValidationError({"consultant": "این کارشناس در رنج شما نیست."})
+        else:
+            consultant = instance.consultant
+        save_options = {"consultant": consultant, "is_shared": False}
         resubmitted = False
 
         if instance.status == Property.Status.DRAFT:
@@ -366,9 +383,9 @@ class PropertyViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="approve")
     @transaction.atomic
     def approve(self, request, pk=None):
-        if getattr(request.user, "role", "") != "ADMIN":
+        if not has_permission(request.user, "property.review"):
             return Response(
-                {"detail": "فقط مدیر می‌تواند ملک را تأیید کند."},
+                {"detail": "شما اجازه تأیید ملک را ندارید."},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -396,9 +413,9 @@ class PropertyViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="reject")
     @transaction.atomic
     def reject(self, request, pk=None):
-        if getattr(request.user, "role", "") != "ADMIN":
+        if not has_permission(request.user, "property.review"):
             return Response(
-                {"detail": "فقط مدیر می‌تواند ملک را برای اصلاح بازگرداند."},
+                {"detail": "شما اجازه بازگرداندن ملک را ندارید."},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -422,18 +439,25 @@ class PropertyViewSet(viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
+        if not has_permission(request.user, "property.delete"):
+            return Response(
+                {"detail": "شما اجازه حذف ملک را ندارید."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         if not can_manage_property(request.user, instance):
             return Response(
-                {"detail": "فقط مالک ملک یا مدیر می‌تواند آن را حذف کند."},
+                {"detail": "شما اجازه حذف این ملک را ندارید."},
                 status=status.HTTP_403_FORBIDDEN,
             )
         return super().destroy(request, *args, **kwargs)
 
     @action(detail=False, methods=["post"], url_path="draft")
     def create_draft(self, request):
-        if getattr(request.user, "role", "") != "ADMIN":
+        if not has_permission(request.user, "property.create") or not has_permission(
+            request.user, "property.assign"
+        ):
             return Response(
-                {"detail": "فقط مدیر می‌تواند پیش‌نویس ملک ایجاد و واگذار کند."},
+                {"detail": "شما اجازه ایجاد و واگذاری پیش‌نویس ملک را ندارید."},
                 status=status.HTTP_403_FORBIDDEN,
             )
         title = request.data.get("title")
@@ -448,7 +472,11 @@ class PropertyViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         consultant = serializer.validated_data.get("consultant")
         if consultant is None:
-            raise ValidationError({"consultant": "انتخاب مشاور مسئول الزامی است."})
+            raise ValidationError({"consultant": "انتخاب کارشناس مسئول الزامی است."})
+        if not user_is_admin(request.user) and not user_in_scope(
+            request.user, consultant.pk
+        ):
+            raise ValidationError({"consultant": "این کارشناس در رنج شما نیست."})
 
         property_obj = serializer.save(
             consultant=consultant,
@@ -532,13 +560,18 @@ class PropertyViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="toggle-shared")
     def toggle_shared(self, request, pk=None):
         return Response(
-            {"detail": "اشتراک‌گذاری ملک بین مشاوران غیرفعال است."},
+            {"detail": "اشتراک‌گذاری ملک بین کارشناسان غیرفعال است."},
             status=status.HTTP_410_GONE,
         )
 
     @action(detail=True, methods=["post"], url_path="images")
     def upload_images(self, request, pk=None):
         property_obj = self.get_object()
+        if not has_permission(request.user, "property.edit"):
+            return Response(
+                {"detail": "شما اجازه ویرایش ملک را ندارید."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         if not can_manage_property(request.user, property_obj):
             return Response(
                 {"detail": "فقط مالک ملک یا مدیر می‌تواند تصویر اضافه کند."},
@@ -589,6 +622,11 @@ class PropertyViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["delete"], url_path=r"images/(?P<image_id>\d+)")
     def delete_image(self, request, pk=None, image_id=None):
         property_obj = self.get_object()
+        if not has_permission(request.user, "property.edit"):
+            return Response(
+                {"detail": "شما اجازه ویرایش ملک را ندارید."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         if not can_manage_property(request.user, property_obj):
             return Response(
                 {"detail": "فقط مالک ملک یا مدیر می‌تواند تصویر را حذف کند."},
@@ -608,6 +646,11 @@ class PropertyViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["patch"], url_path="images-reorder")
     def reorder_images(self, request, pk=None):
         property_obj = self.get_object()
+        if not has_permission(request.user, "property.edit"):
+            return Response(
+                {"detail": "شما اجازه ویرایش ملک را ندارید."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         if not can_manage_property(request.user, property_obj):
             return Response(
                 {"detail": "فقط مالک ملک یا مدیر می‌تواند ترتیب تصاویر را تغییر دهد."},
@@ -647,6 +690,11 @@ class PropertyViewSet(viewsets.ModelViewSet):
 
     def _upload_appraisal_report(self, request, pk):
         property_obj = self.get_object()
+        if not has_permission(request.user, "property.appraisal"):
+            return Response(
+                {"detail": "شما اجازه بارگذاری گزارش کارشناسی را ندارید."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         if not can_manage_property(request.user, property_obj):
             return Response(
                 {"detail": "فقط مالک ملک یا مدیر می‌تواند گزارش کارشناسی را بارگذاری کند."},
@@ -684,6 +732,11 @@ class PropertyViewSet(viewsets.ModelViewSet):
 
     def _delete_appraisal_report(self, request, pk):
         property_obj = self.get_object()
+        if not has_permission(request.user, "property.appraisal"):
+            return Response(
+                {"detail": "شما اجازه حذف گزارش کارشناسی را ندارید."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         if not can_manage_property(request.user, property_obj):
             return Response(
                 {"detail": "فقط مالک ملک یا مدیر می‌تواند گزارش کارشناسی را حذف کند."},
@@ -732,15 +785,15 @@ class PropertyViewSet(viewsets.ModelViewSet):
 
 
 
-@login_required
-@consultant_required
+@permission_required("property.archive")
 def property_archive(request, pk):
 
-    property_obj = get_object_or_404(
-        Property,
-        pk=pk,
-        consultant=request.user
-    )
+    property_obj = get_object_or_404(Property, pk=pk)
+
+    if not user_is_admin(request.user) and not user_in_scope(
+        request.user, property_obj.consultant_id
+    ):
+        raise DjangoPermissionDenied("شما به این ملک دسترسی ندارید.")
 
     if property_obj.status == Property.Status.DRAFT:
         raise DjangoPermissionDenied("ملک پیش‌نویس تا تأیید مدیر قابل بایگانی نیست.")
@@ -755,13 +808,13 @@ def property_archive(request, pk):
 @login_required
 def property_list(request):
     user = request.user
-    django_role = getattr(user, "role", "")
-    frontend_role = "admin" if django_role == "ADMIN" else "consultant"
 
-    if frontend_role == "admin":
+    if user_is_admin(user):
         properties_qs = Property.objects.all()
     else:
-        properties_qs = Property.objects.filter(consultant=user)
+        properties_qs = Property.objects.filter(
+            consultant_id__in=team_user_ids(user) or set()
+        )
 
     search_query = request.GET.get("q")
     
@@ -827,40 +880,34 @@ def property_list(request):
             "gradient": "from-emerald-500 to-teal-600"
         })
 
-    initial_data = {
-        "isAuthenticated": True,
-        "role": frontend_role,
-        "userName": user.get_full_name() or user.username,
-        "currentConsultantId": str(user.id),
-        "initialPage": "properties" if frontend_role == "admin" else "my-properties",
-        "loginUrl": "/accounts/login/",
-        "logoutUrl": "/accounts/logout/",
-        "csrfToken": get_token(request),
-        "pageProps": {
-            "properties": properties_list,
-            "items": properties_list,
-            "pagination": {
-                "currentPage": page_obj.number,
-                "totalPages": paginator.num_pages,
-                "totalItems": paginator.count,
-                "hasNext": page_obj.has_next(),
-                "hasPrevious": page_obj.has_previous()
-            }
-        }
+    initial_data = build_initial_data(
+        request,
+        "properties"
+        if getattr(user, "role", "") in {"ADMIN", "RANGE_MANAGER"}
+        else "my-properties",
+    )
+    initial_data["pageProps"] = {
+        "properties": properties_list,
+        "items": properties_list,
+        "pagination": {
+            "currentPage": page_obj.number,
+            "totalPages": paginator.num_pages,
+            "totalItems": paginator.count,
+            "hasNext": page_obj.has_next(),
+            "hasPrevious": page_obj.has_previous(),
+        },
     }
 
     return render(request, "dashboard.html", {"initial_data": initial_data})
 
 
 
-@login_required
-@consultant_required
+@permission_required("property.edit")
 def property_image_manage(request, pk):
-    property_obj = get_object_or_404(
-        Property,
-        pk=pk,
-        consultant=request.user,
-    )
+    property_obj = get_object_or_404(Property, pk=pk)
+
+    if not can_manage_property(request.user, property_obj):
+        raise DjangoPermissionDenied("شما به این ملک دسترسی ندارید.")
 
     if request.method == "POST":
         formset = PropertyImageFormSet(
@@ -886,20 +933,10 @@ def property_image_manage(request, pk):
 
 
 def get_common_initial_data(request, page_name):
-    user = request.user
-    django_role = getattr(user, "role", "")
-    return {
-        "isAuthenticated": True,
-        "role": "admin" if django_role == "ADMIN" else "consultant",
-        "userName": user.get_full_name() or user.username,
-        "currentConsultantId": str(user.id),
-        "initialPage": page_name,
-        "csrfToken": get_token(request),
-        "pageProps": {}
-    }
+    return build_initial_data(request, page_name)
 
 @ensure_csrf_cookie
-@login_required
+@permission_required("property.create")
 def property_create_view(request):
     data = get_common_initial_data(request, "add-property")
     
@@ -932,20 +969,10 @@ def property_edit_view(request, pk):
 @login_required
 def property_detail(request, pk):
     user = request.user
-    django_role = getattr(user, "role", "")
-    frontend_role = "admin" if django_role == "ADMIN" else "consultant"
 
-    if frontend_role == "admin":
-        property_obj = get_object_or_404(
-            Property.objects.prefetch_related("images"),
-            pk=pk
-        )
-    else:
-        property_obj = get_object_or_404(
-            Property.objects.prefetch_related("images"),
-            pk=pk,
-            consultant=user,
-        )
+    property_obj = Property.objects.prefetch_related("images").filter(pk=pk).first()
+    if property_obj is None or not can_access_property(user, property_obj):
+        return get_object_or_404(Property, pk=pk)
 
     appraisal = (
         PropertyAppraisalReport.objects.select_related("uploaded_by")
@@ -1001,19 +1028,8 @@ def property_detail(request, pk):
         ),
     }
 
-    initial_data = {
-        "isAuthenticated": True,
-        "role": frontend_role,
-        "userName": user.get_full_name() or user.username,
-        "currentConsultantId": str(user.id),
-        "initialPage": "property-detail",
-        "loginUrl": "/accounts/login/",
-        "logoutUrl": "/accounts/logout/",
-        "csrfToken": get_token(request),
-        "next": "",
-        "pageProps": {
-            "property": property_data,
-        }
-    }
+    initial_data = build_initial_data(request, "property-detail")
+    initial_data["next"] = ""
+    initial_data["pageProps"] = {"property": property_data}
 
     return render(request, "dashboard.html", {"initial_data": initial_data})

@@ -137,7 +137,7 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
     locationPath = serializers.SerializerMethodField()
 
     consultant = serializers.PrimaryKeyRelatedField(
-        queryset=User.objects.filter(role="AGENT"),
+        queryset=User.objects.filter(role__in=["AGENT", "RANGE_MANAGER"]),
         required=False,
         allow_null=True,
     )
@@ -318,7 +318,7 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
             )
             if consultant is None:
                 raise serializers.ValidationError(
-                    {"consultant": "انتخاب مشاور مسئول الزامی است."}
+                    {"consultant": "انتخاب کارشناس مسئول الزامی است."}
                 )
 
         district = attrs.get("district")

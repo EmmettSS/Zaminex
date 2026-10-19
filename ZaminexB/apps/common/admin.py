@@ -154,7 +154,7 @@ class AIConfigurationAdmin(admin.ModelAdmin):
                     "ai_model",
                 ),
                 "description": (
-                    "سامانه تحلیل‌های هوش مصنوعی (توصیف ملک و مشاور) را با همین "
+                    "سامانه تحلیل‌های هوش مصنوعی (توصیف ملک و کارشناس) را با همین "
                     "مشخصات به سرویس مرکزی می‌فرستد. نشانی پایه باید HTTPS عمومی "
                     "و سازگار با قالب OpenAI Chat Completions باشد؛ مسیر "
                     "<code>/chat/completions</code> خودکار افزوده می‌شود."

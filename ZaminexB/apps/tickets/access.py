@@ -3,6 +3,8 @@ from __future__ import annotations
 from django.contrib.auth import get_user_model
 from django.db.models import Prefetch, Q
 
+from apps.accounts.permissions import has_permission
+from apps.accounts.scoping import team_user_ids, user_in_scope
 from apps.common.access import can_access_property, user_is_admin
 from apps.followups.models import FollowUp
 from apps.listings.models import Listing
@@ -27,7 +29,7 @@ SUBJECT_FIELD_NAMES = {
 def is_active_recipient(user) -> bool:
     if not user or not getattr(user, "is_active", False):
         return False
-    if getattr(user, "role", "") == "AGENT":
+    if getattr(user, "role", "") in {"AGENT", "RANGE_MANAGER"}:
         profile = getattr(user, "consultant_profile", None)
         return bool(profile is None or profile.is_active)
     if getattr(user, "role", "") == "ADMIN":
@@ -37,13 +39,13 @@ def is_active_recipient(user) -> bool:
 
 
 def active_recipient_queryset(current_user=None):
-    qs = User.objects.filter(is_active=True, role__in=["ADMIN", "AGENT"])
+    qs = User.objects.filter(is_active=True, role__in=["ADMIN", "AGENT", "RANGE_MANAGER"])
     if current_user and getattr(current_user, "is_authenticated", False):
         qs = qs.exclude(pk=current_user.pk)
         
     qs = qs.filter(
         (
-            Q(role="AGENT")
+            Q(role__in=["AGENT", "RANGE_MANAGER"])
             & (
                 Q(consultant_profile__isnull=True)
                 | Q(consultant_profile__is_active=True)
@@ -63,6 +65,14 @@ def can_view_ticket(user, ticket: Ticket) -> bool:
     if not user or not getattr(user, "is_authenticated", False):
         return False
     if user_is_admin(user):
+        return True
+    if has_permission(user, "ticket.view_all") and (
+        user_in_scope(user, ticket.created_by_id)
+        or ticket.participants.filter(
+            user_id__in=team_user_ids(user) or set(),
+            role=TicketParticipantRole.RECIPIENT,
+        ).exists()
+    ):
         return True
     if ticket.created_by_id == user.pk:
         return True
@@ -103,6 +113,16 @@ def visible_ticket_queryset(user):
     if user_is_admin(user):
         return qs.all().distinct()
 
+    if has_permission(user, "ticket.view_all"):
+        ids = team_user_ids(user) or set()
+        return qs.filter(
+            Q(created_by_id__in=ids)
+            | Q(
+                participants__user_id__in=ids,
+                participants__role=TicketParticipantRole.RECIPIENT,
+            )
+        ).distinct()
+
     return qs.filter(
         Q(created_by_id=user.pk)
         | Q(
@@ -113,28 +133,29 @@ def visible_ticket_queryset(user):
 
 
 def subject_queryset_for_user(user, subject_type: str):
+    ids = team_user_ids(user)
     if subject_type == TicketSubject.PROPERTY:
         qs = Property.objects.select_related("consultant", "district")
-        if not user_is_admin(user):
-            qs = qs.filter(consultant_id=user.pk)
+        if ids is not None:
+            qs = qs.filter(consultant_id__in=ids)
         return qs
 
     if subject_type == TicketSubject.LISTING:
         qs = Listing.objects.select_related("property", "created_by", "assigned_to")
-        if not user_is_admin(user):
-            qs = qs.filter(assigned_to_id=user.pk)
+        if ids is not None:
+            qs = qs.filter(assigned_to_id__in=ids)
         return qs
 
     if subject_type == TicketSubject.FOLLOWUP:
         qs = FollowUp.objects.select_related("consultant", "property")
-        if not user_is_admin(user):
-            qs = qs.filter(consultant_id=user.pk)
+        if ids is not None:
+            qs = qs.filter(consultant_id__in=ids)
         return qs
 
     if subject_type == TicketSubject.TASK:
         qs = Task.objects.select_related("assigned_to", "created_by", "property")
-        if not user_is_admin(user):
-            qs = qs.filter(Q(assigned_to_id=user.pk) | Q(created_by_id=user.pk))
+        if ids is not None:
+            qs = qs.filter(Q(assigned_to_id__in=ids) | Q(created_by_id__in=ids))
         return qs
 
     if subject_type == TicketSubject.TICKET:
@@ -167,11 +188,13 @@ def subject_is_accessible(user, subject_type: str, subject) -> bool:
     if subject_type == TicketSubject.PROPERTY:
         return can_access_property(user, subject)
     if subject_type == TicketSubject.LISTING:
-        return subject.assigned_to_id == user.pk
+        return user_in_scope(user, subject.assigned_to_id)
     if subject_type == TicketSubject.FOLLOWUP:
-        return subject.consultant_id == user.pk
+        return user_in_scope(user, subject.consultant_id)
     if subject_type == TicketSubject.TASK:
-        return subject.assigned_to_id == user.pk or subject.created_by_id == user.pk
+        return user_in_scope(user, subject.assigned_to_id) or user_in_scope(
+            user, subject.created_by_id
+        )
     if subject_type == TicketSubject.TICKET:
         return can_view_ticket(user, subject)
     return False

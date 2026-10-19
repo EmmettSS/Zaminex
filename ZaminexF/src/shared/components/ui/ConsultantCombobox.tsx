@@ -5,6 +5,7 @@ import { ProfileAvatar } from "./ProfileAvatar";
 import { Input } from "./Input";
 import { cx } from "../../lib/utils";
 import { fuzzyFilter } from "../../lib/fuzzySearch";
+import { userRoleLabel } from "../../lib/permissions";
 function ConsultantCombobox({
   value,
   onChange,
@@ -44,7 +45,7 @@ function ConsultantCombobox({
 
   const assignableConsultants = consultants.filter((c) => {
     const r = (c.user?.role ?? c.role ?? "").toString().toUpperCase();
-    return !r || r === "AGENT";
+    return !r || r === "AGENT" || r === "RANGE_MANAGER";
   });
 
   const consultantItems = assignableConsultants.map((c) => {
@@ -52,10 +53,10 @@ function ConsultantCombobox({
       c.full_name?.trim() ||
       `${c.user?.first_name || ""} ${c.user?.last_name || ""}`.trim() ||
       c.user?.username ||
-      "مشاور نامشخص";
+      "کارشناس نامشخص";
 
     const branch = c.branch || "";
-    const role = "مشاور";
+    const role = userRoleLabel((c.user?.role ?? c.role ?? "").toString());
 
     return {
       id: String(c.user?.id || c.id),
@@ -153,7 +154,7 @@ function ConsultantCombobox({
               <span className="text-xs text-muted-foreground">{selected.branch}</span>
             </>
           ) : (
-            <span className="flex-1 text-muted-foreground">انتخاب مشاور…</span>
+            <span className="flex-1 text-muted-foreground">انتخاب کارشناس…</span>
           )}
           <ChevronDown
             size={14}
@@ -189,7 +190,7 @@ function ConsultantCombobox({
             <div className="max-h-52 overflow-y-auto py-1">
               {filtered.length === 0 ? (
                 <p className="text-xs text-muted-foreground text-center py-4">
-                  مشاوری یافت نشد
+                  کارشناسی یافت نشد
                 </p>
               ) : (
                 filtered.map((c, i) => (
