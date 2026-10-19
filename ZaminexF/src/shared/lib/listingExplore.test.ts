@@ -2,14 +2,22 @@ import { describe, expect, it } from "vitest";
 import {
   EMPTY_LISTING_EXPLORE_FILTERS,
   EMPTY_LISTING_INQUIRY,
+  EMPTY_LISTING_MATCH_CRITERIA,
+  EMPTY_MATCH_BRIEF,
   LISTING_CHANNEL_CODES,
   buildListingExploreParams,
   buildListingInquiryPayload,
   buildListingMatchParams,
+  buildMatchEngineParams,
   consultantInitials,
   listingInquiryValidationError,
   listingPriceLabel,
   listingPriceParts,
+  matchBriefToCriteria,
+  matchCriteriaBudgetText,
+  matchDealKind,
+  rankListingMatches,
+  scoreListingMatch,
 } from "./listingExplore";
 import { toPersianChannel } from "./utils";
 
@@ -185,5 +193,218 @@ describe("listing channel labels", () => {
   it("ignores an unknown channel", () => {
     expect(toPersianChannel("")).toBe("—");
     expect(toPersianChannel(null)).toBe("—");
+  });
+});
+describe("matchDealKind", () => {
+  const dealTypes = [
+    { id: 1, displayName: "فروش", name: "sale" },
+    { id: 2, displayName: "رهن و اجاره", name: "rent" },
+    { id: 3, displayName: "رهن کامل", name: "mortgage" },
+  ];
+
+  it("derives the budget shape from the selected deal type", () => {
+    expect(matchDealKind("1", dealTypes)).toBe("sale");
+    expect(matchDealKind("2", dealTypes)).toBe("rent");
+    expect(matchDealKind("3", dealTypes)).toBe("mortgage");
+  });
+
+  it("falls back to a free brief without a known deal type", () => {
+    expect(matchDealKind("", dealTypes)).toBe("all");
+    expect(matchDealKind("99", dealTypes)).toBe("all");
+  });
+});
+
+describe("matchBriefToCriteria", () => {
+  it("turns a million based brief into engine criteria", () => {
+    expect(
+      matchBriefToCriteria({
+        ...EMPTY_MATCH_BRIEF,
+        dealType: "2",
+        propertyTypeRef: "5",
+        saleMaxMillion: "۱۲۰۰۰",
+        depositMaxMillion: " ۵۰۰ ",
+        rentMaxMillion: "۳۰",
+        areaMin: "۸۰",
+        areaMax: "۱۲۰",
+        city: " تهران ",
+        district: "سعادت‌آباد",
+      })
+    ).toEqual({
+      q: "",
+      dealType: "2",
+      propertyTypeRef: "5",
+      city: "تهران",
+      district: "سعادت‌آباد",
+      areaMin: "80",
+      areaMax: "120",
+      saleMax: "12000000000",
+      depositMax: "500000000",
+      rentMax: "30000000",
+    });
+  });
+
+  it("keeps every empty answer empty", () => {
+    expect(matchBriefToCriteria(EMPTY_MATCH_BRIEF)).toEqual(EMPTY_LISTING_MATCH_CRITERIA);
+  });
+});
+
+describe("matchCriteriaBudgetText", () => {
+  it("summarizes each ceiling in Persian", () => {
+    expect(
+      matchCriteriaBudgetText({
+        ...EMPTY_LISTING_MATCH_CRITERIA,
+        saleMax: "12000000000",
+        depositMax: "500000000",
+      })
+    ).toBe("سقف خرید ۱۲ میلیارد تومان · سقف ودیعه ۵۰۰ میلیون تومان");
+  });
+});
+
+describe("buildMatchEngineParams", () => {
+  const criteria = {
+    ...EMPTY_LISTING_MATCH_CRITERIA,
+    dealType: "2",
+    city: "تهران",
+    district: "سعادت‌آباد",
+    areaMin: "100",
+    areaMax: "120",
+    saleMax: "10000000000",
+    depositMax: "500000000",
+    rentMax: "30000000",
+  };
+
+  it("widens the soft bounds around the brief", () => {
+    const params = buildMatchEngineParams(criteria, 1, 100, false);
+    expect(params.get("areaMin")).toBe("85");
+    expect(params.get("areaMax")).toBe("138");
+    expect(params.get("saleMax")).toBe("11500000000");
+    expect(params.get("depositMax")).toBe("575000000");
+    expect(params.get("rentMax")).toBe("34500000");
+    expect(params.get("page")).toBe("1");
+    expect(params.get("page_size")).toBe("100");
+    expect(params.has("scope")).toBe(false);
+  });
+
+  it("keeps the district for the engine only when no city is set", () => {
+    expect(buildMatchEngineParams(criteria, 1, 100, false).has("district")).toBe(false);
+    expect(buildMatchEngineParams({ ...criteria, city: "" }, 1, 100, false).get("district")).toBe(
+      "سعادت‌آباد"
+    );
+  });
+
+  it("builds a nearby area band from a single bound", () => {
+    const lower = buildMatchEngineParams(
+      { ...EMPTY_LISTING_MATCH_CRITERIA, areaMin: "100" },
+      1,
+      12,
+      true
+    );
+    expect(lower.get("areaMin")).toBe("90");
+    expect(lower.get("areaMax")).toBe("180");
+    expect(lower.get("scope")).toBe("mine");
+    const upper = buildMatchEngineParams(
+      { ...EMPTY_LISTING_MATCH_CRITERIA, areaMax: "100" },
+      1,
+      12,
+      false
+    );
+    expect(upper.get("areaMin")).toBe("60");
+    expect(upper.get("areaMax")).toBe("115");
+  });
+
+  it("drops blank criteria", () => {
+    const params = buildMatchEngineParams(EMPTY_LISTING_MATCH_CRITERIA, 1, 12, false);
+    expect([...params.keys()]).toEqual(["page", "page_size"]);
+  });
+});
+
+describe("scoreListingMatch", () => {
+  const criteria = {
+    ...EMPTY_LISTING_MATCH_CRITERIA,
+    city: "تهران",
+    district: "سعادت‌آباد",
+    areaMin: "100",
+    areaMax: "120",
+    saleMax: "10000000000",
+  };
+
+  const candidate = {
+    area: 110,
+    city: "تهران",
+    district: "سعادت‌آباد",
+    salePrice: "5000000000",
+  };
+
+  it("scores a comfortable match with explicit reasons", () => {
+    const result = scoreListingMatch(candidate, criteria);
+    expect(result.score).toBe(97);
+    expect(result.reasons).toEqual([
+      "بودجه با فضای کافی",
+      "متراژ در بازهٔ درخواستی",
+      "محلهٔ یکسان",
+    ]);
+  });
+
+  it("lowers the score near the budget ceiling", () => {
+    const result = scoreListingMatch({ ...candidate, salePrice: "11000000000" }, criteria);
+    expect(result.score).toBe(84);
+    expect(result.reasons[0]).toBe("کمی بالاتر از بودجه");
+  });
+
+  it("keeps another district below an exact district match", () => {
+    const other = scoreListingMatch({ ...candidate, district: "پونک" }, criteria);
+    expect(other.reasons).toContain("همان شهر، محلهٔ دیگر");
+    expect(other.score).toBeLessThan(scoreListingMatch(candidate, criteria).score);
+  });
+
+  it("penalizes a listing outside the requested area band", () => {
+    const small = scoreListingMatch({ ...candidate, area: 60 }, criteria);
+    expect(small.reasons).toContain("متراژ کمتر از درخواست");
+    expect(small.score).toBeLessThan(scoreListingMatch(candidate, criteria).score);
+  });
+
+  it("flags a negotiable price instead of guessing", () => {
+    const result = scoreListingMatch({ area: 110, city: "تهران", district: "سعادت‌آباد" }, criteria);
+    expect(result.reasons).toContain("قیمت توافقی");
+  });
+
+  it("falls back to a neutral score for an empty brief", () => {
+    expect(scoreListingMatch(candidate, EMPTY_LISTING_MATCH_CRITERIA)).toEqual({
+      score: 72,
+      reasons: ["نزدیک‌ترین گزینه به درخواست"],
+    });
+  });
+
+  it("stays inside the zero to hundred range", () => {
+    const extreme = scoreListingMatch({ ...candidate, area: 5, salePrice: "90000000000" }, criteria);
+    expect(extreme.score).toBeGreaterThanOrEqual(0);
+    expect(extreme.score).toBeLessThanOrEqual(100);
+  });
+});
+
+describe("rankListingMatches", () => {
+  it("sorts the strongest matches first", () => {
+    const criteria = {
+      ...EMPTY_LISTING_MATCH_CRITERIA,
+      city: "تهران",
+      district: "سعادت‌آباد",
+      areaMin: "100",
+      areaMax: "120",
+      saleMax: "10000000000",
+    };
+    const base = {
+      area: 110,
+      city: "تهران",
+      district: "سعادت‌آباد",
+    };
+    const ranked = rankListingMatches(
+      [
+        { id: 1, ...base, salePrice: "11000000000" },
+        { id: 2, ...base, salePrice: "5000000000" },
+        { id: 3, ...base, district: "پونک", salePrice: "5000000000" },
+      ],
+      criteria
+    );
+    expect(ranked.map((entry) => entry.listing.id)).toEqual([2, 3, 1]);
   });
 });

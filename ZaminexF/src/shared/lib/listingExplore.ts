@@ -1,4 +1,4 @@
-import { fmtShort } from "./utils";
+import { fmtShort, normalizePriceDigits } from "./utils";
 
 const LISTING_CHANNEL_CODES = ["WEBSITE", "INSTAGRAM", "TELEGRAM", "OTHER"] as const;
 
@@ -13,7 +13,53 @@ type ListingExploreFilters = {
   areaMax: string;
 };
 
-type ListingMatchCriteria = Omit<ListingExploreFilters, "channel">;
+type ListingMatchCriteria = {
+  q: string;
+  dealType: string;
+  propertyTypeRef: string;
+  city: string;
+  district: string;
+  areaMin: string;
+  areaMax: string;
+  saleMax: string;
+  depositMax: string;
+  rentMax: string;
+};
+
+type MatchDealKind = "all" | "sale" | "rent" | "mortgage";
+
+type MatchDealTypeOption = {
+  id: string | number;
+  displayName: string;
+  name?: string;
+};
+
+type MatchBrief = {
+  dealType: string;
+  propertyTypeRef: string;
+  saleMaxMillion: string;
+  depositMaxMillion: string;
+  rentMaxMillion: string;
+  areaMin: string;
+  areaMax: string;
+  city: string;
+  district: string;
+};
+
+type ListingMatchCandidate = ListingPriceSource & {
+  area?: number | null;
+  city?: string | null;
+  district?: string | null;
+};
+
+type ListingMatchScore = {
+  score: number;
+  reasons: string[];
+};
+
+type RankedListingMatch<T extends ListingMatchCandidate> = ListingMatchScore & {
+  listing: T;
+};
 
 const EMPTY_LISTING_EXPLORE_FILTERS: ListingExploreFilters = {
   q: "",
@@ -34,7 +80,26 @@ const EMPTY_LISTING_MATCH_CRITERIA: ListingMatchCriteria = {
   district: "",
   areaMin: "",
   areaMax: "",
+  saleMax: "",
+  depositMax: "",
+  rentMax: "",
 };
+
+const EMPTY_MATCH_BRIEF: MatchBrief = {
+  dealType: "",
+  propertyTypeRef: "",
+  saleMaxMillion: "",
+  depositMaxMillion: "",
+  rentMaxMillion: "",
+  areaMin: "",
+  areaMax: "",
+  city: "",
+  district: "",
+};
+
+const MATCH_MILLION = 1_000_000;
+
+const MATCH_COMPONENT_WEIGHTS = { budget: 40, area: 35, location: 25 } as const;
 
 type ListingInquiryDraft = {
   clientName: string;
@@ -168,6 +233,202 @@ const buildListingMatchParams = (
   return params;
 };
 
+const matchDealKind = (
+  dealTypeId: string,
+  dealTypes: MatchDealTypeOption[] = []
+): MatchDealKind => {
+  const selected = dealTypes.find((dealType) => String(dealType.id) === String(dealTypeId));
+  if (!selected) return "all";
+  const label = `${selected.displayName || ""} ${selected.name || ""}`.toLowerCase();
+  if (/فروش|پیش|sale|pre/.test(label)) return "sale";
+  if (/اجاره|rent/.test(label)) return "rent";
+  if (/رهن|mortgage|deposit/.test(label)) return "mortgage";
+  return "all";
+};
+
+const briefMillionToToman = (value: string): string => {
+  const digits = normalizePriceDigits(value, 12);
+  if (!digits) return "";
+  return String(Number(digits) * MATCH_MILLION);
+};
+
+const matchBriefToCriteria = (brief: MatchBrief): ListingMatchCriteria => ({
+  q: "",
+  dealType: brief.dealType,
+  propertyTypeRef: brief.propertyTypeRef,
+  city: brief.city.trim(),
+  district: brief.district.trim(),
+  areaMin: normalizePriceDigits(brief.areaMin, 6),
+  areaMax: normalizePriceDigits(brief.areaMax, 6),
+  saleMax: briefMillionToToman(brief.saleMaxMillion),
+  depositMax: briefMillionToToman(brief.depositMaxMillion),
+  rentMax: briefMillionToToman(brief.rentMaxMillion),
+});
+
+const matchCriteriaBudgetText = (criteria: ListingMatchCriteria): string => {
+  const ceilings = [
+    asAmount(criteria.saleMax) ? `سقف خرید ${fmtShort(asAmount(criteria.saleMax))}` : "",
+    asAmount(criteria.depositMax) ? `سقف ودیعه ${fmtShort(asAmount(criteria.depositMax))}` : "",
+    asAmount(criteria.rentMax) ? `سقف اجاره ${fmtShort(asAmount(criteria.rentMax))}` : "",
+  ].filter(Boolean);
+  return ceilings.join(" · ");
+};
+
+const buildMatchEngineParams = (
+  criteria: ListingMatchCriteria,
+  page: number,
+  pageSize: number,
+  onlyMine: boolean
+): URLSearchParams => {
+  const areaMin = asAmount(criteria.areaMin);
+  const areaMax = asAmount(criteria.areaMax);
+  const engine: Record<string, string> = {
+    ...criteria,
+    district: criteria.city.trim() ? "" : criteria.district,
+  };
+
+  if (areaMin && areaMax) {
+    engine.areaMin = String(Math.round(areaMin * 0.85));
+    engine.areaMax = String(Math.round(areaMax * 1.15));
+  } else if (areaMin) {
+    engine.areaMin = String(Math.round(areaMin * 0.9));
+    engine.areaMax = String(Math.round(areaMin * 1.8));
+  } else if (areaMax) {
+    engine.areaMin = String(Math.round(areaMax * 0.6));
+    engine.areaMax = String(Math.round(areaMax * 1.15));
+  }
+
+  (["saleMax", "depositMax", "rentMax"] as const).forEach((key) => {
+    const ceiling = asAmount(engine[key]);
+    engine[key] = ceiling ? String(Math.round(ceiling * 1.15)) : "";
+  });
+
+  const params = buildPagedParams(engine, page, pageSize);
+  if (onlyMine) params.set("scope", "mine");
+  return params;
+};
+
+const normalizeMatchText = (value?: string | null): string =>
+  String(value || "")
+    .replace(/[يى]/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/[\u200c\u200e\u200f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const clampMatchScore = (value: number): number =>
+  Math.max(20, Math.min(100, Math.round(value)));
+
+const preferredAreaBand = (criteria: ListingMatchCriteria): [number, number] | null => {
+  const areaMin = asAmount(criteria.areaMin);
+  const areaMax = asAmount(criteria.areaMax);
+  if (areaMin && areaMax) return areaMin <= areaMax ? [areaMin, areaMax] : [areaMax, areaMin];
+  if (areaMin) return [areaMin, Math.round(areaMin * 1.25)];
+  if (areaMax) return [Math.round(areaMax * 0.75), areaMax];
+  return null;
+};
+
+type MatchComponent = { value: number; reason: string };
+
+const scoreListingArea = (
+  candidate: ListingMatchCandidate,
+  criteria: ListingMatchCriteria
+): MatchComponent | null => {
+  const band = preferredAreaBand(criteria);
+  if (!band) return null;
+  const area = asAmount(candidate.area);
+  if (!area) return null;
+  const [low, high] = band;
+  if (area >= low && area <= high) {
+    return { value: 100, reason: "متراژ در بازهٔ درخواستی" };
+  }
+  const gap = area < low ? low - area : area - high;
+  const span = Math.max(high - low, 1);
+  return {
+    value: clampMatchScore(100 - 90 * (gap / span)),
+    reason: area < low ? "متراژ کمتر از درخواست" : "متراژ بیشتر از درخواست",
+  };
+};
+
+const scoreListingBudget = (
+  candidate: ListingMatchCandidate,
+  criteria: ListingMatchCriteria
+): MatchComponent | null => {
+  const ceilings = [
+    [asAmount(criteria.saleMax), asAmount(candidate.salePrice)],
+    [asAmount(criteria.depositMax), asAmount(candidate.deposit)],
+    [asAmount(criteria.rentMax), asAmount(candidate.monthlyRent)],
+  ].filter(([ceiling, price]) => ceiling > 0 && price > 0);
+
+  if (!ceilings.length) {
+    const hasCeiling = asAmount(criteria.saleMax) + asAmount(criteria.depositMax) + asAmount(criteria.rentMax) > 0;
+    const hasPrice = asAmount(candidate.salePrice) + asAmount(candidate.deposit) + asAmount(candidate.monthlyRent) > 0;
+    if (hasCeiling && !hasPrice) return { value: 55, reason: "قیمت توافقی" };
+    return null;
+  }
+
+  const usage = Math.max(...ceilings.map(([ceiling, price]) => price / ceiling));
+  return {
+    value: clampMatchScore(100 - 55 * Math.max(0, usage - 0.35)),
+    reason: usage <= 0.75 ? "بودجه با فضای کافی" : usage <= 1 ? "در محدودهٔ بودجه" : "کمی بالاتر از بودجه",
+  };
+};
+
+const scoreListingLocation = (
+  candidate: ListingMatchCandidate,
+  criteria: ListingMatchCriteria
+): MatchComponent | null => {
+  const city = normalizeMatchText(criteria.city);
+  const district = normalizeMatchText(criteria.district);
+  if (!city && !district) return null;
+  const candidateCity = normalizeMatchText(candidate.city);
+  const candidateDistrict = normalizeMatchText(candidate.district);
+  if (district && candidateDistrict && candidateDistrict === district) {
+    return { value: 100, reason: "محلهٔ یکسان" };
+  }
+  if (city && candidateCity && candidateCity === city) {
+    return district
+      ? { value: 72, reason: "همان شهر، محلهٔ دیگر" }
+      : { value: 100, reason: "شهر درخواستی" };
+  }
+  if (city && candidateCity) return { value: 45, reason: "شهر متفاوت" };
+  return null;
+};
+
+const scoreListingMatch = (
+  candidate: ListingMatchCandidate,
+  criteria: ListingMatchCriteria
+): ListingMatchScore => {
+  const components = [
+    { weight: MATCH_COMPONENT_WEIGHTS.budget, result: scoreListingBudget(candidate, criteria) },
+    { weight: MATCH_COMPONENT_WEIGHTS.area, result: scoreListingArea(candidate, criteria) },
+    { weight: MATCH_COMPONENT_WEIGHTS.location, result: scoreListingLocation(candidate, criteria) },
+  ].filter((component): component is { weight: number; result: MatchComponent } => !!component.result);
+
+  if (!components.length) {
+    return { score: 72, reasons: ["نزدیک‌ترین گزینه به درخواست"] };
+  }
+
+  const totalWeight = components.reduce((sum, component) => sum + component.weight, 0);
+  const weighted = components.reduce(
+    (sum, component) => sum + component.result.value * component.weight,
+    0
+  );
+
+  return {
+    score: clampMatchScore(weighted / totalWeight),
+    reasons: components.map((component) => component.result.reason),
+  };
+};
+
+const rankListingMatches = <T extends ListingMatchCandidate>(
+  listings: T[],
+  criteria: ListingMatchCriteria
+): RankedListingMatch<T>[] =>
+  listings
+    .map((listing) => ({ listing, ...scoreListingMatch(listing, criteria) }))
+    .sort((first, second) => second.score - first.score);
+
 const listingPriceParts = (listing: ListingPriceSource): ListingPricePart[] => {
   const dealDisplay = String(listing.dealTypeDisplay || listing.dealTypeName || "");
   const salePrice = asAmount(listing.salePrice);
@@ -214,6 +475,14 @@ export {
   LISTING_CHANNEL_CODES,
   EMPTY_LISTING_EXPLORE_FILTERS,
   EMPTY_LISTING_MATCH_CRITERIA,
+  EMPTY_MATCH_BRIEF,
+  matchDealKind,
+  matchBriefToCriteria,
+  matchCriteriaBudgetText,
+  buildMatchEngineParams,
+  normalizeMatchText,
+  scoreListingMatch,
+  rankListingMatches,
   EMPTY_LISTING_INQUIRY,
   consultantInitials,
   buildListingExploreParams,
@@ -227,6 +496,12 @@ export {
 export type {
   ListingExploreFilters,
   ListingMatchCriteria,
+  MatchBrief,
+  MatchDealKind,
+  MatchDealTypeOption,
+  ListingMatchCandidate,
+  ListingMatchScore,
+  RankedListingMatch,
   ListingInquiryDraft,
   ListingPriceSource,
   ListingPricePart,
