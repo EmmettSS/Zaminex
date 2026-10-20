@@ -26,7 +26,7 @@ const ADMIN_PAGES: NavPageItem[] = [
   { page: "create-ticket", label: "ثبت تیکت جدید", section: "تیکت‌ها" },
   { page: "consultants", label: "فهرست کارشناسان", section: "کارشناسان", keywords: "کارشناس" },
   { page: "add-consultant", label: "افزودن کارشناس", section: "کارشناسان" },
-  { page: "activity", label: "گزارش فعالیت", section: "هوش کسب‌وکار" },
+  { page: "activity", label: "گزارش فعالیت", section: "مدیریت لاگ‌ها" },
   { page: "manage-districts", label: "مدیریت مناطق", section: "اطلاعات پایه", keywords: "محله شهر استان" },
   { page: "manage-attributes", label: "مدیریت ویژگی‌ها", section: "اطلاعات پایه" },
   { page: "my-profile", label: "پروفایل من", section: "پروفایل", keywords: "نمای کلی" },
@@ -34,6 +34,7 @@ const ADMIN_PAGES: NavPageItem[] = [
   { page: "my-profile-security", label: "امنیت", section: "پروفایل" },
   { page: "settings-workspace", label: "تنظیمات فضای کاری", section: "سیستم", keywords: "تنظیمات" },
   { page: "settings-permissions", label: "دسترسی‌ها", section: "سیستم", keywords: "تنظیمات" },
+  { page: "settings-ranges", label: "رنج‌ها", section: "سیستم", keywords: "تنظیمات رنج محدوده کاری" },
   { page: "settings-login-options", label: "گزینه‌های ورود", section: "سیستم", keywords: "تنظیمات رمز پیامک otp" },
 ];
 

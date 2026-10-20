@@ -32,6 +32,7 @@ function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigat
   const tabs: { label: string; page: Page; permission?: "login.settings" }[] = [
     { label: "فضای کاری", page: "settings-workspace" },
     { label: "دسترسی‌ها", page: "settings-permissions" },
+    { label: "رنج‌ها", page: "settings-ranges" },
     { label: "گزینه‌های ورود", page: "settings-login-options", permission: "login.settings" },
   ];
   const visibleTabs = tabs.filter((t) => !t.permission || can(t.permission) || role === "admin");
@@ -223,7 +224,7 @@ function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigat
   };
 
   useEffect(() => {
-    if (page !== "settings-permissions") return;
+    if (page !== "settings-ranges") return;
     let cancelled = false;
     setRangesLoading(true);
     (async () => {
@@ -429,8 +430,8 @@ function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigat
           )}
         </div>
       )}
-      {page === "settings-permissions" && (
-        <Card className="p-5 space-y-4 mt-4">
+      {page === "settings-ranges" && (
+        <Card className="p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold">مدیریت رنج‌ها</h2>
             {rangesLoading && <Loader2 size={14} className="animate-spin text-primary" />}

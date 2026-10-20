@@ -1778,7 +1778,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
           .then(data => setDistrictsList(data))
           .catch(() => {});
       }} />;
-      case "settings-workspace": case "settings-users": case "settings-permissions": case "settings-login-options": return <SettingsPage page={page} navigate={navigate} role={role} csrfToken={initialData.csrfToken} />;
+      case "settings-workspace": case "settings-users": case "settings-permissions": case "settings-ranges": case "settings-login-options": return <SettingsPage page={page} navigate={navigate} role={role} csrfToken={initialData.csrfToken} />;
       case "consultant-dashboard":
         return (
           <ConsultantDashboard

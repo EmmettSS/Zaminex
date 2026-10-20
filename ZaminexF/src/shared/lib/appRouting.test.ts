@@ -42,6 +42,7 @@ describe("app route mapping", () => {
       ["tasks-calendar", "/app/tasks/calendar/"],
       ["my-followups", "/app/my-follow-ups/"],
       ["settings-permissions", "/app/settings/permissions/"],
+      ["settings-ranges", "/app/settings/ranges/"],
       ["my-profile-security", "/app/profile/security/"],
     ] as const;
 

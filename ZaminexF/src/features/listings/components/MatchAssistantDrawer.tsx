@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Btn } from "../../../shared/components/ui/Btn";
 import { ProfileAvatar } from "../../../shared/components/ui/ProfileAvatar";
+import type { Role } from "../../../shared/lib/types";
 import type { Catalog } from "../../../shared/lib/useAttributeSchema";
 import { apiErrorMessage, apiFetch, readJson } from "../../../shared/lib/apiClient";
 import {
@@ -130,16 +131,19 @@ function MatchAssistantDrawer({
   onClose,
   onOpenListing,
   catalog,
+  role,
   refreshKey = 0,
 }: {
   open: boolean;
   onClose: () => void;
   onOpenListing: (listing: ExploreListing) => void;
   catalog?: Catalog | null;
+  role?: Role;
   refreshKey?: number;
 }) {
   const dealTypes = (catalog?.dealTypes || []) as MatchDealTypeOption[];
   const propertyTypes = (catalog?.propertyTypes || []) as MatchDealTypeOption[];
+  const canFilterMine = role !== "admin";
 
   const [step, setStep] = useState(0);
   const [brief, setBrief] = useState<MatchBrief>(EMPTY_MATCH_BRIEF);
@@ -151,6 +155,7 @@ function MatchAssistantDrawer({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resultPage, setResultPage] = useState(1);
+  const mineOnly = canFilterMine && onlyMine;
 
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -203,7 +208,7 @@ function MatchAssistantDrawer({
       setError(null);
       try {
         const first = await fetchMatchPage(
-          buildMatchEngineParams(criteria, 1, CANDIDATE_PAGE_SIZE, onlyMine),
+          buildMatchEngineParams(criteria, 1, CANDIDATE_PAGE_SIZE, mineOnly),
           controller.signal
         );
         const pages = Math.min(
@@ -215,7 +220,7 @@ function MatchAssistantDrawer({
           const rest = await Promise.all(
             Array.from({ length: pages - 1 }, (_, index) =>
               fetchMatchPage(
-                buildMatchEngineParams(criteria, index + 2, CANDIDATE_PAGE_SIZE, onlyMine),
+                buildMatchEngineParams(criteria, index + 2, CANDIDATE_PAGE_SIZE, mineOnly),
                 controller.signal
               ).catch(() => null)
             )
@@ -243,7 +248,7 @@ function MatchAssistantDrawer({
       active = false;
       controller.abort();
     };
-  }, [criteria, onlyMine, refreshKey, runRevision]);
+  }, [criteria, mineOnly, refreshKey, runRevision]);
 
   const dealKind = matchDealKind(brief.dealType, dealTypes);
   const areaMinValue = Number(normalizePriceDigits(brief.areaMin, 6) || 0);
@@ -347,7 +352,7 @@ function MatchAssistantDrawer({
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-label="دستیار تطبیق"
+        aria-label="دستیار تطبیقی"
         onClick={(event) => event.stopPropagation()}
         dir="rtl"
         className="flex h-full w-full max-w-xl animate-in flex-col border-l border-purple-200/60 bg-card shadow-2xl outline-none duration-300 slide-in-from-right dark:border-purple-500/25"
@@ -362,7 +367,7 @@ function MatchAssistantDrawer({
               </span>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-bold">دستیار تطبیق</h2>
+                  <h2 className="text-base font-bold">دستیار تطبیقی</h2>
                   <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold ring-1 ring-white/25">
                     تحلیل هوشمند
                   </span>
@@ -375,7 +380,7 @@ function MatchAssistantDrawer({
             <button
               type="button"
               onClick={onClose}
-              aria-label="بستن دستیار تطبیق"
+              aria-label="بستن دستیار تطبیقی"
               className="flex-shrink-0 rounded-lg p-1.5 text-white/80 transition hover:bg-white/15 hover:text-white"
             >
               <X size={17} />
@@ -415,15 +420,17 @@ function MatchAssistantDrawer({
                       : `${persianNumber(ranked.length)} آگهی بررسی و بر اساس امتیاز تطبیق مرتب شد`}
                 </p>
                 <div className="flex items-center gap-3">
-                  <label className="flex cursor-pointer select-none items-center gap-1.5 text-[11px] font-medium">
-                    <input
-                      type="checkbox"
-                      checked={onlyMine}
-                      onChange={(event) => setOnlyMine(event.target.checked)}
-                      className="h-3.5 w-3.5 rounded"
-                    />
-                    فقط آگهی‌های خودم
-                  </label>
+                  {canFilterMine && (
+                    <label className="flex cursor-pointer select-none items-center gap-1.5 text-[11px] font-medium">
+                      <input
+                        type="checkbox"
+                        checked={onlyMine}
+                        onChange={(event) => setOnlyMine(event.target.checked)}
+                        className="h-3.5 w-3.5 rounded"
+                      />
+                      فقط آگهی‌های خودم
+                    </label>
+                  )}
                   <button
                     type="button"
                     onClick={startOver}
