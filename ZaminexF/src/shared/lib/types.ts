@@ -11,7 +11,7 @@ type Page =
   | "tickets-sent" | "tickets-received" | "tickets-all" | "create-ticket"
   | "property-reports"
   | "activity"
-  | "settings-workspace" | "settings-users" | "settings-permissions" | "settings-login-options" | "manage-districts" | "districts" | "manage-attributes"
+  | "settings-workspace" | "settings-users" | "settings-permissions" | "settings-ranges" | "settings-login-options" | "manage-districts" | "districts" | "manage-attributes"
   | "consultant-dashboard" | "my-properties" | "all-properties" | "my-listings" | "my-tasks" | "my-followups"
   | "my-profile" | "my-profile-edit" | "my-profile-security";
 

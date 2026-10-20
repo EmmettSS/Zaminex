@@ -58,10 +58,12 @@ describe("staff listing explorer routes", () => {
 
   it("opens the matching assistant from the explore route only", () => {
     expect(listingsPage).toContain('{activeTab === "explore" && (');
-    expect(listingsPage).toContain("دستیار تطبیق");
+    expect(listingsPage).toContain("دستیار تطبیقی");
     expect(listingsPage).toContain("<MatchAssistantDrawer");
     expect(matchAssistant).toContain('role="dialog"');
     expect(matchAssistant).toContain("فقط آگهی‌های خودم");
+    expect(matchAssistant).toContain('const canFilterMine = role !== "admin";');
+    expect(matchAssistant).toContain("const mineOnly = canFilterMine && onlyMine;");
     expect(matchAssistant).toContain("buildMatchEngineParams(");
     expect(matchAssistant).toContain("rankListingMatches(");
     expect(matchAssistant).toContain("listing.consultantName");
@@ -156,11 +158,11 @@ describe("listing route rendering", () => {
 
   it("shows the matching assistant trigger only on the explore route", () => {
     const mineHtml = renderToStaticMarkup(createElement(ListingsPage, props));
-    expect(mineHtml).not.toContain("دستیار تطبیق");
+    expect(mineHtml).not.toContain("دستیار تطبیقی");
     const exploreHtml = renderToStaticMarkup(
       createElement(ListingsPage, { ...props, initialTab: "explore" })
     );
-    expect(exploreHtml).toContain("دستیار تطبیق");
+    expect(exploreHtml).toContain("دستیار تطبیقی");
     expect(exploreHtml).not.toContain('role="dialog"');
   });
 

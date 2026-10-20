@@ -42,6 +42,7 @@ const PAGE_TITLES: Record<Page, string> = {
   "settings-workspace": "تنظیمات فضای کاری",
   "settings-users": "کاربران",
   "settings-permissions": "دسترسی‌ها",
+  "settings-ranges": "رنج‌ها",
   "settings-login-options": "گزینه‌های ورود",
   "manage-districts": "مدیریت مناطق",
   districts: "مناطق",
@@ -148,6 +149,7 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
     "settings/workspace": "settings-workspace",
     "settings/users": "settings-users",
     "settings/permissions": "settings-permissions",
+    "settings/ranges": "settings-ranges",
     "settings/login-options": "settings-login-options",
     districts: "manage-districts",
     "districts/list": "districts",
@@ -232,6 +234,8 @@ export function buildAppPath(page: Page, paramId?: string | number): string {
       return "/app/settings/users/";
     case "settings-permissions":
       return "/app/settings/permissions/";
+    case "settings-ranges":
+      return "/app/settings/ranges/";
     case "settings-login-options":
       return "/app/settings/login-options/";
     case "manage-districts":

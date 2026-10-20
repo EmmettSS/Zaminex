@@ -128,6 +128,9 @@ def _notify_listing_decision(actor, listing, approved: bool) -> None:
         )
 
 
+PRICE_CEILINGS = (("saleMax", "sale_price"), ("depositMax", "deposit"), ("rentMax", "monthly_rent"))
+
+
 def _apply_listing_search_filters(queryset, params):
     search = (params.get("q") or "").strip()
     if search:
@@ -198,6 +201,20 @@ def _apply_listing_search_filters(queryset, params):
             raise ValidationError({parameter: "مساحت نمی‌تواند منفی باشد."})
         queryset = queryset.filter(**{f"property__area__{operator}": area})
 
+    for parameter, field in PRICE_CEILINGS:
+        raw_value = (params.get(parameter) or "").strip()
+        if not raw_value:
+            continue
+        try:
+            ceiling = int(raw_value)
+        except (TypeError, ValueError):
+            raise ValidationError({parameter: "سقف قیمت باید عدد صحیح باشد."})
+        if ceiling < 0:
+            raise ValidationError({parameter: "سقف قیمت نمی‌تواند منفی باشد."})
+        queryset = queryset.filter(
+            Q(**{f"{field}__isnull": True}) | Q(**{f"{field}__lte": ceiling})
+        )
+
     return queryset
 
 
@@ -212,8 +229,8 @@ def _active_listing_queryset(user=None, params=None):
         | Q(assigned_to__isnull=True, property__consultant_id__in=active_owners)
     )
     scope = ((params or {}).get("scope") or "").strip().lower()
-    if user is not None and not user_is_admin(user) and scope == "mine":
-        queryset = queryset.filter(assigned_to_id__in=team_user_ids(user) or set())
+    if user is not None and scope == "mine":
+        queryset = queryset.filter(assigned_to_id__in=team_user_ids(user) or {user.pk})
     return queryset.select_related(
         "deal_type",
         "property",

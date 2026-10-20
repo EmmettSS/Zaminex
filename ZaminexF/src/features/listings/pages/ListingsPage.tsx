@@ -319,7 +319,7 @@ function ListingsPage({
               >
                 <span className="absolute inset-0 -translate-x-full bg-white/15 transition-transform duration-500 group-hover:translate-x-full" />
                 <WandSparkles size={14} />
-                دستیار تطبیق
+                دستیار تطبیقی
               </button>
             )}
             {activeTab === "mine" && (
@@ -796,6 +796,7 @@ function ListingsPage({
         onClose={() => setAssistantOpen(false)}
         onOpenListing={openMatchListing}
         catalog={catalog}
+        role={role}
         refreshKey={matchSearchRevision}
       />
       {matchListingId !== null && (
