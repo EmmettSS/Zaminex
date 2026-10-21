@@ -9,6 +9,9 @@ from .models import (
     ConsultantProfile,
     LoginAttempt,
     LoginSettings,
+    ManagementScope,
+    ScopeMembership,
+    ScopeTransferHistory,
     Role,
     RolePermission,
     SalesRange,
@@ -21,12 +24,12 @@ from .models import (
 
 def _admin_has_permission(self, request):
     user = getattr(request, "user", None)
-    return bool(
-        user
-        and user.is_active
-        and user.is_staff
-        and getattr(user, "role", "") == UserRole.ADMIN
-    )
+    if not user or not user.is_active or not user.is_authenticated:
+        return False
+    if user.is_superuser:
+        return True
+    group_names = set(user.groups.values_list("name", flat=True)) if user.pk else set()
+    return "GENERAL_MANAGER" in group_names or getattr(user, "role", "") == UserRole.ADMIN
 
 
 admin.site.login_form = ZaminexAdminAuthenticationForm
@@ -215,3 +218,46 @@ class SmsLoginCodeAdmin(admin.ModelAdmin):
         "attempts",
         "consumed_at",
     )
+
+
+class ScopeMembershipInline(admin.TabularInline):
+    model = ScopeMembership
+    extra = 0
+    autocomplete_fields = ("user",)
+    fields = ("user", "membership_role", "started_at", "ended_at")
+
+
+@admin.register(ManagementScope)
+class ManagementScopeAdmin(admin.ModelAdmin):
+    list_display = ("name", "is_active", "legacy_range", "created_at")
+    list_filter = ("is_active",)
+    search_fields = ("name",)
+    autocomplete_fields = ("legacy_range",)
+    readonly_fields = ("created_at", "updated_at")
+    inlines = [ScopeMembershipInline]
+
+
+@admin.register(ScopeMembership)
+class ScopeMembershipAdmin(admin.ModelAdmin):
+    list_display = ("scope", "user", "membership_role", "started_at", "ended_at")
+    list_filter = ("membership_role", "scope", "started_at")
+    search_fields = ("scope__name", "user__username", "user__first_name", "user__last_name")
+    autocomplete_fields = ("scope", "user")
+
+
+@admin.register(ScopeTransferHistory)
+class ScopeTransferHistoryAdmin(admin.ModelAdmin):
+    list_display = ("subject_type", "subject_id", "from_scope", "to_scope", "actor", "created_at")
+    list_filter = ("subject_type", "created_at")
+    search_fields = ("reason",)
+    autocomplete_fields = ("from_scope", "to_scope", "actor")
+    readonly_fields = ("created_at",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

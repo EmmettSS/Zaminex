@@ -4,32 +4,73 @@ from django.core.exceptions import PermissionDenied
 from django.contrib.auth.decorators import login_required
 from rest_framework.permissions import BasePermission
 
-from .models import RolePermission, UserRole
-from .permission_catalog import PERMISSION_CODES
+from .models import GROUP_GENERAL_MANAGER, GROUP_ROLE_MAP, RolePermission, UserRole
+from .permission_catalog import DEFAULT_ROLE_PERMISSIONS, PERMISSION_CODES
+
+
+def user_group_names(user) -> set[str]:
+    if not user or not getattr(user, "is_authenticated", False):
+        return set()
+    cached = getattr(user, "_zaminex_group_names", None)
+    if cached is not None:
+        return cached
+    try:
+        names = set(user.groups.values_list("name", flat=True))
+    except Exception:
+        names = set()
+    if not names:
+        legacy = {
+            UserRole.ADMIN: "GENERAL_MANAGER",
+            UserRole.RANGE_MANAGER: "RANGE_MANAGER",
+            UserRole.AGENT: "AGENT",
+            UserRole.FINANCE: "FINANCE",
+        }.get(getattr(user, "role", ""))
+        if legacy:
+            names = {legacy}
+    user._zaminex_group_names = names
+    return names
+
+
+def user_role_codes(user) -> set[str]:
+    codes = set()
+    for name in user_group_names(user):
+        role_code = GROUP_ROLE_MAP.get(name)
+        if role_code:
+            codes.add(role_code)
+    if not codes and getattr(user, "role", ""):
+        codes.add(user.role)
+    return codes
+
+
+def user_is_general_manager(user) -> bool:
+    return GROUP_GENERAL_MANAGER in user_group_names(user) or getattr(user, "role", "") == UserRole.ADMIN
 
 
 def permission_codes_for_user(user) -> set[str]:
     if not user or not getattr(user, "is_authenticated", False):
         return set()
 
-    if getattr(user, "role", "") == UserRole.ADMIN:
+    if user_is_general_manager(user):
         return set(PERMISSION_CODES)
 
     cached = getattr(user, "_zaminex_permission_codes", None)
     if cached is not None:
         return cached
 
+    role_codes = user_role_codes(user)
     codes = set(
-        RolePermission.objects.filter(roles__code=getattr(user, "role", "")).values_list(
+        RolePermission.objects.filter(roles__code__in=role_codes).values_list(
             "code", flat=True
         )
     )
+    for role_code in role_codes:
+        codes |= set(DEFAULT_ROLE_PERMISSIONS.get(role_code, frozenset()))
     user._zaminex_permission_codes = codes
     return codes
 
 
 def has_permission(user, code: str) -> bool:
-    if getattr(user, "role", "") == UserRole.ADMIN:
+    if user_is_general_manager(user):
         return True
     return code in permission_codes_for_user(user)
 

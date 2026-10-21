@@ -405,7 +405,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
             context=self.get_serializer_context(),
         )
         serializer.is_valid(raise_exception=True)
-        property_obj = serializer.save(rejection_reason="", review_requested_at=None)
+        property_obj = serializer.save(rejection_reason="", review_requested_at=None, review_status=Property.ReviewStatus.APPROVED)
         invalidate_property_caches(property_obj)
         _notify_property_decision(property_obj, approved=True)
         return Response(serializer.data)
@@ -431,8 +431,9 @@ class PropertyViewSet(viewsets.ModelViewSet):
 
         property_obj.rejection_reason = reason
         property_obj.review_requested_at = None
+        property_obj.review_status = Property.ReviewStatus.CHANGES_REQUIRED
         property_obj.save(
-            update_fields=["rejection_reason", "review_requested_at", "updated_at"]
+            update_fields=["rejection_reason", "review_requested_at", "review_status", "updated_at"]
         )
         _notify_property_decision(property_obj, approved=False)
         return Response(PropertySerializer(property_obj, context=self.get_serializer_context()).data)

@@ -9,7 +9,7 @@ class PropertyImageInline(admin.TabularInline):
 
 @admin.register(Property)
 class PropertyAdmin(admin.ModelAdmin):
-    readonly_fields = ("internal_code",)
+    readonly_fields = ("internal_code", "review_version", "submitted_review_version", "review_requested_at")
     exclude = ("is_shared",)
     list_display = (
         "title",
@@ -23,12 +23,15 @@ class PropertyAdmin(admin.ModelAdmin):
         "price",
         "status",
         "rejection_reason",
+        "review_status",
+        "review_requested_at",
         "created_at",
     )
     list_filter = (
         "property_type",
         "deal_type",
         "status",
+        "review_status",
         "created_at",
     )
     search_fields = (

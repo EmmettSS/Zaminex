@@ -54,6 +54,22 @@ const PAGE_TITLES: Record<Page, string> = {
   "my-tasks": "وظایف من",
   "my-followups": "پیگیری‌های من",
   "my-profile": "پروفایل من",
+  "crm-dashboard": "نمای کلی عملیات",
+  "crm-inbox": "کارتابل پذیرش",
+  "crm-property-register": "ثبت ملک",
+  "crm-property-cases": "پرونده‌های ثبت ملک",
+  "crm-inquiries": "درخواست‌های متقاضی",
+  "crm-contacts": "اشخاص",
+  "crm-pipelines": "کاریز عملیات",
+  "crm-explore": "اکسپلور فایل‌های عرضه",
+  "crm-deals": "معرفی، بازدید و مذاکره",
+  "crm-contracts": "قراردادها",
+  "crm-finance": "کمیسیون و وجوه",
+  "crm-scopes": "رنج‌ها و عضویت",
+  "crm-deal-types": "انواع معامله",
+  "crm-reports": "گزارش‌ها",
+  "crm-settings": "تنظیمات CRM",
+
   "my-profile-edit": "ویرایش پروفایل",
   "my-profile-security": "امنیت حساب",
 };
@@ -157,6 +173,21 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
     "profile": "my-profile",
     "profile/edit": "my-profile-edit",
     "profile/security": "my-profile-security",
+    "crm": "crm-dashboard",
+    "crm/inbox": "crm-inbox",
+    "crm/property-register": "crm-property-register",
+    "crm/property-cases": "crm-property-cases",
+    "crm/inquiries": "crm-inquiries",
+    "crm/contacts": "crm-contacts",
+    "crm/pipelines": "crm-pipelines",
+    "crm/explore": "crm-explore",
+    "crm/deals": "crm-deals",
+    "crm/contracts": "crm-contracts",
+    "crm/finance": "crm-finance",
+    "crm/scopes": "crm-scopes",
+    "crm/deal-types": "crm-deal-types",
+    "crm/reports": "crm-reports",
+    "crm/settings": "crm-settings",
     forgot: "forgot",
   };
   const staticPage = staticRoutes[parts.join("/")];
@@ -250,6 +281,36 @@ export function buildAppPath(page: Page, paramId?: string | number): string {
       return "/app/profile/edit/";
     case "my-profile-security":
       return "/app/profile/security/";
+    case "crm-dashboard":
+      return "/app/crm/";
+    case "crm-inbox":
+      return "/app/crm/inbox/";
+    case "crm-property-register":
+      return "/app/crm/property-register/";
+    case "crm-property-cases":
+      return "/app/crm/property-cases/";
+    case "crm-inquiries":
+      return "/app/crm/inquiries/";
+    case "crm-contacts":
+      return "/app/crm/contacts/";
+    case "crm-pipelines":
+      return "/app/crm/pipelines/";
+    case "crm-explore":
+      return "/app/crm/explore/";
+    case "crm-deals":
+      return "/app/crm/deals/";
+    case "crm-contracts":
+      return "/app/crm/contracts/";
+    case "crm-finance":
+      return "/app/crm/finance/";
+    case "crm-scopes":
+      return "/app/crm/scopes/";
+    case "crm-deal-types":
+      return "/app/crm/deal-types/";
+    case "crm-reports":
+      return "/app/crm/reports/";
+    case "crm-settings":
+      return "/app/crm/settings/";
     case "forgot":
       return "/app/forgot/";
     case "login":

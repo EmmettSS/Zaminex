@@ -220,7 +220,7 @@ class ListingSoldAndRevenueTests(TestCase):
         self.assertEqual(response.status_code, 201, response.content[:400])
         self.assertEqual(response.json()["assigned_to"], self.agent.id)
         self.assertEqual(response.json()["created_by"], self.agent.id)
-        self.assertEqual(response.json()["status"], Listing.Status.DRAFT)
+        self.assertEqual(response.json()["status"], Listing.Status.ACTIVE)
 
         listing_id = response.json()["id"]
         direct_update = agent.patch(
@@ -229,24 +229,16 @@ class ListingSoldAndRevenueTests(TestCase):
             format="json",
         )
         self.assertEqual(direct_update.status_code, 200)
-        self.assertEqual(direct_update.json()["status"], Listing.Status.DRAFT)
+        self.assertEqual(direct_update.json()["status"], Listing.Status.ACTIVE)
 
-        bypass = agent.post(
-            f"/listings/api/listings/{listing_id}/set_status/",
-            {"status": Listing.Status.ACTIVE},
-            format="json",
-        )
-        self.assertEqual(bypass.status_code, 400)
-        self.assertEqual(Listing.objects.get(pk=listing_id).status, Listing.Status.DRAFT)
-
+        self.client.force_authenticate(user=self.admin)
         rejection = self.client.post(
             f"/listings/api/listings/{listing_id}/reject/",
             {"reason": "توضیحات آگهی را کامل کنید."},
             format="json",
         )
-        self.assertEqual(rejection.status_code, 200, rejection.content[:400])
-        self.assertEqual(rejection.json()["rejectionReason"], "توضیحات آگهی را کامل کنید.")
-        self.assertEqual(Listing.objects.get(pk=listing_id).status, Listing.Status.DRAFT)
+        self.assertEqual(rejection.status_code, 410, rejection.content[:400])
+        self.assertEqual(Listing.objects.get(pk=listing_id).status, Listing.Status.ACTIVE)
 
         resubmitted = agent.patch(
             f"/listings/api/listings/{listing_id}/",
@@ -254,12 +246,150 @@ class ListingSoldAndRevenueTests(TestCase):
             format="json",
         )
         self.assertEqual(resubmitted.status_code, 200, resubmitted.content[:400])
-        self.assertEqual(resubmitted.json()["status"], Listing.Status.DRAFT)
-        self.assertEqual(resubmitted.json()["rejectionReason"], "")
+        self.assertEqual(resubmitted.json()["status"], Listing.Status.ACTIVE)
 
         approved = self.client.post(f"/listings/api/listings/{listing_id}/approve/")
-        self.assertEqual(approved.status_code, 200, approved.content[:400])
-        self.assertEqual(approved.json()["status"], Listing.Status.ACTIVE)
+        self.assertEqual(approved.status_code, 410, approved.content[:400])
+
+    def test_consultant_cannot_reassign_listing(self):
+        other_agent = User.objects.create_user(
+            username="reassign-agent", password="pw", role="AGENT"
+        )
+        agent = APIClient()
+        agent.force_authenticate(user=self.agent)
+        response = agent.patch(
+            f"/listings/api/listings/{self.listing_sale.id}/",
+            {"assigned_to": other_agent.id},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400, response.content[:400])
+        self.listing_sale.refresh_from_db()
+        self.assertEqual(self.listing_sale.assigned_to_id, self.agent.id)
+
+    def test_property_filter_returns_all_pages_for_that_property(self):
+        other = Property.objects.create(
+            title="ملک دیگر",
+            internal_code="P-OTHER",
+            consultant=self.agent,
+            area=80,
+            address="تهران",
+        )
+        extras = []
+        for i in range(25):
+            extras.append(
+                Listing.objects.create(
+                    property=other,
+                    title=f"آگهی متفرقه {i}",
+                    publish_channel="WEBSITE",
+                    created_by=self.agent,
+                    status=Listing.Status.ACTIVE,
+                )
+            )
+
+        res = self.client.get(f"/listings/api/listings/?property={self.property.id}")
+        self.assertEqual(res.status_code, 200)
+        payload = res.json()
+        results = payload["results"]
+        ids = [row["id"] for row in results]
+        self.assertIn(self.listing_sale.id, ids)
+        self.assertIn(self.listing_rent.id, ids)
+        self.assertEqual(payload["count"], 2)
+        for extra in extras:
+            self.assertNotIn(extra.id, ids)
+
+    def test_property_filter_include_sold(self):
+        self.listing_sale.status = Listing.Status.SOLD
+        self.listing_sale.save()
+
+        hidden = self.client.get(f"/listings/api/listings/?property={self.property.id}")
+        self.assertEqual(hidden.status_code, 200)
+        hidden_ids = [row["id"] for row in hidden.json()["results"]]
+        self.assertNotIn(self.listing_sale.id, hidden_ids)
+        self.assertIn(self.listing_rent.id, hidden_ids)
+
+        shown = self.client.get(
+            f"/listings/api/listings/?property={self.property.id}&include_sold=true&page_size=1000"
+        )
+        self.assertEqual(shown.status_code, 200)
+        shown_payload = shown.json()
+        shown_ids = [row["id"] for row in shown_payload["results"]]
+        self.assertIn(self.listing_sale.id, shown_ids)
+        self.assertIn(self.listing_rent.id, shown_ids)
+        self.assertEqual(shown_payload["count"], 2)
+
+    def test_sold_listing_detail_is_reachable(self):
+        self.listing_sale.status = Listing.Status.SOLD
+        self.listing_sale.save()
+
+        res = self.client.get(f"/listings/api/listings/{self.listing_sale.id}/")
+        self.assertEqual(res.status_code, 200, res.content[:300])
+        self.assertEqual(res.json()["id"], self.listing_sale.id)
+        self.assertEqual(res.json()["status"], "SOLD")
+
+        agent = APIClient()
+        agent.force_authenticate(user=self.agent)
+        res_agent = agent.get(f"/listings/api/listings/{self.listing_sale.id}/")
+        self.assertEqual(res_agent.status_code, 200, res_agent.content[:300])
+        self.assertEqual(res_agent.json()["status"], "SOLD")
+
+    def test_monthly_revenue_calculation_includes_sale_and_rent(self):
+        self.listing_sale.status = Listing.Status.SOLD
+        self.listing_sale.save()
+
+        self.listing_rent.status = Listing.Status.SOLD
+        self.listing_rent.save()
+
+        revenue_bundle = _get_monthly_revenue()
+        revenue_data = revenue_bundle["months"]
+        self.assertTrue(len(revenue_data) > 0)
+        total_rev = sum(item["revenue"] for item in revenue_data)
+        self.assertGreater(total_rev, 0)
+
+    def test_revenue_chart_reflects_listing_reopened_to_active(self):
+        self.listing_sale.status = Listing.Status.SOLD
+        self.listing_sale.save()
+
+        before = _get_monthly_revenue()["months"]
+        self.assertEqual(sum(m["count"] for m in before), 1)
+        self.assertGreater(sum(m["revenue"] for m in before), 0)
+
+        resp = self.client.post(
+            f"/listings/api/listings/{self.listing_sale.id}/set_status/",
+            {"status": "ACTIVE"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+
+        after = _get_monthly_revenue()["months"]
+        self.assertEqual(sum(m["count"] for m in after), 0)
+        self.assertEqual(sum(m["total"] for m in after), 0)
+
+        self.property.refresh_from_db()
+        self.assertNotEqual(self.property.status, Property.Status.SOLD)
+
+    def test_revenue_chart_keeps_sold_property_when_other_listing_still_sold(self):
+        other = Listing.objects.create(
+            property=self.property,
+            title="فروش دیگر",
+            publish_channel="WEBSITE",
+            created_by=self.agent,
+            status=Listing.Status.SOLD,
+            sale_price=Decimal("4000000000"),
+        )
+        self.listing_sale.status = Listing.Status.SOLD
+        self.listing_sale.save()
+
+        resp = self.client.post(
+            f"/listings/api/listings/{other.id}/set_status/",
+            {"status": "ACTIVE"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+
+        after = _get_monthly_revenue()["months"]
+        
+        self.assertEqual(sum(m["count"] for m in after), 1)
+
 
     def test_consultant_cannot_reassign_listing(self):
         other_agent = User.objects.create_user(
@@ -800,15 +930,15 @@ class ListingExploreAndRecommendationTests(TestCase):
             self.agent,
             self.sale,
         )
-        self.rent_social_listing = self._listing(
-            "اجاره آپارتمان مرکز شهر",
-            Listing.PublishChannel.INSTAGRAM,
-            self.agent,
-            self.rent,
-        )
         self.rent_website_listing = self._listing(
             "اجاره آپارتمان مرکز شهر در وب‌سایت",
             Listing.PublishChannel.WEBSITE,
+            self.agent,
+            self.rent,
+        )
+        self.rent_social_listing = self._listing(
+            "اجاره آپارتمان مرکز شهر",
+            Listing.PublishChannel.INSTAGRAM,
             self.agent,
             self.rent,
         )
@@ -832,6 +962,11 @@ class ListingExploreAndRecommendationTests(TestCase):
         self.agent_client.force_authenticate(user=self.agent)
 
     def _listing(self, title, channel, consultant, deal_type, status=Listing.Status.ACTIVE):
+        from apps.basics.models import DealType
+
+        if Listing.objects.filter(property=self.property, deal_type=deal_type).exists():
+            suffix = Listing.objects.count() + DealType.objects.count()
+            deal_type = DealType.objects.create(name=f"{deal_type.name}-{suffix}", display_name=deal_type.display_name)
         return Listing.objects.create(
             property=self.property,
             title=title,
@@ -1101,7 +1236,7 @@ class ListingExploreAndRecommendationTests(TestCase):
         rows = response.json()["results"]
         self.assertCountEqual(
             [row["id"] for row in rows],
-            [self.rent_social_listing.id, self.rent_website_listing.id],
+            [self.rent_website_listing.id],
         )
         self.assertTrue(all(row["dealTypeId"] == self.rent.id for row in rows))
 
@@ -1162,9 +1297,6 @@ class ListingDraftReviewWorkflowTests(TestCase):
         return Listing.objects.get(pk=response.json()["id"])
 
     def _approve(self, listing):
-        self.client.force_authenticate(user=self.admin)
-        response = self.client.post(f"/listings/api/listings/{listing.id}/approve/")
-        self.assertEqual(response.status_code, 200, response.content[:400])
         listing.refresh_from_db()
         return listing
 
@@ -1173,17 +1305,12 @@ class ListingDraftReviewWorkflowTests(TestCase):
             type=Notification.NotificationType.LISTING_PENDING_REVIEW
         )
 
-    def test_consultant_creation_stays_draft_and_notifies_every_admin(self):
+    def test_consultant_creation_is_active_without_listing_review(self):
         listing = self._create_draft_listing()
 
-        self.assertEqual(listing.status, Listing.Status.DRAFT)
-        self.assertIsNotNone(listing.review_requested_at)
-        notifications = self._pending_review_notifications()
-        self.assertEqual(
-            set(notifications.values_list("user_id", flat=True)),
-            {self.admin.id, self.other_admin.id},
-        )
-        self.assertEqual(notifications.first().metadata["listingId"], listing.pk)
+        self.assertEqual(listing.status, Listing.Status.ACTIVE)
+        self.assertIsNone(listing.review_requested_at)
+        self.assertFalse(self._pending_review_notifications().exists())
 
     def test_sold_action_never_overrides_a_draft_property(self):
         draft_property = Property.objects.create(
@@ -1213,20 +1340,23 @@ class ListingDraftReviewWorkflowTests(TestCase):
         draft_property.refresh_from_db()
         self.assertEqual(draft_property.status, Property.Status.DRAFT)
 
-    def test_consultant_cannot_publish_a_draft_listing(self):
+    def test_listing_review_endpoints_are_removed(self):
         listing = self._create_draft_listing()
 
-        response = self.client.post(
-            f"/listings/api/listings/{listing.id}/set_status/", {"status": "ACTIVE"}
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(f"/listings/api/listings/{listing.id}/approve/")
+        self.assertEqual(response.status_code, 410, response.content[:400])
+        rejected = self.client.post(
+            f"/listings/api/listings/{listing.id}/reject/",
+            {"reason": "دلیل"},
+            format="json",
         )
-        self.assertEqual(response.status_code, 400, response.content[:400])
-        archived = self.client.post(f"/listings/api/listings/{listing.id}/archive/")
-        self.assertEqual(archived.status_code, 400, archived.content[:400])
+        self.assertEqual(rejected.status_code, 410, rejected.content[:400])
 
         listing.refresh_from_db()
-        self.assertEqual(listing.status, Listing.Status.DRAFT)
+        self.assertEqual(listing.status, Listing.Status.ACTIVE)
 
-    def test_consultant_edit_of_a_published_listing_returns_it_for_review(self):
+    def test_consultant_edit_of_a_published_listing_keeps_it_active(self):
         listing = self._approve(self._create_draft_listing())
         self.assertEqual(listing.status, Listing.Status.ACTIVE)
         self.assertIsNone(listing.review_requested_at)
@@ -1239,9 +1369,9 @@ class ListingDraftReviewWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content[:400])
 
         listing.refresh_from_db()
-        self.assertEqual(listing.status, Listing.Status.DRAFT)
-        self.assertIsNotNone(listing.review_requested_at)
-        self.assertTrue(self._pending_review_notifications().exists())
+        self.assertEqual(listing.status, Listing.Status.ACTIVE)
+        self.assertIsNone(listing.review_requested_at)
+        self.assertFalse(self._pending_review_notifications().exists())
 
     def test_saving_a_published_listing_unchanged_keeps_it_published(self):
         listing = self._approve(self._create_draft_listing())
@@ -1258,18 +1388,8 @@ class ListingDraftReviewWorkflowTests(TestCase):
         self.assertEqual(listing.status, Listing.Status.ACTIVE)
         self.assertFalse(self._pending_review_notifications().exists())
 
-    def test_consultant_resubmitting_a_returned_listing_notifies_admins_again(self):
+    def test_editing_a_listing_does_not_create_a_review_request(self):
         listing = self._create_draft_listing()
-        self.client.force_authenticate(user=self.admin)
-        response = self.client.post(
-            f"/listings/api/listings/{listing.id}/reject/",
-            {"reason": "تصاویر کافی نیست."},
-            format="json",
-        )
-        self.assertEqual(response.status_code, 200, response.content[:400])
-        listing.refresh_from_db()
-        self.assertEqual(listing.status, Listing.Status.DRAFT)
-        self.assertIsNone(listing.review_requested_at)
         Notification.objects.all().delete()
 
         self.client.force_authenticate(user=self.agent)
@@ -1279,30 +1399,87 @@ class ListingDraftReviewWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content[:400])
 
         listing.refresh_from_db()
-        self.assertEqual(listing.rejection_reason, "")
-        self.assertIsNotNone(listing.review_requested_at)
-        self.assertTrue(self._pending_review_notifications().exists())
+        self.assertEqual(listing.status, Listing.Status.ACTIVE)
+        self.assertIsNone(listing.review_requested_at)
+        self.assertFalse(self._pending_review_notifications().exists())
 
-    def test_admin_decisions_notify_the_consultant(self):
+    def test_admin_listing_decision_endpoints_are_gone(self):
         listing = self._create_draft_listing()
         Notification.objects.all().delete()
 
-        self._approve(listing)
-        approved = Notification.objects.filter(
-            user=self.agent,
-            type=Notification.NotificationType.LISTING_APPROVED,
-        )
-        self.assertEqual(approved.count(), 1)
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(f"/listings/api/listings/{listing.id}/approve/")
+        self.assertEqual(response.status_code, 410, response.content[:400])
+        self.assertFalse(self._pending_review_notifications().exists())
 
-        Notification.objects.all().delete()
-        self.client.post(
-            f"/listings/api/listings/{listing.id}/reject/",
-            {"reason": "قیمت اشتباه است."},
+    def test_consultant_listing_scope_uses_assignee_not_creator(self):
+        other_agent = User.objects.create_user(
+            username="assigned-agent", password="pw", role="AGENT"
+        )
+        assigned_to_me = Listing.objects.create(
+            property=self.property,
+            title="مسئولیت من",
+            publish_channel=Listing.PublishChannel.WEBSITE,
+            created_by=other_agent,
+            assigned_to=self.agent,
+        )
+        created_by_me = Listing.objects.create(
+            property=self.property,
+            title="مسئولیت دیگری",
+            publish_channel=Listing.PublishChannel.WEBSITE,
+            created_by=self.agent,
+            assigned_to=other_agent,
+        )
+        agent = APIClient()
+        agent.force_authenticate(user=self.agent)
+        response = agent.get("/listings/api/listings/?include_sold=true&page_size=100")
+        self.assertEqual(response.status_code, 200)
+        ids = {row["id"] for row in response.json()["results"]}
+        self.assertIn(assigned_to_me.id, ids)
+        self.assertNotIn(created_by_me.id, ids)
+
+    def test_consultant_create_assigns_listing_to_self(self):
+        agent = APIClient()
+        agent.force_authenticate(user=self.agent)
+        response = agent.post(
+            "/listings/api/listings/",
+            {
+                "title": "آگهی مسئول خودم",
+                "property": self.property.id,
+                "publishChannel": "WEBSITE",
+            },
             format="json",
         )
-        rejected = Notification.objects.filter(
-            user=self.agent,
-            type=Notification.NotificationType.LISTING_REJECTED,
+        self.assertEqual(response.status_code, 201, response.content[:400])
+        self.assertEqual(response.json()["assigned_to"], self.agent.id)
+        self.assertEqual(response.json()["created_by"], self.agent.id)
+        self.assertEqual(response.json()["status"], Listing.Status.ACTIVE)
+
+        listing_id = response.json()["id"]
+        direct_update = agent.patch(
+            f"/listings/api/listings/{listing_id}/",
+            {"status": Listing.Status.ACTIVE},
+            format="json",
         )
-        self.assertEqual(rejected.count(), 1)
-        self.assertIn("قیمت اشتباه است.", rejected.first().message)
+        self.assertEqual(direct_update.status_code, 200)
+        self.assertEqual(direct_update.json()["status"], Listing.Status.ACTIVE)
+
+        self.client.force_authenticate(user=self.admin)
+        rejection = self.client.post(
+            f"/listings/api/listings/{listing_id}/reject/",
+            {"reason": "توضیحات آگهی را کامل کنید."},
+            format="json",
+        )
+        self.assertEqual(rejection.status_code, 410, rejection.content[:400])
+        self.assertEqual(Listing.objects.get(pk=listing_id).status, Listing.Status.ACTIVE)
+
+        resubmitted = agent.patch(
+            f"/listings/api/listings/{listing_id}/",
+            {"description": "توضیحات اصلاح‌شده"},
+            format="json",
+        )
+        self.assertEqual(resubmitted.status_code, 200, resubmitted.content[:400])
+        self.assertEqual(resubmitted.json()["status"], Listing.Status.ACTIVE)
+
+        approved = self.client.post(f"/listings/api/listings/{listing_id}/approve/")
+        self.assertEqual(approved.status_code, 410, approved.content[:400])

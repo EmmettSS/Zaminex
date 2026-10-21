@@ -8,6 +8,7 @@ from .models import (
     Province,
     AttributeOption,
     DealType,
+    DealTypeVersion,
     DealTypeAttribute,
     DealTypeSearchAttribute,
     PropertyType,
@@ -53,6 +54,13 @@ class PropertyTypeSearchAttributeInline(admin.TabularInline):
     fields = ("attribute", "sort_order", "is_active")
 
 
+class DealTypeVersionInline(admin.TabularInline):
+    model = DealTypeVersion
+    extra = 0
+    fields = ("version_number", "family", "status", "published_at")
+    readonly_fields = ("published_at",)
+
+
 class DealTypeAttributeInline(admin.TabularInline):
     model = DealTypeAttribute
     extra = 0
@@ -92,7 +100,7 @@ class DealTypeAdmin(SoftDeleteAdmin):
     list_filter = ("is_active",)
     search_fields = ("name", "display_name")
     ordering = ("sort_order",)
-    inlines = [DealTypeAttributeInline, DealTypeSearchAttributeInline]
+    inlines = [DealTypeVersionInline, DealTypeAttributeInline, DealTypeSearchAttributeInline]
 
 
 @admin.register(AttributeCategory)
@@ -142,3 +150,23 @@ class DistrictAdmin(SoftDeleteAdmin):
     search_fields = ("name", "display_name")
     ordering = ("city", "sort_order")
     autocomplete_fields = ("city",)
+
+
+@admin.register(DealTypeVersion)
+class DealTypeVersionAdmin(admin.ModelAdmin):
+    list_display = ("deal_type", "version_number", "family", "status", "published_at", "created_by")
+    list_filter = ("family", "status", "deal_type")
+    search_fields = ("deal_type__name", "deal_type__display_name")
+    autocomplete_fields = ("deal_type", "created_by")
+    readonly_fields = ("created_at", "updated_at")
+
+    def get_readonly_fields(self, request, obj=None):
+        readonly = list(self.readonly_fields)
+        if obj is not None and obj.status == DealTypeVersion.Status.PUBLISHED:
+            readonly += [field.name for field in self.model._meta.fields if field.name not in readonly]
+        return readonly
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and obj.status == DealTypeVersion.Status.PUBLISHED:
+            return False
+        return super().has_delete_permission(request, obj)

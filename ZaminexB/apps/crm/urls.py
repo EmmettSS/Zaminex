@@ -1,0 +1,25 @@
+from rest_framework.routers import DefaultRouter
+
+from . import views
+
+router = DefaultRouter()
+router.register("contacts", views.ContactViewSet, basename="contacts")
+router.register("scopes", views.ManagementScopeViewSet, basename="scopes")
+router.register("scope-memberships", views.ScopeMembershipViewSet, basename="scope-memberships")
+router.register("deal-type-versions", views.DealTypeVersionViewSet, basename="deal-type-versions")
+router.register("property-cases", views.PropertyCaseViewSet, basename="property-cases")
+router.register("inquiries", views.InquiryViewSet, basename="inquiries")
+router.register("withdrawals", views.WithdrawalViewSet, basename="withdrawals")
+router.register("reschedules", views.RescheduleViewSet, basename="reschedules")
+router.register("introductions", views.IntroductionViewSet, basename="introductions")
+router.register("viewings", views.ViewingViewSet, basename="viewings")
+router.register("deals", views.DealViewSet, basename="deals")
+router.register("contracts", views.ContractViewSet, basename="contracts")
+router.register("commission-policies", views.CommissionPolicyViewSet, basename="commission-policies")
+router.register("commissions", views.CommissionViewSet, basename="commissions")
+router.register("payments", views.PaymentViewSet, basename="payments")
+router.register("crm-listings", views.ListingCrmViewSet, basename="crm-listings")
+router.register("crm-dashboard", views.DashboardViewSet, basename="crm-dashboard")
+router.register("workflow-settings", views.WorkflowSettingsViewSet, basename="workflow-settings")
+
+urlpatterns = router.urls

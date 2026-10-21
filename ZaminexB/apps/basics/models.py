@@ -51,7 +51,17 @@ class PropertyType(ReferenceDataModel):
         indexes = [models.Index(fields=["property_usage", "sort_order"])]
 
 
+class DealTypeFamily(models.TextChoices):
+    SALE = "SALE", "فروش"
+    RENT = "RENT", "اجاره"
+    FULL_MORTGAGE = "FULL_MORTGAGE", "رهن کامل"
+    PRE_SALE = "PRE_SALE", "پیش‌فروش"
+    PARTNERSHIP = "PARTNERSHIP", "مشارکت در ساخت"
+    EXCHANGE = "EXCHANGE", "معاوضه"
+
+
 class DealType(ReferenceDataModel):
+    family = models.CharField(max_length=20, choices=DealTypeFamily.choices, default=DealTypeFamily.SALE, verbose_name="خانواده رفتاری")
     attributes = models.ManyToManyField(
         "basics.Attribute",
         through="basics.DealTypeAttribute",
@@ -473,3 +483,31 @@ class District(ReferenceDataModel):
     @property
     def full_path(self) -> str:
         return f"{self.city.province.display_name} / {self.city.display_name} / {self.display_name}"
+
+
+class DealTypeVersion(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "پیش‌نویس"
+        PUBLISHED = "PUBLISHED", "منتشرشده"
+        ARCHIVED = "ARCHIVED", "بایگانی‌شده"
+
+    deal_type = models.ForeignKey(DealType, on_delete=models.CASCADE, related_name="versions", verbose_name="نوع معامله")
+    version_number = models.PositiveIntegerField(verbose_name="شماره نسخه")
+    family = models.CharField(max_length=20, choices=DealTypeFamily.choices, default=DealTypeFamily.SALE, verbose_name="خانواده رفتاری")
+    financial_fields = models.JSONField(default=list, blank=True, verbose_name="فیلدهای مالی")
+    required_roles = models.JSONField(default=list, blank=True, verbose_name="نقش‌های طرفین")
+    rules = models.JSONField(default=dict, blank=True, verbose_name="قواعد")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT, verbose_name="وضعیت")
+    published_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان انتشار")
+    created_by = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="created_deal_type_versions", verbose_name="ایجادکننده")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="تاریخ بروزرسانی")
+
+    class Meta:
+        verbose_name = "نسخه نوع معامله"
+        verbose_name_plural = "نسخه‌های نوع معامله"
+        ordering = ["deal_type", "version_number"]
+        constraints = [models.UniqueConstraint(fields=["deal_type", "version_number"], name="uq_deal_type_version")]
+
+    def __str__(self):
+        return f"{self.deal_type} - {self.version_number}"

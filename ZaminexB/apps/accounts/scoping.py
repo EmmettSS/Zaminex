@@ -1,6 +1,7 @@
 from django.db.models import Q
 
-from .models import SalesRange, User, UserRole
+from .models import ManagementScope, SalesRange, ScopeMembership, User, UserRole
+from .permissions import user_group_names, user_is_general_manager
 
 _UNSET = object()
 
@@ -9,16 +10,18 @@ def user_is_admin(user) -> bool:
     return bool(
         user
         and getattr(user, "is_authenticated", False)
-        and getattr(user, "role", "") == UserRole.ADMIN
+        and user_is_general_manager(user)
     )
 
 
 def user_is_range_manager(user) -> bool:
-    return bool(
-        user
-        and getattr(user, "is_authenticated", False)
-        and getattr(user, "role", "") == UserRole.RANGE_MANAGER
-    )
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    if "RANGE_MANAGER" in user_group_names(user):
+        return True
+    if getattr(user, "role", "") == UserRole.RANGE_MANAGER:
+        return True
+    return ScopeMembership.objects.filter(user=user, membership_role=ScopeMembership.MembershipRole.MANAGER, ended_at__isnull=True, scope__is_active=True).exists()
 
 
 def team_user_ids(user):
@@ -35,6 +38,12 @@ def team_user_ids(user):
                 "members__id", flat=True
             )
         )
+        scope_ids = set(
+            ScopeMembership.objects.filter(user=user, membership_role=ScopeMembership.MembershipRole.MANAGER, ended_at__isnull=True, scope__is_active=True).values_list(
+                "scope__memberships__user_id", flat=True
+            )
+        )
+        ids |= scope_ids
         ids.discard(None)
         ids.add(user.pk)
     else:

@@ -9,6 +9,22 @@ class UserRole(models.TextChoices):
     ADMIN = "ADMIN", "مدیر"
     RANGE_MANAGER = "RANGE_MANAGER", "مدیر رنج"
     AGENT = "AGENT", "کارشناس"
+    FINANCE = "FINANCE", "مالی"
+
+
+GROUP_GENERAL_MANAGER = "GENERAL_MANAGER"
+GROUP_RANGE_MANAGER = "RANGE_MANAGER"
+GROUP_AGENT = "AGENT"
+GROUP_FINANCE = "FINANCE"
+
+GROUP_ROLE_MAP = {
+    GROUP_GENERAL_MANAGER: "ADMIN",
+    GROUP_RANGE_MANAGER: "RANGE_MANAGER",
+    GROUP_AGENT: "AGENT",
+    GROUP_FINANCE: "FINANCE",
+}
+
+ROLE_GROUP_MAP = {value: key for key, value in GROUP_ROLE_MAP.items()}
 
 
 class User(AbstractUser):
@@ -313,3 +329,59 @@ class AdminProfile(models.Model):
 
     def __str__(self):
         return self.full_name or self.user.username
+
+class ManagementScope(models.Model):
+    name = models.CharField(max_length=120, unique=True, verbose_name="نام رنج")
+    legacy_range = models.OneToOneField("accounts.SalesRange", on_delete=models.SET_NULL, null=True, blank=True, related_name="management_scope", verbose_name="رنج پیشین")
+    is_active = models.BooleanField(default=True, verbose_name="فعال")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="تاریخ بروزرسانی")
+
+    class Meta:
+        verbose_name = "حوزه مدیریتی"
+        verbose_name_plural = "حوزه‌های مدیریتی"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class ScopeMembership(models.Model):
+    class MembershipRole(models.TextChoices):
+        MANAGER = "MANAGER", "مدیر رنج"
+        MEMBER = "MEMBER", "عضو"
+
+    scope = models.ForeignKey(ManagementScope, on_delete=models.CASCADE, related_name="memberships", verbose_name="حوزه مدیریتی")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="scope_memberships", verbose_name="کاربر")
+    membership_role = models.CharField(max_length=20, choices=MembershipRole.choices, verbose_name="نقش در رنج")
+    started_at = models.DateTimeField(verbose_name="شروع عضویت")
+    ended_at = models.DateTimeField(null=True, blank=True, verbose_name="پایان عضویت")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
+
+    class Meta:
+        verbose_name = "عضویت رنج"
+        verbose_name_plural = "عضویت‌های رنج"
+        ordering = ["-started_at"]
+        indexes = [models.Index(fields=["user", "ended_at"]), models.Index(fields=["scope", "ended_at"])]
+
+    def __str__(self):
+        return f"{self.user} - {self.scope}"
+
+
+class ScopeTransferHistory(models.Model):
+    class SubjectType(models.TextChoices):
+        PROPERTY_CASE = "PROPERTY_CASE", "پرونده ملک"
+        INQUIRY = "INQUIRY", "درخواست متقاضی"
+
+    subject_type = models.CharField(max_length=20, choices=SubjectType.choices, verbose_name="نوع موضوع")
+    subject_id = models.PositiveIntegerField(db_index=True, verbose_name="شناسه موضوع")
+    from_scope = models.ForeignKey(ManagementScope, on_delete=models.SET_NULL, null=True, blank=True, related_name="transfers_from", verbose_name="رنج مبدأ")
+    to_scope = models.ForeignKey(ManagementScope, on_delete=models.SET_NULL, null=True, blank=True, related_name="transfers_to", verbose_name="رنج مقصد")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="scope_transfers", verbose_name="انجام‌دهنده")
+    reason = models.TextField(blank=True, verbose_name="دلیل")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="زمان ثبت")
+
+    class Meta:
+        verbose_name = "سابقه انتقال رنج"
+        verbose_name_plural = "سوابق انتقال رنج"
+        ordering = ["-created_at"]

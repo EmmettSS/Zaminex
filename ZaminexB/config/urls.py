@@ -20,6 +20,7 @@ urlpatterns = [
     path("tickets/api/", include("apps.tickets.urls")),
     path("common/api/", include("apps.common.urls")),
     path("basics/api/", include("apps.basics.urls")),
+    path("crm/api/", include("apps.crm.urls")),
     path("", include("apps.reports.urls")),
     path("media/<path:path>", serve_media, name="protected-media"),
 ]
