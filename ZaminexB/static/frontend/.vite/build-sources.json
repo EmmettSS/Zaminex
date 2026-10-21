@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-21T20:42:27.252Z",
+  "generatedAt": "2026-10-21T20:54:25.703Z",
   "entry": "src/main.tsx",
   "sources": {
     "src/app/App.tsx": "064f8060d2e4e6f464244c7e517ef35072dc8df4d4a17e7d6d62db86e49f9dca",
@@ -93,7 +93,7 @@
     "src/shared/components/ui/StatusBadge.tsx": "e2285ddb2572679b704732ddb7376ebd634d1938cebfe9f595f3ddba6cec8a20",
     "src/shared/components/ui/ToastContainer.tsx": "da0b4e22058506dedeb0b192db6351977bc9f930d9b2fe5ec31895ca7df00803",
     "src/shared/lib/apiClient.ts": "b0bca2b2d332ee85405ae2f8bb4e0ec92b7422c206442fcc4ac261b67af5f418",
-    "src/shared/lib/appRouting.ts": "5f92968732c5f3d2c32468d4a3fe101c522d18e7a50fefd0a52227224f928370",
+    "src/shared/lib/appRouting.ts": "1b3c4ee737c2b5438ce74306ee739a1c1e15272418e99aad64281211d7bfe49d",
     "src/shared/lib/appTheme.ts": "a74cab3f40f5f0ee103857c569010f5b1c26059ae572c47fe2f937f3af1ad1d1",
     "src/shared/lib/constants.ts": "a04384236a2873d154c01550c84e10af63bd8108c49eab6e546742a38c97823c",
     "src/shared/lib/consultantColors.ts": "f34a13e4b5349cc81964888fc9966ab15af6f1fce06700887d174731cf79d489",
