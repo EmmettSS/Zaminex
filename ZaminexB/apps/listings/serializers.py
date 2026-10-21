@@ -130,6 +130,7 @@ class ListingSerializer(AttributeValuesMixin, serializers.ModelSerializer):
             'attributes', 'attributeDetails',
         ]
         read_only_fields = ['created_by', 'created_at', 'updated_at', 'status', 'rejectionReason']
+        validators = []
 
     def get_channels(self, obj):
         return [obj.publish_channel] if obj.publish_channel else []

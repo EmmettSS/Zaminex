@@ -9,12 +9,14 @@ FRONTEND_ROLE_MAP = {
     UserRole.ADMIN: "admin",
     UserRole.RANGE_MANAGER: "range_manager",
     UserRole.AGENT: "consultant",
+    UserRole.FINANCE: "finance",
 }
 
 ROLE_LABELS = {
     UserRole.ADMIN: "مدیر",
     UserRole.RANGE_MANAGER: "مدیر رنج",
     UserRole.AGENT: "کارشناس",
+    UserRole.FINANCE: "مالی",
 }
 
 
@@ -29,6 +31,8 @@ def role_label_for(user) -> str:
 def default_page_for(user) -> str:
     if getattr(user, "role", "") == UserRole.ADMIN:
         return "admin-dashboard"
+    if getattr(user, "role", "") == UserRole.FINANCE:
+        return "crm-finance"
     if getattr(user, "role", "") == UserRole.RANGE_MANAGER:
         if has_permission(user, "analytics.view"):
             return "admin-dashboard"

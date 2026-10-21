@@ -65,3 +65,58 @@ ROLE_DEFINITIONS = (
     ("RANGE_MANAGER", "مدیر رنج", 20, False),
     ("AGENT", "کارشناس", 30, False),
 )
+
+CRM_PERMISSION_DEFINITIONS = (
+    ("contact.view", "مشاهده اشخاص", "اشخاص", 15, 10),
+    ("contact.manage", "ایجاد و ویرایش اشخاص", "اشخاص", 15, 20),
+    ("case.view", "مشاهده پرونده‌های ثبت", "پرونده‌ها", 16, 10),
+    ("case.create", "ثبت سرنخ و پرونده اولیه", "پرونده‌ها", 16, 20),
+    ("case.accept_lead", "پذیرش اولیه سرنخ", "پرونده‌ها", 16, 30),
+    ("case.assign", "ارجاع و تغییر مسئول پرونده", "پرونده‌ها", 16, 40),
+    ("case.appraise", "کارشناسی و تکمیل پرونده", "پرونده‌ها", 16, 50),
+    ("property.review_decide", "تأیید یا برگشت ملک", "پرونده‌ها", 16, 60),
+    ("inquiry.view", "مشاهده درخواست‌های متقاضی", "متقاضی", 17, 10),
+    ("inquiry.manage", "مدیریت نیاز متقاضی", "متقاضی", 17, 20),
+    ("introduction.manage", "ثبت معرفی فایل", "متقاضی", 17, 30),
+    ("viewing.manage", "مدیریت بازدید مشتری", "متقاضی", 17, 40),
+    ("deal.manage", "مدیریت مذاکره", "معامله", 18, 10),
+    ("pipeline.view", "مشاهده کاریز عملیات", "پرونده‌ها", 16, 70),
+    ("scope.manage", "مدیریت رنج‌ها و عضویت‌ها", "رنج‌ها", 19, 10),
+    ("dealtype.manage", "مدیریت انواع معامله و نسخه‌ها", "تنظیمات", 80, 50),
+    ("contract.manage", "مدیریت قراردادها", "قرارداد", 85, 10),
+    ("finance.view", "مشاهده مالی و کمیسیون", "مالی", 90, 10),
+    ("finance.manage", "مدیریت کمیسیون و وجوه", "مالی", 90, 20),
+    ("finance.policy", "مدیریت سیاست کمیسیون", "مالی", 90, 30),
+)
+
+PERMISSION_DEFINITIONS = PERMISSION_DEFINITIONS + CRM_PERMISSION_DEFINITIONS
+PERMISSION_CODES = tuple(item[0] for item in PERMISSION_DEFINITIONS)
+
+FINANCE_PERMISSIONS = frozenset({"finance.view", "finance.manage", "profile.edit"})
+
+DEFAULT_ROLE_PERMISSIONS = {
+    **DEFAULT_ROLE_PERMISSIONS,
+    "ADMIN": frozenset(PERMISSION_CODES),
+    "RANGE_MANAGER": frozenset(
+        code
+        for code in PERMISSION_CODES
+        if code not in {"company.edit", "basics.manage", "login.settings", "dealtype.manage", "contract.manage", "finance.policy"}
+    ),
+    "AGENT": AGENT_PERMISSIONS
+    | {
+        "contact.view",
+        "contact.manage",
+        "case.view",
+        "case.create",
+        "case.appraise",
+        "inquiry.view",
+        "inquiry.manage",
+        "introduction.manage",
+        "viewing.manage",
+        "deal.manage",
+        "pipeline.view",
+    },
+    "FINANCE": FINANCE_PERMISSIONS,
+}
+
+ROLE_DEFINITIONS = ROLE_DEFINITIONS + (("FINANCE", "مالی", 40, False),)

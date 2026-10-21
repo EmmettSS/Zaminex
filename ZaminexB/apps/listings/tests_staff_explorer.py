@@ -85,6 +85,9 @@ class StaffListingExploreTests(TestCase):
         self.anonymous_client = APIClient()
 
     def _listing(self, title, consultant, deal_type, channel, status=Listing.Status.ACTIVE):
+        if Listing.objects.filter(property=self.available_property, deal_type=deal_type).exists():
+            suffix = Listing.objects.count() + DealType.objects.count()
+            deal_type = DealType.objects.create(name=f"{deal_type.name}-{suffix}", display_name=deal_type.display_name)
         return Listing.objects.create(
             property=self.available_property,
             title=title,

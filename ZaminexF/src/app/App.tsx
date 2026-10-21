@@ -34,6 +34,7 @@ import { DistrictsPage } from "../features/districts/pages/DistrictsPage";
 import { AttributesPage } from "../features/attributes/pages/AttributesPage";
 import { ActivityLogPage } from "../features/activity/pages/ActivityLogPage";
 import { SettingsPage } from "../features/settings/pages/SettingsPage";
+import CrmPages from "../features/crm/CrmPages";
 
 import { ToastContainer } from "../shared/components/ui/ToastContainer";
 import { ConfirmModal } from "../shared/components/ConfirmModal";
@@ -1770,6 +1771,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             onUnreadChanged={fetchTicketUnreadCount}
           />
         );
+      case "crm-dashboard": case "crm-inbox": case "crm-property-register": case "crm-property-cases": case "crm-inquiries": case "crm-contacts": case "crm-pipelines": case "crm-explore": case "crm-deals": case "crm-contracts": case "crm-finance": case "crm-scopes": case "crm-deal-types": case "crm-reports":
+        return <CrmPages csrfToken={initialData.csrfToken} page={page} role={role} navigate={navigate} />;
       case "activity": return <ActivityLogPage csrfToken={initialData.csrfToken} />;
       case "manage-attributes": return <AttributesPage csrfToken={initialData.csrfToken} />;
       case "manage-districts": return <DistrictsPage csrfToken={initialData.csrfToken} onDistrictsChanged={() => {

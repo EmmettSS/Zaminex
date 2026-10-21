@@ -141,6 +141,22 @@ class Property(models.Model):
         verbose_name="زمان ارسال برای بررسی",
     )
 
+    class ReviewStatus(models.TextChoices):
+        NOT_SUBMITTED = "NOT_SUBMITTED", "ارسال‌نشده"
+        PENDING = "PENDING", "در انتظار بررسی"
+        APPROVED = "APPROVED", "تأیید شده"
+        CHANGES_REQUIRED = "CHANGES_REQUIRED", "نیازمند اصلاح"
+
+    review_status = models.CharField(
+        max_length=20,
+        choices=ReviewStatus.choices,
+        default=ReviewStatus.NOT_SUBMITTED,
+        db_index=True,
+        verbose_name="وضعیت بررسی ملک",
+    )
+    review_version = models.PositiveIntegerField(default=0, verbose_name="نسخه بررسی")
+    submitted_review_version = models.PositiveIntegerField(default=0, verbose_name="نسخه ارسال‌شده برای بررسی")
+
     is_shared = models.BooleanField(
         default=False,
         verbose_name="نمایش برای همه کارشناسان",

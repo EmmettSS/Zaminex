@@ -524,14 +524,15 @@ class ListingViewSet(viewsets.ModelViewSet):
         ):
             assigned_to = user
 
+        if serializer.validated_data.get("property") and serializer.validated_data["property"].review_status != "APPROVED" and serializer.validated_data["property"].status not in (Property.Status.AVAILABLE, Property.Status.RESERVED, Property.Status.SOLD):
+            raise ValidationError({"property": "فایل عرضه فقط برای ملک تأییدشده ساخته می‌شود."})
         listing = serializer.save(
             created_by=user,
             assigned_to=assigned_to,
-            status=Listing.Status.DRAFT,
+            status=Listing.Status.ACTIVE,
             rejection_reason="",
-            review_requested_at=timezone.now(),
+            review_requested_at=None,
         )
-        _notify_listing_pending_review(listing, user)
 
     def perform_update(self, serializer):
         user = self.request.user
@@ -546,6 +547,8 @@ class ListingViewSet(viewsets.ModelViewSet):
             return
 
         payload_changed = _listing_payload_changed(instance, serializer)
+        if instance.property.review_status != "APPROVED" and instance.property.status not in (Property.Status.AVAILABLE, Property.Status.RESERVED, Property.Status.SOLD):
+            raise PermissionDenied("فایل عرضه فقط برای ملک تأییدشده قابل ویرایش است.")
         assigned_to = serializer.validated_data.get("assigned_to") or instance.assigned_to
         if not has_permission(user, "listing.assign") or not user_in_scope(
             user, assigned_to.pk if assigned_to else None
@@ -554,74 +557,15 @@ class ListingViewSet(viewsets.ModelViewSet):
         save_options = {"assigned_to": assigned_to}
         resubmitted = False
 
-        if instance.status == Listing.Status.DRAFT:
-            save_options["status"] = Listing.Status.DRAFT
-            if payload_changed:
-                if instance.rejection_reason:
-                    save_options["rejection_reason"] = ""
-                if instance.review_requested_at is None:
-                    save_options["review_requested_at"] = timezone.now()
-                    resubmitted = True
-        elif payload_changed:
-            save_options["status"] = Listing.Status.DRAFT
-            save_options["rejection_reason"] = ""
-            save_options["review_requested_at"] = timezone.now()
-            resubmitted = True
-
         listing = serializer.save(**save_options)
-        if resubmitted:
-            _notify_listing_pending_review(listing, user)
 
     @action(detail=True, methods=['post'])
-    @transaction.atomic
     def approve(self, request, pk=None):
-        if not has_permission(request.user, "listing.review"):
-            return Response({"detail": "شما اجازه تأیید آگهی را ندارید."}, status=status.HTTP_403_FORBIDDEN)
-        listing = self.get_object()
-        listing = Listing.objects.select_for_update().select_related("property").get(pk=listing.pk)
-        if listing.status != Listing.Status.DRAFT:
-            raise ValidationError({"detail": "فقط آگهی پیش‌نویس قابل تأیید است."})
-        if listing.property.status not in (Property.Status.AVAILABLE, Property.Status.RESERVED):
-            raise ValidationError({"property": "ابتدا باید ملک مربوطه توسط مدیر تأیید شود."})
-        listing.status = Listing.Status.ACTIVE
-        listing.rejection_reason = ""
-        listing.review_requested_at = None
-        listing.save(
-            update_fields=[
-                'status',
-                'rejection_reason',
-                'review_requested_at',
-                'updated_at',
-            ]
-        )
-        _notify_listing_decision(request.user, listing, approved=True)
-        return Response(ListingSerializer(listing, context=self.get_serializer_context()).data)
+        return Response({"detail": "تأیید مستقل آگهی حذف شده است؛ بررسی روی خود ملک انجام می‌شود."}, status=status.HTTP_410_GONE)
 
     @action(detail=True, methods=['post'])
-    @transaction.atomic
     def reject(self, request, pk=None):
-        if not has_permission(request.user, "listing.review"):
-            return Response({"detail": "شما اجازه بازگرداندن آگهی را ندارید."}, status=status.HTTP_403_FORBIDDEN)
-        listing = self.get_object()
-        listing = Listing.objects.select_for_update().get(pk=listing.pk)
-        reason = str(request.data.get("reason") or "").strip()
-        if not reason:
-            raise ValidationError({"reason": "ذکر دلیل بازگرداندن آگهی الزامی است."})
-        if len(reason) > 1000:
-            raise ValidationError({"reason": "دلیل بازگرداندن نمی‌تواند بیش از ۱۰۰۰ نویسه باشد."})
-        listing.status = Listing.Status.DRAFT
-        listing.rejection_reason = reason
-        listing.review_requested_at = None
-        listing.save(
-            update_fields=[
-                'status',
-                'rejection_reason',
-                'review_requested_at',
-                'updated_at',
-            ]
-        )
-        _notify_listing_decision(request.user, listing, approved=False)
-        return Response(ListingSerializer(listing, context=self.get_serializer_context()).data)
+        return Response({"detail": "تأیید مستقل آگهی حذف شده است؛ بررسی روی خود ملک انجام می‌شود."}, status=status.HTTP_410_GONE)
 
     @action(detail=True, methods=['post'])
     def pause(self, request, pk=None):
@@ -630,9 +574,7 @@ class ListingViewSet(viewsets.ModelViewSet):
             return Response({"detail": "شما اجازه تغییر وضعیت آگهی را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         if not user_is_admin(request.user) and not user_in_scope(request.user, listing.assigned_to_id):
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
-        if listing.status == Listing.Status.DRAFT:
-            raise ValidationError({"detail": "پیش‌نویس تا زمان تأیید مدیر قابل توقف نیست."})
-            
+
         if listing.status == Listing.Status.ACTIVE:
             listing.status = Listing.Status.PAUSED
         elif listing.status == Listing.Status.PAUSED:

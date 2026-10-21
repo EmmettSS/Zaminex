@@ -1,4 +1,4 @@
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, Permission
 from django.db.models.signals import post_migrate
 from django.dispatch import receiver
 
@@ -22,3 +22,9 @@ def ensure_login_singletons(sender, **kwargs):
 
     LoginSettings.get_solo()
     SmsProviderSettings.get_solo()
+
+
+@receiver(post_migrate)
+def ensure_general_manager_permissions(sender, **kwargs):
+    group, _ = Group.objects.get_or_create(name="GENERAL_MANAGER")
+    group.permissions.add(*Permission.objects.all())

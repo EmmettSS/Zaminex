@@ -1,0 +1,337 @@
+from rest_framework import serializers
+
+from apps.accounts.models import ManagementScope, ScopeMembership, ScopeTransferHistory
+from apps.basics.models import DealTypeVersion
+
+from . import models
+
+
+class ContactPhoneSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.ContactPhone
+        fields = ["id", "phone", "normalized_phone", "label", "is_primary"]
+        read_only_fields = ["normalized_phone"]
+
+
+class ContactSerializer(serializers.ModelSerializer):
+    phones = ContactPhoneSerializer(many=True, required=False)
+    duplicate_phone_ids = serializers.SerializerMethodField()
+
+    class Meta:
+        model = models.Contact
+        fields = ["id", "full_name", "national_code", "email", "notes", "phones", "duplicate_phone_ids", "created_at", "updated_at"]
+        read_only_fields = ["created_at", "updated_at"]
+
+    def get_duplicate_phone_ids(self, obj):
+        numbers = list(obj.phones.values_list("normalized_phone", flat=True))
+        if not numbers:
+            return []
+        return list(
+            models.Contact.objects.filter(phones__normalized_phone__in=numbers)
+            .exclude(pk=obj.pk)
+            .distinct()
+            .values_list("id", flat=True)
+        )
+
+    def create(self, validated_data):
+        phones = validated_data.pop("phones", [])
+        contact = models.Contact.objects.create(**validated_data)
+        for item in phones:
+            models.ContactPhone.objects.create(contact=contact, normalized_phone=normalize_phone(item.get("phone", "")), **{k: v for k, v in item.items() if k != "normalized_phone"})
+        return contact
+
+    def update(self, instance, validated_data):
+        phones = validated_data.pop("phones", None)
+        for key, value in validated_data.items():
+            setattr(instance, key, value)
+        instance.save()
+        if phones is not None:
+            instance.phones.all().delete()
+            for item in phones:
+                models.ContactPhone.objects.create(contact=instance, normalized_phone=normalize_phone(item.get("phone", "")), **{k: v for k, v in item.items() if k != "normalized_phone"})
+        return instance
+
+
+def normalize_phone(value):
+    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
+    if digits.startswith("98") and len(digits) > 10:
+        digits = "0" + digits[2:]
+    return digits
+
+
+class ManagementScopeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ManagementScope
+        fields = ["id", "name", "is_active", "created_at", "updated_at"]
+
+
+class ScopeMembershipSerializer(serializers.ModelSerializer):
+    user_name = serializers.CharField(source="user.username", read_only=True)
+    scope_name = serializers.CharField(source="scope.name", read_only=True)
+
+    class Meta:
+        model = ScopeMembership
+        fields = ["id", "scope", "scope_name", "user", "user_name", "membership_role", "started_at", "ended_at", "created_at"]
+
+
+class ScopeTransferHistorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ScopeTransferHistory
+        fields = "__all__"
+
+
+class DealTypeVersionSerializer(serializers.ModelSerializer):
+    deal_type_name = serializers.CharField(source="deal_type.display_name", read_only=True)
+
+    class Meta:
+        model = DealTypeVersion
+        fields = ["id", "deal_type", "deal_type_name", "version_number", "family", "financial_fields", "required_roles", "rules", "status", "published_at", "created_by", "created_at", "updated_at"]
+        read_only_fields = ["published_at", "created_by", "created_at", "updated_at"]
+
+
+class AssignmentHistorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.AssignmentHistory
+        fields = "__all__"
+
+
+class RescheduleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.AssignmentRescheduleRequest
+        fields = "__all__"
+        read_only_fields = ["status", "requested_by", "requested_at", "decided_by", "decided_at"]
+
+
+class WithdrawalSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.ConsultantWithdrawalRequest
+        fields = "__all__"
+        read_only_fields = ["status", "requested_by", "requested_at", "decided_by", "decided_at"]
+
+
+class PropertyAppraisalSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.PropertyAppraisal
+        fields = "__all__"
+        read_only_fields = ["version", "updated_by", "created_at", "updated_at"]
+
+
+class PropertyReviewSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.PropertyReview
+        fields = "__all__"
+        read_only_fields = ["submitted_by", "submitted_at", "decision", "reviewed_by", "reviewed_at"]
+
+
+class PropertyCaseSerializer(serializers.ModelSerializer):
+    contact_name = serializers.CharField(source="contact.full_name", read_only=True)
+    assigned_to_name = serializers.CharField(source="assigned_to.username", read_only=True, default=None)
+    scope_name = serializers.CharField(source="scope.name", read_only=True, default=None)
+    appraisal = PropertyAppraisalSerializer(read_only=True)
+
+    class Meta:
+        model = models.PropertyRegistrationRequest
+        fields = ["id", "code", "contact", "contact_name", "description", "property_title", "scope", "scope_name", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_to", "assigned_to_name", "assigned_at", "accepted_at", "due_at", "resulting_property", "status", "duplicate_of", "closure_reason", "version", "appraisal", "created_at", "updated_at"]
+        read_only_fields = ["code", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_at", "accepted_at", "resulting_property", "version", "created_at", "updated_at"]
+
+
+class InquiryPreferenceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.InquiryPreference
+        fields = ["id", "deal_type", "deal_type_version", "min_amount", "max_amount", "max_deposit", "max_monthly_rent", "min_area", "max_area", "criteria", "districts", "property_types"]
+
+
+class InquirySerializer(serializers.ModelSerializer):
+    contact_name = serializers.CharField(source="contact.full_name", read_only=True)
+    assigned_to_name = serializers.CharField(source="assigned_to.username", read_only=True, default=None)
+    scope_name = serializers.CharField(source="scope.name", read_only=True, default=None)
+    preferences = InquiryPreferenceSerializer(many=True, required=False)
+
+    class Meta:
+        model = models.Inquiry
+        fields = ["id", "code", "contact", "contact_name", "description", "scope", "scope_name", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_to", "assigned_to_name", "assigned_at", "accepted_at", "due_at", "status", "duplicate_of", "closure_reason", "version", "preferences", "created_at", "updated_at"]
+        read_only_fields = ["code", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_at", "accepted_at", "version", "created_at", "updated_at"]
+
+    def create(self, validated_data):
+        preferences = validated_data.pop("preferences", [])
+        inquiry = models.Inquiry.objects.create(**validated_data)
+        for item in preferences:
+            districts = item.pop("districts", [])
+            property_types = item.pop("property_types", [])
+            if "deal_type" in item:
+                item["deal_type_id"] = item.pop("deal_type")
+            if "deal_type_version" in item:
+                item["deal_type_version_id"] = item.pop("deal_type_version")
+            pref = models.InquiryPreference.objects.create(inquiry=inquiry, **item)
+            pref.districts.set(districts)
+            pref.property_types.set(property_types)
+        return inquiry
+
+    def update(self, instance, validated_data):
+        preferences = validated_data.pop("preferences", None)
+        for key, value in validated_data.items():
+            setattr(instance, key, value)
+        instance.save()
+        if preferences is not None:
+            instance.preferences.all().delete()
+            for item in preferences:
+                districts = item.pop("districts", [])
+                property_types = item.pop("property_types", [])
+                if "deal_type" in item:
+                    item["deal_type_id"] = item.pop("deal_type")
+                if "deal_type_version" in item:
+                    item["deal_type_version_id"] = item.pop("deal_type_version")
+                pref = models.InquiryPreference.objects.create(inquiry=instance, **item)
+                pref.districts.set(districts)
+                pref.property_types.set(property_types)
+        return instance
+
+
+class IntroductionSerializer(serializers.ModelSerializer):
+    listing_title = serializers.CharField(source="listing.title", read_only=True)
+    inquiry_code = serializers.CharField(source="inquiry.code", read_only=True)
+
+    class Meta:
+        model = models.Introduction
+        fields = ["id", "inquiry", "inquiry_code", "listing", "listing_title", "introduced_terms_snapshot", "introduced_by", "buyer_consultant", "seller_consultant", "status", "feedback", "created_at", "updated_at"]
+        read_only_fields = ["introduced_terms_snapshot", "introduced_by", "buyer_consultant", "seller_consultant", "created_at", "updated_at"]
+
+
+class ViewingSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.Viewing
+        fields = ["id", "introduction", "scheduled_at", "assigned_to", "result", "notes", "task", "completed_at", "created_at", "updated_at"]
+        read_only_fields = ["task", "completed_at", "created_at", "updated_at"]
+
+
+class DealSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.Deal
+        fields = ["id", "introduction", "viewing", "listing", "inquiry", "assigned_to", "deal_type_version", "stage", "result_notes", "closure_reason", "started_at", "closed_at", "version"]
+        read_only_fields = ["listing", "inquiry", "stage", "closed_at", "version", "started_at"]
+
+
+class DealParticipantSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.DealParticipant
+        fields = "__all__"
+
+
+class ContractPartySerializer(serializers.ModelSerializer):
+    contact_name = serializers.CharField(source="contact.full_name", read_only=True)
+    signature_status = serializers.SerializerMethodField()
+
+    class Meta:
+        model = models.ContractParty
+        fields = ["id", "contract", "contact", "contact_name", "party_role", "identity_snapshot", "signature_status"]
+
+    def get_signature_status(self, obj):
+        sig = getattr(obj, "signature", None)
+        return sig.status if sig else models.ContractSignature.Status.PENDING
+
+
+class ContractSerializer(serializers.ModelSerializer):
+    parties = ContractPartySerializer(many=True, read_only=True)
+
+    class Meta:
+        model = models.Contract
+        fields = ["id", "deal", "contract_number", "deal_type_version", "terms_snapshot", "sale_price", "deposit", "monthly_rent", "status", "signed_at", "effective_at", "finalized_at", "created_by", "finalized_by", "version", "parties", "created_at", "updated_at"]
+        read_only_fields = ["contract_number", "status", "signed_at", "finalized_at", "finalized_by", "version", "created_at", "updated_at"]
+
+
+class ContractAttachmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.ContractAttachment
+        fields = "__all__"
+        read_only_fields = ["uploaded_by", "uploaded_at"]
+
+
+class ContractAmendmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.ContractAmendment
+        fields = "__all__"
+        read_only_fields = ["amendment_number", "previous_terms_snapshot", "approved_by", "created_at"]
+
+
+class CommissionPolicySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.CommissionPolicyVersion
+        fields = "__all__"
+        read_only_fields = ["created_by", "created_at"]
+
+
+class CommissionShareSerializer(serializers.ModelSerializer):
+    paid_amount = serializers.SerializerMethodField()
+    remaining_amount = serializers.SerializerMethodField()
+
+    class Meta:
+        model = models.CommissionShare
+        fields = ["id", "commission", "beneficiary_type", "beneficiary_user", "share_percent", "amount", "status", "paid_amount", "remaining_amount"]
+
+    def get_paid_amount(self, obj):
+        from django.db.models import Sum
+
+        return obj.allocations.filter(payment__status=models.Payment.Status.CONFIRMED).aggregate(total=Sum("amount"))["total"] or 0
+
+    def get_remaining_amount(self, obj):
+        return obj.amount - self.get_paid_amount(obj)
+
+
+class CommissionSerializer(serializers.ModelSerializer):
+    shares = CommissionShareSerializer(many=True, read_only=True)
+    received_amount = serializers.SerializerMethodField()
+    remaining_amount = serializers.SerializerMethodField()
+
+    class Meta:
+        model = models.Commission
+        fields = ["id", "contract", "debtor_contact", "policy_version", "calculation_snapshot", "calculated_amount", "adjustment_amount", "final_amount", "adjustment_reason", "due_at", "status", "shares", "received_amount", "remaining_amount", "created_at", "updated_at"]
+        read_only_fields = ["calculation_snapshot", "calculated_amount", "created_at", "updated_at"]
+
+    def get_received_amount(self, obj):
+        from django.db.models import Sum
+
+        return obj.allocations.filter(payment__status=models.Payment.Status.CONFIRMED, payment__direction=models.Payment.Direction.IN).aggregate(total=Sum("amount"))["total"] or 0
+
+    def get_remaining_amount(self, obj):
+        return obj.final_amount - self.get_received_amount(obj)
+
+
+class PaymentAllocationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.PaymentAllocation
+        fields = ["id", "payment", "commission", "commission_share", "amount"]
+        read_only_fields = ["payment"]
+
+
+class PaymentSerializer(serializers.ModelSerializer):
+    allocations = PaymentAllocationSerializer(many=True, required=False)
+
+    class Meta:
+        model = models.Payment
+        fields = ["id", "direction", "contact", "user", "amount", "paid_at", "method", "reference_number", "status", "recorded_by", "reversal_of", "allocations", "created_at"]
+        read_only_fields = ["status", "recorded_by", "reversal_of", "created_at"]
+
+    def create(self, validated_data):
+        allocations = validated_data.pop("allocations", [])
+        payment = models.Payment.objects.create(**validated_data)
+        for item in allocations:
+            models.PaymentAllocation.objects.create(payment=payment, **item)
+        return payment
+
+
+class StageTransitionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.StageTransitionHistory
+        fields = "__all__"
+
+
+class WorkflowSettingsSerializer(serializers.ModelSerializer):
+    updated_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = models.WorkflowSettings
+        fields = ["id", "assignment_waiting_hours", "default_assignment_due_days", "withdrawal_decision_note_required", "extension_decision_note_required", "updated_by", "updated_by_name", "updated_at"]
+        read_only_fields = ["id", "updated_by", "updated_at"]
+
+    def get_updated_by_name(self, obj):
+        return obj.updated_by.get_full_name() or obj.updated_by.username if obj.updated_by else ""

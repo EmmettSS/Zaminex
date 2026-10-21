@@ -122,6 +122,16 @@ class Listing(models.Model):
         default=dict, blank=True, verbose_name="جزئیات قیمت"
     )
 
+    deal_type_version = models.ForeignKey(
+        "basics.DealTypeVersion",
+        on_delete=models.PROTECT,
+        related_name="listings",
+        null=True,
+        blank=True,
+        verbose_name="نسخه نوع معامله",
+    )
+    version = models.PositiveIntegerField(default=1, verbose_name="نسخه شرایط")
+
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="تاریخ بروزرسانی")
 
@@ -129,6 +139,13 @@ class Listing(models.Model):
         verbose_name = "آگهی"
         verbose_name_plural = "آگهی‌ها"
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["property", "deal_type"],
+                condition=models.Q(deal_type__isnull=False),
+                name="uq_listing_property_deal_type",
+            )
+        ]
 
     def __str__(self):
         return self.title
@@ -158,3 +175,18 @@ class ListingAttributeValue(BaseAttributeValue):
             models.Index(fields=["attribute", "value_boolean"], name="idx_lav_attr_bool"),
             models.Index(fields=["attribute", "value_date"], name="idx_lav_attr_date"),
         ]
+
+
+class ListingPriceHistory(models.Model):
+    listing = models.ForeignKey(Listing, on_delete=models.CASCADE, related_name="price_history", verbose_name="فایل عرضه")
+    sale_price = models.DecimalField(max_digits=18, decimal_places=0, null=True, blank=True, verbose_name="قیمت فروش")
+    deposit = models.DecimalField(max_digits=18, decimal_places=0, null=True, blank=True, verbose_name="مبلغ ودیعه")
+    monthly_rent = models.DecimalField(max_digits=18, decimal_places=0, null=True, blank=True, verbose_name="اجاره ماهانه")
+    price_details = models.JSONField(default=dict, blank=True, verbose_name="جزئیات قیمت")
+    changed_by = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="listing_price_changes", verbose_name="تغییر دهنده")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="زمان ثبت")
+
+    class Meta:
+        verbose_name = "سابقه قیمت فایل عرضه"
+        verbose_name_plural = "سوابق قیمت فایل عرضه"
+        ordering = ["-created_at"]

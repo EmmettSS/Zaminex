@@ -78,6 +78,7 @@ INSTALLED_APPS = [
     'apps.analytics.apps.AnalyticsConfig',
     'apps.activity.apps.ActivityConfig',
     'apps.notifications.apps.NotificationsConfig',
+    'apps.crm.apps.CrmConfig',
     'rest_framework',
 ]
 

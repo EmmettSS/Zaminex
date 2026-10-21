@@ -28,7 +28,8 @@ export type PermissionCode =
   | "company.edit"
   | "basics.manage"
   | "login.settings"
-  | "profile.edit";
+  | "profile.edit"
+  | "contact.view" | "contact.manage" | "case.view" | "case.create" | "case.accept_lead" | "case.assign" | "case.appraise" | "property.review_decide" | "inquiry.view" | "inquiry.manage" | "introduction.manage" | "viewing.manage" | "deal.manage" | "pipeline.view" | "scope.manage" | "dealtype.manage" | "contract.manage" | "finance.view" | "finance.manage" | "finance.policy";
 
 export const ALL_PERMISSION_CODES: PermissionCode[] = [
   "property.create",
@@ -57,6 +58,7 @@ export const ALL_PERMISSION_CODES: PermissionCode[] = [
   "basics.manage",
   "login.settings",
   "profile.edit",
+  "contact.view", "contact.manage", "case.view", "case.create", "case.accept_lead", "case.assign", "case.appraise", "property.review_decide", "inquiry.view", "inquiry.manage", "introduction.manage", "viewing.manage", "deal.manage", "pipeline.view", "scope.manage", "dealtype.manage", "contract.manage", "finance.view", "finance.manage", "finance.policy",
 ];
 
 const PAGE_PERMISSIONS: Partial<Record<Page, PermissionCode[]>> = {
@@ -75,6 +77,17 @@ const PAGE_PERMISSIONS: Partial<Record<Page, PermissionCode[]>> = {
   "manage-districts": ["basics.manage"],
   "manage-attributes": ["basics.manage"],
   "settings-login-options": ["login.settings"],
+  "crm-contacts": ["contact.view"],
+  "crm-property-register": ["case.create"],
+  "crm-property-cases": ["case.view"],
+  "crm-inquiries": ["inquiry.view"],
+  "crm-pipelines": ["pipeline.view"],
+  "crm-deals": ["deal.manage"],
+  "crm-contracts": ["contract.manage"],
+  "crm-finance": ["finance.view"],
+  "crm-scopes": ["scope.manage"],
+  "crm-deal-types": ["dealtype.manage"],
+  "crm-settings": ["scope.manage"],
   "my-profile-edit": ["profile.edit"],
   "my-profile-security": ["profile.edit"],
 };
@@ -82,6 +95,7 @@ const PAGE_PERMISSIONS: Partial<Record<Page, PermissionCode[]>> = {
 export function roleLabel(role?: Role | null): string {
   if (role === "admin") return "مدیر";
   if (role === "range_manager") return "مدیر رنج";
+  if (role === "finance") return "مالی";
   return "کارشناس";
 }
 
@@ -89,6 +103,7 @@ export function userRoleLabel(code?: string | null): string {
   if (code === "ADMIN") return "مدیر";
   if (code === "RANGE_MANAGER") return "مدیر رنج";
   if (code === "AGENT") return "کارشناس";
+  if (code === "FINANCE") return "مالی";
   return code || "";
 }
 

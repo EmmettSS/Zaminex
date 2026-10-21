@@ -1,6 +1,6 @@
 import type React from "react";
 
-type Role = "admin" | "range_manager" | "consultant";
+type Role = "admin" | "range_manager" | "consultant" | "finance";
 type Page =
   | "login" | "forgot"
   | "admin-dashboard" | "properties" | "property-detail" | "add-property" | "edit-property"
@@ -13,7 +13,8 @@ type Page =
   | "activity"
   | "settings-workspace" | "settings-users" | "settings-permissions" | "settings-ranges" | "settings-login-options" | "manage-districts" | "districts" | "manage-attributes"
   | "consultant-dashboard" | "my-properties" | "all-properties" | "my-listings" | "my-tasks" | "my-followups"
-  | "my-profile" | "my-profile-edit" | "my-profile-security";
+  | "my-profile" | "my-profile-edit" | "my-profile-security"
+  | "crm-dashboard" | "crm-inbox" | "crm-property-register" | "crm-property-cases" | "crm-inquiries" | "crm-contacts" | "crm-pipelines" | "crm-explore" | "crm-deals" | "crm-contracts" | "crm-finance" | "crm-scopes" | "crm-deal-types" | "crm-reports" | "crm-settings";
 
 interface TaskHistoryEntry { id: string; action: string; from?: string; to?: string; note?: string; user: string; time: string; }
 
