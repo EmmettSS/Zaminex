@@ -31,7 +31,7 @@ from django.utils import timezone
 from apps.accounts.models import ConsultantProfile, UserRole
 from apps.common.access import can_access_property
 from apps.followups.models import FollowUp, FollowUpStatus
-from apps.listings.models import Listing
+from apps.listings.models import PropertyFile
 from apps.properties.models import Property, PropertyImage
 from apps.tasks.models import Task
 
@@ -124,7 +124,7 @@ def accessible_properties(user) -> Any:
 
 def get_property_for_user_or_403(user, property_id: int) -> Property:
     qs = Property.objects.select_related("consultant")
-    qs = qs.prefetch_related("images", "tasks", "followups", "listings")
+    qs = qs.prefetch_related("images", "tasks", "followups", "property_files")
     obj = qs.filter(pk=property_id).first()
     if obj is None:
         from django.core.exceptions import PermissionDenied
@@ -157,7 +157,7 @@ def _property_followups(prop: Property):
 
 
 def _property_listings(prop: Property):
-    return Listing.objects.filter(property=prop).select_related(
+    return PropertyFile.objects.filter(property=prop).select_related(
         "created_by", "assigned_to"
     )
 
@@ -173,7 +173,7 @@ def compute_property_report(prop: Property, *, filters: dict | None = None) -> d
         status=Task.Status.CANCELLED
     )
     followups_qs = FollowUp.objects.filter(property=prop, is_archived=False)
-    listings_qs = Listing.objects.filter(property=prop)
+    listings_qs = PropertyFile.objects.filter(property=prop)
     images_qs = PropertyImage.objects.filter(property=prop)
 
     if date_from:
@@ -289,7 +289,7 @@ def compute_property_report(prop: Property, *, filters: dict | None = None) -> d
     dom_start = min(listing_starts) if listing_starts else _as_date(prop.created_at)
     
     still_active = any(
-        l.status in (Listing.Status.ACTIVE, Listing.Status.DRAFT, Listing.Status.PAUSED)
+        l.status in (PropertyFile.Status.ACTIVE, PropertyFile.Status.DRAFT, PropertyFile.Status.PAUSED)
         for l in listings
     )
     listing_ends = [l.end_date_date for l in listings if l.end_date_date is not None]
@@ -300,7 +300,7 @@ def compute_property_report(prop: Property, *, filters: dict | None = None) -> d
     days_on_market = _days_between(dom_start, dom_end) if dom_start else None
     if not listing_starts:
         warnings.append(
-            "روزهای حضور در بازار به‌صورت fallback از تاریخ ایجاد ملک محاسبه شد (آگهی با start_date یافت نشد)."
+            "روزهای حضور در بازار به‌صورت fallback از تاریخ ایجاد ملک محاسبه شد (فایل با start_date یافت نشد)."
         )
 
     dom_buckets = []
@@ -332,12 +332,12 @@ def compute_property_report(prop: Property, *, filters: dict | None = None) -> d
             {
                 "x": eff or 0,
                 "y": priority_val + (2 if l.is_featured else 0),
-                "label": l.title or f"Listing #{l.pk}",
+                "label": l.title or f"PropertyFile #{l.pk}",
                 "channel": l.publish_channel,
             }
         )
     if not scatter:
-        warnings.append("تابع پراکندگی فضایی: هیچ آگهی برای این ملک ثبت نشده است.")
+        warnings.append("تابع پراکندگی فضایی: هیچ فایل برای این ملک ثبت نشده است.")
 
     from apps.analytics.metrics import build_neighborhood_price_per_sqm_map as _build_map
 
@@ -464,14 +464,14 @@ def compute_property_report(prop: Property, *, filters: dict | None = None) -> d
         s = l.start_date_date or (l.created_at.date() if l.created_at else None)
         if not s:
             continue
-        e = l.end_date_date if l.end_date_date and l.status != Listing.Status.ACTIVE else today
+        e = l.end_date_date if l.end_date_date and l.status != PropertyFile.Status.ACTIVE else today
         days = _days_between(s, e)
         if days is None or days < 0:
             continue
         timeline.append(
             {
                 "id": l.pk,
-                "label": l.title or f"آگهی #{l.pk}",
+                "label": l.title or f"فایل #{l.pk}",
                 "channel": l.get_publish_channel_display() or l.publish_channel,
                 "start": s.isoformat(),
                 "end": e.isoformat(),
@@ -510,9 +510,9 @@ def compute_property_report(prop: Property, *, filters: dict | None = None) -> d
         burned = sum(
             1
             for l in listings
-            if l.status == Listing.Status.EXPIRED
+            if l.status == PropertyFile.Status.EXPIRED
             or (
-                l.status == Listing.Status.ARCHIVED
+                l.status == PropertyFile.Status.ARCHIVED
                 and prop.status != Property.Status.SOLD
             )
         )
@@ -520,7 +520,7 @@ def compute_property_report(prop: Property, *, filters: dict | None = None) -> d
     else:
         burn_rate = None
         warnings.append(
-            "نرخ اتلاف آگهی قابل محاسبه نیست (هیچ آگهی برای این ملک ثبت نشده)."
+            "نرخ اتلاف فایل قابل محاسبه نیست (هیچ فایل برای این ملک ثبت نشده)."
         )
 
     kpis = {
@@ -659,7 +659,7 @@ def _build_engagement_heatmap(tasks, followups, since) -> list[dict[str, Any]]:
 def compute_consultant_scope_report(user) -> dict[str, Any]:
     qs = accessible_properties(user)
     props = list(
-        qs.prefetch_related("images", "tasks", "followups", "listings").order_by(
+        qs.prefetch_related("images", "tasks", "followups", "property_files").order_by(
             "-created_at"
         )
     )
@@ -720,7 +720,7 @@ def compute_consultant_scope_report(user) -> dict[str, Any]:
             "نقشه قیمت/متر به‌دلیل نبود مختصات جغرافیایی در داده‌ها خالی است."
         )
 
-    accessible_listings = Listing.objects.filter(property__in=props).select_related(
+    accessible_listings = PropertyFile.objects.filter(property__in=props).select_related(
         "property"
     )
     channel_counts: Counter[str] = Counter()
@@ -788,7 +788,7 @@ CSV_TRANSLATIONS = {
     "priceDeviationIndex": "شاخص انحراف قیمت",
     "geoPrecisionFlag": "دقت جغرافیایی",
     "engagementHeatScore": "امتیاز تعامل",
-    "listingCount": "تعداد آگهی",
+    "listingCount": "تعداد فایل",
     "followupCount": "تعداد پیگیری",
     "listingBurnRate": "نرخ اتلاف",
     "effectiveExposureAvg": "میانگین روز نمایش",

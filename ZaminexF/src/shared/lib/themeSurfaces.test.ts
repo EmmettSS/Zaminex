@@ -150,8 +150,8 @@ describe("theme switch wiring", () => {
   it.each([
     "features/auth/TopBar.tsx",
     "features/auth/LoginPage.tsx",
-    "features/listings/pages/PublicListingsPage.tsx",
-    "features/listings/pages/PublicListingDetailPage.tsx",
+    "features/propertyFiles/pages/PublicPropertyFilesPage.tsx",
+    "features/propertyFiles/pages/PublicPropertyFileDetailPage.tsx",
   ])("offers the switch on %s", (relativePath) => {
     const content = readFileSync(path.resolve(sourceRoot, relativePath), "utf-8");
     expect(content).toContain("shared/components/ThemeModeSwitch");

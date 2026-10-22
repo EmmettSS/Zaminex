@@ -330,16 +330,19 @@ class AdminProfile(models.Model):
     def __str__(self):
         return self.full_name or self.user.username
 
-class ManagementScope(models.Model):
-    name = models.CharField(max_length=120, unique=True, verbose_name="نام رنج")
-    legacy_range = models.OneToOneField("accounts.SalesRange", on_delete=models.SET_NULL, null=True, blank=True, related_name="management_scope", verbose_name="رنج پیشین")
+class LegacyManagementScope(models.Model):
+    name = models.CharField(max_length=120, unique=True, verbose_name="نام رنج قدیمی")
+    legacy_range = models.OneToOneField("accounts.SalesRange", on_delete=models.SET_NULL, null=True, blank=True, related_name="legacy_management_scope", verbose_name="رنج پیشین")
+    sales_range = models.OneToOneField("accounts.SalesRange", on_delete=models.SET_NULL, null=True, blank=True, related_name="crm_legacy_scope", verbose_name="رنج مرجع")
+    mapping_note = models.TextField(blank=True, verbose_name="یادداشت نگاشت داده‌های قدیمی")
     is_active = models.BooleanField(default=True, verbose_name="فعال")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="تاریخ بروزرسانی")
 
     class Meta:
-        verbose_name = "حوزه مدیریتی"
-        verbose_name_plural = "حوزه‌های مدیریتی"
+        db_table = "accounts_managementscope"
+        verbose_name = "رنج قدیمی CRM"
+        verbose_name_plural = "رنج‌های قدیمی CRM"
         ordering = ["name"]
 
     def __str__(self):
@@ -351,7 +354,8 @@ class ScopeMembership(models.Model):
         MANAGER = "MANAGER", "مدیر رنج"
         MEMBER = "MEMBER", "عضو"
 
-    scope = models.ForeignKey(ManagementScope, on_delete=models.CASCADE, related_name="memberships", verbose_name="حوزه مدیریتی")
+    scope = models.ForeignKey(LegacyManagementScope, on_delete=models.SET_NULL, null=True, blank=True, related_name="memberships", verbose_name="رنج تاریخی")
+    sales_range = models.ForeignKey(SalesRange, on_delete=models.SET_NULL, null=True, blank=True, related_name="membership_history", verbose_name="رنج مرجع")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="scope_memberships", verbose_name="کاربر")
     membership_role = models.CharField(max_length=20, choices=MembershipRole.choices, verbose_name="نقش در رنج")
     started_at = models.DateTimeField(verbose_name="شروع عضویت")
@@ -360,12 +364,12 @@ class ScopeMembership(models.Model):
 
     class Meta:
         verbose_name = "عضویت رنج"
-        verbose_name_plural = "عضویت‌های رنج"
+        verbose_name_plural = "سوابق عضویت رنج"
         ordering = ["-started_at"]
-        indexes = [models.Index(fields=["user", "ended_at"]), models.Index(fields=["scope", "ended_at"])]
+        indexes = [models.Index(fields=["user", "ended_at"]), models.Index(fields=["scope", "ended_at"]), models.Index(fields=["sales_range", "ended_at"], name="idx_scope_range_end")]
 
     def __str__(self):
-        return f"{self.user} - {self.scope}"
+        return f"{self.user} - {self.sales_range or self.scope}"
 
 
 class ScopeTransferHistory(models.Model):
@@ -375,8 +379,10 @@ class ScopeTransferHistory(models.Model):
 
     subject_type = models.CharField(max_length=20, choices=SubjectType.choices, verbose_name="نوع موضوع")
     subject_id = models.PositiveIntegerField(db_index=True, verbose_name="شناسه موضوع")
-    from_scope = models.ForeignKey(ManagementScope, on_delete=models.SET_NULL, null=True, blank=True, related_name="transfers_from", verbose_name="رنج مبدأ")
-    to_scope = models.ForeignKey(ManagementScope, on_delete=models.SET_NULL, null=True, blank=True, related_name="transfers_to", verbose_name="رنج مقصد")
+    from_scope = models.ForeignKey(LegacyManagementScope, on_delete=models.SET_NULL, null=True, blank=True, related_name="transfers_from", verbose_name="رنج مبدأ قدیمی")
+    to_scope = models.ForeignKey(LegacyManagementScope, on_delete=models.SET_NULL, null=True, blank=True, related_name="transfers_to", verbose_name="رنج مقصد قدیمی")
+    from_sales_range = models.ForeignKey(SalesRange, on_delete=models.SET_NULL, null=True, blank=True, related_name="transfers_from", verbose_name="رنج مبدأ")
+    to_sales_range = models.ForeignKey(SalesRange, on_delete=models.SET_NULL, null=True, blank=True, related_name="transfers_to", verbose_name="رنج مقصد")
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="scope_transfers", verbose_name="انجام‌دهنده")
     reason = models.TextField(blank=True, verbose_name="دلیل")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="زمان ثبت")
@@ -385,3 +391,6 @@ class ScopeTransferHistory(models.Model):
         verbose_name = "سابقه انتقال رنج"
         verbose_name_plural = "سوابق انتقال رنج"
         ordering = ["-created_at"]
+
+
+ManagementScope = LegacyManagementScope

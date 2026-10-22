@@ -11,11 +11,11 @@ export type PermissionCode =
   | "property.review"
   | "property.export"
   | "property.appraisal"
-  | "listing.create"
-  | "listing.edit"
-  | "listing.assign"
-  | "listing.review"
-  | "listing.status"
+  | "property_file.create"
+  | "property_file.edit"
+  | "property_file.assign"
+  | "property_file.review"
+  | "property_file.status"
   | "followup.manage"
   | "task.manage"
   | "consultant.manage"
@@ -40,11 +40,11 @@ export const ALL_PERMISSION_CODES: PermissionCode[] = [
   "property.review",
   "property.export",
   "property.appraisal",
-  "listing.create",
-  "listing.edit",
-  "listing.assign",
-  "listing.review",
-  "listing.status",
+  "property_file.create",
+  "property_file.edit",
+  "property_file.assign",
+  "property_file.review",
+  "property_file.status",
   "followup.manage",
   "task.manage",
   "consultant.manage",
@@ -65,8 +65,8 @@ const PAGE_PERMISSIONS: Partial<Record<Page, PermissionCode[]>> = {
   "admin-dashboard": ["analytics.view"],
   "add-property": ["property.create"],
   "edit-property": ["property.edit"],
-  "create-listing": ["listing.create"],
-  "edit-listing": ["listing.edit"],
+  "create-property-file": ["property_file.create"],
+  "edit-property-file": ["property_file.edit"],
   "create-task": ["task.manage"],
   "create-followup": ["followup.manage"],
   "tickets-all": ["ticket.view_all"],

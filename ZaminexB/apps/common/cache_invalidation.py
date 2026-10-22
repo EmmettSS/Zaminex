@@ -84,13 +84,13 @@ def invalidate_property_caches(prop) -> None:
 
 def register() -> None:
     from apps.followups.models import FollowUp
-    from apps.listings.models import Listing
+    from apps.listings.models import PropertyFile
     from apps.properties.models import Property, PropertyImage
     from apps.tasks.models import Task
 
     pairs = [
         (Property, _on_property),
-        (Listing, _on_listing),
+        (PropertyFile, _on_listing),
         (Task, _on_task),
         (FollowUp, _on_followup),
         (PropertyImage, _on_image),

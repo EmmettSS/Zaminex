@@ -39,7 +39,7 @@ VERIFIED_MODELS = [
     "notifications.Notification",
     "properties.Property",
     "properties.PropertyImage",
-    "listings.Listing",
+    "listings.PropertyFile",
     "tasks.Task",
     "followups.FollowUp",
 ]

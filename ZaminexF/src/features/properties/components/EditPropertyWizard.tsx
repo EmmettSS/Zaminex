@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
-import { Page, Role, Property, Listing, FollowUp, ConsultantItem, BadgeV } from "../../../shared/lib/types";
+import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV } from "../../../shared/lib/types";
 import { fmtShort, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianTaskStatus, toPersianTaskType, toPersianPriority, toPersianChannel, propertyStatusToUI, toPersianFollowupType } from "../../../shared/lib/utils";
 import { Badge } from "../../../shared/components/ui/Badge";
 import { Btn } from "../../../shared/components/ui/Btn";
@@ -375,7 +375,7 @@ function EditPropertyWizard({
             </div>
             <div className="p-3 bg-blue-50 dark:bg-blue-500/12 border border-blue-200 dark:border-blue-500/35 rounded-xl flex items-start gap-2.5">
               <Info size={14} className="text-blue-600 dark:text-blue-300 flex-shrink-0 mt-0.5" />
-              <p className="text-xs text-blue-700 dark:text-blue-300">قیمت و نوع معامله در آگهی‌های این ملک ثبت می‌شوند.</p>
+              <p className="text-xs text-blue-700 dark:text-blue-300">قیمت و نوع معامله در فایل‌های این ملک ثبت می‌شوند.</p>
             </div>
             {canAssignProperty && <ConsultantCombobox label="کارشناس واگذارشده" value={String(form.consultant ?? "")} onChange={(v) => set("consultant", v)} error={fieldErrors.consultant} required consultants={consultants}/>}
 
@@ -465,7 +465,7 @@ function EditPropertyWizard({
               ))}
             </div>
             <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/12 border border-emerald-200 dark:border-emerald-500/35 flex items-start gap-2.5">
-              <Check size={14} className="text-emerald-600 dark:text-emerald-300 flex-shrink-0 mt-0.5" /><p className="text-xs text-emerald-700 dark:text-emerald-300">تغییرات بلافاصله ذخیره می‌شوند. وضعیت و آگهی‌های ملک بدون تغییر باقی می‌مانند.</p>
+              <Check size={14} className="text-emerald-600 dark:text-emerald-300 flex-shrink-0 mt-0.5" /><p className="text-xs text-emerald-700 dark:text-emerald-300">تغییرات بلافاصله ذخیره می‌شوند. وضعیت و فایل‌های ملک بدون تغییر باقی می‌مانند.</p>
             </div>
           </div>
         )}

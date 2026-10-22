@@ -204,10 +204,10 @@ class InquiryPreferenceAdmin(admin.ModelAdmin):
 
 @admin.register(models.Introduction)
 class IntroductionAdmin(admin.ModelAdmin):
-    list_display = ("inquiry", "listing", "status", "introduced_by", "buyer_consultant", "seller_consultant", "created_at")
+    list_display = ("inquiry", "property_file", "status", "introduced_by", "buyer_consultant", "seller_consultant", "created_at")
     list_filter = ("status", "created_at")
-    search_fields = ("inquiry__code", "listing__title", "feedback")
-    autocomplete_fields = ("inquiry", "listing", "introduced_by", "buyer_consultant", "seller_consultant")
+    search_fields = ("inquiry__code", "property_file__title", "feedback")
+    autocomplete_fields = ("inquiry", "property_file", "introduced_by", "buyer_consultant", "seller_consultant")
     readonly_fields = ("created_at", "updated_at")
 
 
@@ -228,10 +228,10 @@ class DealParticipantInline(admin.TabularInline):
 
 @admin.register(models.Deal)
 class DealAdmin(admin.ModelAdmin):
-    list_display = ("listing", "inquiry", "stage", "assigned_to", "started_at", "closed_at")
+    list_display = ("property_file", "inquiry", "stage", "assigned_to", "started_at", "closed_at")
     list_filter = ("stage", "started_at")
-    search_fields = ("listing__title", "inquiry__code", "result_notes", "closure_reason")
-    autocomplete_fields = ("introduction", "viewing", "listing", "inquiry", "assigned_to", "deal_type_version")
+    search_fields = ("property_file__title", "inquiry__code", "result_notes", "closure_reason")
+    autocomplete_fields = ("introduction", "viewing", "property_file", "inquiry", "assigned_to", "deal_type_version")
     readonly_fields = ("version", "started_at")
     inlines = [DealParticipantInline]
 
@@ -266,7 +266,7 @@ class ContractAmendmentInline(admin.StackedInline):
 class ContractAdmin(admin.ModelAdmin):
     list_display = ("contract_number", "deal", "status", "sale_price", "deposit", "monthly_rent", "finalized_at")
     list_filter = ("status", "created_at")
-    search_fields = ("contract_number", "deal__listing__title")
+    search_fields = ("contract_number", "deal__property_file__title")
     autocomplete_fields = ("deal", "deal_type_version", "created_by", "finalized_by")
     readonly_fields = ("version", "created_at", "updated_at")
     inlines = [ContractPartyInline, ContractAttachmentInline, ContractAmendmentInline]

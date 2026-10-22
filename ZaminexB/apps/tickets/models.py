@@ -14,10 +14,13 @@ from django.utils import timezone
 
 class TicketSubject(models.TextChoices):
     PROPERTY = "PROPERTY", "املاک موجود"
-    LISTING = "LISTING", "آگهی‌های موجود"
+    PROPERTY_FILE = "PROPERTY_FILE", "فایل‌های موجود"
     FOLLOWUP = "FOLLOWUP", "پیگیری‌های موجود"
     TASK = "TASK", "وظایف موجود"
     TICKET = "TICKET", "تیکت‌های موجود"
+
+
+TicketSubject.LISTING = TicketSubject.PROPERTY_FILE
 
 
 class TicketType(models.TextChoices):
@@ -165,13 +168,14 @@ class Ticket(models.Model):
         blank=True,
         verbose_name="ملک مرتبط",
     )
-    listing = models.ForeignKey(
-        "listings.Listing",
+    property_file = models.ForeignKey(
+        "listings.PropertyFile",
         on_delete=models.PROTECT,
+        db_column="listing_id",
         related_name="tickets",
         null=True,
         blank=True,
-        verbose_name="آگهی مرتبط",
+        verbose_name="فایل مرتبط",
     )
     followup = models.ForeignKey(
         "followups.FollowUp",
@@ -262,15 +266,15 @@ class Ticket(models.Model):
                     (
                         models.Q(subject_type=TicketSubject.PROPERTY)
                         & models.Q(property__isnull=False)
-                        & models.Q(listing__isnull=True)
+                        & models.Q(property_file__isnull=True)
                         & models.Q(followup__isnull=True)
                         & models.Q(task__isnull=True)
                         & models.Q(related_ticket__isnull=True)
                     )
                     | (
-                        models.Q(subject_type=TicketSubject.LISTING)
+                        models.Q(subject_type=TicketSubject.PROPERTY_FILE)
                         & models.Q(property__isnull=True)
-                        & models.Q(listing__isnull=False)
+                        & models.Q(property_file__isnull=False)
                         & models.Q(followup__isnull=True)
                         & models.Q(task__isnull=True)
                         & models.Q(related_ticket__isnull=True)
@@ -278,7 +282,7 @@ class Ticket(models.Model):
                     | (
                         models.Q(subject_type=TicketSubject.FOLLOWUP)
                         & models.Q(property__isnull=True)
-                        & models.Q(listing__isnull=True)
+                        & models.Q(property_file__isnull=True)
                         & models.Q(followup__isnull=False)
                         & models.Q(task__isnull=True)
                         & models.Q(related_ticket__isnull=True)
@@ -286,7 +290,7 @@ class Ticket(models.Model):
                     | (
                         models.Q(subject_type=TicketSubject.TASK)
                         & models.Q(property__isnull=True)
-                        & models.Q(listing__isnull=True)
+                        & models.Q(property_file__isnull=True)
                         & models.Q(followup__isnull=True)
                         & models.Q(task__isnull=False)
                         & models.Q(related_ticket__isnull=True)
@@ -294,7 +298,7 @@ class Ticket(models.Model):
                     | (
                         models.Q(subject_type=TicketSubject.TICKET)
                         & models.Q(property__isnull=True)
-                        & models.Q(listing__isnull=True)
+                        & models.Q(property_file__isnull=True)
                         & models.Q(followup__isnull=True)
                         & models.Q(task__isnull=True)
                         & models.Q(related_ticket__isnull=False)
@@ -303,6 +307,19 @@ class Ticket(models.Model):
                 name="ticket_exactly_one_subject",
             ),
         ]
+
+    def __init__(self, *args, **kwargs):
+        if "listing" in kwargs:
+            kwargs["property_file"] = kwargs.pop("listing")
+        super().__init__(*args, **kwargs)
+
+    @property
+    def listing(self):
+        return self.property_file
+
+    @listing.setter
+    def listing(self, value):
+        self.property_file = value
 
     def __str__(self) -> str:
         return self.ticket_number or f"تیکت {self.pk or 'جدید'}"
@@ -332,7 +349,7 @@ class Ticket(models.Model):
     def subject_object(self):
         return {
             TicketSubject.PROPERTY: self.property,
-            TicketSubject.LISTING: self.listing,
+            TicketSubject.PROPERTY_FILE: self.property_file,
             TicketSubject.FOLLOWUP: self.followup,
             TicketSubject.TASK: self.task,
             TicketSubject.TICKET: self.related_ticket,

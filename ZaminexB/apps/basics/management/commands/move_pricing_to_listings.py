@@ -5,14 +5,14 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.basics.models import DealType
-from apps.listings.models import Listing
+from apps.listings.models import PropertyFile
 from apps.properties.models import Property
 
 RENTAL_DEAL_TYPES = {"mortgage_rent", "full_mortgage"}
 
 
 class Command(BaseCommand):
-    help = "Copy legacy Property.price onto the matching Listing pricing columns."
+    help = "Copy legacy Property.price onto the matching PropertyFile pricing columns."
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -31,16 +31,16 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         dry_run = options["dry_run"]
 
-        self.stdout.write(self.style.MIGRATE_HEADING("\nانتقال قیمت از ملک به آگهی"))
+        self.stdout.write(self.style.MIGRATE_HEADING("\nانتقال قیمت از ملک به فایل"))
 
         updated = created = skipped = 0
 
-        for prop in Property.objects.prefetch_related("listings__deal_type"):
+        for prop in Property.objects.prefetch_related("property_files__deal_type"):
             price = prop.price
             if not price:
                 continue
 
-            listings = list(prop.listings.all())
+            listings = list(prop.property_files.all())
 
             if listings:
                 for listing in listings:
@@ -62,19 +62,19 @@ class Command(BaseCommand):
                         )
                     updated += 1
                     self.stdout.write(
-                        f"    آگهی #{listing.id} ({deal_name}) ← {price:,.0f}"
+                        f"    فایل #{listing.id} ({deal_name}) ← {price:,.0f}"
                     )
             else:
                 deal_name = "mortgage_rent" if prop.deal_type == "RENT" else "sale"
                 deal_type = DealType.objects.filter(name=deal_name).first()
 
-                listing = Listing(
+                listing = PropertyFile(
                     property=prop,
                     title=prop.title,
                     description=prop.description or "",
                     deal_type=deal_type,
-                    publish_channel=Listing.PublishChannel.WEBSITE,
-                    status=Listing.Status.DRAFT,
+                    publish_channel=PropertyFile.PublishChannel.WEBSITE,
+                    status=PropertyFile.Status.DRAFT,
                     created_by=prop.consultant,
                     assigned_to=prop.consultant,
                     start_date=timezone.now(),
@@ -85,12 +85,12 @@ class Command(BaseCommand):
                     listing.save()
                 created += 1
                 self.stdout.write(
-                    f"    ملک #{prop.id} «{prop.title[:24]}» ← آگهی جدید ({deal_name}) {price:,.0f}"
+                    f"    ملک #{prop.id} «{prop.title[:24]}» ← فایل جدید ({deal_name}) {price:,.0f}"
                 )
 
         self.stdout.write(
-            f"\n  {updated} آگهی به‌روزرسانی شد، {created} آگهی ساخته شد، "
-            f"{skipped} آگهی از قبل قیمت داشت"
+            f"\n  {updated} فایل به‌روزرسانی شد، {created} فایل ساخته شد، "
+            f"{skipped} فایل از قبل قیمت داشت"
         )
 
         if dry_run:

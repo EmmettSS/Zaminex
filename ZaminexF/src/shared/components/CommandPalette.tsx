@@ -15,9 +15,9 @@ function pageIcon(page: Page) {
       return <Building2 size={14} />;
     case "add-property":
       return <Plus size={14} />;
-    case "listings":
-    case "my-listings":
-    case "create-listing":
+    case "property-files":
+    case "my-property-files":
+    case "create-property-file":
       return <FileText size={14} />;
     case "tasks-kanban":
       return <Columns size={14} />;

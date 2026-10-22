@@ -7,7 +7,7 @@ from .views import (
     TicketRecipientOptionsView,
     TicketSubjectOptionsView,
     TicketUnreadCountView,
-    PublicListingInquiryView,
+    PublicPropertyFileInquiryView,
     TicketViewSet,
 )
 
@@ -16,7 +16,8 @@ router = DefaultRouter()
 router.register(r"tickets", TicketViewSet, basename="ticket")
 
 urlpatterns = [
-    path("listing-inquiries/", PublicListingInquiryView.as_view(), name="listing-inquiry"),
+    path("property-file-inquiries/", PublicPropertyFileInquiryView.as_view(), name="property-file-inquiry"),
+    path("listing-inquiries/", PublicPropertyFileInquiryView.as_view(), name="listing-inquiry"),
     path("meta/", TicketMetaView.as_view(), name="ticket-meta"),
     path(
         "subjects/", TicketSubjectOptionsView.as_view(), name="ticket-subject-options"

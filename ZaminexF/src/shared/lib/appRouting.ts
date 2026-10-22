@@ -5,7 +5,7 @@ export type AppRoute = {
   propertyId?: string;
   propertyReportId?: string;
   preselectedPropertyId?: string;
-  listingId?: string;
+  propertyFileId?: string;
   consultantId?: string;
   followupId?: string;
   ticketId?: string;
@@ -20,11 +20,11 @@ const PAGE_TITLES: Record<Page, string> = {
   "property-detail": "جزئیات ملک",
   "add-property": "ثبت ملک جدید",
   "edit-property": "ویرایش ملک",
-  listings: "همه آگهی‌ها",
-  "listings-explore": "اکسپلور آگهی‌ها",
-  "create-listing": "ثبت آگهی",
-  "listing-detail": "جزئیات آگهی",
-  "edit-listing": "ویرایش آگهی",
+  propertyFiles: "همه فایل‌ها",
+  "property-files-explore": "اکسپلور فایل‌ها",
+  "create-property-file": "ثبت فایل",
+  "property-file-detail": "جزئیات فایل",
+  "edit-property-file": "ویرایش فایل",
   "tasks-kanban": "تخته وظایف",
   "tasks-calendar": "تقویم وظایف",
   "create-task": "افزودن وظیفه",
@@ -51,7 +51,7 @@ const PAGE_TITLES: Record<Page, string> = {
   "consultant-dashboard": "داشبورد کارشناس",
   "my-properties": "املاک من",
   "all-properties": "املاک من",
-  "my-listings": "آگهی‌های من",
+  "my-property-files": "فایل‌های من",
   "my-tasks": "وظایف من",
   "my-followups": "پیگیری‌های من",
   "my-profile": "پروفایل من",
@@ -114,18 +114,18 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
     if (third === "reports" && parts.length === 3) return route("property-reports", { propertyId, propertyReportId: propertyId });
     return route("properties");
   }
-  if (first === "listings") {
-    if (parts.length === 1) return route("listings");
-    if (second === "explore" && parts.length === 2) return route("listings-explore");
+  if (first === "property-files" || first === "listings") {
+    if (parts.length === 1) return route("property-files");
+    if (second === "explore" && parts.length === 2) return route("property-files-explore");
     if (second === "new" && parts.length === 2) {
       const propertyId = decodeId(query.get("property") || undefined);
-      return route("create-listing", propertyId ? { preselectedPropertyId: propertyId } : {});
+      return route("create-property-file", propertyId ? { preselectedPropertyId: propertyId } : {});
     }
-    const listingId = decodeId(second);
-    if (!listingId) return route("listings");
-    if (parts.length === 2) return route("listing-detail", { listingId });
-    if (third === "edit" && parts.length === 3) return route("edit-listing", { listingId });
-    return route("listings");
+    const propertyFileId = decodeId(second);
+    if (!propertyFileId) return route("property-files");
+    if (parts.length === 2) return route("property-file-detail", { propertyFileId });
+    if (third === "edit" && parts.length === 3) return route("edit-property-file", { propertyFileId });
+    return route("property-files");
   }
   if (first === "consultants") {
     if (parts.length === 1) return route("consultants");
@@ -164,8 +164,10 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
   const staticRoutes: Record<string, Page> = {
     "my-properties": "my-properties",
     "all-properties": "all-properties",
-    "my-listings": "my-listings",
-    "listings/explore": "listings-explore",
+    "my-property-files": "my-property-files",
+    "my-listings": "my-property-files",
+    "listings/explore": "property-files-explore",
+    "property-files/explore": "property-files-explore",
     "my-tasks": "my-tasks",
     "my-follow-ups": "my-followups",
     "tasks/board": "tasks-kanban",
@@ -226,18 +228,18 @@ export function buildAppPath(page: Page, paramId?: string | number): string {
       return id ? `/app/properties/${id}/edit/` : "/app/properties/";
     case "property-reports":
       return id ? `/app/properties/${id}/reports/` : "/app/properties/";
-    case "listings":
-      return "/app/listings/";
-    case "listings-explore":
-      return "/app/listings/explore/";
-    case "my-listings":
-      return "/app/my-listings/";
-    case "create-listing":
-      return `/app/listings/new/${id ? `?property=${encodeURIComponent(id)}` : ""}`;
-    case "listing-detail":
-      return id ? `/app/listings/${id}/` : "/app/listings/";
-    case "edit-listing":
-      return id ? `/app/listings/${id}/edit/` : "/app/listings/";
+    case "property-files":
+      return "/app/property-files/";
+    case "property-files-explore":
+      return "/app/property-files/explore/";
+    case "my-property-files":
+      return "/app/my-property-files/";
+    case "create-property-file":
+      return `/app/property-files/new/${id ? `?property=${encodeURIComponent(id)}` : ""}`;
+    case "property-file-detail":
+      return id ? `/app/property-files/${id}/` : "/app/property-files/";
+    case "edit-property-file":
+      return id ? `/app/property-files/${id}/edit/` : "/app/property-files/";
     case "tasks-kanban":
       return "/app/tasks/board/";
     case "tasks-calendar":

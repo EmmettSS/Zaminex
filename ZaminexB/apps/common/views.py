@@ -147,7 +147,7 @@ class LoginStatsView(APIView):
 
     def get(self, request):
         from apps.accounts.models import ConsultantProfile, UserRole
-        from apps.listings.models import Listing
+        from apps.listings.models import PropertyFile
         from apps.properties.models import Property
 
         return Response({
@@ -159,8 +159,8 @@ class LoginStatsView(APIView):
             "soldProperties": Property.objects.filter(
                 status=Property.Status.SOLD
             ).count(),
-            "activeListings": Listing.objects.filter(
-                status=Listing.Status.ACTIVE
+            "activePropertyFiles": PropertyFile.objects.filter(
+                status=PropertyFile.Status.ACTIVE
             ).count(),
         })
 

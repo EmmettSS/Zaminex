@@ -4,18 +4,18 @@ import { describe, expect, it } from "vitest";
 import { resolveNotificationTarget } from "./notificationTarget";
 
 describe("notification targets", () => {
-  it.each(["listing_pending_review", "listing_approved", "listing_rejected"])(
-    "opens the listing for %s even when property and ticket IDs exist",
+  it.each(["property_file_pending_review", "property_file_approved", "property_file_rejected"])(
+    "opens the propertyFile for %s even when property and ticket IDs exist",
     (type) => {
-      expect(resolveNotificationTarget({ type, metadata: { listingId: 12, propertyId: 34, ticketId: 56 } }))
-        .toEqual({ kind: "listing", id: "12" });
+      expect(resolveNotificationTarget({ type, metadata: { propertyFileId: 12, propertyId: 34, ticketId: 56 } }))
+        .toEqual({ kind: "propertyFile", id: "12" });
     },
   );
 
   it.each(["property_pending_review", "property_approved", "property_rejected", "property_assigned"])(
     "preserves property targets for %s",
     (type) => {
-      expect(resolveNotificationTarget({ type, metadata: { propertyId: 34, listingId: 12, ticketId: 56 } }))
+      expect(resolveNotificationTarget({ type, metadata: { propertyId: 34, propertyFileId: 12, ticketId: 56 } }))
         .toEqual({ kind: "property", id: "34" });
     },
   );
@@ -23,7 +23,7 @@ describe("notification targets", () => {
   it.each(["ticket_created", "ticket_reply", "ticket_status_changed", "unknown"])(
     "prefers a ticket for %s",
     (type) => {
-      expect(resolveNotificationTarget({ type, metadata: { ticketId: 56, listingId: 12, propertyId: 34 } }))
+      expect(resolveNotificationTarget({ type, metadata: { ticketId: 56, propertyFileId: 12, propertyId: 34 } }))
         .toEqual({ kind: "ticket", id: "56", folder: "received" });
     },
   );
@@ -35,9 +35,9 @@ describe("notification targets", () => {
       .toEqual({ kind: "ticket", id: "56", folder: "received" });
   });
 
-  it("prefers a listing over a property for unknown types", () => {
-    expect(resolveNotificationTarget({ type: "unknown", metadata: { listing_id: "12", property_id: "34" } }))
-      .toEqual({ kind: "listing", id: "12" });
+  it("prefers a propertyFile over a property for unknown types", () => {
+    expect(resolveNotificationTarget({ type: "unknown", metadata: { property_file_id: "12", property_id: "34" } }))
+      .toEqual({ kind: "propertyFile", id: "12" });
     expect(resolveNotificationTarget({ metadata: { property_id: "34" } }))
       .toEqual({ kind: "property", id: "34" });
   });
@@ -45,18 +45,18 @@ describe("notification targets", () => {
   it.each(["0", "abc", 0, -1, 1.5, "-1", "1.5", "1e2", "", true, null, undefined, Number.MAX_SAFE_INTEGER + 1])(
     "ignores invalid identifiers: %s",
     (id) => {
-      expect(resolveNotificationTarget({ metadata: { ticketId: id, listingId: id, propertyId: id } }))
+      expect(resolveNotificationTarget({ metadata: { ticketId: id, propertyFileId: id, propertyId: id } }))
         .toEqual({ kind: "none" });
     },
   );
 
   it("uses a valid alias when the primary ID is invalid", () => {
-    expect(resolveNotificationTarget({ type: "listing_approved", metadata: { listingId: "abc", listing_id: 12 } }))
-      .toEqual({ kind: "listing", id: "12" });
+    expect(resolveNotificationTarget({ type: "property_file_approved", metadata: { propertyFileId: "abc", property_file_id: 12 } }))
+      .toEqual({ kind: "propertyFile", id: "12" });
   });
 
   it("never substitutes a different subject for a typed notification", () => {
-    expect(resolveNotificationTarget({ type: "listing_approved", metadata: { listingId: "0", propertyId: 34 } }))
+    expect(resolveNotificationTarget({ type: "property_file_approved", metadata: { propertyFileId: "0", propertyId: 34 } }))
       .toEqual({ kind: "none" });
     expect(resolveNotificationTarget({ type: "property_pending_review", metadata: { propertyId: "abc", ticketId: 56 } }))
       .toEqual({ kind: "none" });
@@ -70,14 +70,14 @@ describe("notification targets", () => {
   );
 
   it("does not mutate the notification", () => {
-    const notification = Object.freeze({ type: "listing_approved", metadata: Object.freeze({ listingId: 12, propertyId: 34 }) });
-    expect(resolveNotificationTarget(notification)).toEqual({ kind: "listing", id: "12" });
+    const notification = Object.freeze({ type: "property_file_approved", metadata: Object.freeze({ propertyFileId: 12, propertyId: 34 }) });
+    expect(resolveNotificationTarget(notification)).toEqual({ kind: "propertyFile", id: "12" });
   });
 
   it("wires drawer clicks through the resolver without changing read markers", () => {
     const drawer = readFileSync(path.resolve(process.cwd(), "src/shared/components/NotifDrawer.tsx"), "utf8");
     expect(drawer).toContain("const target = resolveNotificationTarget(n)");
-    expect(drawer).toContain("onOpenListing(target.id)");
+    expect(drawer).toContain("onOpenPropertyFile(target.id)");
     expect(drawer).toContain("onOpenProperty(target.id)");
     expect(drawer).toContain("onOpenTicket(target.id, target.folder)");
     expect(drawer).toContain("void handleMarkRead(n.id)");

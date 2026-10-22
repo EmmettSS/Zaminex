@@ -132,7 +132,7 @@ def _subject_label(subject_type: str, subject) -> str:
         return "موضوع مرتبط"
     if subject_type == TicketSubject.PROPERTY:
         return f"{subject.title} · {subject.internal_code}"
-    if subject_type == TicketSubject.LISTING:
+    if subject_type == TicketSubject.PROPERTY_FILE:
         property_title = getattr(getattr(subject, "property", None), "title", "")
         return f"{subject.title}{f' · {property_title}' if property_title else ''}"
     if subject_type == TicketSubject.FOLLOWUP:
@@ -164,7 +164,7 @@ def subject_summary(user, subject_type: str, subject) -> dict:
     }
     if subject_type == TicketSubject.PROPERTY:
         data.update({"title": subject.title, "internalCode": subject.internal_code})
-    elif subject_type == TicketSubject.LISTING:
+    elif subject_type == TicketSubject.PROPERTY_FILE:
         data.update({"title": subject.title, "propertyId": subject.property_id})
     elif subject_type == TicketSubject.FOLLOWUP:
         data.update({"title": subject.title, "contact": subject.contact_name})
@@ -490,6 +490,8 @@ class TicketCreateSerializer(serializers.Serializer):
             list_fields={"recipient_ids", "tags", "attachments"},
             file_fields={"attachments"},
         )
+        if data.get("subject_type") == "LISTING":
+            data["subject_type"] = TicketSubject.PROPERTY_FILE
         return super().to_internal_value(data)
 
     def validate(self, attrs):
@@ -504,15 +506,15 @@ class TicketCreateSerializer(serializers.Serializer):
                 {"subject_type": "ثبت تیکت مرتبط با ملک فقط برای مدیران مجاز است."}
             )
 
-        if self.context.get("allow_public_listing"):
-            from apps.listings.models import Listing
+        if self.context.get("allow_public_property_file") or self.context.get("allow_public_listing"):
+            from apps.listings.models import PropertyFile
             from apps.properties.models import Property
 
             subject = None
-            if subject_type == TicketSubject.LISTING:
-                subject = Listing.objects.filter(
+            if subject_type == TicketSubject.PROPERTY_FILE:
+                subject = PropertyFile.objects.filter(
                     pk=attrs["subject_id"],
-                    status=Listing.Status.ACTIVE,
+                    status=PropertyFile.Status.ACTIVE,
                     property__status__in=(
                         Property.Status.AVAILABLE,
                         Property.Status.RESERVED,

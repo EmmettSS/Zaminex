@@ -169,13 +169,13 @@ def _kpi_rows(kpis: dict) -> list[tuple[str, str]]:
         ("tasksOverdueCount", "وظایف سررسیدگذشته"),
         ("followupsOverdueCount", "پیگیری‌های سررسیدگذشته"),
         ("workCompletionRate", "نرخ تکمیل کار"),
-        ("listingCount", "تعداد آگهی‌ها"),
+        ("listingCount", "تعداد فایل‌ها"),
         ("followupCount", "تعداد پیگیری‌ها"),
         ("imagesCount", "تعداد تصاویر"),
         ("pricePerSqm", "قیمت هر متر (تومان)"),
         ("priceDeviationIndex", "انحراف قیمت از عرف محله"),
         ("engagementHeatScore", "امتیاز تعامل"),
-        ("listingBurnRate", "نرخ اتلاف آگهی"),
+        ("listingBurnRate", "نرخ اتلاف فایل"),
     ]
 
     def fmt(key: str, value) -> str:
@@ -194,7 +194,7 @@ def _kpi_rows(kpis: dict) -> list[tuple[str, str]]:
 
 
 def _listing_rows(prop) -> list[dict]:
-    listings = list(prop.listings.all())
+    listings = list(prop.property_files.all())
     rows = []
     for l in sorted(
         listings,
@@ -268,7 +268,7 @@ def _chart_blocks(charts: dict) -> list[dict]:
             "#F59E0B",
         ),
         (
-            "آگهی‌ها بر اساس کانال انتشار",
+            "فایل‌ها بر اساس کانال انتشار",
             charts.get("publishChannel") or [],
             "count",
             CHANNEL_FA,
@@ -309,13 +309,13 @@ def _log_rows(prop) -> list[dict]:
     from apps.activity.labels import translate_description
     from apps.activity.models import ActivityLog
 
-    listing_ids = list(prop.listings.values_list("id", flat=True))
+    listing_ids = list(prop.property_files.values_list("id", flat=True))
     followup_ids = list(prop.followups.values_list("id", flat=True))
     task_ids = list(prop.tasks.values_list("id", flat=True))
     entries = (
         ActivityLog.objects.filter(
             (Q(target_type="property", target_id=prop.id))
-            | (Q(target_type="listing", target_id__in=listing_ids))
+            | (Q(target_type="property_file", target_id__in=listing_ids) | Q(target_type="listing", target_id__in=listing_ids))
             | (Q(target_type="followup", target_id__in=followup_ids))
             | (Q(target_type="task", target_id__in=task_ids))
         )

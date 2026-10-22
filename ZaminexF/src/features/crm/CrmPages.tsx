@@ -26,7 +26,7 @@ const stageLabels: Record<string, string> = {
   ACCEPTANCE: "پذیرش مسئول",
   APPRAISAL: "کارشناسی",
   REVIEW: "بررسی مدیر",
-  LISTING: "فایل عرضه",
+  PROPERTY_FILE: "فایل عرضه",
   NEEDS: "تکمیل نیاز",
   INTRODUCTION: "معرفی فایل",
   VIEWING: "بازدید",
@@ -437,7 +437,7 @@ function CrmDashboard({ csrfToken, navigate }: { csrfToken: string; navigate: Pr
     ["سرنخ‌های در انتظار پذیرش", s.pending_leads, "crm-inbox"],
     ["ارجاع‌های در انتظار پذیرش من", s.pending_assignments, "crm-inbox"],
     ["ملک‌های در انتظار بررسی", s.pending_reviews, "crm-property-cases"],
-    ["فایل‌های فعال", s.active_listings, "crm-explore"],
+    ["فایل‌های فعال", s.active_propertyFiles, "crm-explore"],
     ["مذاکره‌های باز", s.open_deals, "crm-deals"],
     ["کارهای باز من", s.my_tasks, "my-tasks"],
   ];
@@ -763,7 +763,7 @@ function PropertyCases({ csrfToken, navigate, initialRecordId, canManageCases }:
                 <Btn type="submit">ثبت تصمیم</Btn>
               </form>
               {selected.resulting_property ? (
-                <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run("/crm/api/crm-listings/save_listing/", { property: selected.resulting_property, deal_type: Number(fd.get("deal_type")), sale_price: fd.get("sale_price") || null, deposit: fd.get("deposit") || null, monthly_rent: fd.get("monthly_rent") || null, status: fd.get("status") }); }} className="space-y-3 border-t pt-3">
+                <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run("/crm/api/property-files/save_property_file/", { property: selected.resulting_property, deal_type: Number(fd.get("deal_type")), sale_price: fd.get("sale_price") || null, deposit: fd.get("deposit") || null, monthly_rent: fd.get("monthly_rent") || null, status: fd.get("status") }); }} className="space-y-3 border-t pt-3">
                   <Field label="نوع معامله"><select name="deal_type" className={inputCls}>{dealTypes.map((d) => <option key={d.id} value={d.id}>{d.display_name}</option>)}</select></Field>
                   <div className="grid grid-cols-3 gap-2">
                     <Field label="قیمت فروش"><input name="sale_price" type="number" className={inputCls} /></Field>
@@ -866,7 +866,7 @@ function Inquiries({ csrfToken, navigate, initialRecordId, canManageCases }: { c
               <div className="flex flex-wrap justify-between gap-3"><div><div className="text-xs text-muted-foreground">{r.code}</div><strong>{r.contact_name}</strong><div className="mt-1 text-sm text-muted-foreground">مسئول: {r.assigned_to_name || "—"} · وضعیت: {r.status} · پذیرش: {r.acceptance_status}</div></div><div className="flex gap-2"><Btn color="light" onClick={() => { setSelected(r); navigate("crm-inquiries", r.id); }}>ادامه</Btn><Btn color="light" onClick={() => showMatches(r.id)}>تطبیق</Btn></div></div>
             </Card>
           ))}
-          {matches.length ? <Card><h3 className="mb-3 font-bold">نتیجه تطبیق</h3><div className="space-y-2">{matches.map((m) => <div key={m.listing_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm"><span>{m.title} {m.matched ? "· منطبق" : `· ${m.blockers.join("، ")}`}</span>{m.matched && selected ? <Btn onClick={() => run(`/crm/api/inquiries/${selected.id}/introduce/`, { listing_id: m.listing_id })}>معرفی این فایل</Btn> : null}</div>)}</div></Card> : null}
+          {matches.length ? <Card><h3 className="mb-3 font-bold">نتیجه تطبیق</h3><div className="space-y-2">{matches.map((m) => <div key={m.property_file_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm"><span>{m.title} {m.matched ? "· منطبق" : `· ${m.blockers.join("، ")}`}</span>{m.matched && selected ? <Btn onClick={() => run(`/crm/api/inquiries/${selected.id}/introduce/`, { property_file_id: m.property_file_id })}>معرفی این فایل</Btn> : null}</div>)}</div></Card> : null}
         </div>
         <Card>
           {selected ? (
@@ -940,7 +940,7 @@ function Pipelines({ csrfToken, navigate }: { csrfToken: string; navigate: Props
   const query = encodeURIComponent(search.trim());
   const urls = useMemo(() => [`/crm/api/property-cases/pipeline/?search=${query}`, `/crm/api/inquiries/pipeline/?search=${query}`], [query]);
   const { data, error, loading, reload } = useLoad(urls, csrfToken);
-  const stages = ["LEAD", "ASSIGNMENT", "ACCEPTANCE", "APPRAISAL", "REVIEW", "LISTING", "NEEDS", "INTRODUCTION", "VIEWING", "NEGOTIATION", "COMPLETED"];
+  const stages = ["LEAD", "ASSIGNMENT", "ACCEPTANCE", "APPRAISAL", "REVIEW", "PROPERTY_FILE", "NEEDS", "INTRODUCTION", "VIEWING", "NEGOTIATION", "COMPLETED"];
   const propertyCases: Row[] = (data[urls[0]] || []).map((item: Row) => ({ ...item, _crmKind: "property_case" }));
   const inquiries: Row[] = (data[urls[1]] || []).map((item: Row) => ({ ...item, _crmKind: "inquiry" }));
   const all: Row[] = [...propertyCases, ...inquiries];
@@ -965,7 +965,7 @@ function Pipelines({ csrfToken, navigate }: { csrfToken: string; navigate: Props
 
 function Explore({ csrfToken }: { csrfToken: string }) {
   const [search, setSearch] = useState("");
-  const url = useMemo(() => `/crm/api/crm-listings/explore/?search=${encodeURIComponent(search.trim())}`, [search]);
+  const url = useMemo(() => `/crm/api/property-files/explore/?search=${encodeURIComponent(search.trim())}`, [search]);
   const { data, error, loading, reload } = useLoad([url], csrfToken);
   const rows: Row[] = data[url] || [];
   return (
@@ -994,9 +994,9 @@ function Deals({ csrfToken }: { csrfToken: string }) {
       {msg ? <div className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
       <SearchBar value={search} onChange={setSearch} placeholder="جست‌وجو بر اساس کد متقاضی، فایل، نتیجه یا مرحله…" />
       <div className="grid gap-4 xl:grid-cols-3">
-        <section><h2 className="mb-3 font-bold">معرفی‌ها</h2><div className="space-y-3">{intros.map((r) => <Card key={r.id}><strong>{r.listing_title}</strong><div className="text-sm text-muted-foreground">{r.inquiry_code} · {r.status}</div><form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const scheduledAt = String(fd.get("scheduled_at") || ""); if (!scheduledAt) { setMsg("انتخاب تاریخ و ساعت بازدید الزامی است."); return; } run("/crm/api/viewings/", { introduction: r.id, scheduled_at: scheduledAt }); }} className="mt-3 flex flex-wrap items-end gap-2"><div className="min-w-[15rem] flex-1"><JalaliDateTimeInput name="scheduled_at" label="زمان بازدید" value="" onChange={() => {}} required /></div><Btn type="submit" color="light">ثبت بازدید</Btn></form></Card>)}</div></section>
+        <section><h2 className="mb-3 font-bold">معرفی‌ها</h2><div className="space-y-3">{intros.map((r) => <Card key={r.id}><strong>{r.property_file_title}</strong><div className="text-sm text-muted-foreground">{r.inquiry_code} · {r.status}</div><form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const scheduledAt = String(fd.get("scheduled_at") || ""); if (!scheduledAt) { setMsg("انتخاب تاریخ و ساعت بازدید الزامی است."); return; } run("/crm/api/viewings/", { introduction: r.id, scheduled_at: scheduledAt }); }} className="mt-3 flex flex-wrap items-end gap-2"><div className="min-w-[15rem] flex-1"><JalaliDateTimeInput name="scheduled_at" label="زمان بازدید" value="" onChange={() => {}} required /></div><Btn type="submit" color="light">ثبت بازدید</Btn></form></Card>)}</div></section>
         <section><h2 className="mb-3 font-bold">بازدیدها</h2><div className="space-y-3">{viewings.map((r) => <Card key={r.id}><div className="text-sm">بازدید {r.id} · {new Date(r.scheduled_at).toLocaleString("fa-IR")}</div><div className="mt-1 text-sm font-medium">{r.result}</div><div className="mt-3 flex flex-wrap gap-2"><Btn color="light" onClick={() => run(`/crm/api/viewings/${r.id}/complete/`, { result: "INTERESTED" })}>نتیجه مثبت</Btn><Btn color="light" onClick={() => run(`/crm/api/viewings/${r.id}/complete/`, { result: "NOT_INTERESTED" })}>عدم تمایل</Btn><Btn onClick={() => run(`/crm/api/viewings/${r.id}/start_deal/`, {})}>شروع مذاکره</Btn></div></Card>)}</div></section>
-        <section><h2 className="mb-3 font-bold">مذاکره‌ها</h2><div className="space-y-3">{deals.map((r) => <Card key={r.id}><div className="text-sm">مذاکره {r.id} · فایل {r.listing}</div><div className="mt-1 font-medium">{r.stage}</div><div className="mt-3 flex flex-wrap gap-2"><Btn color="light" onClick={() => run(`/crm/api/deals/${r.id}/succeed/`, { result_notes: "توافق ثبت شد" })}>نتیجه موفق</Btn><Btn color="light" onClick={() => run(`/crm/api/deals/${r.id}/close/`, { closure_reason: "عدم توافق" })}>ناموفق</Btn></div></Card>)}</div></section>
+        <section><h2 className="mb-3 font-bold">مذاکره‌ها</h2><div className="space-y-3">{deals.map((r) => <Card key={r.id}><div className="text-sm">مذاکره {r.id} · فایل {r.propertyFile}</div><div className="mt-1 font-medium">{r.stage}</div><div className="mt-3 flex flex-wrap gap-2"><Btn color="light" onClick={() => run(`/crm/api/deals/${r.id}/succeed/`, { result_notes: "توافق ثبت شد" })}>نتیجه موفق</Btn><Btn color="light" onClick={() => run(`/crm/api/deals/${r.id}/close/`, { closure_reason: "عدم توافق" })}>ناموفق</Btn></div></Card>)}</div></section>
       </div>
     </Shell>
   );

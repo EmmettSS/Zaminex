@@ -2,11 +2,22 @@ from django.conf import settings
 from django.db import models
 
 
+class LegacyReviewStatus(models.TextChoices):
+    NOT_REQUIRED = "NOT_REQUIRED", "نیازی به بازبینی ندارد"
+    NEEDS_REVIEW = "NEEDS_REVIEW", "در انتظار بازبینی"
+    REVIEWED = "REVIEWED", "بازبینی‌شده"
+
+
 class Contact(models.Model):
     full_name = models.CharField(max_length=255, verbose_name="نام و نام خانوادگی")
     national_code = models.CharField(max_length=20, blank=True, db_index=True, verbose_name="کد ملی")
     email = models.EmailField(blank=True, verbose_name="ایمیل")
     notes = models.TextField(blank=True, verbose_name="یادداشت‌ها")
+    is_legacy_placeholder = models.BooleanField(default=False, db_index=True, verbose_name="شخص جایگزینِ داده قدیمی")
+    legacy_review_status = models.CharField(max_length=20, choices=LegacyReviewStatus.choices, default=LegacyReviewStatus.NOT_REQUIRED, db_index=True, verbose_name="وضعیت بازبینی داده قدیمی")
+    legacy_review_notes = models.TextField(blank=True, verbose_name="یادداشت بازبینی داده قدیمی")
+    legacy_reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="reviewed_legacy_contacts", verbose_name="بازبین داده قدیمی")
+    legacy_reviewed_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان بازبینی داده قدیمی")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_contacts", verbose_name="ایجادکننده")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="تاریخ بروزرسانی")
@@ -79,7 +90,8 @@ class PropertyRegistrationRequest(models.Model):
     contact = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name="property_cases", verbose_name="شخص مرتبط")
     description = models.TextField(blank=True, verbose_name="شرح اولیه")
     property_title = models.CharField(max_length=255, blank=True, verbose_name="عنوان ملک")
-    scope = models.ForeignKey("accounts.ManagementScope", on_delete=models.PROTECT, null=True, blank=True, related_name="property_cases", verbose_name="رنج مسئول")
+    scope = models.ForeignKey("accounts.LegacyManagementScope", on_delete=models.PROTECT, null=True, blank=True, related_name="property_cases", verbose_name="رنج تاریخی")
+    sales_range = models.ForeignKey("accounts.SalesRange", on_delete=models.PROTECT, null=True, blank=True, related_name="property_cases", verbose_name="رنج مسئول")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_property_cases", verbose_name="ثبت‌کننده")
     lead_status = models.CharField(max_length=20, choices=LeadStatus.choices, default=LeadStatus.PENDING, verbose_name="وضعیت پذیرش مدیر")
     lead_accepted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="accepted_property_cases", verbose_name="پذیرنده اولیه")
@@ -91,6 +103,11 @@ class PropertyRegistrationRequest(models.Model):
     due_at = models.DateTimeField(null=True, blank=True, verbose_name="موعد انجام")
     resulting_property = models.OneToOneField("properties.Property", on_delete=models.SET_NULL, null=True, blank=True, related_name="registration_case", verbose_name="ملک حاصل")
     status = models.CharField(max_length=20, choices=CaseStatus.choices, default=CaseStatus.ACTIVE, verbose_name="وضعیت پرونده")
+    is_legacy = models.BooleanField(default=False, db_index=True, verbose_name="پرونده انتقال‌یافته از داده‌های قدیمی")
+    legacy_review_status = models.CharField(max_length=20, choices=LegacyReviewStatus.choices, default=LegacyReviewStatus.NOT_REQUIRED, db_index=True, verbose_name="وضعیت بازبینی داده قدیمی")
+    legacy_review_notes = models.TextField(blank=True, verbose_name="یادداشت بازبینی داده قدیمی")
+    legacy_reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="reviewed_legacy_property_cases", verbose_name="بازبین داده قدیمی")
+    legacy_reviewed_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان بازبینی داده قدیمی")
     duplicate_of = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="duplicates", verbose_name="پرونده اصلی")
     closure_reason = models.TextField(blank=True, verbose_name="دلیل بستن")
     version = models.PositiveIntegerField(default=1, verbose_name="نسخه")
@@ -244,7 +261,8 @@ class Inquiry(models.Model):
     code = models.CharField(max_length=40, unique=True, db_index=True, verbose_name="کد درخواست")
     contact = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name="inquiries", verbose_name="متقاضی")
     description = models.TextField(blank=True, verbose_name="شرح اولیه")
-    scope = models.ForeignKey("accounts.ManagementScope", on_delete=models.PROTECT, null=True, blank=True, related_name="inquiries", verbose_name="رنج مسئول")
+    scope = models.ForeignKey("accounts.LegacyManagementScope", on_delete=models.PROTECT, null=True, blank=True, related_name="inquiries", verbose_name="رنج تاریخی")
+    sales_range = models.ForeignKey("accounts.SalesRange", on_delete=models.PROTECT, null=True, blank=True, related_name="inquiries", verbose_name="رنج مسئول")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_inquiries", verbose_name="ثبت‌کننده")
     lead_status = models.CharField(max_length=20, choices=LeadStatus.choices, default=LeadStatus.PENDING, verbose_name="وضعیت پذیرش مدیر")
     lead_accepted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="accepted_inquiries", verbose_name="پذیرنده اولیه")
@@ -297,7 +315,7 @@ class Introduction(models.Model):
         CLOSED = "CLOSED", "بسته"
 
     inquiry = models.ForeignKey(Inquiry, on_delete=models.CASCADE, related_name="introductions", verbose_name="درخواست متقاضی")
-    listing = models.ForeignKey("listings.Listing", on_delete=models.PROTECT, related_name="introductions", verbose_name="فایل عرضه")
+    property_file = models.ForeignKey("listings.PropertyFile", on_delete=models.PROTECT, db_column="listing_id", related_name="introductions", verbose_name="فایل")
     introduced_terms_snapshot = models.JSONField(default=dict, blank=True, verbose_name="تصویر شرایط هنگام معرفی")
     introduced_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_introductions", verbose_name="معرفی‌کننده")
     buyer_consultant = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="buyer_introductions", verbose_name="مشاور متقاضی")
@@ -306,6 +324,19 @@ class Introduction(models.Model):
     feedback = models.TextField(blank=True, verbose_name="بازخورد")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="تاریخ بروزرسانی")
+
+    def __init__(self, *args, **kwargs):
+        if "listing" in kwargs:
+            kwargs["property_file"] = kwargs.pop("listing")
+        super().__init__(*args, **kwargs)
+
+    @property
+    def listing(self):
+        return self.property_file
+
+    @listing.setter
+    def listing(self, value):
+        self.property_file = value
 
     class Meta:
         verbose_name = "معرفی فایل"
@@ -345,7 +376,7 @@ class Deal(models.Model):
 
     introduction = models.ForeignKey(Introduction, on_delete=models.PROTECT, related_name="deals", verbose_name="معرفی")
     viewing = models.ForeignKey(Viewing, on_delete=models.PROTECT, related_name="deals", verbose_name="بازدید مبنا")
-    listing = models.ForeignKey("listings.Listing", on_delete=models.PROTECT, related_name="deals", verbose_name="فایل عرضه")
+    property_file = models.ForeignKey("listings.PropertyFile", on_delete=models.PROTECT, db_column="listing_id", related_name="deals", verbose_name="فایل")
     inquiry = models.ForeignKey(Inquiry, on_delete=models.PROTECT, related_name="deals", verbose_name="درخواست متقاضی")
     assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="assigned_deals", verbose_name="مسئول مذاکره")
     deal_type_version = models.ForeignKey("basics.DealTypeVersion", on_delete=models.PROTECT, null=True, blank=True, related_name="deals", verbose_name="نسخه نوع معامله")
@@ -355,6 +386,19 @@ class Deal(models.Model):
     started_at = models.DateTimeField(auto_now_add=True, verbose_name="زمان شروع")
     closed_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان بستن")
     version = models.PositiveIntegerField(default=1, verbose_name="نسخه")
+
+    def __init__(self, *args, **kwargs):
+        if "listing" in kwargs:
+            kwargs["property_file"] = kwargs.pop("listing")
+        super().__init__(*args, **kwargs)
+
+    @property
+    def listing(self):
+        return self.property_file
+
+    @listing.setter
+    def listing(self, value):
+        self.property_file = value
 
     class Meta:
         verbose_name = "پرونده مذاکره"

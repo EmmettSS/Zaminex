@@ -176,6 +176,12 @@ class AttributeSerializer(serializers.ModelSerializer):
             "sortOrder", "isActive", "options", "usageCount",
         ]
 
+    def to_internal_value(self, data):
+        normalized = data.copy()
+        if normalized.get("entity") == "listing":
+            normalized["entity"] = "property_file"
+        return super().to_internal_value(normalized)
+
     def get_usageCount(self, obj) -> int:
         return obj.property_types.count() + obj.deal_types.count()
 
@@ -266,12 +272,12 @@ class AttributeSerializer(serializers.ModelSerializer):
 
     @staticmethod
     def _has_stored_values(attribute) -> bool:
-        from apps.listings.models import ListingAttributeValue
+        from apps.listings.models import PropertyFileAttributeValue
         from apps.properties.models import PropertyAttributeValue
 
         return (
             PropertyAttributeValue.objects.filter(attribute=attribute).exists()
-            or ListingAttributeValue.objects.filter(attribute=attribute).exists()
+            or PropertyFileAttributeValue.objects.filter(attribute=attribute).exists()
         )
 
 
@@ -353,20 +359,24 @@ class DealTypeSerializer(serializers.ModelSerializer):
     )
     isActive = serializers.BooleanField(source="is_active", required=False)
     attributeCount = serializers.SerializerMethodField()
+    propertyFileCount = serializers.SerializerMethodField()
     listingCount = serializers.SerializerMethodField()
 
     class Meta:
         model = DealType
         fields = [
             "id", "name", "displayName", "sortOrder", "isActive",
-            "attributeCount", "listingCount",
+            "attributeCount", "propertyFileCount", "listingCount",
         ]
 
     def get_attributeCount(self, obj) -> int:
         return obj.attribute_links.filter(is_active=True).count()
 
+    def get_propertyFileCount(self, obj) -> int:
+        return obj.property_files.count()
+
     def get_listingCount(self, obj) -> int:
-        return obj.listings.count()
+        return self.get_propertyFileCount(obj)
 
 
 class PropertyTypeAttributeSerializer(serializers.ModelSerializer):
@@ -414,9 +424,9 @@ class DealTypeAttributeSerializer(serializers.ModelSerializer):
         ]
 
     def validate_attribute(self, value):
-        if value.entity != Attribute.Entity.LISTING:
+        if value.entity != Attribute.Entity.PROPERTY_FILE:
             raise serializers.ValidationError(
-                "فقط ویژگی‌های مربوط به آگهی را می‌توان به نوع معامله متصل کرد."
+                "فقط ویژگی‌های مربوط به فایل را می‌توان به نوع معامله متصل کرد."
             )
         return value
 

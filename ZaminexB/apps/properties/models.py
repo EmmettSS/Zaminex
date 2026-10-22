@@ -88,7 +88,7 @@ class Property(models.Model):
         decimal_places=0,
         null=True,
         blank=True,
-        verbose_name="قیمت (منسوخ — در آگهی ثبت می‌شود)",
+        verbose_name="قیمت (منسوخ — در فایل ثبت می‌شود)",
     )
     area = models.PositiveIntegerField(verbose_name="مساحت")
     rooms = models.PositiveIntegerField(default=0, verbose_name="تعداد خواب")

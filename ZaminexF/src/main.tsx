@@ -2,11 +2,11 @@ import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 
 const App = lazy(() => import("./app/App.tsx"));
-const PublicListingsPage = lazy(() =>
-  import("./features/listings/pages/PublicListingsPage.tsx").then((module) => ({ default: module.PublicListingsPage })),
+const PublicPropertyFilesPage = lazy(() =>
+  import("./features/propertyFiles/pages/PublicPropertyFilesPage.tsx").then((module) => ({ default: module.PublicPropertyFilesPage })),
 );
-const PublicListingDetailPage = lazy(() =>
-  import("./features/listings/pages/PublicListingDetailPage.tsx").then((module) => ({ default: module.PublicListingDetailPage })),
+const PublicPropertyFileDetailPage = lazy(() =>
+  import("./features/propertyFiles/pages/PublicPropertyFileDetailPage.tsx").then((module) => ({ default: module.PublicPropertyFileDetailPage })),
 );
 import { setSessionAuthenticated } from "./shared/lib/apiClient";
 import "./styles/index.css";
@@ -20,23 +20,23 @@ const initialData = initialDataElement
 
 setSessionAuthenticated(Boolean(initialData.isAuthenticated));
 
-const publicListingsRoot = document.getElementById("public-listings-root");
-const publicListingDetailRoot = document.getElementById("public-listing-detail-root");
+const publicPropertyFilesRoot = document.getElementById("public-property-files-root");
+const publicPropertyFileDetailRoot = document.getElementById("public-property-file-detail-root");
 applySavedThemePreference(initialData.brandTheme);
 
-if (publicListingsRoot) {
-  createRoot(publicListingsRoot).render(
+if (publicPropertyFilesRoot) {
+  createRoot(publicPropertyFilesRoot).render(
     <AppThemeProvider>
       <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">در حال بارگذاری…</div>}>
-        <PublicListingsPage />
+        <PublicPropertyFilesPage />
       </Suspense>
     </AppThemeProvider>
   );
-} else if (publicListingDetailRoot) {
-  createRoot(publicListingDetailRoot).render(
+} else if (publicPropertyFileDetailRoot) {
+  createRoot(publicPropertyFileDetailRoot).render(
     <AppThemeProvider>
       <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">در حال بارگذاری…</div>}>
-        <PublicListingDetailPage isAuthenticated={Boolean(initialData.isAuthenticated)} />
+        <PublicPropertyFileDetailPage isAuthenticated={Boolean(initialData.isAuthenticated)} />
       </Suspense>
     </AppThemeProvider>
   );

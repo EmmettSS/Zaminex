@@ -4,7 +4,7 @@ from django.conf import settings
 from apps.common.attribute_values import BaseAttributeValue
 
 
-class Listing(models.Model):
+class PropertyFile(models.Model):
     class Status(models.TextChoices):
         DRAFT = "DRAFT", "پیش‌نویس"
         ACTIVE = "ACTIVE", "منتشرشده (فعال)"
@@ -28,20 +28,20 @@ class Listing(models.Model):
     property = models.ForeignKey(
         "properties.Property",
         on_delete=models.CASCADE,
-        related_name="listings",
+        related_name="property_files",
         verbose_name="ملک",
     )
 
     deal_type = models.ForeignKey(
         "basics.DealType",
         on_delete=models.PROTECT,
-        related_name="listings",
+        related_name="property_files",
         null=True,
         blank=True,
         verbose_name="نوع معامله",
     )
 
-    title = models.CharField(max_length=255, verbose_name="عنوان آگهی")
+    title = models.CharField(max_length=255, verbose_name="عنوان فایل")
     description = models.TextField(blank=True, verbose_name="توضیحات")
 
     status = models.CharField(
@@ -74,14 +74,14 @@ class Listing(models.Model):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="assigned_listings",
-        verbose_name="مسئول آگهی",
+        related_name="assigned_property_files",
+        verbose_name="مسئول فایل",
     )
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
-        related_name="created_listings",
+        related_name="created_property_files",
         verbose_name="ایجاد کننده",
     )
 
@@ -91,7 +91,7 @@ class Listing(models.Model):
         verbose_name="اولویت",
     )
 
-    is_featured = models.BooleanField(default=False, verbose_name="آگهی ویژه")
+    is_featured = models.BooleanField(default=False, verbose_name="فایل ویژه")
 
     sale_price = models.DecimalField(
         max_digits=18,
@@ -125,7 +125,7 @@ class Listing(models.Model):
     deal_type_version = models.ForeignKey(
         "basics.DealTypeVersion",
         on_delete=models.PROTECT,
-        related_name="listings",
+        related_name="property_files",
         null=True,
         blank=True,
         verbose_name="نسخه نوع معامله",
@@ -136,8 +136,9 @@ class Listing(models.Model):
     updated_at = models.DateTimeField(auto_now=True, verbose_name="تاریخ بروزرسانی")
 
     class Meta:
-        verbose_name = "آگهی"
-        verbose_name_plural = "آگهی‌ها"
+        db_table = "listings_listing"
+        verbose_name = "فایل"
+        verbose_name_plural = "فایل‌ها"
         ordering = ["-created_at"]
         constraints = [
             models.UniqueConstraint(
@@ -152,21 +153,35 @@ class Listing(models.Model):
         return self.title
 
 
-class ListingAttributeValue(BaseAttributeValue):
-    listing = models.ForeignKey(
-        "listings.Listing",
+class PropertyFileAttributeValue(BaseAttributeValue):
+    property_file = models.ForeignKey(
+        "listings.PropertyFile",
         on_delete=models.CASCADE,
+        db_column="listing_id",
         related_name="attribute_values",
-        verbose_name="آگهی",
+        verbose_name="فایل",
     )
+
+    def __init__(self, *args, **kwargs):
+        if "listing" in kwargs:
+            kwargs["property_file"] = kwargs.pop("listing")
+        super().__init__(*args, **kwargs)
+
+    @property
+    def listing(self):
+        return self.property_file
+
+    @listing.setter
+    def listing(self, value):
+        self.property_file = value
 
     class Meta:
         db_table = "listings_listing_attribute_value"
-        verbose_name = "مقدار ویژگی آگهی"
-        verbose_name_plural = "مقادیر ویژگی آگهی"
+        verbose_name = "مقدار ویژگی فایل"
+        verbose_name_plural = "مقادیر ویژگی فایل"
         constraints = [
             models.UniqueConstraint(
-                fields=["listing", "attribute"],
+                fields=["property_file", "attribute"],
                 name="uq_listing_attribute_value",
             )
         ]
@@ -178,16 +193,35 @@ class ListingAttributeValue(BaseAttributeValue):
         ]
 
 
-class ListingPriceHistory(models.Model):
-    listing = models.ForeignKey(Listing, on_delete=models.CASCADE, related_name="price_history", verbose_name="فایل عرضه")
+class PropertyFilePriceHistory(models.Model):
+    property_file = models.ForeignKey(PropertyFile, on_delete=models.CASCADE, db_column="listing_id", related_name="price_history", verbose_name="فایل")
     sale_price = models.DecimalField(max_digits=18, decimal_places=0, null=True, blank=True, verbose_name="قیمت فروش")
     deposit = models.DecimalField(max_digits=18, decimal_places=0, null=True, blank=True, verbose_name="مبلغ ودیعه")
     monthly_rent = models.DecimalField(max_digits=18, decimal_places=0, null=True, blank=True, verbose_name="اجاره ماهانه")
     price_details = models.JSONField(default=dict, blank=True, verbose_name="جزئیات قیمت")
-    changed_by = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="listing_price_changes", verbose_name="تغییر دهنده")
+    changed_by = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="property_file_price_changes", verbose_name="تغییر دهنده")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="زمان ثبت")
 
+    def __init__(self, *args, **kwargs):
+        if "listing" in kwargs:
+            kwargs["property_file"] = kwargs.pop("listing")
+        super().__init__(*args, **kwargs)
+
+    @property
+    def listing(self):
+        return self.property_file
+
+    @listing.setter
+    def listing(self, value):
+        self.property_file = value
+
     class Meta:
+        db_table = "listings_listingpricehistory"
         verbose_name = "سابقه قیمت فایل عرضه"
         verbose_name_plural = "سوابق قیمت فایل عرضه"
         ordering = ["-created_at"]
+
+
+Listing = PropertyFile
+ListingAttributeValue = PropertyFileAttributeValue
+ListingPriceHistory = PropertyFilePriceHistory

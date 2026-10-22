@@ -3,6 +3,7 @@ from django.contrib.auth.views import LoginView
 from django.db import transaction
 from django.http import HttpResponseRedirect
 from django.middleware.csrf import get_token
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -21,6 +22,7 @@ from .models import (
     Role,
     RolePermission,
     SalesRange,
+    ScopeMembership,
     UserRole,
 )
 from .permission_catalog import PERMISSION_CODES, PERMISSION_DEFINITIONS
@@ -553,10 +555,42 @@ class SalesRangeViewSet(viewsets.ModelViewSet):
             status=status.HTTP_403_FORBIDDEN,
         )
 
+    def _sync_membership_history(self, sales_range, old_managers, old_members):
+        now = timezone.now()
+        new_managers = set(sales_range.managers.values_list("pk", flat=True))
+        new_members = set(sales_range.members.values_list("pk", flat=True))
+        changes = (
+            (ScopeMembership.MembershipRole.MANAGER, old_managers, new_managers),
+            (ScopeMembership.MembershipRole.MEMBER, old_members, new_members),
+        )
+        for role, old_ids, new_ids in changes:
+            removed = old_ids - new_ids
+            added = new_ids - old_ids
+            if removed:
+                ScopeMembership.objects.filter(
+                    sales_range=sales_range,
+                    membership_role=role,
+                    user_id__in=removed,
+                    ended_at__isnull=True,
+                ).update(ended_at=now)
+            for user_id in added:
+                ScopeMembership.objects.get_or_create(
+                    sales_range=sales_range,
+                    user_id=user_id,
+                    membership_role=role,
+                    ended_at=None,
+                    defaults={"started_at": now},
+                )
+
     def create(self, request, *args, **kwargs):
         if not user_is_admin(request.user):
             return self._forbidden()
         return super().create(request, *args, **kwargs)
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        sales_range = serializer.save()
+        self._sync_membership_history(sales_range, set(), set())
 
     def update(self, request, *args, **kwargs):
         if not user_is_admin(request.user):
@@ -567,6 +601,14 @@ class SalesRangeViewSet(viewsets.ModelViewSet):
         if not user_is_admin(request.user):
             return self._forbidden()
         return super().partial_update(request, *args, **kwargs)
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        instance = serializer.instance
+        old_managers = set(instance.managers.values_list("pk", flat=True))
+        old_members = set(instance.members.values_list("pk", flat=True))
+        sales_range = serializer.save()
+        self._sync_membership_history(sales_range, old_managers, old_members)
 
     def destroy(self, request, *args, **kwargs):
         if not user_is_admin(request.user):

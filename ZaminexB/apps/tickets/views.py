@@ -23,7 +23,7 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import has_permission
 from apps.accounts.scoping import team_user_ids, user_is_admin
 from apps.activity.activity import log_activity
-from apps.listings.models import Listing
+from apps.listings.models import PropertyFile
 from apps.properties.models import Property
 from apps.common.date_filters import (
     apply_datetime_field_range,
@@ -85,31 +85,34 @@ def cached_ticket_unread_count(user) -> int:
     return count
 
 
-class PublicListingInquiryView(APIView):
+class PublicPropertyFileInquiryView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
-        raw_listing_id = request.data.get("listingId", request.data.get("listing_id"))
+        raw_property_file_id = request.data.get(
+            "propertyFileId",
+            request.data.get("property_file_id", request.data.get("listingId", request.data.get("listing_id"))),
+        )
         try:
-            listing_id = int(raw_listing_id)
+            property_file_id = int(raw_property_file_id)
         except (TypeError, ValueError):
             return Response(
-                {"listingId": "شناسه آگهی معتبر نیست."},
+                {"propertyFileId": "شناسه فایل معتبر نیست."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        listing = get_object_or_404(
-            Listing.objects.select_related("property", "assigned_to").filter(
-                status=Listing.Status.ACTIVE,
+        property_file = get_object_or_404(
+            PropertyFile.objects.select_related("property", "assigned_to").filter(
+                status=PropertyFile.Status.ACTIVE,
                 property__status__in=(Property.Status.AVAILABLE, Property.Status.RESERVED),
             ),
-            pk=listing_id,
+            pk=property_file_id,
         )
-        recipient = listing.assigned_to
+        recipient = property_file.assigned_to
         if recipient is None or not active_recipient_queryset().filter(
             pk=recipient.pk
         ).exists():
-            recipient = listing.property.consultant
+            recipient = property_file.property.consultant
 
         if recipient is not None and recipient.pk == request.user.pk:
             recipient = None
@@ -145,12 +148,12 @@ class PublicListingInquiryView(APIView):
             data={
                 "ticket_type": TicketType.REQUEST,
                 "priority": TicketPriority.NORMAL,
-                "subject_type": TicketSubject.LISTING,
-                "subject_id": listing.pk,
+                "subject_type": TicketSubject.PROPERTY_FILE,
+                "subject_id": property_file.pk,
                 "recipient_ids": [recipient.pk],
                 "message": "\n".join(message_lines),
             },
-            context={"request": request, "allow_public_listing": True},
+            context={"request": request, "allow_public_property_file": True},
         )
         serializer.is_valid(raise_exception=True)
         try:
@@ -348,7 +351,7 @@ class TicketViewSet(viewsets.ModelViewSet):
             visible_subject_match = (
                 Q(property__title__icontains=q)
                 | Q(property__internal_code__icontains=q)
-                | Q(listing__title__icontains=q)
+                | Q(property_file__title__icontains=q)
                 | Q(followup__title__icontains=q)
                 | Q(task__title__icontains=q)
                 | Q(related_ticket__title__icontains=q)
@@ -366,8 +369,8 @@ class TicketViewSet(viewsets.ModelViewSet):
                         property__consultant_id=user.pk,
                     )
                     | Q(
-                        subject_type=TicketSubject.LISTING,
-                        listing__assigned_to_id=user.pk,
+                        subject_type=TicketSubject.PROPERTY_FILE,
+                        property_file__assigned_to_id=user.pk,
                     )
                     | Q(
                         subject_type=TicketSubject.FOLLOWUP,
@@ -803,7 +806,7 @@ class TicketSubjectOptionsView(APIView):
                     | Q(internal_code__icontains=q)
                     | Q(neighborhood__icontains=q)
                 )
-            elif subject_type == TicketSubject.LISTING:
+            elif subject_type == TicketSubject.PROPERTY_FILE:
                 queryset = queryset.filter(
                     Q(title__icontains=q) | Q(property__title__icontains=q)
                 )
@@ -841,7 +844,7 @@ class TicketSubjectOptionsView(APIView):
         for subject in rows:
             if subject_type == TicketSubject.PROPERTY:
                 label = f"{subject.title} · {subject.internal_code}"
-            elif subject_type == TicketSubject.LISTING:
+            elif subject_type == TicketSubject.PROPERTY_FILE:
                 label = subject.title
                 if getattr(subject, "property", None):
                     label += f" · {subject.property.title}"
@@ -854,7 +857,7 @@ class TicketSubjectOptionsView(APIView):
             result = {"id": subject.pk, "label": label}
             if subject_type == TicketSubject.PROPERTY:
                 result.update({"title": subject.title, "code": subject.internal_code})
-            elif subject_type == TicketSubject.LISTING:
+            elif subject_type == TicketSubject.PROPERTY_FILE:
                 result.update(
                     {"title": subject.title, "propertyId": subject.property_id}
                 )

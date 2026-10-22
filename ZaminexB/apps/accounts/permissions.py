@@ -75,6 +75,8 @@ def permission_codes_for_user(user) -> set[str]:
 def has_permission(user, code: str) -> bool:
     if user_is_general_manager(user):
         return True
+    if code.startswith("listing."):
+        code = f"property_file.{code.split('.', 1)[1]}"
     return code in permission_codes_for_user(user)
 
 

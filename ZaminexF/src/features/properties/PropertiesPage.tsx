@@ -569,7 +569,7 @@ function PropertiesPage({
       <ConfirmModal
         open={!!confirmArchive}
         title="بایگانی ملک؟"
-        message="این ملک بایگانی شده و از آگهی‌های فعال مخفی می‌شود. بعداً توسط مدیر قابل بازیابی است."
+        message="این ملک بایگانی شده و از فایل‌های فعال مخفی می‌شود. بعداً توسط مدیر قابل بازیابی است."
         onConfirm={() => {
           if (confirmArchive) onArchive(confirmArchive);
           setConfirmArchive(null);

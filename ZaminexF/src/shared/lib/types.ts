@@ -4,7 +4,7 @@ type Role = "admin" | "range_manager" | "consultant" | "finance";
 type Page =
   | "login" | "forgot"
   | "admin-dashboard" | "properties" | "property-detail" | "add-property" | "edit-property"
-  | "listings" | "listings-explore" | "create-listing" | "listing-detail" | "edit-listing"
+  | "property-files" | "property-files-explore" | "create-property-file" | "property-file-detail" | "edit-property-file"
   | "tasks-kanban" | "tasks-calendar" | "create-task"
   | "consultants" | "add-consultant" | "edit-consultant"
   | "follow-ups" | "create-followup" | "edit-followup"
@@ -12,7 +12,7 @@ type Page =
   | "property-reports"
   | "activity"
   | "settings-workspace" | "settings-users" | "settings-permissions" | "settings-ranges" | "settings-login-options" | "manage-districts" | "districts" | "manage-attributes"
-  | "consultant-dashboard" | "my-properties" | "all-properties" | "my-listings" | "my-tasks" | "my-followups"
+  | "consultant-dashboard" | "my-properties" | "all-properties" | "my-property-files" | "my-tasks" | "my-followups"
   | "my-profile" | "my-profile-edit" | "my-profile-security"
   | "crm-dashboard" | "crm-inbox" | "crm-property-register" | "crm-property-cases" | "crm-inquiries" | "crm-contacts" | "crm-pipelines" | "crm-explore" | "crm-deals" | "crm-contracts" | "crm-finance" | "crm-scopes" | "crm-deal-types" | "crm-reports" | "crm-settings";
 
@@ -144,7 +144,7 @@ type AppraisalReport = {
 
 type BadgeV = "default" | "success" | "warning" | "danger" | "info" | "purple" | "muted" | "teal";
 
-type TicketSubjectType = "PROPERTY" | "LISTING" | "FOLLOWUP" | "TASK" | "TICKET";
+type TicketSubjectType = "PROPERTY" | "PROPERTY_FILE" | "FOLLOWUP" | "TASK" | "TICKET";
 type TicketType = "QUESTION" | "REQUEST" | "ALERT" | "ISSUE" | "COMPLAINT" | "ANNOUNCEMENT" | "OTHER";
 type TicketPriority = "NORMAL" | "IMPORTANT" | "URGENT";
 type TicketStatus = "OPEN" | "WAITING_REPLY" | "ANSWERED" | "CLOSED";
@@ -220,7 +220,7 @@ type TicketRow = {
 
 type TicketDetail = TicketRow & { messages: TicketMessage[] };
 
-type Listing = {
+type PropertyFile = {
   id: string | number;
   title: string;
   description: string;
@@ -253,7 +253,7 @@ type Listing = {
   views: number;
   effectiveExposureDays?: number | null;
   delegationIndicator?: string;
-  isBurnedListing?: boolean;
+  isBurnedPropertyFile?: boolean;
   generatedHighProbLeads?: number;
   contentRichnessScore?: number;
   engagementHeatScore?: number;
@@ -337,13 +337,13 @@ type ConsultantAnalyticsPayload = {
   consultant: { id: number; fullName: string; branch: string; userId: number };
   kpis: Record<string, any>;
   charts: {
-    monthlyActivity?: { month: string; tasksCompleted: number; followups: number; listings: number }[];
+    monthlyActivity?: { month: string; tasksCompleted: number; followups: number; propertyFiles: number }[];
     tasksByStatus?: { status: string; count: number }[];
     followupsByType?: { type: string; count: number; completedCount?: number; completionRate: number | null }[];
-    listingsByChannel?: { channel: string; count: number }[];
+    propertyFilesByChannel?: { channel: string; count: number }[];
     performanceProfile?: { metric: string; score: number }[];
-    listingsByDealType?: { label: string; count: number }[];
-    listingsByStatus?: { status: string; count: number }[];
+    propertyFilesByDealType?: { label: string; count: number }[];
+    propertyFilesByStatus?: { status: string; count: number }[];
     tasksByPriority?: { priority: string; count: number }[];
     followupsByStatus?: { status: string; count: number }[];
     propertiesByType?: { type: string; count: number }[];
@@ -388,7 +388,7 @@ export type {
   Role, Page, TaskHistoryEntry, ConsultantItem, FollowUpType, FollowUpStatus,
   FollowUp, FollowUpCreatePayload, BadgeV, PropertyReportPayload, Property,
   AppraisalReport,
-  Listing, NavSection, ActivityLogItem, ActivityLogUserOption, ConsultantRole, AddConsultantFormState,
+  PropertyFile, NavSection, ActivityLogItem, ActivityLogUserOption, ConsultantRole, AddConsultantFormState,
   ConsultantOption, ConsultantAnalyticsPayload, PropertiesPageProps, PropertyDetailProps,
   TicketSubjectType, TicketType, TicketPriority, TicketStatus, TicketUser,
   TicketSubject, TicketAttachment, TicketMessage, TicketRow, TicketDetail,

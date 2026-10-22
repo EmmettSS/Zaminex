@@ -118,7 +118,7 @@ class Attribute(ReferenceDataModel):
 
     class Entity(models.TextChoices):
         PROPERTY = "property", "ملک"
-        LISTING = "listing", "آگهی"
+        PROPERTY_FILE = "property_file", "فایل"
 
     class Category(models.TextChoices):
         ESSENTIAL = ESSENTIAL_CATEGORY, "ویژگی ضروری"
@@ -342,9 +342,9 @@ class DealTypeAttribute(AttributeLink):
 
     def clean(self):
         super().clean()
-        if self.attribute_id and self.attribute.entity != Attribute.Entity.LISTING:
+        if self.attribute_id and self.attribute.entity != Attribute.Entity.PROPERTY_FILE:
             raise ValidationError(
-                {"attribute": "فقط ویژگی‌های مربوط به آگهی را می‌توان به نوع معامله متصل کرد."}
+                {"attribute": "فقط ویژگی‌های مربوط به فایل را می‌توان به نوع معامله متصل کرد."}
             )
 
 
@@ -511,3 +511,6 @@ class DealTypeVersion(models.Model):
 
     def __str__(self):
         return f"{self.deal_type} - {self.version_number}"
+
+
+Attribute.Entity.LISTING = Attribute.Entity.PROPERTY_FILE

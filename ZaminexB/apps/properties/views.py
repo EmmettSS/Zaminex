@@ -168,7 +168,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
             "district__city__province",
         )
         if self.action == "list":
-            qs = qs.prefetch_related("images", "listings__deal_type")
+            qs = qs.prefetch_related("images", "property_files__deal_type")
         else:
             qs = qs.select_related(
                 "appraisal_report",
@@ -177,7 +177,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
                 "images",
                 "followups",
                 "tasks",
-                "listings__deal_type",
+                "property_files__deal_type",
                 "attribute_values__attribute",
             )
 
@@ -841,7 +841,7 @@ def property_list(request):
             ],
         )
 
-    properties_qs = properties_qs.prefetch_related("listings__deal_type")
+    properties_qs = properties_qs.prefetch_related("property_files__deal_type")
     
     if fuzzy_search_active:
         paginator = Paginator(properties_qs, 12)

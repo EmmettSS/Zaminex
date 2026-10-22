@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../shared/lib/utils";
-import { Page, Role, Property, Listing, FollowUp, ConsultantItem, BadgeV } from "../../shared/lib/types";
+import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV } from "../../shared/lib/types";
 import { fmtShort, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianTaskStatus, toPersianTaskType, toPersianPriority, toPersianChannel, propertyStatusToUI, toPersianFollowupType, isFollowUpOverdue, isTaskOverdue } from "../../shared/lib/utils";
 import { Badge } from "../../shared/components/ui/Badge";
 import { Btn } from "../../shared/components/ui/Btn";
@@ -49,7 +49,7 @@ function AdminDashboard({
   onSaveTask,
   onDeleteTask,
 }: {
-  kpis: { totalProperties: number; activeListings: number; openTasks: number; followUpsDue: number; consultants: number; consultantsActive: number };
+  kpis: { totalProperties: number; activePropertyFiles: number; openTasks: number; followUpsDue: number; consultants: number; consultantsActive: number };
   navigate: (p: Page, paramId?: string | number) => void;
   onRefresh: () => void;
   topConsultants?: Array<{ fullName?: string; branch?: string; closedDealsCount?: number; completedWorkCount?: number; overdueWorkCount?: number; headlineValue?: number; headlineLabel?: string; tasksOverdueCount?: number; tenureDays?: number; profile_image?: string | null }>;
@@ -178,7 +178,7 @@ function AdminDashboard({
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <KpiCard label="کل املاک" value={kpis.totalProperties.toLocaleString("fa-IR")} icon={<Building2 size={18} />} color="bg-blue-50 dark:bg-blue-500/12 text-blue-600 dark:text-blue-300" />
-        <KpiCard label="آگهی‌های فعال" value={kpis.activeListings.toLocaleString("fa-IR")} icon={<FileText size={18} />} color="bg-amber-50 dark:bg-amber-500/12 text-amber-600 dark:text-amber-300" />
+        <KpiCard label="فایل‌های فعال" value={kpis.activePropertyFiles.toLocaleString("fa-IR")} icon={<FileText size={18} />} color="bg-amber-50 dark:bg-amber-500/12 text-amber-600 dark:text-amber-300" />
         <KpiCard label="وظایف باز" value={kpis.openTasks.toLocaleString("fa-IR")} icon={<CheckSquare size={18} />} color="bg-orange-50 dark:bg-orange-500/12 text-orange-600 dark:text-orange-300" />
         <KpiCard label="پیگیری‌های پیش‌رو" value={kpis.followUpsDue.toLocaleString("fa-IR")} icon={<BellRing size={18} />} color="bg-purple-50 dark:bg-purple-500/12 text-purple-600 dark:text-purple-300" />
         <KpiCard label="کارشناسان" value={kpis.consultants.toLocaleString("fa-IR")} sub={`${kpis.consultantsActive} فعال`} icon={<Users size={18} />} color="bg-primary/10 text-primary" />
