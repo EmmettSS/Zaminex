@@ -1088,7 +1088,12 @@ class ListingCrmViewSet(CrmBase):
         version = DealTypeVersion.objects.filter(deal_type=deal_type, status=DealTypeVersion.Status.PUBLISHED).order_by("-version_number").first()
         if version is None:
             raise ValidationError({"deal_type": "نسخه منتشرشده‌ای برای این نوع معامله وجود ندارد."})
-        listing = Listing.objects.filter(property=prop, deal_type=deal_type).first()
+        listing = (
+            Listing.objects.filter(property=prop, deal_type=deal_type)
+            .exclude(status=Listing.Status.ARCHIVED)
+            .order_by("-created_at", "-id")
+            .first()
+        )
         payload = {
             "title": request.data.get("title") or prop.title,
             "description": request.data.get("description", ""),

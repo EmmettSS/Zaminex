@@ -142,7 +142,8 @@ class Listing(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["property", "deal_type"],
-                condition=models.Q(deal_type__isnull=False),
+                condition=models.Q(deal_type__isnull=False)
+                & ~models.Q(status="ARCHIVED"),
                 name="uq_listing_property_deal_type",
             )
         ]
