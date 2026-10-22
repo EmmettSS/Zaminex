@@ -9,9 +9,9 @@ from apps.analytics.metrics import (
     content_richness_score,
     engagement_heat_score,
     images_count_for_property,
-    listing_marketing_metrics,
+    property_file_marketing_metrics,
 )
-from .models import Listing, ListingAttributeValue
+from .models import PropertyFile, PropertyFileAttributeValue
 from apps.properties.models import Property
 from apps.accounts.models import User
 
@@ -60,10 +60,10 @@ class UserMiniSerializer(serializers.ModelSerializer):
         profile = getattr(obj, 'consultant_profile', None)
         return profile.mobile if profile else None
 
-class ListingSerializer(AttributeValuesMixin, serializers.ModelSerializer):
-    attribute_value_model = ListingAttributeValue
-    attribute_owner_field = "listing"
-    attribute_entity = Attribute.Entity.LISTING
+class PropertyFileSerializer(AttributeValuesMixin, serializers.ModelSerializer):
+    attribute_value_model = PropertyFileAttributeValue
+    attribute_owner_field = "property_file"
+    attribute_entity = Attribute.Entity.PROPERTY_FILE
 
     attributes = serializers.SerializerMethodField()
     attributeDetails = serializers.SerializerMethodField()
@@ -105,25 +105,25 @@ class ListingSerializer(AttributeValuesMixin, serializers.ModelSerializer):
     views = serializers.SerializerMethodField()
     
     publishChannel = serializers.ChoiceField(
-        choices=Listing.PublishChannel.choices,
+        choices=PropertyFile.PublishChannel.choices,
         source="publish_channel",
     )
     effectiveExposureDays = serializers.SerializerMethodField()
     delegationIndicator = serializers.SerializerMethodField()
-    isBurnedListing = serializers.SerializerMethodField()
+    isBurnedPropertyFile = serializers.SerializerMethodField()
     generatedHighProbLeads = serializers.SerializerMethodField()
     contentRichnessScore = serializers.SerializerMethodField()
     engagementHeatScore = serializers.SerializerMethodField()
 
     class Meta:
-        model = Listing
+        model = PropertyFile
         fields = [
             'id', 'title', 'description', 'status', 'rejectionReason', 'publishChannel',
             'start_date', 'end_date', 'assigned_to', 'created_by',
             'priority', 'is_featured', 'created_at', 'updated_at',
             'property', 'property_detail', 'created_by_detail', 'assigned_to_detail',
             'channels', 'score', 'views',
-            'effectiveExposureDays', 'delegationIndicator', 'isBurnedListing',
+            'effectiveExposureDays', 'delegationIndicator', 'isBurnedPropertyFile',
             'generatedHighProbLeads', 'contentRichnessScore', 'engagementHeatScore',
             'dealType', 'dealTypeName', 'dealTypeDisplay',
             'salePrice', 'deposit', 'monthlyRent', 'priceDetails',
@@ -135,38 +135,38 @@ class ListingSerializer(AttributeValuesMixin, serializers.ModelSerializer):
     def get_channels(self, obj):
         return [obj.publish_channel] if obj.publish_channel else []
 
-    def _listing_metrics(self, obj):
-        if not hasattr(self, "_listing_metrics_cache"):
-            setattr(self, "_listing_metrics_cache", {})
-        cache = self._listing_metrics_cache
+    def _property_file_metrics(self, obj):
+        if not hasattr(self, "_property_file_metrics_cache"):
+            setattr(self, "_property_file_metrics_cache", {})
+        cache = self._property_file_metrics_cache
         if obj.pk not in cache:
-            cache[obj.pk] = listing_marketing_metrics(obj)
+            cache[obj.pk] = property_file_marketing_metrics(obj)
         return cache[obj.pk]
 
     def get_score(self, obj):
-        richness = self._listing_metrics(obj).get("contentRichnessScore") or 0
+        richness = self._property_file_metrics(obj).get("contentRichnessScore") or 0
         return int(round((richness / 5) * 100))
 
     def get_views(self, obj):
-        return self._listing_metrics(obj).get("engagementHeatScore") or 0
+        return self._property_file_metrics(obj).get("engagementHeatScore") or 0
 
     def get_effectiveExposureDays(self, obj):
-        return self._listing_metrics(obj).get("effectiveExposureDays")
+        return self._property_file_metrics(obj).get("effectiveExposureDays")
 
     def get_delegationIndicator(self, obj):
-        return self._listing_metrics(obj).get("delegationIndicator")
+        return self._property_file_metrics(obj).get("delegationIndicator")
 
-    def get_isBurnedListing(self, obj):
-        return self._listing_metrics(obj).get("isBurnedListing")
+    def get_isBurnedPropertyFile(self, obj):
+        return self._property_file_metrics(obj).get("isBurnedPropertyFile")
 
     def get_generatedHighProbLeads(self, obj):
-        return self._listing_metrics(obj).get("generatedHighProbLeads")
+        return self._property_file_metrics(obj).get("generatedHighProbLeads")
 
     def get_contentRichnessScore(self, obj):
-        return self._listing_metrics(obj).get("contentRichnessScore")
+        return self._property_file_metrics(obj).get("contentRichnessScore")
 
     def get_engagementHeatScore(self, obj):
-        return self._listing_metrics(obj).get("engagementHeatScore")
+        return self._property_file_metrics(obj).get("engagementHeatScore")
 
     def validate_salePrice(self, value):
         if value is not None and value <= 0:
@@ -193,7 +193,7 @@ class ListingSerializer(AttributeValuesMixin, serializers.ModelSerializer):
             prop = self.instance.property
         if prop is not None and prop.status == Property.Status.DRAFT:
             raise serializers.ValidationError(
-                {"property": "پیش‌نویس باید پیش از ایجاد آگهی توسط کارشناس تکمیل شود."}
+                {"property": "پیش‌نویس باید پیش از ایجاد فایل توسط کارشناس تکمیل شود."}
             )
         if user and prop is not None and not can_access_property(user, prop):
             raise serializers.ValidationError({"property": "شما به این ملک دسترسی ندارید."})
@@ -205,22 +205,22 @@ class ListingSerializer(AttributeValuesMixin, serializers.ModelSerializer):
         status_value = (
             self.instance.status
             if self.instance is not None
-            else Listing.Status.ACTIVE
+            else PropertyFile.Status.ACTIVE
         )
         if (
             prop is not None
             and deal_type is not None
-            and status_value != Listing.Status.ARCHIVED
+            and status_value != PropertyFile.Status.ARCHIVED
         ):
-            conflicts = Listing.objects.filter(
+            conflicts = PropertyFile.objects.filter(
                 property=prop, deal_type=deal_type
-            ).exclude(status=Listing.Status.ARCHIVED)
+            ).exclude(status=PropertyFile.Status.ARCHIVED)
             if self.instance is not None:
                 conflicts = conflicts.exclude(pk=self.instance.pk)
             if conflicts.exists():
                 raise serializers.ValidationError(
                     {
-                        "dealType": "برای این ملک با این نوع معامله آگهی دیگری ثبت شده است؛ همان آگهی را ویرایش کنید."
+                        "dealType": "برای این ملک با این نوع معامله فایل دیگری ثبت شده است؛ همان فایل را ویرایش کنید."
                     }
                 )
         if user and getattr(user, "role", "") != "ADMIN":
@@ -229,11 +229,11 @@ class ListingSerializer(AttributeValuesMixin, serializers.ModelSerializer):
                 from apps.accounts.permissions import has_permission
                 from apps.accounts.scoping import user_in_scope
 
-                if not has_permission(user, "listing.assign") or not user_in_scope(
+                if not has_permission(user, "property_file.assign") or not user_in_scope(
                     user, assigned_to.pk
                 ):
                     raise serializers.ValidationError(
-                        {"assigned_to": "واگذاری آگهی به این کارشناس مجاز نیست."}
+                        {"assigned_to": "واگذاری فایل به این کارشناس مجاز نیست."}
                     )
         return attrs
 
@@ -258,7 +258,7 @@ class ListingSerializer(AttributeValuesMixin, serializers.ModelSerializer):
         )
         return instance
 
-_LISTING_LIST_EXCLUDED = {
+_PROPERTY_FILE_LIST_EXCLUDED = {
     "description",
     "attributes",
     "attributeDetails",
@@ -266,19 +266,19 @@ _LISTING_LIST_EXCLUDED = {
     "priceDetails",
     "effectiveExposureDays",
     "delegationIndicator",
-    "isBurnedListing",
+    "isBurnedPropertyFile",
     "generatedHighProbLeads",
     "contentRichnessScore",
     "engagementHeatScore",
 }
 
 
-class ListingListSerializer(ListingSerializer):
-    class Meta(ListingSerializer.Meta):
+class PropertyFileListSerializer(PropertyFileSerializer):
+    class Meta(PropertyFileSerializer.Meta):
         fields = [
             field
-            for field in ListingSerializer.Meta.fields
-            if field not in _LISTING_LIST_EXCLUDED
+            for field in PropertyFileSerializer.Meta.fields
+            if field not in _PROPERTY_FILE_LIST_EXCLUDED
         ]
 
     def get_score(self, obj):
@@ -291,7 +291,7 @@ class ListingListSerializer(ListingSerializer):
         return engagement_heat_score(prop) if prop else 0
 
 
-class PublicListingSerializer(serializers.ModelSerializer):
+class PublicPropertyFileSerializer(serializers.ModelSerializer):
     dealTypeId = serializers.IntegerField(
         source="deal_type_id", read_only=True, allow_null=True
     )
@@ -315,7 +315,7 @@ class PublicListingSerializer(serializers.ModelSerializer):
     imageUrl = serializers.SerializerMethodField()
 
     class Meta:
-        model = Listing
+        model = PropertyFile
         fields = [
             "id",
             "title",
@@ -361,18 +361,22 @@ class PublicListingSerializer(serializers.ModelSerializer):
         return request.build_absolute_uri(url) if request else url
 
 
-class PublicListingDetailSerializer(PublicListingSerializer):
+class PublicPropertyFileDetailSerializer(PublicPropertyFileSerializer):
     priceDetails = serializers.SerializerMethodField()
     images = serializers.SerializerMethodField()
+    propertyFileAttributes = serializers.SerializerMethodField()
+    propertyFileAttributeDetails = serializers.SerializerMethodField()
     listingAttributes = serializers.SerializerMethodField()
     listingAttributeDetails = serializers.SerializerMethodField()
     propertyAttributes = serializers.SerializerMethodField()
     propertyAttributeDetails = serializers.SerializerMethodField()
 
-    class Meta(PublicListingSerializer.Meta):
-        fields = PublicListingSerializer.Meta.fields + [
+    class Meta(PublicPropertyFileSerializer.Meta):
+        fields = PublicPropertyFileSerializer.Meta.fields + [
             "priceDetails",
             "images",
+            "propertyFileAttributes",
+            "propertyFileAttributeDetails",
             "listingAttributes",
             "listingAttributeDetails",
             "propertyAttributes",
@@ -407,7 +411,7 @@ class PublicListingDetailSerializer(PublicListingSerializer):
 
     @staticmethod
     def _is_public_attribute(attribute):
-        return PublicListingDetailSerializer._is_public_name(attribute.name)
+        return PublicPropertyFileDetailSerializer._is_public_name(attribute.name)
 
     def get_priceDetails(self, obj):
         if not isinstance(obj.price_details, dict):
@@ -461,7 +465,7 @@ class PublicListingDetailSerializer(PublicListingSerializer):
             .order_by("sort_order", "attribute__sort_order")
         )
 
-    def _attribute_payload_for_listing(self, obj, owner_type):
+    def _attribute_payload_for_property_file(self, obj, owner_type):
         cache = getattr(self, "_public_attribute_payload_cache", None)
         if cache is None:
             cache = {}
@@ -486,7 +490,7 @@ class PublicListingDetailSerializer(PublicListingSerializer):
         details = []
         for link in links:
             attribute = link.attribute
-            if not PublicListingDetailSerializer._is_public_attribute(attribute):
+            if not PublicPropertyFileDetailSerializer._is_public_attribute(attribute):
                 continue
             if owner_type == "property" and attribute.is_core:
                 if attribute.name == "area":
@@ -530,30 +534,36 @@ class PublicListingDetailSerializer(PublicListingSerializer):
             )
         return result
 
-    def get_listingAttributes(self, obj):
-        values, _ = self._attribute_payload_for_listing(obj, "listing")
+    def get_propertyFileAttributes(self, obj):
+        values, _ = self._attribute_payload_for_property_file(obj, "property_file")
         return values
 
-    def get_listingAttributeDetails(self, obj):
-        _, details = self._attribute_payload_for_listing(obj, "listing")
+    def get_propertyFileAttributeDetails(self, obj):
+        _, details = self._attribute_payload_for_property_file(obj, "property_file")
         return details
 
+    def get_listingAttributes(self, obj):
+        return self.get_propertyFileAttributes(obj)
+
+    def get_listingAttributeDetails(self, obj):
+        return self.get_propertyFileAttributeDetails(obj)
+
     def get_propertyAttributes(self, obj):
-        values, _ = self._attribute_payload_for_listing(obj, "property")
+        values, _ = self._attribute_payload_for_property_file(obj, "property")
         return values
 
     def get_propertyAttributeDetails(self, obj):
-        _, details = self._attribute_payload_for_listing(obj, "property")
+        _, details = self._attribute_payload_for_property_file(obj, "property")
         return details
 
 
-class StaffListingOwnerMixin(serializers.Serializer):
+class StaffPropertyFileOwnerMixin(serializers.Serializer):
     consultantId = serializers.SerializerMethodField()
     consultantName = serializers.SerializerMethodField()
     consultantAvatar = serializers.SerializerMethodField()
     isMine = serializers.SerializerMethodField()
 
-    def _listing_owner(self, obj):
+    def _property_file_owner(self, obj):
         property_obj = obj.property
         return obj.assigned_to or (property_obj.consultant if property_obj else None)
 
@@ -568,17 +578,17 @@ class StaffListingOwnerMixin(serializers.Serializer):
         return None
 
     def get_consultantId(self, obj):
-        owner = self._listing_owner(obj)
+        owner = self._property_file_owner(obj)
         return owner.pk if owner else None
 
     def get_consultantName(self, obj):
-        owner = self._listing_owner(obj)
+        owner = self._property_file_owner(obj)
         if owner is None:
             return ""
         return owner.get_full_name().strip() or owner.username
 
     def get_consultantAvatar(self, obj):
-        return self._profile_image_url(self._listing_owner(obj))
+        return self._profile_image_url(self._property_file_owner(obj))
 
     def get_isMine(self, obj):
         request = self.context.get("request")
@@ -588,15 +598,15 @@ class StaffListingOwnerMixin(serializers.Serializer):
         return obj.assigned_to_id == user.pk
 
 
-class StaffListingCardSerializer(StaffListingOwnerMixin, PublicListingSerializer):
+class StaffPropertyFileCardSerializer(StaffPropertyFileOwnerMixin, PublicPropertyFileSerializer):
     channel = serializers.CharField(source="publish_channel", read_only=True)
     channelDisplay = serializers.CharField(
         source="get_publish_channel_display", read_only=True
     )
     propertyId = serializers.IntegerField(source="property_id", read_only=True)
 
-    class Meta(PublicListingSerializer.Meta):
-        fields = PublicListingSerializer.Meta.fields + [
+    class Meta(PublicPropertyFileSerializer.Meta):
+        fields = PublicPropertyFileSerializer.Meta.fields + [
             "consultantId",
             "consultantName",
             "consultantAvatar",
@@ -607,7 +617,7 @@ class StaffListingCardSerializer(StaffListingOwnerMixin, PublicListingSerializer
         ]
 
 
-class StaffListingDetailSerializer(StaffListingOwnerMixin, ListingSerializer):
+class StaffPropertyFileDetailSerializer(StaffPropertyFileOwnerMixin, PropertyFileSerializer):
     channelDisplay = serializers.CharField(
         source="get_publish_channel_display", read_only=True
     )
@@ -617,16 +627,16 @@ class StaffListingDetailSerializer(StaffListingOwnerMixin, ListingSerializer):
     city = serializers.SerializerMethodField()
 
     def get_propertyType(self, obj):
-        return PublicListingSerializer.get_propertyType(self, obj)
+        return PublicPropertyFileSerializer.get_propertyType(self, obj)
 
     def get_district(self, obj):
-        return PublicListingSerializer.get_district(self, obj)
+        return PublicPropertyFileSerializer.get_district(self, obj)
 
     def get_city(self, obj):
-        return PublicListingSerializer.get_city(self, obj)
+        return PublicPropertyFileSerializer.get_city(self, obj)
 
-    class Meta(ListingSerializer.Meta):
-        fields = ListingSerializer.Meta.fields + [
+    class Meta(PropertyFileSerializer.Meta):
+        fields = PropertyFileSerializer.Meta.fields + [
             "area",
             "propertyType",
             "district",

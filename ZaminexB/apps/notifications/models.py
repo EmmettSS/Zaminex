@@ -13,9 +13,9 @@ class Notification(models.Model):
         PROPERTY_PENDING_REVIEW = 'property_pending_review', 'ملک در انتظار تأیید'
         PROPERTY_APPROVED = 'property_approved', 'تایید ملک'
         PROPERTY_REJECTED = 'property_rejected', 'رد ملک'
-        LISTING_PENDING_REVIEW = 'listing_pending_review', 'آگهی در انتظار تأیید'
-        LISTING_APPROVED = 'listing_approved', 'تایید آگهی'
-        LISTING_REJECTED = 'listing_rejected', 'رد آگهی'
+        PROPERTY_FILE_PENDING_REVIEW = 'property_file_pending_review', 'فایل در انتظار تأیید'
+        PROPERTY_FILE_APPROVED = 'property_file_approved', 'تایید فایل'
+        PROPERTY_FILE_REJECTED = 'property_file_rejected', 'رد فایل'
         TICKET_CREATED = 'ticket_created', 'تیکت جدید'
         TICKET_REPLY = 'ticket_reply', 'پاسخ جدید تیکت'
         TICKET_STATUS_CHANGED = 'ticket_status_changed', 'تغییر وضعیت تیکت'
@@ -45,3 +45,8 @@ class Notification(models.Model):
 
     def __str__(self):
         return f"{self.user.username} - {self.title}"
+
+
+Notification.NotificationType.LISTING_PENDING_REVIEW = Notification.NotificationType.PROPERTY_FILE_PENDING_REVIEW
+Notification.NotificationType.LISTING_APPROVED = Notification.NotificationType.PROPERTY_FILE_APPROVED
+Notification.NotificationType.LISTING_REJECTED = Notification.NotificationType.PROPERTY_FILE_REJECTED

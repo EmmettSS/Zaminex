@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
-import { Page, Role, Property, Listing, FollowUp, ConsultantItem, BadgeV, PropertyDetailProps } from "../../../shared/lib/types";
+import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV, PropertyDetailProps } from "../../../shared/lib/types";
 import { fmtShort, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianTaskStatus, toPersianTaskType, toPersianPriority, toPersianChannel, propertyStatusToUI, toPersianFollowupType, isTaskOverdue, isFollowUpOverdue } from "../../../shared/lib/utils";
 import { Badge } from "../../../shared/components/ui/Badge";
 import { Btn } from "../../../shared/components/ui/Btn";
@@ -38,7 +38,7 @@ import { ReviewReasonModal } from "../../../shared/components/ReviewReasonModal"
 const PROPERTY_DETAIL_SECTIONS: Record<string, string> = {
   "نمای کلی": "property-overview",
   "گالری": "property-gallery",
-  "آگهی‌ها": "property-listings",
+  "فایل‌ها": "property-propertyFiles",
   "وظایف": "property-tasks",
   "پیگیری‌ها": "property-followups",
   "گزارش": "property-report",
@@ -66,10 +66,10 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [propertyTickets, setPropertyTickets] = useState<any[]>([]);
   const [ticketsLoading, setTicketsLoading] = useState(false);
-  const [propertyListings, setPropertyListings] = useState<Listing[]>([]);
+  const [propertyPropertyFiles, setPropertyPropertyFiles] = useState<PropertyFile[]>([]);
   const [propertyTasks, setPropertyTasks] = useState<any[]>([]);
   const [propertyFollowups, setPropertyFollowups] = useState<FollowUp[]>([]);
-  const [listingsLoading, setListingsLoading] = useState(false);
+  const [propertyFilesLoading, setPropertyFilesLoading] = useState(false);
   const [tasksLoading, setTasksLoading] = useState(false);
   const [followupsLoading, setFollowupsLoading] = useState(false);
 
@@ -104,21 +104,21 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   }, [propertyId, propertyImages, propertyStatus]);
 
   const propertyKey = propertyId != null ? String(propertyId) : null;
-  const loadedTabsRef = useRef<{ listings: string | null; tasks: string | null; followups: string | null }>({
-    listings: null,
+  const loadedTabsRef = useRef<{ propertyFiles: string | null; tasks: string | null; followups: string | null }>({
+    propertyFiles: null,
     tasks: null,
     followups: null,
   });
 
   useEffect(() => {
-    if (!propertyKey || tab !== "آگهی‌ها") return;
-    if (loadedTabsRef.current.listings === propertyKey) return;
+    if (!propertyKey || tab !== "فایل‌ها") return;
+    if (loadedTabsRef.current.propertyFiles === propertyKey) return;
     let cancelled = false;
-    setListingsLoading(true);
+    setPropertyFilesLoading(true);
     (async () => {
       try {
         const pageSize = 100;
-        const collected: Listing[] = [];
+        const collected: PropertyFile[] = [];
         let page = 1;
         let total = Infinity;
         while (collected.length < total) {
@@ -128,7 +128,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
             page_size: String(pageSize),
             include_sold: "true",
           });
-          const res = await apiFetch(`/listings/api/listings/?${params.toString()}`, { method: "GET" });
+          const res = await apiFetch(`/property-files/api/property-files/?${params.toString()}`, { method: "GET" });
           if (!res.ok) break;
           const data = await res.json();
           const items = Array.isArray(data) ? data : (data.results ?? []);
@@ -138,12 +138,12 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
           page += 1;
         }
         if (cancelled) return;
-        setPropertyListings(collected);
-        loadedTabsRef.current.listings = propertyKey;
+        setPropertyPropertyFiles(collected);
+        loadedTabsRef.current.propertyFiles = propertyKey;
       } catch (err) {
-        console.error("Error fetching property listings:", err);
+        console.error("Error fetching property propertyFiles:", err);
       } finally {
-        if (!cancelled) setListingsLoading(false);
+        if (!cancelled) setPropertyFilesLoading(false);
       }
     })();
     return () => {
@@ -254,7 +254,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   const canArchiveProperty = can("property.archive");
   const canDeleteProperty = can("property.delete");
   const canReviewProperty = can("property.review");
-  const canCreateListing = can("listing.create");
+  const canCreatePropertyFile = can("property_file.create");
   const canManageTasks = can("task.manage");
   const canManageFollowUps = can("followup.manage");
 
@@ -366,9 +366,9 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                 <Trash2 size={13} />حذف
               </Btn>
             )}
-            {canCreateListing && canModifyProperty && (
-              <Btn variant="primary" size="sm" disabled={propStatus === "Draft"} onClick={() => navigate("create-listing", property.id)}>
-                <Plus size={13} />ساخت آگهی
+            {canCreatePropertyFile && canModifyProperty && (
+              <Btn variant="primary" size="sm" disabled={propStatus === "Draft"} onClick={() => navigate("create-property-file", property.id)}>
+                <Plus size={13} />ساخت فایل
               </Btn>
             )}
           </div>
@@ -701,43 +701,43 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
         </section>
         )}
 
-        {tab === "آگهی‌ها" && (
-          <section id={PROPERTY_DETAIL_SECTIONS["آگهی‌ها"]} aria-label="آگهی‌ها" className="scroll-mt-28">
+        {tab === "فایل‌ها" && (
+          <section id={PROPERTY_DETAIL_SECTIONS["فایل‌ها"]} aria-label="فایل‌ها" className="scroll-mt-28">
             {!isOwn ? (
               <div className="max-w-5xl">
                 <EmptyState
                   icon={<Lock size={28} />}
                   title="دسترسی محدود"
-                  description="شما به آگهی‌های این ملک دسترسی ندارید"
+                  description="شما به فایل‌های این ملک دسترسی ندارید"
                 />
               </div>
             ) : (
             <div className="max-w-5xl space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold">آگهی‌های این ملک</h3>
-                {canCreateListing && canModifyProperty && (
-                  <Btn variant="primary" size="sm" disabled={propStatus === "Draft"} onClick={() => navigate("create-listing", property.id)}>
-                    <Plus size={13} />ساخت آگهی جدید
+                <h3 className="text-sm font-semibold">فایل‌های این ملک</h3>
+                {canCreatePropertyFile && canModifyProperty && (
+                  <Btn variant="primary" size="sm" disabled={propStatus === "Draft"} onClick={() => navigate("create-property-file", property.id)}>
+                    <Plus size={13} />ساخت فایل جدید
                   </Btn>
                 )}
             </div>
-            {listingsLoading ? (
+            {propertyFilesLoading ? (
               <div className="flex items-center justify-center py-12">
                 <Loader2 size={24} className="animate-spin text-primary" />
               </div>
-            ) : propertyListings.length === 0 ? (
+            ) : propertyPropertyFiles.length === 0 ? (
               <EmptyState
                 icon={<FileText size={28} />}
-                title="آگهی‌ای وجود ندارد"
-                description="هنوز آگهی برای این ملک ثبت نشده است."
-                action={canCreateListing && canModifyProperty ? <Btn variant="primary" size="sm" disabled={propStatus === "Draft"} onClick={() => navigate("create-listing", property.id)}><Plus size={13} />ایجاد اولین آگهی</Btn> : undefined}
+                title="فایل‌ای وجود ندارد"
+                description="هنوز فایل برای این ملک ثبت نشده است."
+                action={canCreatePropertyFile && canModifyProperty ? <Btn variant="primary" size="sm" disabled={propStatus === "Draft"} onClick={() => navigate("create-property-file", property.id)}><Plus size={13} />ایجاد اولین فایل</Btn> : undefined}
               />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {propertyListings.map((l) => {
+                {propertyPropertyFiles.map((l) => {
                   const consultantName = l.assigned_to_detail?.name || property.consultantName || "نامشخص";
                   return (
-                    <Card key={l.id} hover={canModifyProperty} onClick={() => { if (canModifyProperty) navigate("listing-detail", l.id); }} className="overflow-hidden">
+                    <Card key={l.id} hover={canModifyProperty} onClick={() => { if (canModifyProperty) navigate("property-file-detail", l.id); }} className="overflow-hidden">
                       <div 
                         className="h-28 relative flex items-end p-4 bg-gradient-to-br from-slate-400 to-slate-600"
                         style={
@@ -1027,7 +1027,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
       <ConfirmModal 
         open={confirmArchive && !(propStatus === "Draft" && !canReviewProperty)}
         title="بایگانی ملک؟" 
-        message="این ملک بایگانی شده و از آگهی‌های فعال مخفی می‌شود. بعداً قابل بازیابی است." 
+        message="این ملک بایگانی شده و از فایل‌های فعال مخفی می‌شود. بعداً قابل بازیابی است." 
         onConfirm={() => { 
           if (property) onArchive(String(property.id));
           setConfirmArchive(false); 

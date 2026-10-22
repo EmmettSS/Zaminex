@@ -8,7 +8,7 @@ from django.db.models import Count, Q
 from django.utils import timezone
 
 from apps.followups.models import FollowUp, FollowUpStatus
-from apps.listings.models import Listing
+from apps.listings.models import PropertyFile
 from apps.properties.models import Property, PropertyImage
 from apps.tasks.models import Task
 
@@ -52,20 +52,20 @@ def price_per_sqm(price: Decimal | int | float | None, area: int | None) -> floa
 SALE_LIKE_DEAL_TYPES = {"sale", "presale", "exchange", "partnership"}
 
 
-def _listing_sale_price(listing: Listing) -> Decimal | None:
-    """The comparable sale figure of one listing, if it has one."""
-    if listing.sale_price is None:
+def _property_file_sale_price(property_file: PropertyFile) -> Decimal | None:
+    """The comparable sale figure of one property_file, if it has one."""
+    if property_file.sale_price is None:
         return None
-    deal = getattr(listing, "deal_type", None)
+    deal = getattr(property_file, "deal_type", None)
     if deal is not None and deal.name not in SALE_LIKE_DEAL_TYPES:
         return None
-    return listing.sale_price
+    return property_file.sale_price
 
 
 def effective_sale_price(property_obj: Property) -> Decimal | None:
-    listings = property_obj.listings.all()
+    listings = property_obj.property_files.all()
 
-    prices = [p for p in (_listing_sale_price(x) for x in listings) if p is not None]
+    prices = [p for p in (_property_file_sale_price(x) for x in listings) if p is not None]
     if prices:
         return max(prices)
 
@@ -80,7 +80,7 @@ def annotate_effective_prices(properties) -> dict[int, Decimal]:
         return {}
 
     rows = (
-        Listing.objects.filter(property_id__in=ids, sale_price__isnull=False)
+        PropertyFile.objects.filter(property_id__in=ids, sale_price__isnull=False)
         .filter(Q(deal_type__isnull=True) | Q(deal_type__name__in=SALE_LIKE_DEAL_TYPES))
         .values("property_id")
         .annotate(best=Max("sale_price"))
@@ -260,7 +260,7 @@ def engagement_heat_score(
 
 
 def property_days_on_market(property_obj: Property) -> int | None:
-    listings = list(property_obj.listings.all())
+    listings = list(property_obj.property_files.all())
 
     starts = [l.start_date for l in listings if l.start_date]
     start = min(starts) if starts else None
@@ -271,9 +271,9 @@ def property_days_on_market(property_obj: Property) -> int | None:
 
     still_active = any(
         l.status in (
-            getattr(Listing.Status, "ACTIVE", "ACTIVE"),
-            getattr(Listing.Status, "DRAFT", "DRAFT"),
-            getattr(Listing.Status, "PAUSED", "PAUSED"),
+            getattr(PropertyFile.Status, "ACTIVE", "ACTIVE"),
+            getattr(PropertyFile.Status, "DRAFT", "DRAFT"),
+            getattr(PropertyFile.Status, "PAUSED", "PAUSED"),
         )
         for l in listings
     )
@@ -336,9 +336,9 @@ def consultant_closed_deals_count(user, *, since=None) -> int:
     if since is None:
         since = timezone.now() - datetime.timedelta(days=CLOSED_DEALS_WINDOW_DAYS)
     return (
-        Listing.objects.filter(
+        PropertyFile.objects.filter(
             assigned_to=user,
-            status=Listing.Status.SOLD,
+            status=PropertyFile.Status.SOLD,
             updated_at__gte=since,
         )
         .distinct()
@@ -423,35 +423,35 @@ def consultant_performance_metrics(profile) -> dict[str, Any]:
     }
 
 
-def delegation_indicator(listing: Listing) -> str:
-    if not listing.assigned_to_id:
+def delegation_indicator(property_file: PropertyFile) -> str:
+    if not property_file.assigned_to_id:
         return "UNASSIGNED"
-    if listing.created_by_id and listing.assigned_to_id != listing.created_by_id:
+    if property_file.created_by_id and property_file.assigned_to_id != property_file.created_by_id:
         return "DELEGATED"
     return "SELF_MANAGED"
 
 
-def effective_exposure_days(listing: Listing) -> int | None:
-    if not listing.start_date:
+def effective_exposure_days(property_file: PropertyFile) -> int | None:
+    if not property_file.start_date:
         return None
-    start = listing.start_date
-    if listing.end_date:
-        end = listing.end_date
+    start = property_file.start_date
+    if property_file.end_date:
+        end = property_file.end_date
         if end < start:
             return None
         return _days_between(start, end.date() if hasattr(end, "date") else end)
     return _days_between(start)
 
 
-def listing_lifespan_days(listing: Listing) -> int | None:
-    return effective_exposure_days(listing)
+def property_file_lifespan_days(property_file: PropertyFile) -> int | None:
+    return effective_exposure_days(property_file)
 
 
-def is_burned_listing(listing: Listing) -> bool:
-    if listing.status == Listing.Status.EXPIRED:
+def is_burned_property_file(property_file: PropertyFile) -> bool:
+    if property_file.status == PropertyFile.Status.EXPIRED:
         return True
-    if listing.status == Listing.Status.ARCHIVED:
-        prop = listing.property
+    if property_file.status == PropertyFile.Status.ARCHIVED:
+        prop = property_file.property
         if prop and prop.status == Property.Status.SOLD:
             return False
         return True
@@ -486,26 +486,26 @@ def images_count_by_property(property_ids) -> dict[int, int]:
     return {row["property_id"]: row["total"] for row in rows}
 
 
-def generated_high_prob_leads_for_listing(
-    listing: Listing, high_prob_leads: dict[int, int] | None = None
+def generated_high_prob_leads_for_property_file(
+    property_file: PropertyFile, high_prob_leads: dict[int, int] | None = None
 ) -> int:
-    if not listing.property_id:
+    if not property_file.property_id:
         return 0
     if high_prob_leads is not None:
-        return high_prob_leads.get(listing.property_id, 0)
+        return high_prob_leads.get(property_file.property_id, 0)
     return (
         FollowUp.objects.filter(
-            property_id=listing.property_id,
+            property_id=property_file.property_id,
             is_archived=False,
             probability__gte=HIGH_PROBABILITY_THRESHOLD,
         ).count()
     )
 
 
-def content_richness_score(listing: Listing, images_count: int | None = None) -> int:
+def content_richness_score(property_file: PropertyFile, images_count: int | None = None) -> int:
     score = 0
-    desc = (listing.description or "").strip()
-    prop = listing.property
+    desc = (property_file.description or "").strip()
+    prop = property_file.property
 
     if len(desc) >= 150:
         score += 1
@@ -521,29 +521,30 @@ def content_richness_score(listing: Listing, images_count: int | None = None) ->
         score += 1
 
     has_price = any(
-        [listing.sale_price, listing.deposit, listing.monthly_rent]
+        [property_file.sale_price, property_file.deposit, property_file.monthly_rent]
     ) or bool(prop and prop.price)
 
-    if prop and listing.title and has_price and prop.area and prop.neighborhood and desc:
+    if prop and property_file.title and has_price and prop.area and prop.neighborhood and desc:
         score += 1
     return min(score, 5)
 
 
-def listing_marketing_metrics(
-    listing: Listing, high_prob_leads: dict[int, int] | None = None
+def property_file_marketing_metrics(
+    property_file: PropertyFile, high_prob_leads: dict[int, int] | None = None
 ) -> dict[str, Any]:
-    prop = listing.property
+    prop = property_file.property
     img_count = images_count_for_property(prop) if prop else 0
-    richness = content_richness_score(listing, img_count)
+    richness = content_richness_score(property_file, img_count)
     heat = engagement_heat_score(prop) if prop else 0
     return {
-        "listingId": listing.id,
-        "publishChannel": listing.publish_channel,
-        "effectiveExposureDays": effective_exposure_days(listing),
-        "delegationIndicator": delegation_indicator(listing),
-        "isBurnedListing": is_burned_listing(listing),
-        "generatedHighProbLeads": generated_high_prob_leads_for_listing(
-            listing, high_prob_leads
+        "propertyFileId": property_file.id,
+        "listingId": property_file.id,
+        "publishChannel": property_file.publish_channel,
+        "effectiveExposureDays": effective_exposure_days(property_file),
+        "delegationIndicator": delegation_indicator(property_file),
+        "isBurnedPropertyFile": is_burned_property_file(property_file),
+        "generatedHighProbLeads": generated_high_prob_leads_for_property_file(
+            property_file, high_prob_leads
         ),
         "contentRichnessScore": richness,
         "engagementHeatScore": heat,
@@ -551,15 +552,15 @@ def listing_marketing_metrics(
 
 
 def channel_marketing_summary(
-    listings: list[Listing],
+    listings: list[PropertyFile],
     high_prob_leads: dict[int, int] | None = None,
     images_counts: dict[int, int] | None = None,
 ) -> list[dict[str, Any]]:
-    by_channel: dict[str, list[Listing]] = {}
+    by_channel: dict[str, list[PropertyFile]] = {}
     for lst in listings:
         by_channel.setdefault(lst.publish_channel or "OTHER", []).append(lst)
 
-    def _richness(lst: Listing) -> int:
+    def _richness(lst: PropertyFile) -> int:
         if images_counts is None:
             return content_richness_score(lst)
         return content_richness_score(
@@ -568,19 +569,21 @@ def channel_marketing_summary(
 
     rows = []
     for channel, items in sorted(by_channel.items()):
-        lifespans = [d for d in (listing_lifespan_days(x) for x in items) if d is not None]
+        lifespans = [d for d in (property_file_lifespan_days(x) for x in items) if d is not None]
         avg_lifespan = round(sum(lifespans) / len(lifespans), 1) if lifespans else None
-        burned = sum(1 for x in items if is_burned_listing(x))
+        burned = sum(1 for x in items if is_burned_property_file(x))
         total = len(items)
         burn_rate = round(burned / total, 4) if total else None
         high_prob = sum(
-            generated_high_prob_leads_for_listing(x, high_prob_leads) for x in items
+            generated_high_prob_leads_for_property_file(x, high_prob_leads) for x in items
         )
         rows.append(
             {
                 "publishChannel": channel,
+                "propertyFileCount": total,
                 "listingCount": total,
                 "avgLifespanDays": avg_lifespan,
+                "propertyFileBurnRate": burn_rate,
                 "listingBurnRate": burn_rate,
                 "generatedHighProbLeads": high_prob,
                 "avgContentRichness": round(
@@ -591,3 +594,10 @@ def channel_marketing_summary(
             }
         )
     return rows
+
+
+_listing_sale_price = _property_file_sale_price
+listing_lifespan_days = property_file_lifespan_days
+is_burned_listing = is_burned_property_file
+generated_high_prob_leads_for_listing = generated_high_prob_leads_for_property_file
+listing_marketing_metrics = property_file_marketing_metrics

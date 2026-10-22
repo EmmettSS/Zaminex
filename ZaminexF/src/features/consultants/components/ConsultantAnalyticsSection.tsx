@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
-import { Page, Role, Property, Listing, FollowUp, ConsultantItem, BadgeV, ConsultantAnalyticsPayload } from "../../../shared/lib/types";
-import { fmtShort, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianTaskStatus, toPersianTaskType, toPersianPriority, toPersianChannel, propertyStatusToUI, toPersianFollowupType, toPersianListingStatus } from "../../../shared/lib/utils";
+import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV, ConsultantAnalyticsPayload } from "../../../shared/lib/types";
+import { fmtShort, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianTaskStatus, toPersianTaskType, toPersianPriority, toPersianChannel, propertyStatusToUI, toPersianFollowupType, toPersianPropertyFileStatus } from "../../../shared/lib/utils";
 import { Badge } from "../../../shared/components/ui/Badge";
 import { Btn } from "../../../shared/components/ui/Btn";
 import { Input } from "../../../shared/components/ui/Input";
@@ -153,12 +153,12 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
   }));
   const tasksByStatus = (charts.tasksByStatus || []).map((s) => ({ ...s, name: toPersianTaskStatus(s.status) }));
   const followupsByType = (charts.followupsByType || []).map((f) => ({ ...f, label: FOLLOWUP_TYPE_LABELS[f.type] || f.type }));
-  const listingsByChannel = (charts.listingsByChannel || []).map((c) => ({ ...c, label: toPersianChannel(c.channel) }));
+  const propertyFilesByChannel = (charts.propertyFilesByChannel || []).map((c) => ({ ...c, label: toPersianChannel(c.channel) }));
   const performanceProfile = charts.performanceProfile || [];
-  const hasMonthlyData = monthly.some((m) => m.tasksCompleted > 0 || m.followups > 0 || m.listings > 0);
+  const hasMonthlyData = monthly.some((m) => m.tasksCompleted > 0 || m.followups > 0 || m.propertyFiles > 0);
 
-  const listingsByDealType = (charts.listingsByDealType || []).map((d) => ({ ...d, label: toPersianDeal(d.label) }));
-  const listingsByStatus = (charts.listingsByStatus || []).map((s) => ({ ...s, label: toPersianListingStatus(s.status) }));
+  const propertyFilesByDealType = (charts.propertyFilesByDealType || []).map((d) => ({ ...d, label: toPersianDeal(d.label) }));
+  const propertyFilesByStatus = (charts.propertyFilesByStatus || []).map((s) => ({ ...s, label: toPersianPropertyFileStatus(s.status) }));
   const tasksByPriority = (charts.tasksByPriority || []).map((p) => ({ ...p, label: toPersianPriority(p.priority) }));
   const followupsByStatus = (charts.followupsByStatus || []).map((s) => ({ ...s, label: FOLLOWUP_STATUS_LABELS[s.status] || s.status }));
   const propertiesByType = (charts.propertiesByType || []).map((t) => ({
@@ -248,24 +248,24 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
         </ChartCard>
       </div>
 
-      <ChartCard title="کانال‌های انتشار آگهی" subtitle="توزیع آگهی‌های این کارشناس (ایجادشده یا واگذارشده) در کانال‌های مختلف انتشار.">
-        {listingsByChannel.length ? (
+      <ChartCard title="کانال‌های انتشار فایل" subtitle="توزیع فایل‌های این کارشناس (ایجادشده یا واگذارشده) در کانال‌های مختلف انتشار.">
+        {propertyFilesByChannel.length ? (
           <div className="h-48">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={listingsByChannel} margin={{ top: 10, right: 10, left: 0, bottom: 10 }} layout="vertical">
+              <BarChart data={propertyFilesByChannel} margin={{ top: 10, right: 10, left: 0, bottom: 10 }} layout="vertical">
                 <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
                 <XAxis type="number" fontSize={11} allowDecimals={false} />
                 <YAxis dataKey="label" type="category" fontSize={11} width={95} />
                 <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
-                <Bar dataKey="count" name="تعداد آگهی" radius={[0, 8, 8, 0]}>
-                  {listingsByChannel.map((_, i) => (
+                <Bar dataKey="count" name="تعداد فایل" radius={[0, 8, 8, 0]}>
+                  {propertyFilesByChannel.map((_, i) => (
                     <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
                   ))}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
-        ) : <EmptyChart message="آگهی‌ای برای این کارشناس ثبت نشده است." />}
+        ) : <EmptyChart message="فایل‌ای برای این کارشناس ثبت نشده است." />}
       </ChartCard>
 
       <ChartCard title="نقشه‌ی توزیع املاک" subtitle="موقعیت جغرافیایی املاک واگذارشده به این کارشناس روی نقشه؛ رنگ نشانگر بر اساس وضعیت ملک است.">
@@ -275,30 +275,30 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
       </ChartCard>
 
       <div className="grid grid-cols-2 gap-5">
-        <ChartCard title="ترکیب نوع معامله آگهی‌ها" subtitle="توزیع آگهی‌های این کارشناس بر اساس نوع معامله (فروش، رهن و اجاره و …).">
-          {listingsByDealType.length ? (
+        <ChartCard title="ترکیب نوع معامله فایل‌ها" subtitle="توزیع فایل‌های این کارشناس بر اساس نوع معامله (فروش، رهن و اجاره و …).">
+          {propertyFilesByDealType.length ? (
             <div className="h-52">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={listingsByDealType} margin={{ top: 10, right: 10, left: 0, bottom: 10 }} layout="vertical">
+                <BarChart data={propertyFilesByDealType} margin={{ top: 10, right: 10, left: 0, bottom: 10 }} layout="vertical">
                   <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
                   <XAxis type="number" fontSize={11} allowDecimals={false} />
                   <YAxis dataKey="label" type="category" fontSize={11} width={95} />
                   <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
-                  <Bar dataKey="count" name="تعداد آگهی" fill={CHART_COLORS[4]} radius={[0, 8, 8, 0]} />
+                  <Bar dataKey="count" name="تعداد فایل" fill={CHART_COLORS[4]} radius={[0, 8, 8, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          ) : <EmptyChart message="آگهی‌ای برای این کارشناس ثبت نشده است." />}
+          ) : <EmptyChart message="فایل‌ای برای این کارشناس ثبت نشده است." />}
         </ChartCard>
 
-        <ChartCard title="وضعیت آگهی‌ها" subtitle="توزیع آگهی‌های این کارشناس بر اساس وضعیت فعلی (فعال، فروخته، منقضی و …).">
-          {listingsByStatus.length ? (
+        <ChartCard title="وضعیت فایل‌ها" subtitle="توزیع فایل‌های این کارشناس بر اساس وضعیت فعلی (فعال، فروخته، منقضی و …).">
+          {propertyFilesByStatus.length ? (
             <>
               <div className="h-44">
                 <ResponsiveContainer width="100%" height="100%">
                   <RechartsPieChart>
-                    <Pie data={listingsByStatus} cx="50%" cy="50%" innerRadius={45} outerRadius={70} dataKey="count" nameKey="label" stroke="none" paddingAngle={2}>
-                      {listingsByStatus.map((s, i) => (
+                    <Pie data={propertyFilesByStatus} cx="50%" cy="50%" innerRadius={45} outerRadius={70} dataKey="count" nameKey="label" stroke="none" paddingAngle={2}>
+                      {propertyFilesByStatus.map((s, i) => (
                         <Cell key={i} fill={CHART_STATUS_SERIES[s.status] || CHART_COLORS[i % CHART_COLORS.length]} />
                       ))}
                     </Pie>
@@ -307,7 +307,7 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
                 </ResponsiveContainer>
               </div>
               <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-2">
-                {listingsByStatus.map((s, i) => (
+                {propertyFilesByStatus.map((s, i) => (
                   <span key={i} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                     <span className="w-2 h-2 rounded-full" style={{ backgroundColor: CHART_STATUS_SERIES[s.status] || CHART_COLORS[i % CHART_COLORS.length] }} />
                     {s.label}: <strong className="text-foreground">{s.count.toLocaleString("fa-IR")}</strong>
@@ -315,7 +315,7 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
                 ))}
               </div>
             </>
-          ) : <EmptyChart message="آگهی‌ای برای این کارشناس ثبت نشده است." />}
+          ) : <EmptyChart message="فایل‌ای برای این کارشناس ثبت نشده است." />}
         </ChartCard>
 
         <ChartCard title="اولویت وظایف" subtitle="توزیع وظایف این کارشناس بر اساس سطح اولویت (کم، متوسط، زیاد، فوری).">

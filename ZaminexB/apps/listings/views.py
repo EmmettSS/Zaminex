@@ -24,19 +24,19 @@ from apps.notifications.services import (
 )
 from apps.properties.models import Property
 from apps.tickets.access import active_recipient_queryset
-from .models import Listing, ListingAttributeValue
+from .models import PropertyFile, PropertyFileAttributeValue
 from .serializers import (
-    ListingListSerializer,
-    ListingSerializer,
-    PublicListingSerializer,
-    PublicListingDetailSerializer,
-    StaffListingCardSerializer,
-    StaffListingDetailSerializer,
+    PropertyFileListSerializer,
+    PropertyFileSerializer,
+    PublicPropertyFileSerializer,
+    PublicPropertyFileDetailSerializer,
+    StaffPropertyFileCardSerializer,
+    StaffPropertyFileDetailSerializer,
 )
 
 
-def _sync_property_status_from_listings(listing):
-    property_id = getattr(listing, "property_id", None)
+def _sync_property_status_from_property_files(property_file):
+    property_id = getattr(property_file, "property_id", None)
     if not property_id:
         return
 
@@ -47,12 +47,12 @@ def _sync_property_status_from_listings(listing):
         if prop is None or prop.status == Property.Status.DRAFT:
             return
 
-        other_sold = Listing.objects.filter(
+        other_sold = PropertyFile.objects.filter(
             property_id=property_id,
-            status=Listing.Status.SOLD,
-        ).exclude(pk=listing.pk).exists()
+            status=PropertyFile.Status.SOLD,
+        ).exclude(pk=property_file.pk).exists()
 
-        if listing.status == Listing.Status.SOLD:
+        if property_file.status == PropertyFile.Status.SOLD:
             new_status = Property.Status.SOLD
         elif other_sold:
             new_status = Property.Status.SOLD
@@ -65,7 +65,7 @@ def _sync_property_status_from_listings(listing):
 
 
 
-def _listing_payload_changed(instance, serializer) -> bool:
+def _property_file_payload_changed(instance, serializer) -> bool:
     for field, value in serializer.validated_data.items():
         if field == "status":
             continue
@@ -75,54 +75,55 @@ def _listing_payload_changed(instance, serializer) -> bool:
     request = serializer.context.get("request")
     payload = request.data.get("attributes") if request is not None else None
     return attribute_payload_changed(
-        instance, payload, ListingAttributeValue, "listing"
+        instance, payload, PropertyFileAttributeValue, "property_file"
     )
 
 
-def _listing_review_metadata(listing) -> dict:
+def _property_file_review_metadata(property_file) -> dict:
     return {
-        "listingId": listing.pk,
-        "propertyId": listing.property_id,
-        "title": listing.title,
+        "propertyFileId": property_file.pk,
+        "listingId": property_file.pk,
+        "propertyId": property_file.property_id,
+        "title": property_file.title,
     }
 
 
-def _notify_listing_pending_review(listing, actor) -> None:
+def _notify_property_file_pending_review(property_file, actor) -> None:
     notify_admins_pending_review(
-        notification_type=Notification.NotificationType.LISTING_PENDING_REVIEW,
-        title="آگهی جدید در انتظار تأیید",
+        notification_type=Notification.NotificationType.PROPERTY_FILE_PENDING_REVIEW,
+        title="فایل جدید در انتظار تأیید",
         message=(
-            f"آگهی «{listing.title}» توسط {actor_display_name(actor)} "
+            f"فایل «{property_file.title}» توسط {actor_display_name(actor)} "
             "برای بررسی به مدیران ارسال شد."
         ),
-        metadata=_listing_review_metadata(listing),
+        metadata=_property_file_review_metadata(property_file),
         actor=actor,
-        permission_code="listing.review",
+        permission_code="property_file.review",
     )
 
 
-def _notify_listing_decision(actor, listing, approved: bool) -> None:
-    recipient = listing.assigned_to or listing.created_by
+def _notify_property_file_decision(actor, property_file, approved: bool) -> None:
+    recipient = property_file.assigned_to or property_file.created_by
     if recipient is None or recipient.pk == getattr(actor, "pk", None):
         return
 
-    metadata = _listing_review_metadata(listing)
+    metadata = _property_file_review_metadata(property_file)
     if approved:
         notify_users(
             [recipient],
-            notification_type=Notification.NotificationType.LISTING_APPROVED,
-            title="تأیید آگهی",
-            message=f"آگهی «{listing.title}» تأیید و منتشر شد.",
+            notification_type=Notification.NotificationType.PROPERTY_FILE_APPROVED,
+            title="تأیید فایل",
+            message=f"فایل «{property_file.title}» تأیید و منتشر شد.",
             metadata=metadata,
         )
     else:
         notify_users(
             [recipient],
-            notification_type=Notification.NotificationType.LISTING_REJECTED,
-            title="بازگرداندن آگهی برای اصلاح",
+            notification_type=Notification.NotificationType.PROPERTY_FILE_REJECTED,
+            title="بازگرداندن فایل برای اصلاح",
             message=(
-                f"آگهی «{listing.title}» برای اصلاح بازگردانده شد: "
-                f"{listing.rejection_reason}"
+                f"فایل «{property_file.title}» برای اصلاح بازگردانده شد: "
+                f"{property_file.rejection_reason}"
             ),
             metadata=metadata,
         )
@@ -131,7 +132,7 @@ def _notify_listing_decision(actor, listing, approved: bool) -> None:
 PRICE_CEILINGS = (("saleMax", "sale_price"), ("depositMax", "deposit"), ("rentMax", "monthly_rent"))
 
 
-def _apply_listing_search_filters(queryset, params):
+def _apply_property_file_search_filters(queryset, params):
     search = (params.get("q") or "").strip()
     if search:
         queryset = queryset.filter(
@@ -218,9 +219,9 @@ def _apply_listing_search_filters(queryset, params):
     return queryset
 
 
-def _active_listing_queryset(user=None, params=None):
-    queryset = Listing.objects.filter(
-        status=Listing.Status.ACTIVE,
+def _active_property_file_queryset(user=None, params=None):
+    queryset = PropertyFile.objects.filter(
+        status=PropertyFile.Status.ACTIVE,
         property__status__in=(Property.Status.AVAILABLE, Property.Status.RESERVED),
         property__review_status=Property.ReviewStatus.APPROVED,
     )
@@ -246,17 +247,17 @@ def _active_listing_queryset(user=None, params=None):
     ).prefetch_related("property__images")
 
 
-class PublicListingExploreView(generics.ListAPIView):
+class PublicPropertyFileExploreView(generics.ListAPIView):
     authentication_classes = []
     permission_classes = [AllowAny]
-    serializer_class = PublicListingSerializer
+    serializer_class = PublicPropertyFileSerializer
     pagination_class = StandardResultsSetPagination
 
     def get_queryset(self):
         queryset = (
-            Listing.objects.filter(
-                status=Listing.Status.ACTIVE,
-                publish_channel=Listing.PublishChannel.WEBSITE,
+            PropertyFile.objects.filter(
+                status=PropertyFile.Status.ACTIVE,
+                publish_channel=PropertyFile.PublishChannel.WEBSITE,
                 property__status__in=(Property.Status.AVAILABLE, Property.Status.RESERVED),
                 property__review_status=Property.ReviewStatus.APPROVED,
             )
@@ -268,21 +269,21 @@ class PublicListingExploreView(generics.ListAPIView):
             )
             .prefetch_related("property__images")
         )
-        return _apply_listing_search_filters(queryset, self.request.query_params).order_by(
+        return _apply_property_file_search_filters(queryset, self.request.query_params).order_by(
             "-created_at", "-id"
         )
 
 
-class PublicListingDetailView(generics.RetrieveAPIView):
+class PublicPropertyFileDetailView(generics.RetrieveAPIView):
     authentication_classes = []
     permission_classes = [AllowAny]
-    serializer_class = PublicListingDetailSerializer
+    serializer_class = PublicPropertyFileDetailSerializer
 
     def get_queryset(self):
         return (
-            Listing.objects.filter(
-                status=Listing.Status.ACTIVE,
-                publish_channel=Listing.PublishChannel.WEBSITE,
+            PropertyFile.objects.filter(
+                status=PropertyFile.Status.ACTIVE,
+                publish_channel=PropertyFile.PublishChannel.WEBSITE,
                 property__status__in=(Property.Status.AVAILABLE, Property.Status.RESERVED),
                 property__review_status=Property.ReviewStatus.APPROVED,
             )
@@ -296,15 +297,15 @@ class PublicListingDetailView(generics.RetrieveAPIView):
         )
 
 
-def public_listing_explorer(request):
+def public_property_file_explorer(request):
     return render(request, "listings/explore.html")
 
 
-def public_listing_detail(request, pk):
-    listing = get_object_or_404(
-        Listing.objects.filter(
-            status=Listing.Status.ACTIVE,
-            publish_channel=Listing.PublishChannel.WEBSITE,
+def public_property_file_detail(request, pk):
+    property_file = get_object_or_404(
+        PropertyFile.objects.filter(
+            status=PropertyFile.Status.ACTIVE,
+            publish_channel=PropertyFile.PublishChannel.WEBSITE,
             property__status__in=(Property.Status.AVAILABLE, Property.Status.RESERVED),
             property__review_status=Property.ReviewStatus.APPROVED,
         ).select_related("property"),
@@ -318,19 +319,19 @@ def public_listing_detail(request, pk):
     return render(
         request,
         "listings/detail.html",
-        {"listing": listing, "initial_data": initial_data},
+        {"property_file": property_file, "initial_data": initial_data},
     )
 
 
-class ListingViewSet(viewsets.ModelViewSet):
-    serializer_class = ListingSerializer
+class PropertyFileViewSet(viewsets.ModelViewSet):
+    serializer_class = PropertyFileSerializer
     permission_classes = [permissions.IsAuthenticated]
     pagination_class = StandardResultsSetPagination
 
     def get_serializer_class(self):
         if self.action == "list":
-            return ListingListSerializer
-        return ListingSerializer
+            return PropertyFileListSerializer
+        return PropertyFileSerializer
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
@@ -347,11 +348,11 @@ class ListingViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         if user_is_admin(user):
-            qs = Listing.objects.all().select_related(
+            qs = PropertyFile.objects.all().select_related(
                 'property', 'created_by', 'assigned_to', 'deal_type'
             )
         else:
-            qs = Listing.objects.filter(
+            qs = PropertyFile.objects.filter(
                 assigned_to_id__in=team_user_ids(user) or set()
             ).select_related(
                 'property', 'created_by', 'assigned_to', 'deal_type'
@@ -402,11 +403,11 @@ class ListingViewSet(viewsets.ModelViewSet):
         if status_param:
             qs = qs.filter(status__iexact=status_param)
         elif str(show_sold).lower() in ("true", "1"):
-            qs = qs.filter(status=Listing.Status.SOLD)
+            qs = qs.filter(status=PropertyFile.Status.SOLD)
         elif str(include_sold).lower() in ("true", "1"):
             pass
         else:
-            qs = qs.exclude(status=Listing.Status.SOLD)
+            qs = qs.exclude(status=PropertyFile.Status.SOLD)
 
         consultant = self.request.query_params.get("consultant") or self.request.query_params.get("assigned_to")
         if consultant and user_is_admin(user):
@@ -470,16 +471,16 @@ class ListingViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"], url_path="explore")
     def explore(self, request):
-        queryset = _apply_listing_search_filters(
-            _active_listing_queryset(), request.query_params
+        queryset = _apply_property_file_search_filters(
+            _active_property_file_queryset(), request.query_params
         ).order_by("-created_at", "-id")
         page = self.paginate_queryset(queryset)
         if page is not None:
-            serializer = StaffListingCardSerializer(
+            serializer = StaffPropertyFileCardSerializer(
                 page, many=True, context=self.get_serializer_context()
             )
             return self.get_paginated_response(serializer.data)
-        serializer = StaffListingCardSerializer(
+        serializer = StaffPropertyFileCardSerializer(
             queryset, many=True, context=self.get_serializer_context()
         )
         return Response(serializer.data)
@@ -488,53 +489,53 @@ class ListingViewSet(viewsets.ModelViewSet):
     def explore_detail(self, request, pk=None):
         if not str(pk).isdigit():
             raise Http404
-        listing = get_object_or_404(_active_listing_queryset(), pk=pk)
-        serializer = StaffListingDetailSerializer(
-            listing, context=self.get_serializer_context()
+        property_file = get_object_or_404(_active_property_file_queryset(), pk=pk)
+        serializer = StaffPropertyFileDetailSerializer(
+            property_file, context=self.get_serializer_context()
         )
         return Response(serializer.data)
 
     @action(detail=False, methods=["get"], url_path="recommendations")
     def recommendations(self, request):
-        queryset = _apply_listing_search_filters(
-            _active_listing_queryset(request.user, request.query_params),
+        queryset = _apply_property_file_search_filters(
+            _active_property_file_queryset(request.user, request.query_params),
             request.query_params,
         ).order_by("-created_at", "-id")
         page = self.paginate_queryset(queryset)
         if page is not None:
-            serializer = StaffListingCardSerializer(
+            serializer = StaffPropertyFileCardSerializer(
                 page, many=True, context=self.get_serializer_context()
             )
             return self.get_paginated_response(serializer.data)
-        serializer = StaffListingCardSerializer(
+        serializer = StaffPropertyFileCardSerializer(
             queryset, many=True, context=self.get_serializer_context()
         )
         return Response(serializer.data)
 
     def perform_create(self, serializer):
         user = self.request.user
-        require_permission(user, "listing.create", "شما اجازه ساخت آگهی را ندارید.")
+        require_permission(user, "property_file.create", "شما اجازه ساخت فایل را ندارید.")
         property_obj = serializer.validated_data.get("property")
         if property_obj and property_obj.review_status != Property.ReviewStatus.APPROVED:
             raise ValidationError({"property": "فایل عرضه فقط برای ملک تأییدشده ساخته می‌شود."})
         if user_is_admin(user):
             serializer.save(
                 created_by=user,
-                status=Listing.Status.ACTIVE,
+                status=PropertyFile.Status.ACTIVE,
                 rejection_reason="",
             )
             return
 
         assigned_to = serializer.validated_data.get("assigned_to") or user
-        if not has_permission(user, "listing.assign") or not user_in_scope(
+        if not has_permission(user, "property_file.assign") or not user_in_scope(
             user, assigned_to.pk
         ):
             assigned_to = user
 
-        listing = serializer.save(
+        property_file = serializer.save(
             created_by=user,
             assigned_to=assigned_to,
-            status=Listing.Status.ACTIVE,
+            status=PropertyFile.Status.ACTIVE,
             rejection_reason="",
             review_requested_at=None,
         )
@@ -542,11 +543,11 @@ class ListingViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         user = self.request.user
         instance = serializer.instance
-        require_permission(user, "listing.edit", "شما اجازه ویرایش آگهی را ندارید.")
+        require_permission(user, "property_file.edit", "شما اجازه ویرایش فایل را ندارید.")
         if not user_is_admin(user) and not user_in_scope(
             user, instance.assigned_to_id
         ):
-            raise PermissionDenied("شما اجازه ویرایش این آگهی را ندارید.")
+            raise PermissionDenied("شما اجازه ویرایش این فایل را ندارید.")
         updated_property = serializer.validated_data.get("property", instance.property)
         if updated_property.review_status != Property.ReviewStatus.APPROVED:
             raise PermissionDenied("فایل عرضه فقط برای ملک تأییدشده قابل ویرایش است.")
@@ -554,131 +555,131 @@ class ListingViewSet(viewsets.ModelViewSet):
             serializer.save()
             return
 
-        payload_changed = _listing_payload_changed(instance, serializer)
+        payload_changed = _property_file_payload_changed(instance, serializer)
         assigned_to = serializer.validated_data.get("assigned_to") or instance.assigned_to
-        if not has_permission(user, "listing.assign") or not user_in_scope(
+        if not has_permission(user, "property_file.assign") or not user_in_scope(
             user, assigned_to.pk if assigned_to else None
         ):
             assigned_to = instance.assigned_to
         save_options = {"assigned_to": assigned_to}
         resubmitted = False
 
-        listing = serializer.save(**save_options)
+        property_file = serializer.save(**save_options)
 
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):
-        return Response({"detail": "تأیید مستقل آگهی حذف شده است؛ بررسی روی خود ملک انجام می‌شود."}, status=status.HTTP_410_GONE)
+        return Response({"detail": "تأیید مستقل فایل حذف شده است؛ بررسی روی خود ملک انجام می‌شود."}, status=status.HTTP_410_GONE)
 
     @action(detail=True, methods=['post'])
     def reject(self, request, pk=None):
-        return Response({"detail": "تأیید مستقل آگهی حذف شده است؛ بررسی روی خود ملک انجام می‌شود."}, status=status.HTTP_410_GONE)
+        return Response({"detail": "تأیید مستقل فایل حذف شده است؛ بررسی روی خود ملک انجام می‌شود."}, status=status.HTTP_410_GONE)
 
     @action(detail=True, methods=['post'])
     def pause(self, request, pk=None):
-        listing = self.get_object()
-        if not has_permission(request.user, "listing.status"):
-            return Response({"detail": "شما اجازه تغییر وضعیت آگهی را ندارید."}, status=status.HTTP_403_FORBIDDEN)
-        if not user_is_admin(request.user) and not user_in_scope(request.user, listing.assigned_to_id):
+        property_file = self.get_object()
+        if not has_permission(request.user, "property_file.status"):
+            return Response({"detail": "شما اجازه تغییر وضعیت فایل را ندارید."}, status=status.HTTP_403_FORBIDDEN)
+        if not user_is_admin(request.user) and not user_in_scope(request.user, property_file.assigned_to_id):
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
 
-        if listing.status == Listing.Status.ACTIVE:
-            listing.status = Listing.Status.PAUSED
-        elif listing.status == Listing.Status.PAUSED:
-            listing.status = Listing.Status.ACTIVE
+        if property_file.status == PropertyFile.Status.ACTIVE:
+            property_file.status = PropertyFile.Status.PAUSED
+        elif property_file.status == PropertyFile.Status.PAUSED:
+            property_file.status = PropertyFile.Status.ACTIVE
         else:
-            return Response({"detail": "آگهی باید فعال یا متوقف‌شده باشد."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": "فایل باید فعال یا متوقف‌شده باشد."}, status=status.HTTP_400_BAD_REQUEST)
             
-        listing.save(update_fields=['status', 'updated_at'])
-        return Response(ListingSerializer(listing).data)
+        property_file.save(update_fields=['status', 'updated_at'])
+        return Response(PropertyFileSerializer(property_file).data)
 
     @action(detail=True, methods=['post'])
     def archive(self, request, pk=None):
-        listing = self.get_object()
-        if not has_permission(request.user, "listing.status"):
-            return Response({"detail": "شما اجازه تغییر وضعیت آگهی را ندارید."}, status=status.HTTP_403_FORBIDDEN)
-        if not user_is_admin(request.user) and not user_in_scope(request.user, listing.assigned_to_id):
+        property_file = self.get_object()
+        if not has_permission(request.user, "property_file.status"):
+            return Response({"detail": "شما اجازه تغییر وضعیت فایل را ندارید."}, status=status.HTTP_403_FORBIDDEN)
+        if not user_is_admin(request.user) and not user_in_scope(request.user, property_file.assigned_to_id):
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
-        if listing.status == Listing.Status.DRAFT:
+        if property_file.status == PropertyFile.Status.DRAFT:
             raise ValidationError({"detail": "پیش‌نویس را نمی‌توان بایگانی کرد."})
-        listing.status = Listing.Status.ARCHIVED
-        listing.save(update_fields=['status', 'updated_at'])
-        return Response(ListingSerializer(listing).data)
+        property_file.status = PropertyFile.Status.ARCHIVED
+        property_file.save(update_fields=['status', 'updated_at'])
+        return Response(PropertyFileSerializer(property_file).data)
 
     @action(detail=True, methods=['post'])
     def unarchive(self, request, pk=None):
-        listing = self.get_object()
-        if not has_permission(request.user, "listing.status"):
-            return Response({"detail": "شما اجازه تغییر وضعیت آگهی را ندارید."}, status=status.HTTP_403_FORBIDDEN)
-        if not user_is_admin(request.user) and not user_in_scope(request.user, listing.assigned_to_id):
+        property_file = self.get_object()
+        if not has_permission(request.user, "property_file.status"):
+            return Response({"detail": "شما اجازه تغییر وضعیت فایل را ندارید."}, status=status.HTTP_403_FORBIDDEN)
+        if not user_is_admin(request.user) and not user_in_scope(request.user, property_file.assigned_to_id):
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
-        if listing.status != Listing.Status.ARCHIVED:
-            return Response({"detail": "آگهی باید بایگانی‌شده باشد."}, status=status.HTTP_400_BAD_REQUEST)
-        if listing.property.status not in (Property.Status.AVAILABLE, Property.Status.RESERVED):
+        if property_file.status != PropertyFile.Status.ARCHIVED:
+            return Response({"detail": "فایل باید بایگانی‌شده باشد."}, status=status.HTTP_400_BAD_REQUEST)
+        if property_file.property.status not in (Property.Status.AVAILABLE, Property.Status.RESERVED):
             raise ValidationError({"property": "ابتدا باید ملک مربوطه توسط مدیر تأیید شود."})
         if (
-            listing.deal_type_id is not None
-            and Listing.objects.filter(
-                property_id=listing.property_id, deal_type_id=listing.deal_type_id
+            property_file.deal_type_id is not None
+            and PropertyFile.objects.filter(
+                property_id=property_file.property_id, deal_type_id=property_file.deal_type_id
             )
-            .exclude(status=Listing.Status.ARCHIVED)
-            .exclude(pk=listing.pk)
+            .exclude(status=PropertyFile.Status.ARCHIVED)
+            .exclude(pk=property_file.pk)
             .exists()
         ):
-            raise ValidationError({"detail": "برای این ملک با این نوع معامله آگهی فعال دیگری وجود دارد."})
-        listing.status = Listing.Status.ACTIVE
-        listing.save(update_fields=['status', 'updated_at'])
-        return Response(ListingSerializer(listing).data)
+            raise ValidationError({"detail": "برای این ملک با این نوع معامله فایل فعال دیگری وجود دارد."})
+        property_file.status = PropertyFile.Status.ACTIVE
+        property_file.save(update_fields=['status', 'updated_at'])
+        return Response(PropertyFileSerializer(property_file).data)
 
     def destroy(self, request, *args, **kwargs):
-        listing = self.get_object()
-        if not has_permission(request.user, "listing.edit"):
-            return Response({"detail": "شما اجازه حذف آگهی را ندارید."}, status=status.HTTP_403_FORBIDDEN)
-        if not user_is_admin(request.user) and not user_in_scope(request.user, listing.assigned_to_id):
-            return Response({"detail": "شما اجازه حذف این آگهی را ندارید."}, status=status.HTTP_403_FORBIDDEN)
+        property_file = self.get_object()
+        if not has_permission(request.user, "property_file.edit"):
+            return Response({"detail": "شما اجازه حذف فایل را ندارید."}, status=status.HTTP_403_FORBIDDEN)
+        if not user_is_admin(request.user) and not user_in_scope(request.user, property_file.assigned_to_id):
+            return Response({"detail": "شما اجازه حذف این فایل را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         return super().destroy(request, *args, **kwargs)
 
     @action(detail=True, methods=['post'])
     def sold(self, request, pk=None):
-        listing = self.get_object()
-        if not has_permission(request.user, "listing.status"):
-            return Response({"detail": "شما اجازه تغییر وضعیت آگهی را ندارید."}, status=status.HTTP_403_FORBIDDEN)
-        if not user_is_admin(request.user) and not user_in_scope(request.user, listing.assigned_to_id):
+        property_file = self.get_object()
+        if not has_permission(request.user, "property_file.status"):
+            return Response({"detail": "شما اجازه تغییر وضعیت فایل را ندارید."}, status=status.HTTP_403_FORBIDDEN)
+        if not user_is_admin(request.user) and not user_in_scope(request.user, property_file.assigned_to_id):
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
-        if listing.status == Listing.Status.DRAFT:
+        if property_file.status == PropertyFile.Status.DRAFT:
             raise ValidationError({"detail": "پیش‌نویس تا زمان تأیید مدیر قابل واگذاری نیست."})
-        listing.status = Listing.Status.SOLD
-        listing.save(update_fields=['status', 'updated_at'])
-        _sync_property_status_from_listings(listing)
-        return Response(ListingSerializer(listing).data)
+        property_file.status = PropertyFile.Status.SOLD
+        property_file.save(update_fields=['status', 'updated_at'])
+        _sync_property_status_from_property_files(property_file)
+        return Response(PropertyFileSerializer(property_file).data)
 
     @action(detail=True, methods=['post'])
     def set_status(self, request, pk=None):
-        listing = self.get_object()
+        property_file = self.get_object()
         user = request.user
-        if not has_permission(user, "listing.status"):
-            return Response({"detail": "شما اجازه تغییر وضعیت آگهی را ندارید."}, status=status.HTTP_403_FORBIDDEN)
-        if not user_is_admin(user) and not user_in_scope(user, listing.assigned_to_id):
+        if not has_permission(user, "property_file.status"):
+            return Response({"detail": "شما اجازه تغییر وضعیت فایل را ندارید."}, status=status.HTTP_403_FORBIDDEN)
+        if not user_is_admin(user) and not user_in_scope(user, property_file.assigned_to_id):
             return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
 
         new_status = request.data.get("status") or request.query_params.get("status")
-        valid_statuses = [choice.value for choice in Listing.Status]
+        valid_statuses = [choice.value for choice in PropertyFile.Status]
         if not new_status or str(new_status) not in valid_statuses:
             return Response({"detail": "وضعیت نامعتبر است."}, status=status.HTTP_400_BAD_REQUEST)
 
-        if str(new_status) == Listing.Status.ACTIVE and listing.status == Listing.Status.DRAFT:
-            raise ValidationError({"status": "انتشار آگهی پیش‌نویس فقط با تأیید مدیر ممکن است."})
-        if str(new_status) == Listing.Status.DRAFT:
-            raise ValidationError({"status": "برای بازگرداندن آگهی، از عملیات رد با ذکر دلیل استفاده کنید."})
-        if listing.status == Listing.Status.DRAFT:
+        if str(new_status) == PropertyFile.Status.ACTIVE and property_file.status == PropertyFile.Status.DRAFT:
+            raise ValidationError({"status": "انتشار فایل پیش‌نویس فقط با تأیید مدیر ممکن است."})
+        if str(new_status) == PropertyFile.Status.DRAFT:
+            raise ValidationError({"status": "برای بازگرداندن فایل، از عملیات رد با ذکر دلیل استفاده کنید."})
+        if property_file.status == PropertyFile.Status.DRAFT:
             raise ValidationError({"status": "پیش‌نویس تا زمان تأیید مدیر قابل تغییر وضعیت نیست."})
 
-        listing.status = str(new_status)
-        listing.save(update_fields=['status', 'updated_at'])
-        _sync_property_status_from_listings(listing)
+        property_file.status = str(new_status)
+        property_file.save(update_fields=['status', 'updated_at'])
+        _sync_property_status_from_property_files(property_file)
 
-        return Response(ListingSerializer(listing).data)
+        return Response(PropertyFileSerializer(property_file).data)
 
 
 @login_required
-def listing_list(request):
-    return render(request, "listings/listing_list.html", {"listing_props": {}})
+def property_file_list(request):
+    return render(request, "listings/property_file_list.html", {"listing_props": {}})

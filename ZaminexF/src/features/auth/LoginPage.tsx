@@ -38,7 +38,7 @@ function LoginPage({
     const [smsError, setSmsError] = useState<string | null>(null);
     const [resendIn, setResendIn] = useState(0);
 
-    const [stats, setStats] = useState<{ totalProperties: number; activeConsultants: number; soldProperties: number; activeListings: number } | null>(null);
+    const [stats, setStats] = useState<{ totalProperties: number; activeConsultants: number; soldProperties: number; activePropertyFiles: number } | null>(null);
 
     useEffect(() => {
       let cancelled = false;
@@ -164,7 +164,7 @@ function LoginPage({
               [stats ? stats.totalProperties.toLocaleString("fa-IR") : "—", "ملک مدیریت‌شده"],
               [stats ? stats.activeConsultants.toLocaleString("fa-IR") : "—", "کارشناس فعال"],
               [stats ? stats.soldProperties.toLocaleString("fa-IR") : "—", "املاک فروخته‌شده"],
-              [stats ? stats.activeListings.toLocaleString("fa-IR") : "—", "آگهی فعال"],
+              [stats ? stats.activePropertyFiles.toLocaleString("fa-IR") : "—", "فایل فعال"],
             ].map(([v, l]) => (
               <div key={l} className="bg-white/5 border border-white/10 rounded-xl p-4">
                 <div className="text-2xl font-bold text-white mb-0.5">{v}</div>
@@ -191,9 +191,9 @@ function LoginPage({
               ? "کد تأیید یک‌بارمصرف به شماره موبایل شما پیامک می‌شود."
               : "برای ورود به داشبورد سازمانی، اطلاعات حساب خود را وارد کنید"}
           </p>
-          <a href="/listings/explore/" className="mb-6 inline-flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-500/12 px-3.5 py-2 text-sm font-semibold text-emerald-800 dark:text-emerald-300 transition hover:border-emerald-300 dark:hover:border-emerald-500/35 hover:bg-emerald-100 dark:hover:bg-emerald-500/18" aria-label="Explore Listings">
+          <a href="/property-files/explore/" className="mb-6 inline-flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-500/12 px-3.5 py-2 text-sm font-semibold text-emerald-800 dark:text-emerald-300 transition hover:border-emerald-300 dark:hover:border-emerald-500/35 hover:bg-emerald-100 dark:hover:bg-emerald-500/18" aria-label="Explore PropertyFiles">
             <Search size={15} />
-            مشاهده آگهی‌های وب‌سایت
+            مشاهده فایل‌های وب‌سایت
             <ArrowUpRight size={13} />
           </a>
 

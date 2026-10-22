@@ -14,10 +14,10 @@ const PropertyDetail = React.lazy(() => import("../features/properties/pages/Pro
 const PropertyReportsPage = React.lazy(() => import("../features/properties/pages/PropertyReportsPage").then((module) => ({ default: module.PropertyReportsPage })));
 const AddPropertyWizard = React.lazy(() => import("../features/properties/components/AddPropertyWizard").then((module) => ({ default: module.AddPropertyWizard })));
 const EditPropertyWizard = React.lazy(() => import("../features/properties/components/EditPropertyWizard").then((module) => ({ default: module.EditPropertyWizard })));
-const ListingsPage = React.lazy(() => import("../features/listings/pages/ListingsPage").then((module) => ({ default: module.ListingsPage })));
-const ListingDetailPage = React.lazy(() => import("../features/listings/pages/ListingDetailPage").then((module) => ({ default: module.ListingDetailPage })));
-const CreateListingWizard = React.lazy(() => import("../features/listings/components/CreateListingWizard").then((module) => ({ default: module.CreateListingWizard })));
-const StatusChangeModal = React.lazy(() => import("../features/listings/components/StatusChangeModal").then((module) => ({ default: module.StatusChangeModal })));
+const PropertyFilesPage = React.lazy(() => import("../features/propertyFiles/pages/PropertyFilesPage").then((module) => ({ default: module.PropertyFilesPage })));
+const PropertyFileDetailPage = React.lazy(() => import("../features/propertyFiles/pages/PropertyFileDetailPage").then((module) => ({ default: module.PropertyFileDetailPage })));
+const CreatePropertyFileWizard = React.lazy(() => import("../features/propertyFiles/components/CreatePropertyFileWizard").then((module) => ({ default: module.CreatePropertyFileWizard })));
+const StatusChangeModal = React.lazy(() => import("../features/propertyFiles/components/StatusChangeModal").then((module) => ({ default: module.StatusChangeModal })));
 const TasksKanban = React.lazy(() => import("../features/tasks/pages/TasksKanban").then((module) => ({ default: module.TasksKanban })));
 const TasksCalendar = React.lazy(() => import("../features/tasks/pages/TasksCalendar").then((module) => ({ default: module.TasksCalendar })));
 const ConsultantsPage = React.lazy(() => import("../features/consultants/pages/ConsultantsPage").then((module) => ({ default: module.ConsultantsPage })));
@@ -42,9 +42,9 @@ import { CommandPalette } from "../shared/components/CommandPalette";
 import { NotifDrawer } from "../shared/components/NotifDrawer";
 import { EmptyState } from "../shared/components/ui/EmptyState";
 
-import type { Page, Role, Property, PropertyReportPayload, BadgeV, TaskHistoryEntry, ConsultantItem, FollowUp, FollowUpCreatePayload, Listing } from "../shared/lib/types";
-import { PAGE_SIZE, TRANSACTION_TYPES, PROPERTY_STATUSES, PROPERTY_STATUS_TO_BACKEND, LISTING_STATUSES, TASK_TYPES, TASK_STATUSES, TASK_PRIORITIES, DASH_AREA, CHANNEL_PIE, PIE_COLORS, SKILL_RADAR, CHART_COLORS, DELEGATION_COLORS } from "../shared/lib/constants";
-import { fmtShort, cx, requiredFieldMsg, propertyStatusToUI, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianListingStatus, toPersianTaskType, toPersianTaskStatus, toPersianPriority, toPersianFollowupType, toPersianChannel, formatPriceDeviation, delegationLabel, toast, isFollowUpOverdue } from "../shared/lib/utils";
+import type { Page, Role, Property, PropertyReportPayload, BadgeV, TaskHistoryEntry, ConsultantItem, FollowUp, FollowUpCreatePayload, PropertyFile } from "../shared/lib/types";
+import { PAGE_SIZE, TRANSACTION_TYPES, PROPERTY_STATUSES, PROPERTY_STATUS_TO_BACKEND, PROPERTY_FILE_STATUSES, TASK_TYPES, TASK_STATUSES, TASK_PRIORITIES, DASH_AREA, CHANNEL_PIE, PIE_COLORS, SKILL_RADAR, CHART_COLORS, DELEGATION_COLORS } from "../shared/lib/constants";
+import { fmtShort, cx, requiredFieldMsg, propertyStatusToUI, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianPropertyFileStatus, toPersianTaskType, toPersianTaskStatus, toPersianPriority, toPersianFollowupType, toPersianChannel, formatPriceDeviation, delegationLabel, toast, isFollowUpOverdue } from "../shared/lib/utils";
 import { apiFetch, readJson, apiErrorMessage, onSessionExpired, beginIntentionalLogout, SESSION_EXPIRED_MESSAGE } from "../shared/lib/apiClient";
 import { buildAppPath, getPageTitle, parseAppLocation } from "../shared/lib/appRouting";
 import { PermissionProvider, pageIsAllowed } from "../shared/lib/permissions";
@@ -132,13 +132,13 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     initialRoute.page === "edit-property" ? initialRoute.propertyId ?? legacyPropertyId : null
   );
 
-  const [listings, setListings] = useState<Listing[]>([]);
-  const [selectedListingId, setSelectedListingId] = useState<string | null>(initialRoute.listingId ?? null);
-  const [selectedListing, setSelectedListing] = useState<Listing | undefined>(undefined);
-  const [listingDetailLoading, setListingDetailLoading] = useState(false);
-  const [listingDetailError, setListingDetailError] = useState<string | null>(null);
-  const [listingFormSubmitting, setListingFormSubmitting] = useState(false);
-  const [listingFormError, setListingFormError] = useState<string | null>(null);
+  const [propertyFiles, setPropertyFiles] = useState<PropertyFile[]>([]);
+  const [selectedPropertyFileId, setSelectedPropertyFileId] = useState<string | null>(initialRoute.propertyFileId ?? null);
+  const [selectedPropertyFile, setSelectedPropertyFile] = useState<PropertyFile | undefined>(undefined);
+  const [propertyFileDetailLoading, setPropertyFileDetailLoading] = useState(false);
+  const [propertyFileDetailError, setPropertyFileDetailError] = useState<string | null>(null);
+  const [propertyFileFormSubmitting, setPropertyFileFormSubmitting] = useState(false);
+  const [propertyFileFormError, setPropertyFileFormError] = useState<string | null>(null);
 
   const [consultants, setConsultants] = useState<ConsultantItem[]>(
     initialData.pageProps?.consultants || []);
@@ -164,7 +164,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
 
   const [dashboardKpis, setDashboardKpis] = useState({
     totalProperties: 0,
-    activeListings: 0,
+    activePropertyFiles: 0,
     openTasks: 0,
     followUpsDue: 0,
     consultants: 0,
@@ -196,16 +196,16 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       let nextPage = p;
       if (!id) {
         if (p === "property-detail" || p === "edit-property" || p === "property-reports") nextPage = "properties";
-        if (p === "listing-detail" || p === "edit-listing") nextPage = "listings";
+        if (p === "property-file-detail" || p === "edit-property-file") nextPage = "property-files";
         if (p === "edit-consultant") nextPage = "consultants";
         if (p === "edit-followup") nextPage = "follow-ups";
       }
 
-      if (nextPage === "create-listing") {
+      if (nextPage === "create-property-file") {
         setSelectedPropertyId(id ?? null);
-      } else if (nextPage === "edit-listing" || nextPage === "listing-detail") {
-        setSelectedListingId(id ?? null);
-        setSelectedListing((current) => current && String(current.id) === id ? current : undefined);
+      } else if (nextPage === "edit-property-file" || nextPage === "property-file-detail") {
+        setSelectedPropertyFileId(id ?? null);
+        setSelectedPropertyFile((current) => current && String(current.id) === id ? current : undefined);
       } else if (nextPage === "property-detail" || nextPage === "edit-property") {
         setSelectedPropertyId(id ?? null);
         setSelectedProperty((current) => current && String(current.id) === id ? current : undefined);
@@ -252,9 +252,9 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       setSelectedProperty((current) =>
         nextRoute.propertyId && current && String(current.id) === nextRoute.propertyId ? current : undefined
       );
-      setSelectedListingId(nextRoute.listingId ?? null);
-      setSelectedListing((current) =>
-        nextRoute.listingId && current && String(current.id) === nextRoute.listingId ? current : undefined
+      setSelectedPropertyFileId(nextRoute.propertyFileId ?? null);
+      setSelectedPropertyFile((current) =>
+        nextRoute.propertyFileId && current && String(current.id) === nextRoute.propertyFileId ? current : undefined
       );
       setSelectedConsultantId(nextRoute.consultantId ?? null);
       setSelectedFollowupId(nextRoute.followupId ?? null);
@@ -328,11 +328,11 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   useEffect(() => {
     const detailTitle = page === "property-detail" || page === "edit-property"
       ? selectedProperty?.title
-      : page === "listing-detail" || page === "edit-listing"
-        ? selectedListing?.title
+      : page === "property-file-detail" || page === "edit-property-file"
+        ? selectedPropertyFile?.title
         : undefined;
     document.title = getPageTitle(page, detailTitle);
-  }, [page, selectedProperty?.title, selectedListing?.title]);
+  }, [page, selectedProperty?.title, selectedPropertyFile?.title]);
 
   useEffect(() => {
     if (!initialData.isAuthenticated) return;
@@ -353,8 +353,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     if (prev === "add-property" || prev === "edit-property") {
       setPropertyFormError(null);
     }
-    if (prev === "create-listing" || prev === "edit-listing") {
-      setListingFormError(null);
+    if (prev === "create-property-file" || prev === "edit-property-file") {
+      setPropertyFileFormError(null);
     }
     if (prev === "add-consultant" || prev === "edit-consultant") {
       setConsultantFormError(null);
@@ -435,53 +435,53 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     }
   }, [isAuthenticated, fetchNotifications, fetchTicketUnreadCount]);
 
-  const listingsLoading = false;
-  const listingsError: string | null = null;
+  const propertyFilesLoading = false;
+  const propertyFilesError: string | null = null;
 
   useEffect(() => {
-    if ((page !== "listing-detail" && page !== "edit-listing") || !selectedListingId) return;
+    if ((page !== "property-file-detail" && page !== "edit-property-file") || !selectedPropertyFileId) return;
 
     const controller = new AbortController();
-    setListingDetailLoading(true);
-    setListingDetailError(null);
-    setSelectedListing((current) =>
-      current && String(current.id) === String(selectedListingId) ? current : undefined
+    setPropertyFileDetailLoading(true);
+    setPropertyFileDetailError(null);
+    setSelectedPropertyFile((current) =>
+      current && String(current.id) === String(selectedPropertyFileId) ? current : undefined
     );
 
-    async function loadListingDetail() {
+    async function loadPropertyFileDetail() {
       try {
         const res = await apiFetch(
-          `/listings/api/listings/${selectedListingId}/`,
+          `/property-files/api/property-files/${selectedPropertyFileId}/`,
           { method: "GET", signal: controller.signal, cache: "no-store" },
           initialData.csrfToken
         );
         const data = await readJson(res);
-        if (!res.ok) throw new Error(apiErrorMessage(data, "خطا در دریافت جزئیات آگهی"));
-        setSelectedListing(data);
+        if (!res.ok) throw new Error(apiErrorMessage(data, "خطا در دریافت جزئیات فایل"));
+        setSelectedPropertyFile(data);
       } catch (error: any) {
         if (!controller.signal.aborted) {
-          setSelectedListing(undefined);
-          setListingDetailError(error?.message || "خطا در دریافت جزئیات آگهی");
+          setSelectedPropertyFile(undefined);
+          setPropertyFileDetailError(error?.message || "خطا در دریافت جزئیات فایل");
         }
       } finally {
-        if (!controller.signal.aborted) setListingDetailLoading(false);
+        if (!controller.signal.aborted) setPropertyFileDetailLoading(false);
       }
     }
 
-    void loadListingDetail();
+    void loadPropertyFileDetail();
     return () => controller.abort();
-  }, [page, selectedListingId, initialData.csrfToken]);
+  }, [page, selectedPropertyFileId, initialData.csrfToken]);
 
-  const submitListing = useCallback(
-    async (payload: Record<string, any>, listingId?: string | null) => {
+  const submitPropertyFile = useCallback(
+    async (payload: Record<string, any>, propertyFileId?: string | null) => {
       try {
-        setListingFormSubmitting(true);
-        setListingFormError(null);
+        setPropertyFileFormSubmitting(true);
+        setPropertyFileFormError(null);
 
-        const isEdit = Boolean(listingId);
+        const isEdit = Boolean(propertyFileId);
         const url = isEdit
-          ? `/listings/api/listings/${listingId}/`
-          : "/listings/api/listings/";
+          ? `/property-files/api/property-files/${propertyFileId}/`
+          : "/property-files/api/property-files/";
         const method = isEdit ? "PATCH" : "POST";
 
         const res = await apiFetch(url, { method, body: JSON.stringify(payload) }, initialData.csrfToken);
@@ -489,13 +489,13 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         const data = await readJson(res);
 
         if (!res.ok) {
-          throw new Error(apiErrorMessage(data, "خطا در ثبت آگهی"));
+          throw new Error(apiErrorMessage(data, "خطا در ثبت فایل"));
         }
 
-        setSelectedListing(data);
-        setSelectedListingId(String(data.id));
+        setSelectedPropertyFile(data);
+        setSelectedPropertyFileId(String(data.id));
 
-        setListings((prev) => {
+        setPropertyFiles((prev) => {
           const exists = prev.some((l) => String(l.id) === String(data.id));
           if (exists) {
             return prev.map((l) => (String(l.id) === String(data.id) ? data : l));
@@ -505,11 +505,11 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
 
         return { ok: true, data };
       } catch (error: any) {
-        const message = error?.message || "خطا در ثبت اطلاعات آگهی";
-        setListingFormError(message);
+        const message = error?.message || "خطا در ثبت اطلاعات فایل";
+        setPropertyFileFormError(message);
         return { ok: false, error: message };
       } finally {
-        setListingFormSubmitting(false);
+        setPropertyFileFormSubmitting(false);
       }
     },
     [initialData.csrfToken]
@@ -554,7 +554,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         if (dash.kpis) {
           setDashboardKpis({
             totalProperties: dash.kpis.totalProperties ?? 0,
-            activeListings: dash.kpis.activeListings ?? 0,
+            activePropertyFiles: dash.kpis.activePropertyFiles ?? 0,
             openTasks: dash.kpis.openTasks ?? 0,
             followUpsDue: dash.kpis.followUpsDue ?? 0,
             consultants: dash.kpis.consultants ?? 0,
@@ -572,11 +572,11 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     }
   }, [initialData.csrfToken]);
 
-  const handleListingAction = useCallback(
-    async (actionName: "approve" | "reject" | "pause" | "archive" | "unarchive" | "delete" | "sold" | "set_status", listingId: string | number, status?: string, reason?: string) => {
+  const handlePropertyFileAction = useCallback(
+    async (actionName: "approve" | "reject" | "pause" | "archive" | "unarchive" | "delete" | "sold" | "set_status", propertyFileId: string | number, status?: string, reason?: string) => {
       try {
         const isDelete = actionName === "delete";
-        const url = `/listings/api/listings/${listingId}/${isDelete ? "" : actionName + "/"}`;
+        const url = `/property-files/api/property-files/${propertyFileId}/${isDelete ? "" : actionName + "/"}`;
         const method = isDelete ? "DELETE" : "POST";
         const payload = actionName === "set_status" && status
           ? { status }
@@ -593,27 +593,27 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         }
 
         if (isDelete) {
-          setListings((prev) => prev.filter((l) => String(l.id) !== String(listingId)));
-          if (selectedListingId === String(listingId)) {
-            setSelectedListing(undefined);
-            setSelectedListingId(null);
+          setPropertyFiles((prev) => prev.filter((l) => String(l.id) !== String(propertyFileId)));
+          if (selectedPropertyFileId === String(propertyFileId)) {
+            setSelectedPropertyFile(undefined);
+            setSelectedPropertyFileId(null);
           }
-          toast({ type: "success", message: "آگهی با موفقیت حذف شد." });
-          navigate("listings");
+          toast({ type: "success", message: "فایل با موفقیت حذف شد." });
+          navigate("property-files");
         } else {
           const updated = await res.json();
-          setListings((prev) => prev.map((l) => (String(l.id) === String(listingId) ? updated : l)));
-          if (selectedListingId === String(listingId)) {
-            setSelectedListing(updated);
+          setPropertyFiles((prev) => prev.map((l) => (String(l.id) === String(propertyFileId) ? updated : l)));
+          if (selectedPropertyFileId === String(propertyFileId)) {
+            setSelectedPropertyFile(updated);
           }
-          toast({ type: "success", message: "وضعیت آگهی با موفقیت تغییر کرد." });
+          toast({ type: "success", message: "وضعیت فایل با موفقیت تغییر کرد." });
           refreshDashboard();
         }
       } catch (err: any) {
         toast({ type: "error", message: err.message || "خطایی رخ داد" });
       }
     },
-    [initialData.csrfToken, selectedListingId, refreshDashboard, navigate]
+    [initialData.csrfToken, selectedPropertyFileId, refreshDashboard, navigate]
   );
 
   const [followupsRefreshKey, setFollowupsRefreshKey] = useState(0);
@@ -958,10 +958,10 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       "properties",
       "add-property",
       "edit-property",
-      "listings",
-      "my-listings",
-      "create-listing",
-      "edit-listing",
+      "property-files",
+      "my-property-files",
+      "create-property-file",
+      "edit-property-file",
       "tasks-kanban",
       "create-task",
       "tasks-calendar",
@@ -1573,25 +1573,25 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
           />
         );
       }
-      case "listings":
-      case "my-listings":
-      case "listings-explore":
+      case "property-files":
+      case "my-property-files":
+      case "property-files-explore":
         return (
-          <ListingsPage
+          <PropertyFilesPage
             navigate={navigate}
-            initialTab={page === "listings-explore" ? "explore" : "mine"}
+            initialTab={page === "property-files-explore" ? "explore" : "mine"}
             role={role}
             currentConsultantId={currentConsultantId}
             consultants={consultants}
             properties={properties}
-            listings={listings}
-            onAction={handleListingAction}
-            loading={listingsLoading}
+            propertyFiles={propertyFiles}
+            onAction={handlePropertyFileAction}
+            loading={propertyFilesLoading}
           />
         );
-      case "create-listing":
+      case "create-property-file":
         return (
-          <CreateListingWizard
+          <CreatePropertyFileWizard
             navigate={navigate}
             role={role}
             preselectedPropertyId={selectedPropertyId || undefined}
@@ -1599,56 +1599,56 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             currentConsultant={consultants.find(c => String(c.user?.id || c.id) === String(currentConsultantId))}
             consultants={consultants}
             properties={properties}
-            onSubmit={submitListing}
-            isSubmitting={listingFormSubmitting}
-            submitError={listingFormError}
+            onSubmit={submitPropertyFile}
+            isSubmitting={propertyFileFormSubmitting}
+            submitError={propertyFileFormError}
             csrfToken={initialData.csrfToken}
           />
         );
-      case "edit-listing":
-        if (!selectedListing || String(selectedListing.id) !== String(selectedListingId)) {
+      case "edit-property-file":
+        if (!selectedPropertyFile || String(selectedPropertyFile.id) !== String(selectedPropertyFileId)) {
           return (
-            <div className="flex min-h-full items-center justify-center p-8" role={listingDetailError ? "alert" : "status"} aria-live="polite">
+            <div className="flex min-h-full items-center justify-center p-8" role={propertyFileDetailError ? "alert" : "status"} aria-live="polite">
               <div className="text-center">
-                <p className="text-sm text-muted-foreground">{listingDetailError || (listingDetailLoading || selectedListingId ? "در حال دریافت اطلاعات آگهی…" : "شناسه آگهی معتبر نیست.")}</p>
-                {listingDetailError && <button type="button" onClick={() => navigate("listings")} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">بازگشت به آگهی‌ها</button>}
+                <p className="text-sm text-muted-foreground">{propertyFileDetailError || (propertyFileDetailLoading || selectedPropertyFileId ? "در حال دریافت اطلاعات فایل…" : "شناسه فایل معتبر نیست.")}</p>
+                {propertyFileDetailError && <button type="button" onClick={() => navigate("property-files")} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">بازگشت به فایل‌ها</button>}
               </div>
             </div>
           );
         }
         return (
-          <CreateListingWizard
-            key={`edit-listing-${selectedListing.id}`}
+          <CreatePropertyFileWizard
+            key={`edit-propertyFile-${selectedPropertyFile.id}`}
             navigate={navigate}
             role={role}
-            editingListing={selectedListing}
+            editingPropertyFile={selectedPropertyFile}
             currentConsultantId={currentConsultantId}
             currentConsultant={consultants.find(c => String(c.user?.id || c.id) === String(currentConsultantId))}
             consultants={consultants}
             properties={properties}
-            onSubmit={submitListing}
-            isSubmitting={listingFormSubmitting}
-            submitError={listingFormError}
+            onSubmit={submitPropertyFile}
+            isSubmitting={propertyFileFormSubmitting}
+            submitError={propertyFileFormError}
             csrfToken={initialData.csrfToken}
           />
         );
-      case "listing-detail":
-        if (!selectedListing || String(selectedListing.id) !== String(selectedListingId)) {
+      case "property-file-detail":
+        if (!selectedPropertyFile || String(selectedPropertyFile.id) !== String(selectedPropertyFileId)) {
           return (
-            <div className="flex min-h-full items-center justify-center p-8" role={listingDetailError ? "alert" : "status"} aria-live="polite">
+            <div className="flex min-h-full items-center justify-center p-8" role={propertyFileDetailError ? "alert" : "status"} aria-live="polite">
               <div className="text-center">
-                <p className="text-sm text-muted-foreground">{listingDetailError || (listingDetailLoading || selectedListingId ? "در حال دریافت جزئیات آگهی…" : "شناسه آگهی معتبر نیست.")}</p>
-                {listingDetailError && <button type="button" onClick={() => navigate("listings")} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">بازگشت به آگهی‌ها</button>}
+                <p className="text-sm text-muted-foreground">{propertyFileDetailError || (propertyFileDetailLoading || selectedPropertyFileId ? "در حال دریافت جزئیات فایل…" : "شناسه فایل معتبر نیست.")}</p>
+                {propertyFileDetailError && <button type="button" onClick={() => navigate("property-files")} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">بازگشت به فایل‌ها</button>}
               </div>
             </div>
           );
         }
         return (
-          <ListingDetailPage
+          <PropertyFileDetailPage
             navigate={(p, id) => navigate(p as Page, id)}
             role={role}
-            listing={selectedListing}
-            onAction={handleListingAction}
+            propertyFile={selectedPropertyFile}
+            onAction={handlePropertyFileAction}
           />
         );
       case "tasks-kanban":
@@ -1807,7 +1807,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
               located={locatedProperties}
               kpis={{
               properties: dashboardKpis.totalProperties,
-              listings: dashboardKpis.activeListings,
+              propertyFiles: dashboardKpis.activePropertyFiles,
               openTasks: dashboardKpis.openTasks,
             }}
           />
@@ -1922,7 +1922,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         </main>
       </div>
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} navigate={navigate} role={role} permissions={permissions} />
-      <NotifDrawer open={notifOpen} onClose={() => setNotifOpen(false)} notifications={notifications} csrfToken={initialData.csrfToken} onOpenTicket={(id, folder) => navigate(folder === "sent" ? "tickets-sent" : "tickets-received", id)} onOpenProperty={(id) => navigate("property-detail", id)} onOpenListing={(id) => navigate("listing-detail", id)} />
+      <NotifDrawer open={notifOpen} onClose={() => setNotifOpen(false)} notifications={notifications} csrfToken={initialData.csrfToken} onOpenTicket={(id, folder) => navigate(folder === "sent" ? "tickets-sent" : "tickets-received", id)} onOpenProperty={(id) => navigate("property-detail", id)} onOpenPropertyFile={(id) => navigate("property-file-detail", id)} />
       <ConfirmModal open={logoutConfirm} title="خروج از حساب؟" message="به صفحه ورود بازگردانده می‌شوید." onConfirm={handleLogout} onCancel={() => setLogoutConfirm(false)} />
       <ToastContainer />
     </div>

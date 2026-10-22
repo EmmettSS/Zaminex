@@ -6,7 +6,7 @@ from apps.analytics.views import (
     AnalyticsDashboardView,
     ConsultantAnalyticsView,
     ConsultantDetailAnalyticsView,
-    ListingAnalyticsView,
+    PropertyFileAnalyticsView,
     PropertyAnalyticsView,
 )
 from apps.notifications.views import NotificationListView, NotificationMarkReadView
@@ -29,7 +29,7 @@ urlpatterns = [
     path("analytics/consultants/", ConsultantAnalyticsView.as_view(), name="analytics-consultants"),
     path("analytics/consultants/<int:pk>/", ConsultantDetailAnalyticsView.as_view(), name="analytics-consultant-detail"),
     path("analytics/properties/", PropertyAnalyticsView.as_view(), name="analytics-properties"),
-    path("analytics/listings/", ListingAnalyticsView.as_view(), name="analytics-listings"),
+    path("analytics/listings/", PropertyFileAnalyticsView.as_view(), name="analytics-listings"),
     path("analytics/dashboard/", AnalyticsDashboardView.as_view(), name="analytics-dashboard"),
     path("ai/<str:entity>/<int:pk>/", AIInsightView.as_view(), name="ai-insight"),
     path("activity-log/users/", ActivityLogUserListView.as_view(), name="activity-log-users"),

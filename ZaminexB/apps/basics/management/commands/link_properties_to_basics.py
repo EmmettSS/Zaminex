@@ -4,7 +4,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from apps.basics.models import DealType, PropertyType
-from apps.listings.models import Listing
+from apps.listings.models import PropertyFile
 from apps.properties.models import Property
 
 PROPERTY_TYPE_MAP = {
@@ -102,7 +102,7 @@ class Command(BaseCommand):
         listing_linked = listing_skipped = 0
         listing_unmapped: list[tuple[int, str]] = []
 
-        for listing in Listing.objects.select_related("property", "deal_type"):
+        for listing in PropertyFile.objects.select_related("property", "deal_type"):
             if listing.deal_type_id:
                 listing_skipped += 1
                 continue
@@ -114,16 +114,16 @@ class Command(BaseCommand):
                 continue
 
             if not dry_run:
-                Listing.objects.filter(pk=listing.pk).update(deal_type=deals[target])
+                PropertyFile.objects.filter(pk=listing.pk).update(deal_type=deals[target])
             listing_linked += 1
 
         self.stdout.write(
-            f"  آگهی‌ها: {listing_linked} متصل شد، {listing_skipped} از قبل متصل بود"
+            f"  فایل‌ها: {listing_linked} متصل شد، {listing_skipped} از قبل متصل بود"
         )
         if listing_unmapped:
             self.stdout.write(
                 self.style.WARNING(
-                    f"  ! {len(listing_unmapped)} آگهی بدون نوع معامله: "
+                    f"  ! {len(listing_unmapped)} فایل بدون نوع معامله: "
                     + "، ".join(f"#{pk}({value})" for pk, value in listing_unmapped)
                 )
             )
@@ -145,5 +145,5 @@ class Command(BaseCommand):
             )
         else:
             self.stdout.write(
-                self.style.SUCCESS("\nهمهٔ املاک و آگهی‌ها به اطلاعات پایه متصل شدند.")
+                self.style.SUCCESS("\nهمهٔ املاک و فایل‌ها به اطلاعات پایه متصل شدند.")
             )

@@ -16,7 +16,7 @@ class ActivityLog(models.Model):
 
     class TargetType(models.TextChoices):
         PROPERTY = "property", "ملک"
-        LISTING = "listing", "آگهی"
+        PROPERTY_FILE = "property_file", "فایل"
         TASK = "task", "وظیفه"
         FOLLOWUP = "followup", "پیگیری"
         TICKET = "ticket", "تیکت"
@@ -56,3 +56,6 @@ class ActivityLog(models.Model):
             else "سیستم"
         )
         return f"[{self.get_action_display()}] {user_name}: {self.description}"
+
+
+ActivityLog.TargetType.LISTING = ActivityLog.TargetType.PROPERTY_FILE

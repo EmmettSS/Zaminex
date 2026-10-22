@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 
 from apps.followups.models import FollowUpStatus, FollowUpType
-from apps.listings.models import Listing
+from apps.listings.models import PropertyFile
 from apps.properties.models import Property
 from apps.tasks.models import Task
 
@@ -14,7 +14,7 @@ _PROPERTY_STATUS_FA = {
     "INACTIVE": "بایگانی‌شده",
 }
 
-_LISTING_STATUS_FA = {
+_PROPERTY_FILE_STATUS_FA = {
     "DRAFT": "پیش‌نویس",
     "ACTIVE": "منتشرشده (فعال)",
     "PAUSED": "متوقف‌شده",
@@ -118,7 +118,8 @@ _LEGACY_EN: dict[str, dict[str, str]] = {
 
 _TARGET_TOKENS: dict[str, dict[str, str]] = {
     "property": _choice_tokens(Property.Status, _PROPERTY_STATUS_FA, _LEGACY_EN["property"]),
-    "listing": _choice_tokens(Listing.Status, _LISTING_STATUS_FA, _LEGACY_EN["listing"]),
+    "property_file": _choice_tokens(PropertyFile.Status, _PROPERTY_FILE_STATUS_FA, _LEGACY_EN["listing"]),
+    "listing": _choice_tokens(PropertyFile.Status, _PROPERTY_FILE_STATUS_FA, _LEGACY_EN["listing"]),
     "task": {
         **_choice_tokens(Task.Status, _TASK_STATUS_FA, _LEGACY_EN["task"]),
         **_choice_tokens(Task.Priority, _TASK_PRIORITY_FA, _LEGACY_EN["task"]),

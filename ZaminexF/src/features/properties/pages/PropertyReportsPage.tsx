@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
-import { Page, Role, Property, Listing, FollowUp, ConsultantItem, BadgeV, PropertyReportPayload } from "../../../shared/lib/types";
+import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV, PropertyReportPayload } from "../../../shared/lib/types";
 import { fmtShort, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianTaskStatus, toPersianTaskType, toPersianPriority, toPersianChannel, propertyStatusToUI, toPersianFollowupType, formatPriceDeviation, delegationLabel } from "../../../shared/lib/utils";
 import { Badge } from "../../../shared/components/ui/Badge";
 import { Btn } from "../../../shared/components/ui/Btn";
@@ -185,7 +185,7 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
             <KpiCard label="تعداد تصاویر" value={(k.imagesCount ?? 0).toLocaleString("fa-IR")} icon={<Image size={16} />} color="bg-purple-50 dark:bg-purple-500/12 text-purple-600 dark:text-purple-300" />
             <KpiCard label="روز در بازار" value={k.daysOnMarket != null ? `${Number(k.daysOnMarket).toLocaleString("fa-IR")} روز` : "—"} icon={<Clock size={16} />} color="bg-orange-50 dark:bg-orange-500/12 text-orange-600 dark:text-orange-300" />
             <KpiCard label="دقت جغرافیایی" value={k.geoPrecisionFlag ? "دقیق" : "نادقیق"} icon={<MapPin size={16} />} color={k.geoPrecisionFlag ? "bg-emerald-50 dark:bg-emerald-500/12 text-emerald-600 dark:text-emerald-300" : "bg-red-50 dark:bg-red-500/12 text-red-600 dark:text-red-300"} />
-            <KpiCard label="نرخ اتلاف آگهی" value={k.listingBurnRate != null ? `${Number((Number(k.listingBurnRate) * 100).toFixed(0)).toLocaleString("fa-IR")}٪` : "—"} sub={ch.burnRateGauge?.status} icon={<Flame size={16} />} color="bg-red-50 dark:bg-red-500/12 text-red-600 dark:text-red-300" />
+            <KpiCard label="نرخ اتلاف فایل" value={k.propertyFileBurnRate != null ? `${Number((Number(k.propertyFileBurnRate) * 100).toFixed(0)).toLocaleString("fa-IR")}٪` : "—"} sub={ch.burnRateGauge?.status} icon={<Flame size={16} />} color="bg-red-50 dark:bg-red-500/12 text-red-600 dark:text-red-300" />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -280,7 +280,7 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
               </div>
             </ChartCard>
 
-            <ChartCard title="مدت حضور در بازار" subtitle="این نمودار نشان می‌دهد آگهی‌های ملک چه مدت در بازار فعال بوده‌اند. مدت زمان طولانی ممکن است نیاز به بازنگری قیمت یا استراتژی بازاریابی را نشان دهد.">
+            <ChartCard title="مدت حضور در بازار" subtitle="این نمودار نشان می‌دهد فایل‌های ملک چه مدت در بازار فعال بوده‌اند. مدت زمان طولانی ممکن است نیاز به بازنگری قیمت یا استراتژی بازاریابی را نشان دهد.">
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ch.daysOnMarketHistogram || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
@@ -294,7 +294,7 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
               </div>
             </ChartCard>
 
-            <ChartCard title="تحلیل فضای آگهی" subtitle="این نمودار پراکندگی آگهی‌ها را بر اساس مدت نمایش و اولویت نشان می‌دهد. این تحلیل به شناسایی آگهی‌های موثر و کم‌بازده کمک می‌کند.">
+            <ChartCard title="تحلیل فضای فایل" subtitle="این نمودار پراکندگی فایل‌ها را بر اساس مدت نمایش و اولویت نشان می‌دهد. این تحلیل به شناسایی فایل‌های موثر و کم‌بازده کمک می‌کند.">
               {ch.spatialScatter?.length ? (
                 <div className="h-56">
                   <ResponsiveContainer width="100%" height="100%">
@@ -389,7 +389,7 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
               </div>
             </ChartCard>
 
-            <ChartCard title="کانال‌های انتشار آگهی" subtitle="این نمودار توزیع آگهی‌ها را در کانال‌های مختلف (وب‌سایت، اینستاگرام، تلگرام و ...) نشان می‌دهد. تنوع کانال‌ها به جذب مخاطبان بیشتر کمک می‌کند.">
+            <ChartCard title="کانال‌های انتشار فایل" subtitle="این نمودار توزیع فایل‌ها را در کانال‌های مختلف (وب‌سایت، اینستاگرام، تلگرام و ...) نشان می‌دهد. تنوع کانال‌ها به جذب مخاطبان بیشتر کمک می‌کند.">
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ch.publishChannel || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
@@ -403,7 +403,7 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
               </div>
             </ChartCard>
 
-            <ChartCard title="میانگین عمر آگهی در هر کانال" subtitle="این نمودار نشان می‌دهد آگهی‌ها در هر کانال به طور متوسط چه مدت فعال بوده‌اند. عمر طولانی‌تر معمولاً نشان‌دهنده اثربخشی بالاتر آن کانال است.">
+            <ChartCard title="میانگین عمر فایل در هر کانال" subtitle="این نمودار نشان می‌دهد فایل‌ها در هر کانال به طور متوسط چه مدت فعال بوده‌اند. عمر طولانی‌تر معمولاً نشان‌دهنده اثربخشی بالاتر آن کانال است.">
               {ch.avgLifespanByChannel?.length ? (
                 <div className="h-56">
                   <ResponsiveContainer width="100%" height="100%">
@@ -416,10 +416,10 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
-              ) : <EmptyChart message="آگهی‌ای برای این ملک یافت نشد." />}
+              ) : <EmptyChart message="فایل‌ای برای این ملک یافت نشد." />}
             </ChartCard>
 
-            <ChartCard title="بازه زمانی نمایش آگهی‌ها" subtitle="این نمودار گانت نشان می‌دهد هر آگهی در چه بازه زمانی فعال بوده است. این تحلیل به شناسایی دوره‌های طلایی بازاریابی و تداخلات کمک می‌کند." className="lg:col-span-2">
+            <ChartCard title="بازه زمانی نمایش فایل‌ها" subtitle="این نمودار گانت نشان می‌دهد هر فایل در چه بازه زمانی فعال بوده است. این تحلیل به شناسایی دوره‌های طلایی بازاریابی و تداخلات کمک می‌کند." className="lg:col-span-2">
               {ch.exposureTimeline?.length ? (
                 <div className="space-y-3">
                   {(ch.exposureTimeline || []).map((t: any) => {
@@ -444,10 +444,10 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                     );
                   })}
                 </div>
-              ) : <EmptyChart message="بازه نمایشی برای آگهی‌ها یافت نشد." />}
+              ) : <EmptyChart message="بازه نمایشی برای فایل‌ها یافت نشد." />}
             </ChartCard>
 
-            <ChartCard title="شاخص تفویض وظایف" subtitle="این نمودار نشان می‌دهد چه درصدی از آگهی‌ها به کارشناسان دیگر تفویض شده است. تفویض مناسب به تعادل کار و استفاده از تخصص‌های مختلف کمک می‌کند.">
+            <ChartCard title="شاخص تفویض وظایف" subtitle="این نمودار نشان می‌دهد چه درصدی از فایل‌ها به کارشناسان دیگر تفویض شده است. تفویض مناسب به تعادل کار و استفاده از تخصص‌های مختلف کمک می‌کند.">
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ch.delegationByChannel || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
@@ -464,16 +464,16 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
               </div>
             </ChartCard>
 
-            <ChartCard title="نرخ اتلاف آگهی‌ها" subtitle="این نمودار درصد آگهی‌هایی را نشان می‌دهد که بدون نتیجه منقضی یا بایگانی شده‌اند. نرخ بالا نشان‌دهنده نیاز به بازنگری استراتژی بازاریابی و قیمت‌گذاری است.">
+            <ChartCard title="نرخ اتلاف فایل‌ها" subtitle="این نمودار درصد فایل‌هایی را نشان می‌دهد که بدون نتیجه منقضی یا بایگانی شده‌اند. نرخ بالا نشان‌دهنده نیاز به بازنگری استراتژی بازاریابی و قیمت‌گذاری است.">
               <div className="h-56 flex items-center justify-center relative">
                 <ResponsiveContainer width="100%" height="100%">
-                  <RadialBarChart innerRadius="70%" outerRadius="100%" data={[{ name: "Burn", value: k.listingBurnRate != null ? Math.round(k.listingBurnRate * 100) : 0, fill: Number(k.listingBurnRate ?? 0) >= 0.5 ? "var(--chart-5)" : Number(k.listingBurnRate ?? 0) >= 0.2 ? "var(--chart-3)" : "var(--chart-1)" }]} startAngle={180} endAngle={0}>
+                  <RadialBarChart innerRadius="70%" outerRadius="100%" data={[{ name: "Burn", value: k.propertyFileBurnRate != null ? Math.round(k.propertyFileBurnRate * 100) : 0, fill: Number(k.propertyFileBurnRate ?? 0) >= 0.5 ? "var(--chart-5)" : Number(k.propertyFileBurnRate ?? 0) >= 0.2 ? "var(--chart-3)" : "var(--chart-1)" }]} startAngle={180} endAngle={0}>
                     <RadialBar background dataKey="value" cornerRadius={10} fill="var(--chart-1)" />
                   </RadialBarChart>
                 </ResponsiveContainer>
                 <div className="absolute text-center">
                   <div className="text-3xl font-bold">
-                    {k.listingBurnRate != null ? `${(Number(k.listingBurnRate) * 100).toFixed(0)}٪` : "—"}
+                    {k.propertyFileBurnRate != null ? `${(Number(k.propertyFileBurnRate) * 100).toFixed(0)}٪` : "—"}
                   </div>
                   <div className="text-xs text-muted-foreground mt-1">{ch.burnRateGauge?.status || "ناموجود"}</div>
                 </div>

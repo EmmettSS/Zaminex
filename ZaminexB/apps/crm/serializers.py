@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from apps.accounts.models import ManagementScope, ScopeMembership, ScopeTransferHistory
+from apps.accounts.models import SalesRange, ScopeMembership, ScopeTransferHistory
 from apps.basics.models import DealTypeVersion
 
 from . import models
@@ -19,8 +19,8 @@ class ContactSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = models.Contact
-        fields = ["id", "full_name", "national_code", "email", "notes", "phones", "duplicate_phone_ids", "created_at", "updated_at"]
-        read_only_fields = ["created_at", "updated_at"]
+        fields = ["id", "full_name", "national_code", "email", "notes", "phones", "duplicate_phone_ids", "is_legacy_placeholder", "legacy_review_status", "legacy_review_notes", "legacy_reviewed_by", "legacy_reviewed_at", "created_at", "updated_at"]
+        read_only_fields = ["is_legacy_placeholder", "legacy_review_status", "legacy_review_notes", "legacy_reviewed_by", "legacy_reviewed_at", "created_at", "updated_at"]
 
     def get_duplicate_phone_ids(self, obj):
         numbers = list(obj.phones.values_list("normalized_phone", flat=True))
@@ -59,19 +59,25 @@ def normalize_phone(value):
     return digits
 
 
-class ManagementScopeSerializer(serializers.ModelSerializer):
+class SalesRangeSerializer(serializers.ModelSerializer):
     class Meta:
-        model = ManagementScope
-        fields = ["id", "name", "is_active", "created_at", "updated_at"]
+        model = SalesRange
+        fields = ["id", "name", "is_active", "created_at", "managers", "members"]
+        read_only_fields = ["id", "created_at", "managers", "members"]
+
+
+ManagementScopeSerializer = SalesRangeSerializer
 
 
 class ScopeMembershipSerializer(serializers.ModelSerializer):
     user_name = serializers.CharField(source="user.username", read_only=True)
-    scope_name = serializers.CharField(source="scope.name", read_only=True)
+    sales_range_name = serializers.CharField(source="sales_range.name", read_only=True, default=None)
+    scope_name = serializers.CharField(source="scope.name", read_only=True, default=None)
 
     class Meta:
         model = ScopeMembership
-        fields = ["id", "scope", "scope_name", "user", "user_name", "membership_role", "started_at", "ended_at", "created_at"]
+        fields = ["id", "sales_range", "sales_range_name", "scope", "scope_name", "user", "user_name", "membership_role", "started_at", "ended_at", "created_at"]
+        read_only_fields = ["scope", "scope_name", "created_at"]
 
 
 class ScopeTransferHistorySerializer(serializers.ModelSerializer):
@@ -126,7 +132,11 @@ class PropertyReviewSerializer(serializers.ModelSerializer):
 class PropertyCaseSerializer(serializers.ModelSerializer):
     contact_name = serializers.CharField(source="contact.full_name", read_only=True)
     assigned_to_name = serializers.CharField(source="assigned_to.username", read_only=True, default=None)
-    scope_name = serializers.CharField(source="scope.name", read_only=True, default=None)
+    sales_range = serializers.PrimaryKeyRelatedField(queryset=SalesRange.objects.all(), required=False, allow_null=True)
+    scope = serializers.PrimaryKeyRelatedField(source="sales_range", queryset=SalesRange.objects.all(), required=False, allow_null=True)
+    sales_range_name = serializers.CharField(source="sales_range.name", read_only=True, default=None)
+    scope_name = serializers.CharField(source="sales_range.name", read_only=True, default=None)
+    legacy_scope_id = serializers.IntegerField(source="scope_id", read_only=True)
     submitted_review_version = serializers.SerializerMethodField()
     resulting_property_detail = serializers.SerializerMethodField()
     appraisal = PropertyAppraisalSerializer(read_only=True)
@@ -164,8 +174,8 @@ class PropertyCaseSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = models.PropertyRegistrationRequest
-        fields = ["id", "code", "contact", "contact_name", "description", "property_title", "scope", "scope_name", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_to", "assigned_to_name", "assigned_at", "accepted_at", "due_at", "resulting_property", "status", "duplicate_of", "closure_reason", "version", "submitted_review_version", "resulting_property_detail", "appraisal", "created_at", "updated_at"]
-        read_only_fields = ["code", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_at", "accepted_at", "resulting_property", "version", "created_at", "updated_at"]
+        fields = ["id", "code", "contact", "contact_name", "description", "property_title", "sales_range", "sales_range_name", "scope", "scope_name", "legacy_scope_id", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_to", "assigned_to_name", "assigned_at", "accepted_at", "due_at", "resulting_property", "status", "is_legacy", "legacy_review_status", "legacy_review_notes", "legacy_reviewed_by", "legacy_reviewed_at", "duplicate_of", "closure_reason", "version", "submitted_review_version", "resulting_property_detail", "appraisal", "created_at", "updated_at"]
+        read_only_fields = ["code", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_at", "accepted_at", "resulting_property", "is_legacy", "legacy_review_status", "legacy_review_notes", "legacy_reviewed_by", "legacy_reviewed_at", "version", "created_at", "updated_at"]
 
 
 class InquiryPreferenceSerializer(serializers.ModelSerializer):
@@ -199,12 +209,16 @@ class InquiryPreferenceSerializer(serializers.ModelSerializer):
 class InquirySerializer(serializers.ModelSerializer):
     contact_name = serializers.CharField(source="contact.full_name", read_only=True)
     assigned_to_name = serializers.CharField(source="assigned_to.username", read_only=True, default=None)
-    scope_name = serializers.CharField(source="scope.name", read_only=True, default=None)
+    sales_range = serializers.PrimaryKeyRelatedField(queryset=SalesRange.objects.all(), required=False, allow_null=True)
+    scope = serializers.PrimaryKeyRelatedField(source="sales_range", queryset=SalesRange.objects.all(), required=False, allow_null=True)
+    sales_range_name = serializers.CharField(source="sales_range.name", read_only=True, default=None)
+    scope_name = serializers.CharField(source="sales_range.name", read_only=True, default=None)
+    legacy_scope_id = serializers.IntegerField(source="scope_id", read_only=True)
     preferences = InquiryPreferenceSerializer(many=True, required=False)
 
     class Meta:
         model = models.Inquiry
-        fields = ["id", "code", "contact", "contact_name", "description", "scope", "scope_name", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_to", "assigned_to_name", "assigned_at", "accepted_at", "due_at", "status", "duplicate_of", "closure_reason", "version", "preferences", "created_at", "updated_at"]
+        fields = ["id", "code", "contact", "contact_name", "description", "sales_range", "sales_range_name", "scope", "scope_name", "legacy_scope_id", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_to", "assigned_to_name", "assigned_at", "accepted_at", "due_at", "status", "duplicate_of", "closure_reason", "version", "preferences", "created_at", "updated_at"]
         read_only_fields = ["code", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_at", "accepted_at", "version", "created_at", "updated_at"]
 
     def create(self, validated_data):
@@ -243,13 +257,23 @@ class InquirySerializer(serializers.ModelSerializer):
 
 
 class IntroductionSerializer(serializers.ModelSerializer):
-    listing_title = serializers.CharField(source="listing.title", read_only=True)
     inquiry_code = serializers.CharField(source="inquiry.code", read_only=True)
+    property_file_title = serializers.CharField(source="property_file.title", read_only=True)
+    listing = serializers.IntegerField(source="property_file_id", read_only=True)
+    listing_title = serializers.CharField(source="property_file.title", read_only=True)
 
     class Meta:
         model = models.Introduction
-        fields = ["id", "inquiry", "inquiry_code", "listing", "listing_title", "introduced_terms_snapshot", "introduced_by", "buyer_consultant", "seller_consultant", "status", "feedback", "created_at", "updated_at"]
+        fields = ["id", "inquiry", "inquiry_code", "property_file", "property_file_title", "listing", "listing_title", "introduced_terms_snapshot", "introduced_by", "buyer_consultant", "seller_consultant", "status", "feedback", "created_at", "updated_at"]
         read_only_fields = ["introduced_terms_snapshot", "introduced_by", "buyer_consultant", "seller_consultant", "created_at", "updated_at"]
+
+    def to_internal_value(self, data):
+        normalized = data.copy()
+        if "listing" in normalized:
+            if "property_file" in normalized and str(normalized["listing"]) != str(normalized["property_file"]):
+                raise serializers.ValidationError({"property_file": "شناسه فایل با فیلد سازگاری مغایرت دارد."})
+            normalized["property_file"] = normalized.pop("listing")
+        return super().to_internal_value(normalized)
 
 
 class ViewingSerializer(serializers.ModelSerializer):
@@ -260,10 +284,13 @@ class ViewingSerializer(serializers.ModelSerializer):
 
 
 class DealSerializer(serializers.ModelSerializer):
+    property_file = serializers.PrimaryKeyRelatedField(read_only=True)
+    listing = serializers.IntegerField(source="property_file_id", read_only=True)
+
     class Meta:
         model = models.Deal
-        fields = ["id", "introduction", "viewing", "listing", "inquiry", "assigned_to", "deal_type_version", "stage", "result_notes", "closure_reason", "started_at", "closed_at", "version"]
-        read_only_fields = ["listing", "inquiry", "stage", "closed_at", "version", "started_at"]
+        fields = ["id", "introduction", "viewing", "property_file", "listing", "inquiry", "assigned_to", "deal_type_version", "stage", "result_notes", "closure_reason", "started_at", "closed_at", "version"]
+        read_only_fields = ["property_file", "listing", "inquiry", "stage", "closed_at", "version", "started_at"]
 
 
 class DealParticipantSerializer(serializers.ModelSerializer):

@@ -7,7 +7,7 @@ from apps.accounts.permissions import has_permission
 from apps.accounts.scoping import team_user_ids, user_in_scope
 from apps.common.access import can_access_property, user_is_admin
 from apps.followups.models import FollowUp
-from apps.listings.models import Listing
+from apps.listings.models import PropertyFile
 from apps.properties.models import Property
 from apps.tasks.models import Task
 
@@ -19,7 +19,7 @@ User = get_user_model()
 
 SUBJECT_FIELD_NAMES = {
     TicketSubject.PROPERTY: "property",
-    TicketSubject.LISTING: "listing",
+    TicketSubject.PROPERTY_FILE: "property_file",
     TicketSubject.FOLLOWUP: "followup",
     TicketSubject.TASK: "task",
     TicketSubject.TICKET: "related_ticket",
@@ -89,8 +89,8 @@ def visible_ticket_queryset(user):
         "created_by",
         "last_message_sender",
         "property",
-        "listing",
-        "listing__property",
+        "property_file",
+        "property_file__property",
         "followup",
         "followup__consultant",
         "task",
@@ -140,8 +140,8 @@ def subject_queryset_for_user(user, subject_type: str):
             qs = qs.filter(consultant_id__in=ids)
         return qs
 
-    if subject_type == TicketSubject.LISTING:
-        qs = Listing.objects.select_related("property", "created_by", "assigned_to")
+    if subject_type == TicketSubject.PROPERTY_FILE:
+        qs = PropertyFile.objects.select_related("property", "created_by", "assigned_to")
         if ids is not None:
             qs = qs.filter(assigned_to_id__in=ids)
         return qs
@@ -171,7 +171,7 @@ def get_subject_for_user(user, subject_type: str, subject_id):
         return subject_queryset_for_user(user, subject_type).get(pk=subject_id)
     except (
         Property.DoesNotExist,
-        Listing.DoesNotExist,
+        PropertyFile.DoesNotExist,
         FollowUp.DoesNotExist,
         Task.DoesNotExist,
         Ticket.DoesNotExist,
@@ -187,7 +187,7 @@ def subject_is_accessible(user, subject_type: str, subject) -> bool:
 
     if subject_type == TicketSubject.PROPERTY:
         return can_access_property(user, subject)
-    if subject_type == TicketSubject.LISTING:
+    if subject_type == TicketSubject.PROPERTY_FILE:
         return user_in_scope(user, subject.assigned_to_id)
     if subject_type == TicketSubject.FOLLOWUP:
         return user_in_scope(user, subject.consultant_id)

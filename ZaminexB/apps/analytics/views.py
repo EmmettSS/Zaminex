@@ -15,7 +15,7 @@ from apps.accounts.models import ConsultantProfile, UserRole
 from apps.accounts.permissions import has_permission
 from apps.accounts.scoping import team_user_ids, user_in_scope, user_is_admin
 from apps.followups.models import FollowUp, FollowUpStatus
-from apps.listings.models import Listing
+from apps.listings.models import PropertyFile
 from apps.properties.models import Property
 from apps.tasks.models import Task
 
@@ -32,10 +32,10 @@ from .metrics import (
     consultant_tasks_overdue_count,
     high_prob_leads_by_property,
     images_count_by_property,
-    listing_marketing_metrics,
+    property_file_marketing_metrics,
     property_market_metrics,
     annotate_effective_prices,
-    _listing_sale_price,
+    _property_file_sale_price,
 )
 
 
@@ -78,8 +78,8 @@ def _jalali_month_buckets(count: int = 6) -> list[dict]:
     return buckets
 
 
-def _sale_listing_value(listing) -> Decimal | None:
-    price = _listing_sale_price(listing)
+def _sale_property_file_value(property_file) -> Decimal | None:
+    price = _property_file_sale_price(property_file)
     return Decimal(str(price)) if price else None
 
 SALE_LIKE_DEAL_NAMES = {"sale", "presale", "exchange", "partnership"}
@@ -102,7 +102,7 @@ def _persian_deal_label(deal_type) -> str:
 
 
 def _deal_value(
-    listing,
+    property_file,
     *,
     deal_name: str | None,
     property_price: Decimal | None,
@@ -110,7 +110,7 @@ def _deal_value(
     total = Decimal(0)
 
     if deal_name in SALE_LIKE_DEAL_NAMES:
-        price = _listing_sale_price(listing)
+        price = _property_file_sale_price(property_file)
         if price:
             total += Decimal(str(price))
         elif property_price:
@@ -118,18 +118,18 @@ def _deal_value(
         return total
 
     if deal_name in DEPOSIT_DEAL_NAMES:
-        if listing.deposit:
-            total += Decimal(str(listing.deposit))
-        if deal_name == "mortgage_rent" and listing.monthly_rent:
-            total += Decimal(str(listing.monthly_rent)) * Decimal(30)
+        if property_file.deposit:
+            total += Decimal(str(property_file.deposit))
+        if deal_name == "mortgage_rent" and property_file.monthly_rent:
+            total += Decimal(str(property_file.monthly_rent)) * Decimal(30)
         return total
 
-    if listing.sale_price:
-        total += Decimal(str(listing.sale_price))
-    elif listing.deposit:
-        total += Decimal(str(listing.deposit))
-        if listing.monthly_rent:
-            total += Decimal(str(listing.monthly_rent))
+    if property_file.sale_price:
+        total += Decimal(str(property_file.sale_price))
+    elif property_file.deposit:
+        total += Decimal(str(property_file.deposit))
+        if property_file.monthly_rent:
+            total += Decimal(str(property_file.monthly_rent))
     elif property_price:
         total += Decimal(str(property_price))
     return total
@@ -152,7 +152,7 @@ def _get_monthly_revenue():
         b["by_deal"] = {}
 
     sold_listings = list(
-        Listing.objects.filter(status=Listing.Status.SOLD, updated_at__gte=start_dt)
+        PropertyFile.objects.filter(status=PropertyFile.Status.SOLD, updated_at__gte=start_dt)
         .select_related("property", "deal_type")
     )
     sold_property_prices = annotate_effective_prices(
@@ -308,7 +308,7 @@ def consultant_detail_report(profile) -> dict:
         status=Task.Status.CANCELLED
     )
     followups_qs = FollowUp.objects.filter(consultant=user, is_archived=False)
-    listings_qs = Listing.objects.filter(assigned_to=user)
+    listings_qs = PropertyFile.objects.filter(assigned_to=user)
     properties_qs = Property.objects.filter(consultant=user)
     properties_count = properties_qs.count()
 
@@ -316,7 +316,7 @@ def consultant_detail_report(profile) -> dict:
     completed_tasks = tasks_qs.filter(status=Task.Status.COMPLETED)
     total_tasks = tasks_qs.count()
     completed_count = completed_tasks.count()
-    active_listings = listings_qs.filter(status=Listing.Status.ACTIVE).count()
+    active_listings = listings_qs.filter(status=PropertyFile.Status.ACTIVE).count()
     followup_count = followups_qs.count()
     overdue_count = consultant_tasks_overdue_count(user)
     followups_overdue_count = consultant_followups_overdue_count(user)
@@ -345,7 +345,7 @@ def consultant_detail_report(profile) -> dict:
                 "followups": sum(
                     1 for f in followups_qs if _in_bucket(f.created_at, b)
                 ),
-                "listings": sum(
+                "property_files": sum(
                     1 for l in listings_qs if _in_bucket(l.created_at, b)
                 ),
             }
@@ -469,7 +469,7 @@ def consultant_detail_report(profile) -> dict:
         },
         "kpis": {
             "propertyCount": properties_count,
-            "activeListings": active_listings,
+            "activePropertyFiles": active_listings,
             "openTasks": open_count,
             "completedTasks": completed_count,
             "followupCount": followup_count,
@@ -567,15 +567,15 @@ class ConsultantAnalyticsView(APIView):
 
 
 def _analytics_property_queryset(user):
-    qs = Property.objects.prefetch_related("images", "followups", "tasks", "listings")
+    qs = Property.objects.prefetch_related("images", "followups", "tasks", "property_files")
     ids = team_user_ids(user)
     if ids is not None:
         qs = qs.filter(consultant_id__in=ids)
     return qs.order_by("-created_at")
 
 
-def _analytics_listing_queryset(user):
-    qs = Listing.objects.select_related(
+def _analytics_property_file_queryset(user):
+    qs = PropertyFile.objects.select_related(
         "property", "created_by", "assigned_to"
     ).prefetch_related(
         "property__images", "property__followups", "property__tasks"
@@ -606,7 +606,7 @@ _CHANNEL_SUMMARY_ONLY = (
 
 
 def _channel_summary_for(user) -> list[dict]:
-    qs = Listing.objects.select_related("property").order_by("-created_at")
+    qs = PropertyFile.objects.select_related("property").order_by("-created_at")
     ids = team_user_ids(user)
     if ids is not None:
         qs = qs.filter(assigned_to_id__in=ids)
@@ -638,11 +638,11 @@ class PropertyAnalyticsView(APIView):
         return Response({"properties": rows})
 
 
-class ListingAnalyticsView(APIView):
+class PropertyFileAnalyticsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        qs = _analytics_listing_queryset(request.user)
+        qs = _analytics_property_file_queryset(request.user)
         paginator = StandardResultsSetPagination()
         page = paginator.paginate_queryset(qs, request)
         listings = page if page is not None else list(qs)
@@ -650,21 +650,21 @@ class ListingAnalyticsView(APIView):
             lst.property_id for lst in listings
         )
         rows = [
-            listing_marketing_metrics(lst, high_prob_leads) for lst in listings
+            property_file_marketing_metrics(lst, high_prob_leads) for lst in listings
         ]
         if page is not None:
             response = paginator.get_paginated_response(rows)
             response.data["channels"] = _channel_summary_for(request.user)
             return response
         return Response(
-            {"listings": rows, "channels": channel_marketing_summary(listings, high_prob_leads)}
+            {"property_files": rows, "channels": channel_marketing_summary(listings, high_prob_leads)}
         )
 
 
 def _dashboard_kpis(user) -> dict:
     ids = team_user_ids(user)
     props = Property.active_objects.all()
-    listings = Listing.objects.filter(status=Listing.Status.ACTIVE)
+    listings = PropertyFile.objects.filter(status=PropertyFile.Status.ACTIVE)
     tasks = Task.objects.exclude(
         status__in=[Task.Status.COMPLETED, Task.Status.CANCELLED]
     )
@@ -684,7 +684,7 @@ def _dashboard_kpis(user) -> dict:
         consultants = consultants.filter(user_id__in=ids)
     return {
         "totalProperties": props.count(),
-        "activeListings": listings.count(),
+        "activePropertyFiles": listings.count(),
         "openTasks": tasks.count(),
         "followUpsDue": followups.count(),
         "consultants": consultants.count(),
@@ -839,7 +839,7 @@ class AnalyticsDashboardView(APIView):
             "channelSummary": _channel_summary_for(user),
             "consultantCount": len(c_data.get("consultants") or []),
             "propertyCount": len(properties),
-            "listingCount": _analytics_listing_queryset(user).count(),
+            "listingCount": _analytics_property_file_queryset(user).count(),
             "revenueMonthly": revenue_bundle["months"],
             "revenueDealTypes": revenue_bundle["dealTypes"],
             "propertyComposition": _get_property_composition(composition_qs),
@@ -945,3 +945,7 @@ class AIInsightView(APIView):
             )
 
         return Response({**description, "provider": ai_provider_disclosure()})
+
+
+_sale_listing_value = _sale_property_file_value
+_analytics_listing_queryset = _analytics_property_file_queryset

@@ -41,12 +41,12 @@ def _can_access_media(user, rel_path: str) -> bool:
         )
         if image is None:
             return False
-        from apps.listings.models import Listing
+        from apps.listings.models import PropertyFile
 
-        return Listing.objects.filter(
+        return PropertyFile.objects.filter(
             property_id=image.property_id,
-            status=Listing.Status.ACTIVE,
-            publish_channel=Listing.PublishChannel.WEBSITE,
+            status=PropertyFile.Status.ACTIVE,
+            publish_channel=PropertyFile.PublishChannel.WEBSITE,
             property__review_status="APPROVED",
         ).exists()
 

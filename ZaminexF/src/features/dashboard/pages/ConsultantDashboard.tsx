@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
-import { Page, Role, Property, Listing, FollowUp, ConsultantItem, BadgeV, FollowUpCreatePayload } from "../../../shared/lib/types";
-import { fmtShort, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianTaskStatus, toPersianTaskType, toPersianPriority, toPersianChannel, propertyStatusToUI, toPersianFollowupType, toPersianListingStatus, isFollowUpOverdue, isTaskOverdue } from "../../../shared/lib/utils";
+import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV, FollowUpCreatePayload } from "../../../shared/lib/types";
+import { fmtShort, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianTaskStatus, toPersianTaskType, toPersianPriority, toPersianChannel, propertyStatusToUI, toPersianFollowupType, toPersianPropertyFileStatus, isFollowUpOverdue, isTaskOverdue } from "../../../shared/lib/utils";
 import { Badge } from "../../../shared/components/ui/Badge";
 import { Btn } from "../../../shared/components/ui/Btn";
 import { Input } from "../../../shared/components/ui/Input";
@@ -94,7 +94,7 @@ function ConsultantDashboard({ navigate, tasks, followups, userName, consultantI
   followups: FollowUp[]; 
   userName: string;
   consultantId: string | null;
-  kpis: { properties: number; listings: number; openTasks: number };
+  kpis: { properties: number; propertyFiles: number; openTasks: number };
   recentActivities?: Array<{ id: number; userName: string; action: string; actionLabel?: string; description: string; createdAt: string }>;
   onSaveTask?: (id: string, patch: Record<string, any>) => Promise<void>;
   onDeleteTask?: (id: string) => Promise<void>;
@@ -153,7 +153,7 @@ function ConsultantDashboard({ navigate, tasks, followups, userName, consultantI
       .map((st) => ({ status: st, count: counts.get(st) || 0 }));
   }, [myLocated]);
 
-  const hasMonthly = monthly.some((m: any) => (m.tasksCompleted || 0) + (m.followups || 0) + (m.listings || 0) > 0);
+  const hasMonthly = monthly.some((m: any) => (m.tasksCompleted || 0) + (m.followups || 0) + (m.propertyFiles || 0) > 0);
   return (
     <div className="p-6 max-w-5xl mx-auto space-y-6">
       <div className="flex items-center justify-between">
@@ -162,7 +162,7 @@ function ConsultantDashboard({ navigate, tasks, followups, userName, consultantI
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard label="املاک من" value={kpis.properties.toLocaleString("fa-IR")} icon={<Building2 size={16} />} color="bg-primary/10 text-primary" />
-        <KpiCard label="آگهی‌های فعال" value={kpis.listings.toLocaleString("fa-IR")} icon={<FileText size={16} />} color="bg-blue-50 dark:bg-blue-500/12 text-blue-600 dark:text-blue-300" />
+        <KpiCard label="فایل‌های فعال" value={kpis.propertyFiles.toLocaleString("fa-IR")} icon={<FileText size={16} />} color="bg-blue-50 dark:bg-blue-500/12 text-blue-600 dark:text-blue-300" />
         <KpiCard label="وظایف باز" value={kpis.openTasks.toLocaleString("fa-IR")} icon={<CheckSquare size={16} />} color="bg-amber-50 dark:bg-amber-500/12 text-amber-600 dark:text-amber-300" />
         <KpiCard label="پیگیری‌های پیش‌رو" value={upcomingFollowupsCount.toLocaleString("fa-IR")} icon={<BellRing size={16} />} color="bg-emerald-50 dark:bg-emerald-500/12 text-emerald-600 dark:text-emerald-300" />
       </div>
@@ -198,7 +198,7 @@ function ConsultantDashboard({ navigate, tasks, followups, userName, consultantI
         </Card>
         <Card className="p-5">
           <h2 className="text-sm font-semibold mb-1">پروفایل عملکرد</h2>
-          <p className="text-xs text-muted-foreground mb-4">امتیاز واقعی شما در تکمیل، به‌موقع بودن، پیگیری و پوشش آگهی</p>
+          <p className="text-xs text-muted-foreground mb-4">امتیاز واقعی شما در تکمیل، به‌موقع بودن، پیگیری و پوشش فایل</p>
           {performance.length === 0 ? (
             <p className="py-10 text-center text-xs text-muted-foreground">هنوز داده عملکردی ثبت نشده است.</p>
           ) : (

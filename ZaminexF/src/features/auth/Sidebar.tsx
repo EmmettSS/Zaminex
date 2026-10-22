@@ -19,40 +19,65 @@ function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, user
   role: Role; page: Page; navigate: (p: Page) => void; collapsed: boolean; setCollapsed: (v: boolean) => void; userName: string; userImageUrl?: string | null; onLogout: () => void; ticketUnreadCount?: number;
 }) {
   const adminSections: NavSection[] = [
-    { items: [{ label: "داشبورد", icon: <LayoutDashboard size={16} />, page: "admin-dashboard" }, { label: "املاک", icon: <Building2 size={16} />, children: [{ label: "همه املاک", page: "properties" }, { label: "افزودن ملک", page: "add-property" }] }, { label: "آگهی‌ها", icon: <FileText size={16} />, children: [{ label: "همه آگهی‌ها", page: "listings" }, { label: "اکسپلور آگهی‌ها", page: "listings-explore" }, { label: "ساخت آگهی", page: "create-listing" }] }] },
-    { heading: "عملیات", items: [{ label: "وظایف", icon: <CheckSquare size={16} />, children: [{ label: "تخته کانبان", page: "tasks-kanban" }, { label: "افزودن وظیفه", page: "create-task" }] }, { label: "پیگیری‌ها", icon: <BellRing size={16} />, children: [{ label: "فهرست", page: "follow-ups" }, { label: "ایجاد", page: "create-followup" }] }, { label: "تقویم", icon: <Calendar size={16} />, page: "tasks-calendar" }, { label: "تیکت‌ها", icon: <MessageSquare size={16} />, badge: ticketUnreadCount || undefined, children: [{ label: "تیکت‌های ارسالی", page: "tickets-sent" }, { label: "تیکت‌های دریافتی", page: "tickets-received" }, { label: "فهرست همه تیکت‌ها", page: "tickets-all" }, { label: "ثبت تیکت جدید", page: "create-ticket" }] }] },
-    { heading: "افراد", items: [{ label: "کارشناسان", icon: <Users size={16} />, children: [{ label: "فهرست", page: "consultants" }, { label: "افزودن کارشناس", page: "add-consultant" }] }] },
-    { heading: "مدیریت لاگ‌ها", items: [{ label: "گزارش فعالیت", icon: <Activity size={16} />, page: "activity" }] },
-    { heading: "اطلاعات پایه", items: [{ label: "مدیریت مناطق", icon: <MapPin size={16} />, page: "manage-districts" }, { label: "مدیریت ویژگی‌ها", icon: <SlidersHorizontal size={16} />, page: "manage-attributes" }] },
-    { heading: "پروفایل", items: [{ label: "پروفایل من", icon: <User size={16} />, children: [{ label: "نمای کلی", page: "my-profile" }, { label: "ویرایش پروفایل", page: "my-profile-edit" }, { label: "امنیت", page: "my-profile-security" }] }] },
+    { heading: "فضای کار", items: [{ label: "داشبورد", icon: <LayoutDashboard size={16} />, page: "admin-dashboard" }] },
+    { heading: "پرونده‌ها", items: [
+      { label: "پذیرش و پرونده‌های متقاضی", icon: <FileText size={16} />, children: [{ label: "کارتابل پذیرش", page: "crm-inbox" }, { label: "ثبت ملک", page: "crm-property-register" }, { label: "پرونده‌های ثبت ملک", page: "crm-property-cases" }, { label: "درخواست‌های متقاضی", page: "crm-inquiries" }, { label: "اشخاص", page: "crm-contacts" }] },
+      { label: "املاک", icon: <Building2 size={16} />, children: [{ label: "همه املاک", page: "properties" }, { label: "افزودن ملک", page: "add-property" }] },
+      { label: "فایل‌ها", icon: <FileText size={16} />, children: [{ label: "همه فایل‌ها", page: "property-files" }, { label: "اکسپلور فایل‌ها", page: "property-files-explore" }, { label: "ساخت فایل", page: "create-property-file" }] },
+    ] },
+    { heading: "پیگیری عملیات", items: [
+      { label: "کاریز عملیات", icon: <Activity size={16} />, page: "crm-pipelines" },
+      { label: "تطبیق فایل‌ها", icon: <FileText size={16} />, page: "crm-explore" },
+      { label: "معرفی، بازدید و مذاکره", icon: <Users size={16} />, page: "crm-deals" },
+      { label: "وظایف", icon: <CheckSquare size={16} />, children: [{ label: "تخته کانبان", page: "tasks-kanban" }, { label: "افزودن وظیفه", page: "create-task" }] },
+      { label: "پیگیری‌ها", icon: <BellRing size={16} />, children: [{ label: "فهرست", page: "follow-ups" }, { label: "ایجاد", page: "create-followup" }] },
+      { label: "تقویم", icon: <Calendar size={16} />, page: "tasks-calendar" },
+      { label: "تیکت‌ها", icon: <MessageSquare size={16} />, badge: ticketUnreadCount || undefined, children: [{ label: "تیکت‌های ارسالی", page: "tickets-sent" }, { label: "تیکت‌های دریافتی", page: "tickets-received" }, { label: "فهرست همه تیکت‌ها", page: "tickets-all" }, { label: "ثبت تیکت جدید", page: "create-ticket" }] },
+    ] },
+    { heading: "قرارداد و مالی", items: [
+      { label: "قراردادها", icon: <FileText size={16} />, page: "crm-contracts" },
+      { label: "کمیسیون و وجوه", icon: <Activity size={16} />, page: "crm-finance" },
+    ] },
+    { heading: "مدیریت کاربران و دسترسی", items: [
+      { label: "کارشناسان", icon: <Users size={16} />, children: [{ label: "فهرست", page: "consultants" }, { label: "افزودن کارشناس", page: "add-consultant" }] },
+      { label: "مدیریت کاربران", icon: <Users size={16} />, page: "settings-users" },
+      { label: "دسترسی‌ها", icon: <Lock size={16} />, page: "settings-permissions" },
+      { label: "رنج‌ها و عضویت", icon: <Users size={16} />, page: "settings-ranges" },
+    ] },
+    { heading: "تنظیمات و راهنما", items: [
+      { label: "تنظیمات گردش کار", icon: <Settings size={16} />, page: "crm-settings" },
+      { label: "انواع معامله", icon: <FileText size={16} />, page: "crm-deal-types" },
+      { label: "گزارش‌های عملیات", icon: <Activity size={16} />, page: "crm-reports" },
+      { label: "گزارش فعالیت", icon: <Activity size={16} />, page: "activity" },
+      { label: "اطلاعات پایه", icon: <MapPin size={16} />, children: [{ label: "مدیریت مناطق", page: "manage-districts" }, { label: "مدیریت ویژگی‌ها", page: "manage-attributes" }] },
+      { label: "تنظیمات فضای کاری", icon: <Settings size={16} />, page: "settings-workspace" },
+      { label: "گزینه‌های ورود", icon: <Lock size={16} />, page: "settings-login-options" },
+      { label: "پروفایل من", icon: <User size={16} />, children: [{ label: "نمای کلی", page: "my-profile" }, { label: "ویرایش پروفایل", page: "my-profile-edit" }, { label: "امنیت", page: "my-profile-security" }] },
+    ] },
   ];
   const consultantSections: NavSection[] = [
-    { items: [{ label: "داشبورد", icon: <LayoutDashboard size={16} />, page: "consultant-dashboard" }, { label: "املاک", icon: <Building2 size={16} />, children: [{ label: "ملک های من", page: "my-properties" }, { label: "افزودن", page: "add-property" }] }, { label: "آگهی‌ها", icon: <FileText size={16} />, children: [{ label: "آگهی‌های من", page: "my-listings" }, { label: "اکسپلور آگهی‌ها", page: "listings-explore" }, { label: "افزودن", page: "create-listing" }] }] },
-    { heading: "عملیات", items: [{ label: "وظایف", icon: <CheckSquare size={16} />, children: [{ label: "وظایف من", page: "my-tasks" }, { label: "تخته کانبان", page: "tasks-kanban" }] }, { label: "پیگیری‌های من", icon: <BellRing size={16} />, children: [{ label: "فهرست", page: "my-followups" }, { label: "ایجاد", page: "create-followup" }] }, { label: "تیکت‌ها", icon: <MessageSquare size={16} />, badge: ticketUnreadCount || undefined, children: [{ label: "تیکت‌های ارسالی", page: "tickets-sent" }, { label: "تیکت‌های دریافتی", page: "tickets-received" }, { label: "ثبت تیکت جدید", page: "create-ticket" }] }] },
-    { heading: "پروفایل", items: [{ label: "پروفایل من", icon: <User size={16} />, children: [{ label: "نمای کلی", page: "my-profile" }, { label: "ویرایش پروفایل", page: "my-profile-edit" }, { label: "امنیت", page: "my-profile-security" }] }] },
+    { heading: "فضای کار", items: [{ label: "داشبورد", icon: <LayoutDashboard size={16} />, page: "consultant-dashboard" }] },
+    { heading: "پرونده‌ها", items: [
+      { label: "پذیرش و پرونده‌های متقاضی", icon: <FileText size={16} />, children: [{ label: "کارتابل پذیرش", page: "crm-inbox" }, { label: "ثبت ملک", page: "crm-property-register" }, { label: "پرونده‌های ثبت ملک", page: "crm-property-cases" }, { label: "درخواست‌های متقاضی", page: "crm-inquiries" }, { label: "اشخاص", page: "crm-contacts" }] },
+      { label: "املاک", icon: <Building2 size={16} />, children: [{ label: "ملک‌های من", page: "my-properties" }, { label: "افزودن ملک", page: "add-property" }] },
+      { label: "فایل‌ها", icon: <FileText size={16} />, children: [{ label: "فایل‌های من", page: "my-property-files" }, { label: "اکسپلور فایل‌ها", page: "property-files-explore" }, { label: "افزودن فایل", page: "create-property-file" }] },
+    ] },
+    { heading: "پیگیری عملیات", items: [
+      { label: "کاریز عملیات", icon: <Activity size={16} />, page: "crm-pipelines" },
+      { label: "تطبیق فایل‌ها", icon: <FileText size={16} />, page: "crm-explore" },
+      { label: "معرفی، بازدید و مذاکره", icon: <Users size={16} />, page: "crm-deals" },
+      { label: "وظایف", icon: <CheckSquare size={16} />, children: [{ label: "وظایف من", page: "my-tasks" }, { label: "تخته کانبان", page: "tasks-kanban" }] },
+      { label: "پیگیری‌های من", icon: <BellRing size={16} />, children: [{ label: "فهرست", page: "my-followups" }, { label: "ایجاد", page: "create-followup" }] },
+      { label: "تیکت‌ها", icon: <MessageSquare size={16} />, badge: ticketUnreadCount || undefined, children: [{ label: "تیکت‌های ارسالی", page: "tickets-sent" }, { label: "تیکت‌های دریافتی", page: "tickets-received" }, { label: "ثبت تیکت جدید", page: "create-ticket" }] },
+    ] },
+    { heading: "تنظیمات و راهنما", items: [
+      { label: "تنظیمات فضای کاری", icon: <Settings size={16} />, page: "settings-workspace" },
+      { label: "پروفایل من", icon: <User size={16} />, children: [{ label: "نمای کلی", page: "my-profile" }, { label: "ویرایش پروفایل", page: "my-profile-edit" }, { label: "امنیت", page: "my-profile-security" }] },
+    ] },
   ];
   const { permissions } = usePermissions();
   const baseSections = role === "admin" || role === "range_manager" ? adminSections : consultantSections;
-  const crmPages = getRoleNavPages(role, permissions)
-    .filter((item) => item.page.startsWith("crm-"))
-    .map(({ page, label }) => ({ page, label }));
-  const sectionsWithCrm: NavSection[] = crmPages.length
-    ? [
-        ...baseSections.slice(0, 1),
-        {
-          heading: "CRM",
-          items: [
-            {
-              label: "ماژول CRM",
-              icon: <Users size={16} />,
-              children: crmPages,
-            },
-          ],
-        },
-        ...baseSections.slice(1),
-      ]
-    : baseSections;
-  const sections = sectionsWithCrm
+  const sections = baseSections
     .map((section) => {
       const items = section.items
         .map((item: any) => {
@@ -66,7 +91,7 @@ function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, user
       return { ...section, items };
     })
     .filter((section) => section.items.length > 0);
-  const [expanded, setExpanded] = useState<string[]>(["املاک", "آگهی‌ها", "وظایف", "گزارش‌ها", "تیکت‌ها", "ماژول CRM"]);
+  const [expanded, setExpanded] = useState<string[]>(["پذیرش و پرونده‌های متقاضی", "املاک", "فایل‌ها", "وظایف", "پیگیری‌ها", "تیکت‌ها", "کارشناسان", "پروفایل من"]);
   const toggle = (l: string) => setExpanded((p) => p.includes(l) ? p.filter((x) => x !== l) : [...p, l]);
   const isActive = (p: Page) => page === p;
   const hasActive = (item: { children?: { page: Page }[] }) => item.children?.some((c) => isActive(c.page));

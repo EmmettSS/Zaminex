@@ -171,7 +171,9 @@ class AttributeViewSet(BasicsViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
         entity = self.request.query_params.get("entity")
-        if entity in {Attribute.Entity.PROPERTY, Attribute.Entity.LISTING}:
+        if entity == "listing":
+            entity = Attribute.Entity.PROPERTY_FILE
+        if entity in {Attribute.Entity.PROPERTY, Attribute.Entity.PROPERTY_FILE}:
             queryset = queryset.filter(entity=entity)
         if self.request.query_params.get("facility") in {"1", "true"}:
             queryset = queryset.filter(is_facility=True)
@@ -237,14 +239,14 @@ class AttributeViewSet(BasicsViewSet):
                 {"detail": "گزینه یافت نشد."}, status=status.HTTP_404_NOT_FOUND
             )
 
-        from apps.listings.models import ListingAttributeValue
+        from apps.listings.models import PropertyFileAttributeValue
         from apps.properties.models import PropertyAttributeValue
 
         in_use = (
             PropertyAttributeValue.objects.filter(
                 attribute=attribute, value_text=option.value
             ).exists()
-            or ListingAttributeValue.objects.filter(
+            or PropertyFileAttributeValue.objects.filter(
                 attribute=attribute, value_text=option.value
             ).exists()
         )
@@ -495,7 +497,7 @@ def cached_property_form_schema(property_type_pk: int) -> dict:
     return cache_utils.cache_or_compute(key, compute, REFERENCE_TTL)
 
 
-def _build_listing_form_payload(deal_type: DealType) -> dict:
+def _build_property_file_form_payload(deal_type: DealType) -> dict:
     links = _active_links(deal_type.attribute_links)
     fields = FormFieldSerializer(links, many=True).data
     return {
@@ -509,14 +511,14 @@ def _build_listing_form_payload(deal_type: DealType) -> dict:
     }
 
 
-def cached_listing_form_schema(deal_type_pk: int) -> dict:
-    key = cache_utils.make_key("schema", "listing-form", deal_type_pk)
+def cached_property_file_form_schema(deal_type_pk: int) -> dict:
+    key = cache_utils.make_key("schema", "property-file-form", deal_type_pk)
 
     def compute():
         deal_type = DealType.objects.filter(pk=deal_type_pk).first()
         if deal_type is None:
             return None
-        return _build_listing_form_payload(deal_type)
+        return _build_property_file_form_payload(deal_type)
 
     return cache_utils.cache_or_compute(key, compute, REFERENCE_TTL)
 
@@ -576,7 +578,7 @@ def _all_reference_keys(extra_pts=(), extra_dts=()) -> list:
     for pt in pts:
         keys.append(cache_utils.make_key("schema", "property-form", pt))
     for dt in dts:
-        keys.append(cache_utils.make_key("schema", "listing-form", dt))
+        keys.append(cache_utils.make_key("schema", "property-file-form", dt))
     for pt in [*pts, None]:
         for dt in [*dts, None]:
             keys.append(
@@ -622,7 +624,7 @@ class PropertyFormSchemaView(APIView):
         return Response(payload)
 
 
-class ListingFormSchemaView(APIView):
+class PropertyFileFormSchemaView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
@@ -640,7 +642,7 @@ class ListingFormSchemaView(APIView):
                 {"detail": "نوع معامله یافت نشد."}, status=status.HTTP_404_NOT_FOUND
             )
 
-        return Response(cached_listing_form_schema(deal_type.pk))
+        return Response(cached_property_file_form_schema(deal_type.pk))
 
 
 class SearchSchemaView(APIView):
@@ -780,3 +782,7 @@ class LocationTreeView(APIView):
 
     def get(self, request):
         return Response(cached_location_tree())
+
+
+_build_listing_form_payload = _build_property_file_form_payload
+cached_listing_form_schema = cached_property_file_form_schema

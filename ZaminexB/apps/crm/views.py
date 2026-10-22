@@ -14,11 +14,11 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.accounts.models import ManagementScope, ScopeMembership, ScopeTransferHistory, User, UserRole
+from apps.accounts.models import SalesRange, ScopeMembership, ScopeTransferHistory, User, UserRole
 from apps.accounts.permissions import has_permission, require_permission, user_is_general_manager
 from apps.accounts.scoping import team_user_ids
 from apps.basics.models import DealType, DealTypeFamily, DealTypeVersion, District, PropertyType, PropertyUsage
-from apps.listings.models import Listing, ListingPriceHistory
+from apps.listings.models import PropertyFile, PropertyFilePriceHistory
 from apps.properties.models import Property
 from apps.tasks.models import Task
 
@@ -286,18 +286,21 @@ def scoped_deal_queryset(user):
     ).distinct()
 
 
-def scoped_listing_queryset(user):
-    qs = Listing.objects.all()
+def scoped_property_file_queryset(user):
+    qs = PropertyFile.objects.all()
     if user_is_general_manager(user):
         return qs
     ids = services.scope_team_ids(user)
     if ids is None:
         return qs
-    scope_ids = services.user_scope_ids(user) or set()
+    sales_range_ids = services.user_sales_range_ids(user) or set()
     scope = Q(assigned_to_id__in=ids) | Q(property__consultant_id__in=ids)
-    if scope_ids:
-        scope |= Q(property__registration_case__scope_id__in=scope_ids)
+    if sales_range_ids:
+        scope |= Q(property__registration_case__sales_range_id__in=sales_range_ids)
     return qs.filter(scope).distinct()
+
+
+scoped_listing_queryset = scoped_property_file_queryset
 
 
 def scoped_property_queryset(user):
@@ -307,14 +310,14 @@ def scoped_property_queryset(user):
     ids = services.scope_team_ids(user)
     if ids is None:
         return qs
-    scope_ids = services.user_scope_ids(user) or set()
+    sales_range_ids = services.user_sales_range_ids(user) or set()
     scope = (
         Q(consultant_id__in=ids)
         | Q(registration_case__created_by_id__in=ids)
         | Q(registration_case__assigned_to_id__in=ids)
     )
-    if scope_ids:
-        scope |= Q(registration_case__scope_id__in=scope_ids)
+    if sales_range_ids:
+        scope |= Q(registration_case__sales_range_id__in=sales_range_ids)
     return qs.filter(scope).distinct()
 
 
@@ -356,7 +359,7 @@ def add_deal_participant(deal, payload, user):
     contact = get_object_or_404(models.Contact, pk=payload.get("contact"))
     allowed_contact_ids = {deal.inquiry.contact_id}
     allowed_contact_ids.update(
-        models.PropertyContact.objects.filter(property_id=deal.listing.property_id)
+        models.PropertyContact.objects.filter(property_id=deal.property_file.property_id)
         .values_list("contact_id", flat=True)
     )
     if not user_is_general_manager(user) and contact.pk not in allowed_contact_ids:
@@ -416,8 +419,8 @@ class ContactViewSet(CrmBase):
     @action(detail=True, methods=["get"])
     def related(self, request, pk=None):
         contact = self.get_object()
-        property_cases = models.PropertyRegistrationRequest.objects.filter(contact=contact).select_related("contact", "scope", "assigned_to")
-        inquiries = models.Inquiry.objects.filter(contact=contact).select_related("contact", "scope", "assigned_to")
+        property_cases = models.PropertyRegistrationRequest.objects.filter(contact=contact).select_related("contact", "sales_range", "assigned_to")
+        inquiries = models.Inquiry.objects.filter(contact=contact).select_related("contact", "sales_range", "assigned_to")
         return Response({
             "property_cases": [
                 {"id": item.pk, "type": "PROPERTY_CASE", "code": item.code, "status": item.status, "stage": pipeline_stage(item), "assigned_to": item.assigned_to.get_full_name() or item.assigned_to.username if item.assigned_to else "", "created_at": item.created_at}
@@ -429,26 +432,47 @@ class ContactViewSet(CrmBase):
             ],
         })
 
+    @action(detail=True, methods=["post"])
+    @convert_errors
+    @transaction.atomic
+    @idempotent_action("crm.contact.review_legacy")
+    def review_legacy(self, request, pk=None):
+        require_permission(request.user, "contact.manage")
+        contact = self.get_object()
+        if not contact.is_legacy_placeholder:
+            raise ValidationError({"legacy_review_status": "این شخص به‌عنوان جایگزین داده قدیمی نشان‌گذاری نشده است."})
+        review_status = request.data.get("legacy_review_status", models.LegacyReviewStatus.REVIEWED)
+        if review_status not in (models.LegacyReviewStatus.NEEDS_REVIEW, models.LegacyReviewStatus.REVIEWED):
+            raise ValidationError({"legacy_review_status": "وضعیت بازبینی معتبر نیست."})
+        notes = _text(request.data.get("notes", contact.legacy_review_notes), "notes", max_length=5000)
+        contact.legacy_review_status = review_status
+        contact.legacy_review_notes = notes
+        contact.legacy_reviewed_by = request.user if review_status == models.LegacyReviewStatus.REVIEWED else None
+        contact.legacy_reviewed_at = timezone.now() if review_status == models.LegacyReviewStatus.REVIEWED else None
+        contact.save(update_fields=["legacy_review_status", "legacy_review_notes", "legacy_reviewed_by", "legacy_reviewed_at", "updated_at"])
+        return Response(self.get_serializer(contact).data)
+
 
 class ManagementScopeViewSet(CrmBase):
     allow_create = True
     search_fields = ("name",)
     list_filter_fields = {"active": "is_active"}
     serializer_class = serializers.ManagementScopeSerializer
-    queryset = ManagementScope.objects.all()
+    queryset = SalesRange.objects.all()
 
     def get_queryset(self):
-        ids = services.user_scope_ids(self.request.user)
+        ids = services.user_sales_range_ids(self.request.user)
         if ids is None:
             return super().get_queryset()
         return super().get_queryset().filter(pk__in=ids)
 
     def perform_create(self, serializer):
         require_permission(self.request.user, "scope.manage")
-        scope = serializer.save()
+        sales_range = serializer.save()
         if not user_is_general_manager(self.request.user):
+            sales_range.managers.add(self.request.user)
             ScopeMembership.objects.get_or_create(
-                scope=scope,
+                sales_range=sales_range,
                 user=self.request.user,
                 membership_role=ScopeMembership.MembershipRole.MANAGER,
                 ended_at=None,
@@ -461,8 +485,8 @@ class ManagementScopeViewSet(CrmBase):
 
     @action(detail=True, methods=["get"])
     def members(self, request, pk=None):
-        scope = self.get_object()
-        qs = ScopeMembership.objects.filter(scope=scope).select_related("user", "scope")
+        sales_range = self.get_object()
+        qs = ScopeMembership.objects.filter(sales_range=sales_range).select_related("user", "sales_range", "scope")
         return Response(serializers.ScopeMembershipSerializer(qs, many=True).data)
 
     @action(detail=True, methods=["post"])
@@ -471,7 +495,7 @@ class ManagementScopeViewSet(CrmBase):
     @idempotent_action("crm.scopes.change_membership")
     def change_membership(self, request, pk=None):
         require_permission(request.user, "scope.manage")
-        scope = self.get_object()
+        sales_range = self.get_object()
         user_id = request.data.get("user")
         role = request.data.get("membership_role", ScopeMembership.MembershipRole.MEMBER)
         if role not in ScopeMembership.MembershipRole.values:
@@ -479,38 +503,49 @@ class ManagementScopeViewSet(CrmBase):
         target = get_object_or_404(User, pk=user_id)
         if not target.is_active:
             raise ValidationError({"user": "کاربر غیرفعال عضو رنج نمی‌شود."})
+        expected_role = UserRole.RANGE_MANAGER if role == ScopeMembership.MembershipRole.MANAGER else UserRole.AGENT
+        if target.role != expected_role:
+            raise ValidationError({"user": "نقش کاربر با نوع عضویت انتخاب‌شده سازگار نیست."})
         end_membership = request.data.get("end", False)
         if not isinstance(end_membership, bool):
             raise ValidationError({"end": "مقدار پایان عضویت باید درست یا نادرست باشد."})
         now = timezone.now()
+        relation = sales_range.managers if role == ScopeMembership.MembershipRole.MANAGER else sales_range.members
         if end_membership:
             ScopeMembership.objects.filter(
-                scope=scope,
+                sales_range=sales_range,
                 user=target,
                 membership_role=role,
                 ended_at__isnull=True,
             ).update(ended_at=now)
+            relation.remove(target)
             membership = ScopeMembership.objects.filter(
-                scope=scope, user=target, membership_role=role
+                sales_range=sales_range, user=target, membership_role=role
             ).order_by("-started_at").first()
             return Response(serializers.ScopeMembershipSerializer(membership).data if membership else {})
-        ScopeMembership.objects.filter(user=target, membership_role=role, ended_at__isnull=True).exclude(scope=scope).update(ended_at=now)
-        membership, _ = ScopeMembership.objects.get_or_create(scope=scope, user=target, membership_role=role, ended_at=None, defaults={"started_at": now})
+        relation.add(target)
+        membership, _ = ScopeMembership.objects.get_or_create(
+            sales_range=sales_range,
+            user=target,
+            membership_role=role,
+            ended_at=None,
+            defaults={"started_at": now},
+        )
         return Response(serializers.ScopeMembershipSerializer(membership).data, status=status.HTTP_201_CREATED)
 
 
 class ScopeMembershipViewSet(CrmBase):
-    search_fields = ("scope__name", "user__username", "user__first_name", "user__last_name")
-    list_filter_fields = {"scope": "scope_id", "role": "membership_role"}
+    search_fields = ("sales_range__name", "user__username", "user__first_name", "user__last_name")
+    list_filter_fields = {"sales_range": "sales_range_id", "role": "membership_role"}
     serializer_class = serializers.ScopeMembershipSerializer
-    queryset = ScopeMembership.objects.all().select_related("user", "scope")
+    queryset = ScopeMembership.objects.all().select_related("user", "sales_range", "scope")
 
     def get_queryset(self):
-        ids = services.user_scope_ids(self.request.user)
+        ids = services.user_sales_range_ids(self.request.user)
         qs = super().get_queryset()
         if ids is None:
             return qs
-        return qs.filter(scope_id__in=ids)
+        return qs.filter(sales_range_id__in=ids)
 
 
 class DealTypeVersionViewSet(CrmBase):
@@ -591,10 +626,10 @@ class CaseMixin:
         if not has_permission(user, permission_code):
             return qs.none()
         ids = services.scope_team_ids(user)
-        scope_ids = services.user_scope_ids(user)
+        sales_range_ids = services.user_sales_range_ids(user)
         q = Q(created_by=user) | Q(assigned_to=user)
-        if scope_ids:
-            q |= Q(scope_id__in=scope_ids)
+        if sales_range_ids:
+            q |= Q(sales_range_id__in=sales_range_ids)
         if ids:
             q |= Q(created_by_id__in=ids) | Q(assigned_to_id__in=ids)
         return qs.filter(q).distinct()
@@ -672,8 +707,9 @@ class CaseMixin:
         model = models.PropertyRegistrationRequest if self.basename == "property-cases" else models.Inquiry
         obj = model.objects.select_for_update().get(pk=self.get_object().pk)
         services.check_version(obj, request.data)
-        scope = get_object_or_404(ManagementScope, pk=request.data.get("scope"))
-        services.transfer_scope(obj, request.user, scope, request.data.get("reason", ""))
+        requested_range_id = request.data.get("sales_range", request.data.get("scope"))
+        sales_range = get_object_or_404(SalesRange, pk=requested_range_id)
+        services.transfer_sales_range(obj, request.user, sales_range, request.data.get("reason", ""))
         return Response(self.get_serializer(obj).data)
 
     @action(detail=True, methods=["post"])
@@ -812,11 +848,11 @@ class CaseMixin:
             )
 
         if not is_property_case:
-            for introduction in models.Introduction.objects.filter(inquiry=obj).select_related("listing"):
+            for introduction in models.Introduction.objects.filter(inquiry=obj).select_related("property_file"):
                 add(
                     f"introduction-{introduction.pk}",
                     "introduction",
-                    f"فایل معرفی شد: {introduction.listing.title}",
+                    f"فایل معرفی شد: {introduction.property_file.title}",
                     introduction.created_at,
                     introduction.feedback,
                     status=introduction.get_status_display(),
@@ -864,13 +900,13 @@ class CaseMixin:
         items = []
         for obj in qs:
             kind = None
-            if obj.lead_status == models.LeadStatus.PENDING and (user_is_general_manager(user) or services.can_manage_scope(user, obj.scope_id)):
+            if obj.lead_status == models.LeadStatus.PENDING and (user_is_general_manager(user) or services.can_manage_sales_range(user, obj.sales_range_id)):
                 kind = "LEAD_ACCEPTANCE"
             elif obj.acceptance_status == models.AcceptanceStatus.PENDING and obj.assigned_to_id == user.pk:
                 kind = "ASSIGNMENT_ACCEPTANCE"
-            elif obj.acceptance_status == models.AcceptanceStatus.WITHDRAWAL_PENDING and (user_is_general_manager(user) or services.can_manage_scope(user, obj.scope_id)):
+            elif obj.acceptance_status == models.AcceptanceStatus.WITHDRAWAL_PENDING and (user_is_general_manager(user) or services.can_manage_sales_range(user, obj.sales_range_id)):
                 kind = "WITHDRAWAL_REVIEW"
-            elif obj.reschedule_requests.filter(status=models.AssignmentRescheduleRequest.Status.PENDING).exists() and (user_is_general_manager(user) or services.can_manage_scope(user, obj.scope_id)):
+            elif obj.reschedule_requests.filter(status=models.AssignmentRescheduleRequest.Status.PENDING).exists() and (user_is_general_manager(user) or services.can_manage_sales_range(user, obj.sales_range_id)):
                 kind = "EXTENSION_REVIEW"
             if kind:
                 data = self.get_serializer(obj).data
@@ -942,19 +978,40 @@ def pipeline_stage(obj):
 class PropertyCaseViewSet(CaseMixin, CrmBase):
     allow_create = True
     search_fields = ("code", "contact__full_name", "contact__national_code", "contact__phones__phone", "property_title", "description", "assigned_to__username")
-    list_filter_fields = {"status": "status", "lead_status": "lead_status", "acceptance_status": "acceptance_status", "scope": "scope_id", "assigned_to": "assigned_to_id"}
+    list_filter_fields = {"status": "status", "lead_status": "lead_status", "acceptance_status": "acceptance_status", "sales_range": "sales_range_id", "assigned_to": "assigned_to_id"}
     serializer_class = serializers.PropertyCaseSerializer
     queryset = models.PropertyRegistrationRequest.objects.all().select_related(
-        "contact", "scope", "assigned_to", "resulting_property"
+        "contact", "scope", "sales_range", "assigned_to", "resulting_property"
     ).prefetch_related("appraisal")
 
     def get_queryset(self):
         return self.scoped_queryset(super().get_queryset())
 
+    @action(detail=True, methods=["post"])
+    @convert_errors
+    @transaction.atomic
+    @idempotent_action("crm.property_case.review_legacy")
+    def review_legacy(self, request, pk=None):
+        require_permission(request.user, "case.assign")
+        obj = self.get_object()
+        self.check_view(obj)
+        if not obj.is_legacy:
+            raise ValidationError({"legacy_review_status": "این پرونده از داده‌های قدیمی انتقال نیافته است."})
+        review_status = request.data.get("legacy_review_status", models.LegacyReviewStatus.REVIEWED)
+        if review_status not in (models.LegacyReviewStatus.NEEDS_REVIEW, models.LegacyReviewStatus.REVIEWED):
+            raise ValidationError({"legacy_review_status": "وضعیت بازبینی معتبر نیست."})
+        notes = _text(request.data.get("notes", obj.legacy_review_notes), "notes", max_length=5000)
+        obj.legacy_review_status = review_status
+        obj.legacy_review_notes = notes
+        obj.legacy_reviewed_by = request.user if review_status == models.LegacyReviewStatus.REVIEWED else None
+        obj.legacy_reviewed_at = timezone.now() if review_status == models.LegacyReviewStatus.REVIEWED else None
+        obj.save(update_fields=["legacy_review_status", "legacy_review_notes", "legacy_reviewed_by", "legacy_reviewed_at", "updated_at"])
+        return Response(self.get_serializer(obj).data)
+
     def perform_create(self, serializer):
         require_permission(self.request.user, "case.create")
         user = self.request.user
-        scope = services.resolve_scope(user, self.request.data.get("scope"))
+        sales_range = services.resolve_sales_range(user, self.request.data.get("sales_range", self.request.data.get("scope")))
         desired_deal_type_ids = self.request.data.get("desired_deal_type_ids", [])
         if not isinstance(desired_deal_type_ids, list) or len(desired_deal_type_ids) > 20:
             raise ValidationError({"desired_deal_type_ids": "انواع معامله باید آرایه‌ای با حداکثر ۲۰ مورد باشند."})
@@ -968,14 +1025,14 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
             raise ValidationError({"desired_deal_type_ids": "نوع معامله تکراری است."})
         if DealType.objects.filter(pk__in=desired_deal_type_ids).count() != len(desired_deal_type_ids):
             raise ValidationError({"desired_deal_type_ids": "یک یا چند نوع معامله یافت نشد."})
-        lead_status = models.LeadStatus.ACCEPTED if (user_is_general_manager(user) or services.can_manage_scope(user, scope.pk if scope else None)) else models.LeadStatus.PENDING
+        lead_status = models.LeadStatus.ACCEPTED if (user_is_general_manager(user) or services.can_manage_sales_range(user, sales_range.pk if sales_range else None)) else models.LeadStatus.PENDING
         import uuid
 
-        case = serializer.save(created_by=user, scope=scope, code=f"R-{uuid.uuid4().hex[:8].upper()}", lead_status=lead_status, lead_accepted_by=user if lead_status == models.LeadStatus.ACCEPTED else None, lead_accepted_at=timezone.now() if lead_status == models.LeadStatus.ACCEPTED else None)
+        case = serializer.save(created_by=user, sales_range=sales_range, code=f"R-{uuid.uuid4().hex[:8].upper()}", lead_status=lead_status, lead_accepted_by=user if lead_status == models.LeadStatus.ACCEPTED else None, lead_accepted_at=timezone.now() if lead_status == models.LeadStatus.ACCEPTED else None)
         for deal_type_id in desired_deal_type_ids:
             models.RegistrationRequestDealType.objects.get_or_create(registration_request=case, deal_type_id=deal_type_id)
         if lead_status == models.LeadStatus.PENDING:
-            for manager in services.scope_managers(scope):
+            for manager in services.sales_range_managers(sales_range):
                 services.make_task(f"پذیرش سرنخ {case.code}", manager, user, timezone.now() + timezone.timedelta(days=2), task_type=Task.TaskType.ADMINISTRATIVE)
                 services.notify(manager, "سرنخ جدید", f"سرنخ {case.code} در انتظار پذیرش است.", "PROPERTY_CASE", case.pk)
 
@@ -985,7 +1042,7 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
     @idempotent_action("crm.property_case.set_title")
     def set_title(self, request, pk=None):
         obj = self.get_object()
-        if not (user_is_general_manager(request.user) or services.can_manage_scope(request.user, obj.scope_id)):
+        if not (user_is_general_manager(request.user) or services.can_manage_sales_range(request.user, obj.sales_range_id)):
             raise PermissionDenied("تعیین عنوان ملک فقط برای مدیر مجاز است.")
         title = str(request.data.get("property_title") or "").strip()
         if not title:
@@ -1147,12 +1204,12 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
                         f"{field}_id" if field in ("property_type_ref", "property_usage", "district") else field,
                         value,
                     )
-            if "title" in data and (user_is_general_manager(request.user) or services.can_manage_scope(request.user, obj.scope_id)):
+            if "title" in data and (user_is_general_manager(request.user) or services.can_manage_sales_range(request.user, obj.sales_range_id)):
                 prop.title = title
             prop.review_status = Property.ReviewStatus.NOT_SUBMITTED
             prop.rejection_reason = ""
             prop.save()
-            Listing.objects.filter(property=prop, status=Listing.Status.ACTIVE).update(status=Listing.Status.PAUSED)
+            PropertyFile.objects.filter(property=prop, status=PropertyFile.Status.ACTIVE).update(status=PropertyFile.Status.PAUSED)
         contact = obj.contact
         models.PropertyContact.objects.get_or_create(property=prop, contact=contact, defaults={"role": models.PropertyContact.Role.OWNER, "is_primary": True})
         appraisal, _ = models.PropertyAppraisal.objects.get_or_create(registration_request=obj)
@@ -1195,7 +1252,7 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
         prop.save(update_fields=["review_version", "submitted_review_version", "review_status", "review_requested_at", "rejection_reason", "updated_at"])
         snapshot = {"title": prop.title, "address": prop.address, "district_id": prop.district_id, "area": prop.area, "rooms": prop.rooms, "property_type_ref_id": prop.property_type_ref_id}
         review = models.PropertyReview.objects.create(property=prop, registration_request=obj, submitted_by=request.user, version=prop.review_version, snapshot=snapshot, appraisal_snapshot={"findings": appraisal.findings, "report_text": appraisal.report_text, "visit_notes": appraisal.visit_notes, "version": appraisal.version})
-        for manager in services.scope_managers(obj.scope):
+        for manager in services.sales_range_managers(obj.sales_range):
             services.notify(manager, "بررسی ملک", f"ملک پرونده {obj.code} در انتظار بررسی است.", "PROPERTY", prop.pk)
         return Response(serializers.PropertyReviewSerializer(review).data, status=status.HTTP_201_CREATED)
 
@@ -1205,7 +1262,7 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
     @idempotent_action("crm.property_case.review")
     def review(self, request, pk=None):
         obj = models.PropertyRegistrationRequest.objects.select_for_update(of=("self",)).select_related("resulting_property").get(pk=self.get_object().pk)
-        if not (user_is_general_manager(request.user) or services.can_manage_scope(request.user, obj.scope_id)):
+        if not (user_is_general_manager(request.user) or services.can_manage_sales_range(request.user, obj.sales_range_id)):
             raise PermissionDenied("شما اجازه بررسی این ملک را ندارید.")
         prop = obj.resulting_property
         if prop is None or prop.review_status != Property.ReviewStatus.PENDING:
@@ -1229,6 +1286,8 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
             obj.property_title = title
             prop.title = title
             prop.review_status = Property.ReviewStatus.APPROVED
+            if prop.status == Property.Status.DRAFT:
+                prop.status = Property.Status.AVAILABLE
             prop.rejection_reason = ""
             obj.status = models.CaseStatus.COMPLETED
         elif decision == models.PropertyReview.Decision.CHANGES_REQUIRED:
@@ -1239,7 +1298,7 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
         else:
             raise ValidationError({"decision": "تصمیم نامعتبر است."})
         prop.review_requested_at = None
-        prop.save(update_fields=["title", "review_status", "rejection_reason", "review_requested_at", "updated_at"])
+        prop.save(update_fields=["title", "status", "review_status", "rejection_reason", "review_requested_at", "updated_at"])
         review.decision = decision
         review.reason = reason
         review.reviewed_by = request.user
@@ -1257,7 +1316,7 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
         obj = models.PropertyRegistrationRequest.objects.select_for_update().get(
             pk=self.get_object().pk
         )
-        if not (user_is_general_manager(request.user) or services.can_manage_scope(request.user, obj.scope_id)):
+        if not (user_is_general_manager(request.user) or services.can_manage_sales_range(request.user, obj.sales_range_id)):
             raise PermissionDenied("شما اجازه کارشناسی مجدد را ندارید.")
         reason = str(request.data.get("reason") or "").strip()
         if not reason:
@@ -1266,12 +1325,12 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
             raise ValidationError({"status": "فقط پرونده تکمیل‌شده دارای ملک قابل بازگشایی است."})
         from .models import Contract
 
-        if Contract.objects.filter(deal__introduction__listing__property_id=obj.resulting_property_id, status=Contract.Status.FINALIZED).exists():
+        if Contract.objects.filter(deal__introduction__property_file__property_id=obj.resulting_property_id, status=Contract.Status.FINALIZED).exists():
             raise ValidationError({"status": "پرونده دارای قرارداد قطعی به عرضه برنمی‌گردد."})
         prop = Property.objects.select_for_update().get(pk=obj.resulting_property_id)
         prop.review_status = Property.ReviewStatus.NOT_SUBMITTED
         prop.save(update_fields=["review_status", "updated_at"])
-        Listing.objects.filter(property=prop, status=Listing.Status.ACTIVE).update(status=Listing.Status.PAUSED)
+        PropertyFile.objects.filter(property=prop, status=PropertyFile.Status.ACTIVE).update(status=PropertyFile.Status.PAUSED)
         obj.status = models.CaseStatus.ACTIVE
         obj.version += 1
         obj.save(update_fields=["status", "version", "updated_at"])
@@ -1284,9 +1343,9 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
 class InquiryViewSet(CaseMixin, CrmBase):
     allow_create = True
     search_fields = ("code", "contact__full_name", "contact__national_code", "contact__phones__phone", "description", "assigned_to__username")
-    list_filter_fields = {"status": "status", "lead_status": "lead_status", "acceptance_status": "acceptance_status", "scope": "scope_id", "assigned_to": "assigned_to_id"}
+    list_filter_fields = {"status": "status", "lead_status": "lead_status", "acceptance_status": "acceptance_status", "sales_range": "sales_range_id", "assigned_to": "assigned_to_id"}
     serializer_class = serializers.InquirySerializer
-    queryset = models.Inquiry.objects.all().select_related("contact", "scope", "assigned_to").prefetch_related("preferences")
+    queryset = models.Inquiry.objects.all().select_related("contact", "scope", "sales_range", "assigned_to").prefetch_related("preferences")
 
     def get_queryset(self):
         return self.scoped_queryset(super().get_queryset(), "inquiry.view")
@@ -1294,13 +1353,13 @@ class InquiryViewSet(CaseMixin, CrmBase):
     def perform_create(self, serializer):
         require_permission(self.request.user, "case.create")
         user = self.request.user
-        scope = services.resolve_scope(user, self.request.data.get("scope"))
-        lead_status = models.LeadStatus.ACCEPTED if (user_is_general_manager(user) or services.can_manage_scope(user, scope.pk if scope else None)) else models.LeadStatus.PENDING
+        sales_range = services.resolve_sales_range(user, self.request.data.get("sales_range", self.request.data.get("scope")))
+        lead_status = models.LeadStatus.ACCEPTED if (user_is_general_manager(user) or services.can_manage_sales_range(user, sales_range.pk if sales_range else None)) else models.LeadStatus.PENDING
         import uuid
 
-        inquiry = serializer.save(created_by=user, scope=scope, code=f"I-{uuid.uuid4().hex[:8].upper()}", lead_status=lead_status, lead_accepted_by=user if lead_status == models.LeadStatus.ACCEPTED else None, lead_accepted_at=timezone.now() if lead_status == models.LeadStatus.ACCEPTED else None)
+        inquiry = serializer.save(created_by=user, sales_range=sales_range, code=f"I-{uuid.uuid4().hex[:8].upper()}", lead_status=lead_status, lead_accepted_by=user if lead_status == models.LeadStatus.ACCEPTED else None, lead_accepted_at=timezone.now() if lead_status == models.LeadStatus.ACCEPTED else None)
         if lead_status == models.LeadStatus.PENDING:
-            for manager in services.scope_managers(scope):
+            for manager in services.sales_range_managers(sales_range):
                 services.make_task(f"پذیرش سرنخ {inquiry.code}", manager, user, timezone.now() + timezone.timedelta(days=2), task_type=Task.TaskType.ADMINISTRATIVE)
                 services.notify(manager, "سرنخ جدید", f"سرنخ {inquiry.code} در انتظار پذیرش است.", "INQUIRY", inquiry.pk)
 
@@ -1364,26 +1423,26 @@ class InquiryViewSet(CaseMixin, CrmBase):
     def introduce(self, request, pk=None):
         require_permission(request.user, "introduction.manage")
         inquiry = models.Inquiry.objects.select_for_update().get(pk=self.get_object().pk)
-        can_manage_inquiry = user_is_general_manager(request.user) or services.can_manage_scope(
-            request.user, inquiry.scope_id
+        can_manage_inquiry = user_is_general_manager(request.user) or services.can_manage_sales_range(
+            request.user, inquiry.sales_range_id
         )
         if inquiry.acceptance_status != models.AcceptanceStatus.ACCEPTED and not user_is_general_manager(request.user):
             raise ValidationError({"acceptance_status": "معرفی فقط برای مسئول پذیرفته‌شده ممکن است."})
         if not can_manage_inquiry and inquiry.assigned_to_id != request.user.pk:
             raise PermissionDenied("فقط مسئول پذیرفته‌شده یا مدیر رنج می‌تواند معرفی را ثبت کند.")
-        listing = get_object_or_404(
-            scoped_listing_queryset(request.user).select_related("property"),
-            pk=request.data.get("listing_id"),
+        property_file = get_object_or_404(
+            scoped_property_file_queryset(request.user).select_related("property"),
+            pk=request.data.get("property_file_id", request.data.get("property_file", request.data.get("listing_id", request.data.get("listing")))),
         )
-        if listing.status != Listing.Status.ACTIVE or listing.property.review_status != Property.ReviewStatus.APPROVED:
+        if property_file.status != PropertyFile.Status.ACTIVE or property_file.property.review_status != Property.ReviewStatus.APPROVED:
             raise ValidationError({"listing_id": "فایل انتخاب‌شده فعال و قابل عرضه نیست."})
-        existing = inquiry.introductions.filter(listing=listing, status=models.Introduction.Status.OPEN).first()
+        existing = inquiry.introductions.filter(property_file=property_file, status=models.Introduction.Status.OPEN).first()
         if existing:
             return Response(serializers.IntroductionSerializer(existing).data)
-        intro = models.Introduction.objects.create(inquiry=inquiry, listing=listing, introduced_terms_snapshot=services.listing_snapshot(listing), introduced_by=request.user, buyer_consultant=inquiry.assigned_to, seller_consultant=listing.assigned_to or listing.property.consultant)
+        intro = models.Introduction.objects.create(inquiry=inquiry, property_file=property_file, introduced_terms_snapshot=services.property_file_snapshot(property_file), introduced_by=request.user, buyer_consultant=inquiry.assigned_to, seller_consultant=property_file.assigned_to or property_file.property.consultant)
         if intro.buyer_consultant_id and intro.seller_consultant_id and intro.buyer_consultant_id != intro.seller_consultant_id:
-            services.make_task(f"هماهنگی معرفی {inquiry.code}", intro.seller_consultant, request.user, timezone.now() + timezone.timedelta(days=2), listing.property, Task.TaskType.VIEWING)
-            services.notify(intro.seller_consultant, "معرفی مشترک", f"فایل {listing.title} به متقاضی معرفی شد.", "INTRODUCTION", intro.pk)
+            services.make_task(f"هماهنگی معرفی {inquiry.code}", intro.seller_consultant, request.user, timezone.now() + timezone.timedelta(days=2), property_file.property, Task.TaskType.VIEWING)
+            services.notify(intro.seller_consultant, "معرفی مشترک", f"فایل {property_file.title} به متقاضی معرفی شد.", "INTRODUCTION", intro.pk)
         return Response(serializers.IntroductionSerializer(intro).data, status=status.HTTP_201_CREATED)
 
 
@@ -1398,7 +1457,7 @@ class WithdrawalViewSet(CrmBase):
         qs = super().get_queryset()
         if user_is_general_manager(user):
             return qs
-        return qs.filter(Q(requested_by=user) | Q(property_case__scope_id__in=services.managed_scope_ids(user) or set()) | Q(inquiry__scope_id__in=services.managed_scope_ids(user) or set()))
+        return qs.filter(Q(requested_by=user) | Q(property_case__sales_range_id__in=services.managed_sales_range_ids(user) or set()) | Q(inquiry__sales_range_id__in=services.managed_sales_range_ids(user) or set()))
 
     @action(detail=True, methods=["post"])
     @convert_errors
@@ -1428,7 +1487,7 @@ class RescheduleViewSet(CrmBase):
         qs = super().get_queryset()
         if user_is_general_manager(user):
             return qs
-        return qs.filter(Q(requested_by=user) | Q(property_case__scope_id__in=services.managed_scope_ids(user) or set()) | Q(inquiry__scope_id__in=services.managed_scope_ids(user) or set()))
+        return qs.filter(Q(requested_by=user) | Q(property_case__sales_range_id__in=services.managed_sales_range_ids(user) or set()) | Q(inquiry__sales_range_id__in=services.managed_sales_range_ids(user) or set()))
 
     @action(detail=True, methods=["post"])
     @convert_errors
@@ -1448,10 +1507,10 @@ class RescheduleViewSet(CrmBase):
 
 
 class IntroductionViewSet(CrmBase):
-    search_fields = ("listing__title", "inquiry__code", "inquiry__contact__full_name", "feedback", "status")
+    search_fields = ("property_file__title", "inquiry__code", "inquiry__contact__full_name", "feedback", "status")
     list_filter_fields = {"status": "status"}
     serializer_class = serializers.IntroductionSerializer
-    queryset = models.Introduction.objects.all().select_related("inquiry", "listing")
+    queryset = models.Introduction.objects.all().select_related("inquiry", "property_file")
 
     def get_queryset(self):
         user = self.request.user
@@ -1461,15 +1520,15 @@ class IntroductionViewSet(CrmBase):
         if not has_permission(user, "introduction.manage"):
             return qs.none()
         ids = services.scope_team_ids(user) or set()
-        scope_ids = services.user_scope_ids(user) or set()
+        sales_range_ids = services.user_sales_range_ids(user) or set()
         scope = (
             Q(inquiry__assigned_to_id__in=ids)
             | Q(buyer_consultant_id__in=ids)
             | Q(seller_consultant_id__in=ids)
             | Q(introduced_by_id__in=ids)
         )
-        if scope_ids:
-            scope |= Q(inquiry__scope_id__in=scope_ids)
+        if sales_range_ids:
+            scope |= Q(inquiry__sales_range_id__in=sales_range_ids)
         return qs.filter(scope).distinct()
 
     @action(detail=True, methods=["post"])
@@ -1478,8 +1537,8 @@ class IntroductionViewSet(CrmBase):
     def feedback(self, request, pk=None):
         require_permission(request.user, "introduction.manage")
         intro = self.get_object()
-        can_manage = user_is_general_manager(request.user) or services.can_manage_scope(
-            request.user, intro.inquiry.scope_id
+        can_manage = user_is_general_manager(request.user) or services.can_manage_sales_range(
+            request.user, intro.inquiry.sales_range_id
         )
         if not can_manage and request.user.pk not in {
             intro.buyer_consultant_id,
@@ -1502,7 +1561,7 @@ class IntroductionViewSet(CrmBase):
 
 class ViewingViewSet(CrmBase):
     allow_create = True
-    search_fields = ("introduction__inquiry__code", "introduction__listing__title", "notes", "result")
+    search_fields = ("introduction__inquiry__code", "introduction__property_file__title", "notes", "result")
     list_filter_fields = {"result": "result", "assigned_to": "assigned_to_id"}
     serializer_class = serializers.ViewingSerializer
     queryset = models.Viewing.objects.all().select_related("introduction")
@@ -1515,15 +1574,15 @@ class ViewingViewSet(CrmBase):
         if not has_permission(user, "viewing.manage"):
             return qs.none()
         ids = services.scope_team_ids(user) or set()
-        scope_ids = services.user_scope_ids(user) or set()
+        sales_range_ids = services.user_sales_range_ids(user) or set()
         scope = (
             Q(assigned_to_id__in=ids)
             | Q(introduction__buyer_consultant_id__in=ids)
             | Q(introduction__seller_consultant_id__in=ids)
             | Q(introduction__introduced_by_id__in=ids)
         )
-        if scope_ids:
-            scope |= Q(introduction__inquiry__scope_id__in=scope_ids)
+        if sales_range_ids:
+            scope |= Q(introduction__inquiry__sales_range_id__in=sales_range_ids)
         return qs.filter(scope).distinct()
 
     @convert_errors
@@ -1533,8 +1592,8 @@ class ViewingViewSet(CrmBase):
         intro = serializer.validated_data["introduction"]
         if not services.can_view_inquiry(self.request.user, intro.inquiry):
             raise PermissionDenied("شما اجازه ثبت بازدید برای این متقاضی را ندارید.")
-        can_manage_intro = user_is_general_manager(self.request.user) or services.can_manage_scope(
-            self.request.user, intro.inquiry.scope_id
+        can_manage_intro = user_is_general_manager(self.request.user) or services.can_manage_sales_range(
+            self.request.user, intro.inquiry.sales_range_id
         )
         participants = {
             intro.buyer_consultant_id,
@@ -1545,15 +1604,15 @@ class ViewingViewSet(CrmBase):
             raise PermissionDenied("فقط مدیر رنج یا کارشناس معرفی‌شده می‌تواند بازدید ثبت کند.")
         if intro.status != models.Introduction.Status.OPEN:
             raise ValidationError({"introduction": "معرفی بسته است."})
-        if intro.listing.status != Listing.Status.ACTIVE or intro.listing.property.review_status != Property.ReviewStatus.APPROVED:
+        if intro.property_file.status != PropertyFile.Status.ACTIVE or intro.property_file.property.review_status != Property.ReviewStatus.APPROVED:
             raise ValidationError({"introduction": "فایل فعال و قابل عرضه نیست."})
         requested_assignee = serializer.validated_data.get("assigned_to")
         participant_ids = {
             intro.buyer_consultant_id,
             intro.seller_consultant_id,
         } - {None}
-        can_manage_intro = user_is_general_manager(self.request.user) or services.can_manage_scope(
-            self.request.user, intro.inquiry.scope_id
+        can_manage_intro = user_is_general_manager(self.request.user) or services.can_manage_sales_range(
+            self.request.user, intro.inquiry.sales_range_id
         )
         if requested_assignee and not can_manage_intro and requested_assignee.pk not in participant_ids:
             raise PermissionDenied("مسئول بازدید باید یکی از کارشناسان معرفی‌شده باشد.")
@@ -1561,7 +1620,7 @@ class ViewingViewSet(CrmBase):
         if not can_manage_intro and assigned.pk not in participant_ids:
             raise PermissionDenied("مسئول بازدید باید یکی از کارشناسان معرفی‌شده باشد.")
         viewing = serializer.save(assigned_to=assigned)
-        task = services.make_task(f"بازدید {intro.inquiry.code}", assigned, self.request.user, viewing.scheduled_at, intro.listing.property, Task.TaskType.VIEWING)
+        task = services.make_task(f"بازدید {intro.inquiry.code}", assigned, self.request.user, viewing.scheduled_at, intro.property_file.property, Task.TaskType.VIEWING)
         viewing.task = task
         viewing.save(update_fields=["task"])
         return viewing
@@ -1575,8 +1634,8 @@ class ViewingViewSet(CrmBase):
         viewing = models.Viewing.objects.select_for_update().select_related(
             "introduction__inquiry"
         ).get(pk=self.get_object().pk)
-        can_manage_intro = user_is_general_manager(request.user) or services.can_manage_scope(
-            request.user, viewing.introduction.inquiry.scope_id
+        can_manage_intro = user_is_general_manager(request.user) or services.can_manage_sales_range(
+            request.user, viewing.introduction.inquiry.sales_range_id
         )
         participants = {
             viewing.assigned_to_id,
@@ -1614,8 +1673,8 @@ class ViewingViewSet(CrmBase):
         intro = models.Introduction.objects.select_for_update().get(
             pk=viewing.introduction_id
         )
-        can_manage_intro = user_is_general_manager(request.user) or services.can_manage_scope(
-            request.user, intro.inquiry.scope_id
+        can_manage_intro = user_is_general_manager(request.user) or services.can_manage_sales_range(
+            request.user, intro.inquiry.sales_range_id
         )
         participants = {
             viewing.assigned_to_id,
@@ -1633,11 +1692,11 @@ class ViewingViewSet(CrmBase):
         participant_payloads = request.data.get("participants", [])
         if participant_payloads in (None, []):
             primary_owner = models.PropertyContact.objects.filter(
-                property_id=intro.listing.property_id, is_primary=True
+                property_id=intro.property_file.property_id, is_primary=True
             ).order_by("id").first()
             if primary_owner is None:
                 raise ValidationError({"participants": "پیش از شروع مذاکره، شخص اصلیِ مالک را به ملک پیوند دهید."})
-            family = intro.listing.deal_type.family if intro.listing.deal_type_id else DealTypeFamily.SALE
+            family = intro.property_file.deal_type.family if intro.property_file.deal_type_id else DealTypeFamily.SALE
             buyer_role = (
                 models.DealParticipant.Role.TENANT
                 if family in (DealTypeFamily.RENT, DealTypeFamily.FULL_MORTGAGE)
@@ -1657,10 +1716,10 @@ class ViewingViewSet(CrmBase):
         deal = models.Deal.objects.create(
             introduction=intro,
             viewing=viewing,
-            listing=intro.listing,
+            property_file=intro.property_file,
             inquiry=intro.inquiry,
             assigned_to=intro.buyer_consultant or request.user,
-            deal_type_version=intro.listing.deal_type_version,
+            deal_type_version=intro.property_file.deal_type_version,
         )
         for participant in participant_payloads:
             add_deal_participant(deal, participant, request.user)
@@ -1668,10 +1727,10 @@ class ViewingViewSet(CrmBase):
 
 
 class DealViewSet(CrmBase):
-    search_fields = ("inquiry__code", "inquiry__contact__full_name", "listing__title", "assigned_to__username", "stage")
+    search_fields = ("inquiry__code", "inquiry__contact__full_name", "property_file__title", "assigned_to__username", "stage")
     list_filter_fields = {"stage": "stage", "assigned_to": "assigned_to_id"}
     serializer_class = serializers.DealSerializer
-    queryset = models.Deal.objects.all().select_related("introduction", "listing", "inquiry")
+    queryset = models.Deal.objects.all().select_related("introduction", "property_file", "inquiry")
 
     def get_queryset(self):
         user = self.request.user
@@ -1700,7 +1759,7 @@ class DealViewSet(CrmBase):
         deal.save(update_fields=["stage", "result_notes", "version"])
         managers = User.objects.filter(groups__name="GENERAL_MANAGER", is_active=True)
         for manager in managers:
-            services.make_task(f"تنظیم قرارداد مذاکره {deal.pk}", manager, request.user, timezone.now() + timezone.timedelta(days=3), deal.listing.property, Task.TaskType.CONTRACT)
+            services.make_task(f"تنظیم قرارداد مذاکره {deal.pk}", manager, request.user, timezone.now() + timezone.timedelta(days=3), deal.property_file.property, Task.TaskType.CONTRACT)
             services.notify(manager, "مذاکره موفق", "کار تنظیم قرارداد ایجاد شد.", "DEAL", deal.pk)
         services.record_transition("DEAL", deal.pk, "NEGOTIATION", "AGREED", request.user)
         return Response(serializers.DealSerializer(deal).data)
@@ -1957,7 +2016,7 @@ class ContractViewSet(CrmBase):
     @idempotent_action("crm.contract.finalize")
     def finalize(self, request, pk=None):
         require_general_manager(request.user)
-        contract = models.Contract.objects.select_for_update(of=("self",)).select_related("deal__listing__property").get(pk=self.get_object().pk)
+        contract = models.Contract.objects.select_for_update(of=("self",)).select_related("deal__property_file__property").get(pk=self.get_object().pk)
         if contract.status == models.Contract.Status.FINALIZED:
             return Response(serializers.ContractSerializer(contract).data)
         if contract.status != models.Contract.Status.SIGNING:
@@ -1965,12 +2024,12 @@ class ContractViewSet(CrmBase):
         if not contract.parties.exists() or contract.parties.filter(signature__status=models.ContractSignature.Status.PENDING).exists():
             raise ValidationError({"parties": "امضای همه طرف‌ها کامل نیست."})
         prop = Property.objects.select_for_update().get(
-            pk=contract.deal.listing.property_id
+            pk=contract.deal.property_file.property_id
         )
-        family = contract.deal.listing.deal_type.family if contract.deal.listing.deal_type_id else None
-        conflict = models.Contract.objects.filter(deal__listing__property=prop, status=models.Contract.Status.FINALIZED).exclude(pk=contract.pk)
+        family = contract.deal.property_file.deal_type.family if contract.deal.property_file.deal_type_id else None
+        conflict = models.Contract.objects.filter(deal__property_file__property=prop, status=models.Contract.Status.FINALIZED).exclude(pk=contract.pk)
         if family:
-            conflict = conflict.filter(deal__listing__deal_type__family=family)
+            conflict = conflict.filter(deal__property_file__deal_type__family=family)
         if conflict.exists():
             raise ValidationError({"detail": "برای این ملک قرارداد قطعی ناسازگار وجود دارد."})
         contract.status = models.Contract.Status.FINALIZED
@@ -1981,12 +2040,12 @@ class ContractViewSet(CrmBase):
         deal.stage = models.Deal.Stage.FINALIZED
         deal.closed_at = timezone.now()
         deal.save(update_fields=["stage", "closed_at"])
-        listing = deal.listing
-        listing.status = Listing.Status.SOLD
-        listing.save(update_fields=["status", "updated_at"])
+        property_file = deal.property_file
+        property_file.status = PropertyFile.Status.SOLD
+        property_file.save(update_fields=["status", "updated_at"])
         if family:
-            Listing.objects.filter(property=prop, deal_type__family=family, status=Listing.Status.ACTIVE).exclude(pk=listing.pk).update(status=Listing.Status.ARCHIVED)
-            models.Deal.objects.filter(listing__property=prop, listing__deal_type__family=family, stage=models.Deal.Stage.NEGOTIATION).exclude(pk=deal.pk).update(stage=models.Deal.Stage.LOST, closed_at=timezone.now(), closure_reason="قرارداد قطعی هم‌خانواده")
+            PropertyFile.objects.filter(property=prop, deal_type__family=family, status=PropertyFile.Status.ACTIVE).exclude(pk=property_file.pk).update(status=PropertyFile.Status.ARCHIVED)
+            models.Deal.objects.filter(property_file__property=prop, property_file__deal_type__family=family, stage=models.Deal.Stage.NEGOTIATION).exclude(pk=deal.pk).update(stage=models.Deal.Stage.LOST, closed_at=timezone.now(), closure_reason="قرارداد قطعی هم‌خانواده")
         inquiry = deal.inquiry
         inquiry.status = models.CaseStatus.COMPLETED
         inquiry.save(update_fields=["status", "updated_at"])
@@ -2076,7 +2135,7 @@ class CommissionViewSet(CrmBase):
         contract = get_object_or_404(
             scoped_contract_queryset(request.user)
             .select_for_update(of=("self",))
-            .select_related("deal__listing"),
+            .select_related("deal__property_file"),
             pk=request.data.get("contract"),
             status=models.Contract.Status.FINALIZED,
         )
@@ -2095,7 +2154,7 @@ class CommissionViewSet(CrmBase):
                 models.CommissionPolicyVersion.objects.select_related("deal_type"),
                 pk=request.data.get("policy_version"),
                 status=models.CommissionPolicyVersion.Status.PUBLISHED,
-                deal_type_id=contract.deal.listing.deal_type_id,
+                deal_type_id=contract.deal.property_file.deal_type_id,
             )
         raw_base = request.data.get("base_amount")
         base = raw_base or contract.sale_price or contract.deposit or contract.monthly_rent or 0
@@ -2363,26 +2422,26 @@ class PaymentViewSet(CrmBase):
         return Response(serializers.PaymentSerializer(reversal).data, status=status.HTTP_201_CREATED)
 
 
-class ListingCrmViewSet(CrmBase):
+class PropertyFileCrmViewSet(CrmBase):
     search_fields = ("title", "property__title", "property__internal_code", "property__district__display_name", "deal_type__display_name")
     list_filter_fields = {"status": "status", "deal_type": "deal_type_id"}
-    queryset = Listing.objects.all().select_related("property", "deal_type")
+    queryset = PropertyFile.objects.all().select_related("property", "deal_type")
 
     def get_serializer_class(self):
-        from apps.listings.serializers import ListingSerializer
-        return ListingSerializer
+        from apps.listings.serializers import PropertyFileSerializer
+        return PropertyFileSerializer
 
     def get_queryset(self):
         if not (user_is_general_manager(self.request.user) or has_permission(self.request.user, "pipeline.view")):
             return super().get_queryset().none()
-        return scoped_listing_queryset(self.request.user).select_related("property", "deal_type")
+        return scoped_property_file_queryset(self.request.user).select_related("property", "deal_type")
 
-    @action(detail=False, methods=["post"])
+    @action(detail=False, methods=["post"], url_path="save-property-file")
     @convert_errors
     @transaction.atomic
-    @idempotent_action("crm.listing.save")
-    def save_listing(self, request):
-        require_permission(request.user, "listing.create")
+    @idempotent_action("crm.property_file.save")
+    def save_property_file(self, request):
+        require_permission(request.user, "property_file.create")
         prop = get_object_or_404(Property.objects.select_for_update(), pk=request.data.get("property"))
         if prop.review_status != Property.ReviewStatus.APPROVED:
             raise ValidationError({"property": "فایل عرضه فقط برای ملک تأییدشده ساخته می‌شود."})
@@ -2396,28 +2455,28 @@ class ListingCrmViewSet(CrmBase):
         version = DealTypeVersion.objects.filter(deal_type=deal_type, status=DealTypeVersion.Status.PUBLISHED).order_by("-version_number").first()
         if version is None:
             raise ValidationError({"deal_type": "نسخه منتشرشده‌ای برای این نوع معامله وجود ندارد."})
-        listing = (
-            Listing.objects.select_for_update()
+        property_file = (
+            PropertyFile.objects.select_for_update()
             .filter(property=prop, deal_type=deal_type)
-            .exclude(status=Listing.Status.ARCHIVED)
+            .exclude(status=PropertyFile.Status.ARCHIVED)
             .order_by("-created_at", "-id")
             .first()
         )
-        if listing and listing.status == Listing.Status.SOLD:
+        if property_file and property_file.status == PropertyFile.Status.SOLD:
             raise ValidationError({"status": "فایل فروخته‌شده از این مسیر دوباره فعال نمی‌شود."})
         title = _text(request.data.get("title", prop.title), "title", max_length=255)
         if not title.strip():
             raise ValidationError({"title": "عنوان فایل عرضه الزامی است."})
-        description = _text(request.data.get("description", listing.description if listing else ""), "description", max_length=200000)
-        publish_channel = request.data.get("publish_channel", listing.publish_channel if listing else Listing.PublishChannel.WEBSITE)
-        if publish_channel not in Listing.PublishChannel.values:
+        description = _text(request.data.get("description", property_file.description if property_file else ""), "description", max_length=200000)
+        publish_channel = request.data.get("publish_channel", property_file.publish_channel if property_file else PropertyFile.PublishChannel.WEBSITE)
+        if publish_channel not in PropertyFile.PublishChannel.values:
             raise ValidationError({"publish_channel": "کانال انتشار معتبر نیست."})
-        price_details = request.data.get("price_details", listing.price_details if listing else {})
+        price_details = request.data.get("price_details", property_file.price_details if property_file else {})
         if not isinstance(price_details, dict):
             raise ValidationError({"price_details": "جزئیات قیمت باید یک شیء معتبر باشد."})
         amounts = {}
         for field in ("sale_price", "deposit", "monthly_rent"):
-            raw_amount = request.data.get(field, getattr(listing, field) if listing else None)
+            raw_amount = request.data.get(field, getattr(property_file, field) if property_file else None)
             if raw_amount in (None, ""):
                 amounts[field] = None
             else:
@@ -2426,9 +2485,9 @@ class ListingCrmViewSet(CrmBase):
                     raise ValidationError({field: "مبلغ باید عدد صحیحِ نامنفی باشد."})
                 amounts[field] = amount
         status_value = request.data.get(
-            "status", listing.status if listing else Listing.Status.ACTIVE
+            "status", property_file.status if property_file else PropertyFile.Status.ACTIVE
         )
-        if status_value not in (Listing.Status.ACTIVE, Listing.Status.PAUSED):
+        if status_value not in (PropertyFile.Status.ACTIVE, PropertyFile.Status.PAUSED):
             raise ValidationError({"status": "فایل عرضه فقط فعال یا متوقف ذخیره می‌شود."})
         payload = {
             "title": title.strip(),
@@ -2439,8 +2498,8 @@ class ListingCrmViewSet(CrmBase):
             "deal_type_version": version,
             "assigned_to_id": owner_id,
         }
-        if listing is None:
-            listing = Listing.objects.create(
+        if property_file is None:
+            property_file = PropertyFile.objects.create(
                 property=prop,
                 deal_type=deal_type,
                 created_by=request.user,
@@ -2449,38 +2508,42 @@ class ListingCrmViewSet(CrmBase):
             )
         else:
             for key, value in payload.items():
-                setattr(listing, key, value)
-            listing.version += 1
-            listing.status = status_value
-            listing.save()
-        ListingPriceHistory.objects.create(listing=listing, sale_price=listing.sale_price, deposit=listing.deposit, monthly_rent=listing.monthly_rent, price_details=listing.price_details, changed_by=request.user)
-        from apps.listings.serializers import ListingSerializer
+                setattr(property_file, key, value)
+            property_file.version += 1
+            property_file.status = status_value
+            property_file.save()
+        PropertyFilePriceHistory.objects.create(property_file=property_file, sale_price=property_file.sale_price, deposit=property_file.deposit, monthly_rent=property_file.monthly_rent, price_details=property_file.price_details, changed_by=request.user)
+        from apps.listings.serializers import PropertyFileSerializer
 
-        return Response(ListingSerializer(listing, context=self.get_serializer_context()).data)
+        return Response(PropertyFileSerializer(property_file, context=self.get_serializer_context()).data)
+
+    @action(detail=False, methods=["post"], url_path="save-listing")
+    def save_listing(self, request):
+        return self.save_property_file(request)
 
     @action(detail=False, methods=["get"])
     def explore(self, request):
         if not (user_is_general_manager(request.user) or has_permission(request.user, "pipeline.view")):
             raise PermissionDenied("شما اجازه مشاهده فایل‌های عرضه را ندارید.")
-        qs = scoped_listing_queryset(request.user).filter(
-            status=Listing.Status.ACTIVE,
+        qs = scoped_property_file_queryset(request.user).filter(
+            status=PropertyFile.Status.ACTIVE,
             property__review_status=Property.ReviewStatus.APPROVED,
         ).select_related("property", "deal_type")
         qs = self.apply_list_query(qs)
         page = self.paginate_queryset(qs)
         listings = page if page is not None else qs[:200]
         data = []
-        for listing in listings:
+        for property_file in listings:
             data.append(
                 {
-                    "id": listing.pk,
-                    "title": listing.title,
-                    "deal_type": listing.deal_type_id,
-                    "deal_type_name": listing.deal_type.display_name if listing.deal_type else "",
-                    "sale_price": listing.sale_price,
-                    "deposit": listing.deposit,
-                    "monthly_rent": listing.monthly_rent,
-                    "property": {"id": listing.property_id, "title": listing.property.title, "area": listing.property.area, "rooms": listing.property.rooms, "district": listing.property.district.display_name if listing.property.district else listing.property.neighborhood},
+                    "id": property_file.pk,
+                    "title": property_file.title,
+                    "deal_type": property_file.deal_type_id,
+                    "deal_type_name": property_file.deal_type.display_name if property_file.deal_type else "",
+                    "sale_price": property_file.sale_price,
+                    "deposit": property_file.deposit,
+                    "monthly_rent": property_file.monthly_rent,
+                    "property": {"id": property_file.property_id, "title": property_file.property.title, "area": property_file.property.area, "rooms": property_file.property.rooms, "district": property_file.property.district.display_name if property_file.property.district else property_file.property.neighborhood},
                 }
             )
         return self.get_paginated_response(data) if page is not None else Response(data)
@@ -2498,13 +2561,26 @@ class DashboardViewSet(viewsets.ViewSet):
         inquiry_view.request = request
         cases = case_view.get_queryset()
         inquiries = inquiry_view.get_queryset()
+        operational_cases = cases.filter(is_legacy=False)
+        legacy_cases = cases.filter(is_legacy=True)
+        contact_view = ContactViewSet()
+        contact_view.request = request
+        legacy_contacts = contact_view.get_queryset().filter(
+            is_legacy_placeholder=True,
+            legacy_review_status=models.LegacyReviewStatus.NEEDS_REVIEW,
+        )
+        pending_reviews = scoped_property_queryset(user).filter(
+            review_status=Property.ReviewStatus.PENDING
+        ).exclude(registration_case__is_legacy=True)
         data = {
-            "property_cases": cases.count(),
-            "pending_leads": cases.filter(lead_status=models.LeadStatus.PENDING).count() + inquiries.filter(lead_status=models.LeadStatus.PENDING).count(),
-            "pending_assignments": cases.filter(acceptance_status=models.AcceptanceStatus.PENDING, assigned_to=user).count() + inquiries.filter(acceptance_status=models.AcceptanceStatus.PENDING, assigned_to=user).count(),
-            "pending_reviews": scoped_property_queryset(user).filter(review_status=Property.ReviewStatus.PENDING).count() if user_is_general_manager(user) or has_permission(user, "property.review_decide") else 0,
-            "active_listings": scoped_listing_queryset(user).filter(
-                status=Listing.Status.ACTIVE,
+            "property_cases": operational_cases.count(),
+            "pending_leads": operational_cases.filter(lead_status=models.LeadStatus.PENDING).count() + inquiries.filter(lead_status=models.LeadStatus.PENDING).count(),
+            "pending_assignments": operational_cases.filter(acceptance_status=models.AcceptanceStatus.PENDING, assigned_to=user).count() + inquiries.filter(acceptance_status=models.AcceptanceStatus.PENDING, assigned_to=user).count(),
+            "pending_reviews": pending_reviews.count() if user_is_general_manager(user) or has_permission(user, "property.review_decide") else 0,
+            "legacy_property_cases": legacy_cases.count(),
+            "legacy_placeholder_contacts": legacy_contacts.count(),
+            "active_listings": scoped_property_file_queryset(user).filter(
+                status=PropertyFile.Status.ACTIVE,
                 property__review_status=Property.ReviewStatus.APPROVED,
             ).count(),
             "open_deals": scoped_deal_queryset(user).filter(
@@ -2543,11 +2619,19 @@ class DashboardViewSet(viewsets.ViewSet):
         inquiry_view.request = request
         cases = case_view.get_queryset()
         inquiries = inquiry_view.get_queryset()
+        contact_view = ContactViewSet()
+        contact_view.request = request
+        legacy_placeholder_contacts = contact_view.get_queryset().filter(
+            is_legacy_placeholder=True,
+            legacy_review_status=models.LegacyReviewStatus.NEEDS_REVIEW,
+        )
         deals = scoped_deal_queryset(user)
         commissions = scoped_commission_queryset(user)
         return Response(
             {
-                "cases_by_stage": list(cases.values("status").annotate(count=Count("id"))),
+                "cases_by_stage": list(cases.filter(is_legacy=False).values("status").annotate(count=Count("id"))),
+                "legacy_property_cases": cases.filter(is_legacy=True).count(),
+                "legacy_placeholder_contacts": legacy_placeholder_contacts.count(),
                 "inquiries_by_stage": list(inquiries.values("status").annotate(count=Count("id"))),
                 "deals_by_stage": list(deals.values("stage").annotate(count=Count("id"))),
                 "commissions": {"final": commissions.aggregate(total=Sum("final_amount"))["total"] or 0},

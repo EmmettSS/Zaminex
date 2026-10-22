@@ -29,7 +29,7 @@ import { SelectField } from "../../../shared/components/ui/SelectField";
 
 const SUBJECT_OPTIONS: Array<{ value: TicketSubjectType; label: string }> = [
   { value: "PROPERTY", label: "املاک موجود" },
-  { value: "LISTING", label: "آگهی‌های موجود" },
+  { value: "PROPERTY_FILE", label: "فایل‌های موجود" },
   { value: "FOLLOWUP", label: "پیگیری‌های موجود" },
   { value: "TASK", label: "وظایف موجود" },
   { value: "TICKET", label: "تیکت‌های موجود" },
@@ -638,7 +638,7 @@ function TicketCreateForm({
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <SelectField label="موضوع تیکت" value={subjectType} onChange={onSubjectTypeChange} options={subjectOptions} required />
-          <Input label="عنوان تیکت (اختیاری)" value={title} onChange={setTitle} placeholder="مثلاً درخواست بررسی آگهی" />
+          <Input label="عنوان تیکت (اختیاری)" value={title} onChange={setTitle} placeholder="مثلاً درخواست بررسی فایل" />
         </div>
         <RemoteSubjectSelect type={subjectType} value={subjectId} onChange={setSubjectId} csrfToken={csrfToken} />
         {canViewAllTickets && subjectType === "PROPERTY" ? (
@@ -649,7 +649,7 @@ function TicketCreateForm({
           <RemoteRecipientPicker values={recipientIds} onChange={setRecipientIds} csrfToken={csrfToken} />
         )}
         <Input label="متن پیام" value={message} onChange={setMessage} textarea rows={7} placeholder="متن تیکت را بنویسید…" required />
-        <Input label="برچسب‌ها" value={tagsInput} onChange={setTagsInput} placeholder="مثلاً آگهی، فوری (با ویرگول جدا کنید)" />
+        <Input label="برچسب‌ها" value={tagsInput} onChange={setTagsInput} placeholder="مثلاً فایل، فوری (با ویرگول جدا کنید)" />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <JalaliDateInput
             label="مهلت پاسخ سفارشی (تاریخ)"

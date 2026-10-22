@@ -58,7 +58,7 @@ const toPersianPropertyStatus = (st?: string | null): string => {
   return map[String(st || "").trim()] || st || "آماده واگذاری";
 };
 
-const toPersianListingStatus = (st?: string | null): string => {
+const toPersianPropertyFileStatus = (st?: string | null): string => {
   const map: Record<string, string> = {
     "Draft": "پیش‌نویس", "DRAFT": "پیش‌نویس", "draft": "پیش‌نویس",
     "Pending Approval": "در انتظار تایید", "PENDING_APPROVAL": "در انتظار تایید", "PENDING APPROVAL": "در انتظار تایید",
@@ -191,7 +191,7 @@ export {
   toPersianType,
   toPersianDeal,
   toPersianPropertyStatus,
-  toPersianListingStatus,
+  toPersianPropertyFileStatus,
   toPersianTaskType,
   toPersianTaskStatus,
   toPersianPriority,

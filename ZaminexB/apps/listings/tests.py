@@ -980,7 +980,7 @@ class ListingExploreAndRecommendationTests(TestCase):
     def test_public_explore_page_is_available_without_login(self):
         response = self.client.get("/listings/explore/")
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "public-listings-root")
+        self.assertContains(response, "public-property-files-root")
 
     def test_public_explore_only_returns_active_website_listings(self):
         response = self.client.get("/listings/api/explore/?page_size=100")

@@ -15,7 +15,7 @@ import { toast } from "../lib/utils";
 import { createPortal } from "react-dom";
 import { apiFetch } from "../lib/apiClient";
 import { resolveNotificationTarget } from "../lib/notificationTarget";
-function NotifDrawer({ open, onClose, notifications = [], csrfToken, onOpenTicket, onOpenProperty, onOpenListing }: { open: boolean; onClose: () => void; notifications?: any[]; csrfToken?: string; onOpenTicket?: (ticketId: string, folder?: "sent" | "received") => void; onOpenProperty?: (propertyId: string) => void; onOpenListing?: (listingId: string) => void }) {
+function NotifDrawer({ open, onClose, notifications = [], csrfToken, onOpenTicket, onOpenProperty, onOpenPropertyFile }: { open: boolean; onClose: () => void; notifications?: any[]; csrfToken?: string; onOpenTicket?: (ticketId: string, folder?: "sent" | "received") => void; onOpenProperty?: (propertyId: string) => void; onOpenPropertyFile?: (propertyFileId: string) => void }) {
   const handleMarkRead = async (notifId: number) => {
     try {
       await apiFetch(`/common/api/notifications/${notifId}/read/`, { method: "POST" }, csrfToken);
@@ -36,9 +36,9 @@ function NotifDrawer({ open, onClose, notifications = [], csrfToken, onOpenTicke
     property_pending_review: "bg-amber-100 dark:bg-amber-500/18 text-amber-600 dark:text-amber-300",
     property_approved: "bg-emerald-100 dark:bg-emerald-500/18 text-emerald-600 dark:text-emerald-300",
     property_rejected: "bg-red-100 dark:bg-red-500/18 text-red-600 dark:text-red-300",
-    listing_pending_review: "bg-amber-100 dark:bg-amber-500/18 text-amber-600 dark:text-amber-300",
-    listing_approved: "bg-emerald-100 dark:bg-emerald-500/18 text-emerald-600 dark:text-emerald-300",
-    listing_rejected: "bg-red-100 dark:bg-red-500/18 text-red-600 dark:text-red-300",
+    property_file_pending_review: "bg-amber-100 dark:bg-amber-500/18 text-amber-600 dark:text-amber-300",
+    property_file_approved: "bg-emerald-100 dark:bg-emerald-500/18 text-emerald-600 dark:text-emerald-300",
+    property_file_rejected: "bg-red-100 dark:bg-red-500/18 text-red-600 dark:text-red-300",
     ticket_created: "bg-violet-100 dark:bg-violet-500/18 text-violet-600 dark:text-violet-300",
     ticket_reply: "bg-blue-100 dark:bg-blue-500/18 text-blue-600 dark:text-blue-300",
     ticket_status_changed: "bg-amber-100 dark:bg-amber-500/18 text-amber-600 dark:text-amber-300",
@@ -51,7 +51,7 @@ function NotifDrawer({ open, onClose, notifications = [], csrfToken, onOpenTicke
       case "task_assigned": case "task_status_changed": return <CheckSquare size={13} />;
       case "followup_created": return <BellRing size={13} />;
       case "property_assigned": case "property_pending_review": case "property_approved": case "property_rejected": return <Building2 size={13} />;
-      case "listing_pending_review": case "listing_approved": case "listing_rejected": return <FileText size={13} />;
+      case "property_file_pending_review": case "property_file_approved": case "property_file_rejected": return <FileText size={13} />;
       case "ticket_created": case "ticket_reply": case "ticket_status_changed": return <MessageSquare size={13} />;
       default: return <Settings size={13} />;
     }
@@ -80,8 +80,8 @@ function NotifDrawer({ open, onClose, notifications = [], csrfToken, onOpenTicke
                   if (target.kind === "ticket" && onOpenTicket) {
                     onOpenTicket(target.id, target.folder);
                     onClose();
-                  } else if (target.kind === "listing" && onOpenListing) {
-                    onOpenListing(target.id);
+                  } else if (target.kind === "propertyFile" && onOpenPropertyFile) {
+                    onOpenPropertyFile(target.id);
                     onClose();
                   } else if (target.kind === "property" && onOpenProperty) {
                     onOpenProperty(target.id);

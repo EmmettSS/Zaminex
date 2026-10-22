@@ -1,6 +1,6 @@
 export type NotificationTarget =
   | { kind: "ticket"; id: string; folder: "sent" | "received" }
-  | { kind: "listing" | "property"; id: string }
+  | { kind: "propertyFile" | "property"; id: string }
   | { kind: "none" };
 
 function validId(value: unknown): string | undefined {
@@ -17,12 +17,12 @@ export function resolveNotificationTarget(notification: unknown): NotificationTa
     ? source.metadata as Record<string, unknown>
     : {};
   const type = typeof source.type === "string" ? source.type : "";
-  const listingId = validId(metadata.listingId) ?? validId(metadata.listing_id);
+  const propertyFileId = validId(metadata.propertyFileId) ?? validId(metadata.property_file_id);
   const propertyId = validId(metadata.propertyId) ?? validId(metadata.property_id);
   const ticketId = validId(metadata.ticketId) ?? validId(metadata.ticket_id);
 
-  if (type.startsWith("listing_")) {
-    return listingId ? { kind: "listing", id: listingId } : { kind: "none" };
+  if (type.startsWith("property_file_")) {
+    return propertyFileId ? { kind: "propertyFile", id: propertyFileId } : { kind: "none" };
   }
   if (type.startsWith("property_")) {
     return propertyId ? { kind: "property", id: propertyId } : { kind: "none" };
@@ -34,7 +34,7 @@ export function resolveNotificationTarget(notification: unknown): NotificationTa
       folder: metadata.ticketFolder === "sent" ? "sent" : "received",
     };
   }
-  if (listingId) return { kind: "listing", id: listingId };
+  if (propertyFileId) return { kind: "propertyFile", id: propertyFileId };
   if (propertyId) return { kind: "property", id: propertyId };
   return { kind: "none" };
 }

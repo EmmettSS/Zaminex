@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
 import { fuzzyFilter, fuzzyMatch } from "../../../shared/lib/fuzzySearch";
-import { Page, Role, Property, Listing, FollowUp, ConsultantItem, BadgeV, FollowUpCreatePayload } from "../../../shared/lib/types";
-import { fmtShort, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianTaskStatus, toPersianTaskType, toPersianPriority, toPersianChannel, propertyStatusToUI, toPersianFollowupType, toPersianListingStatus } from "../../../shared/lib/utils";
+import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV, FollowUpCreatePayload } from "../../../shared/lib/types";
+import { fmtShort, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianTaskStatus, toPersianTaskType, toPersianPriority, toPersianChannel, propertyStatusToUI, toPersianFollowupType, toPersianPropertyFileStatus } from "../../../shared/lib/utils";
 import { Badge } from "../../../shared/components/ui/Badge";
 import { Btn } from "../../../shared/components/ui/Btn";
 import { Input } from "../../../shared/components/ui/Input";
@@ -29,7 +29,7 @@ type Attribute = {
   dataType: string;
   inputType: string;
   filterType: string;
-  entity: "property" | "listing";
+  entity: "property" | "propertyFile";
   unit: string;
   category: string;
   isFacility: boolean;
@@ -77,7 +77,7 @@ const DATA_TYPE_LABEL: Record<string, string> = Object.fromEntries(
 
 const ENTITIES = [
   { label: "ملک", value: "property" },
-  { label: "آگهی", value: "listing" },
+  { label: "فایل", value: "propertyFile" },
 ];
 
 const FILTER_TYPES = [
@@ -133,7 +133,7 @@ function AttributesPage({ csrfToken }: { csrfToken: string }) {
 
   const [propertyTypes, setPropertyTypes] = useState<TypeRow[]>([]);
   const [dealTypes, setDealTypes] = useState<TypeRow[]>([]);
-  const [bindKind, setBindKind] = useState<"property" | "listing">("property");
+  const [bindKind, setBindKind] = useState<"property" | "propertyFile">("property");
   const [bindTypeId, setBindTypeId] = useState("");
   const [bindings, setBindings] = useState<Binding[]>([]);
   const [bindingsLoading, setBindingsLoading] = useState(false);
@@ -565,7 +565,7 @@ function AttributesPage({ csrfToken }: { csrfToken: string }) {
   const subtitleFor = (a: Attribute) => {
     const parts = [DATA_TYPE_LABEL[a.dataType] ?? a.dataType];
     if (a.unit) parts.push(a.unit);
-    parts.push(a.entity === "property" ? "ملک" : "آگهی");
+    parts.push(a.entity === "property" ? "ملک" : "فایل");
     if (a.isCore) parts.push("فیلد ثابت");
     else parts.push(`${a.usageCount.toLocaleString("fa-IR")} نوع`);
     return parts.join(" · ");
@@ -685,7 +685,7 @@ function AttributesPage({ csrfToken }: { csrfToken: string }) {
                   >
                     <option value="">همه</option>
                     <option value="property">ملک</option>
-                    <option value="listing">آگهی</option>
+                    <option value="propertyFile">فایل</option>
                   </select>
                   <div className="relative max-w-xs">
                     <Search size={12} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -795,8 +795,8 @@ function AttributesPage({ csrfToken }: { csrfToken: string }) {
               <SelectField
                 label="دسته"
                 value={bindKind}
-                onChange={(v) => { setBindKind(v as "property" | "listing"); setBindTypeId(""); setBindAttrId(""); }}
-                options={[{ label: "نوع ملک", value: "property" }, { label: "نوع معامله", value: "listing" }]}
+                onChange={(v) => { setBindKind(v as "property" | "propertyFile"); setBindTypeId(""); setBindAttrId(""); }}
+                options={[{ label: "نوع ملک", value: "property" }, { label: "نوع معامله", value: "propertyFile" }]}
               />
               <SelectField
                 label={bindKind === "property" ? "نوع ملک" : "نوع معامله"}

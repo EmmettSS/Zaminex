@@ -14,7 +14,7 @@ from apps.common.date_filters import (
 )
 from apps.common.pagination import LargeListPagination
 from apps.common.thread_locals import set_current_user
-from apps.listings.models import Listing
+from apps.listings.models import PropertyFile
 
 from .history import task_history_items
 from .models import Task
@@ -61,7 +61,7 @@ class TaskViewSet(viewsets.ModelViewSet):
         ).prefetch_related(
             Prefetch(
                 "property__listings",
-                queryset=Listing.objects.select_related("deal_type"),
+                queryset=PropertyFile.objects.select_related("deal_type"),
             )
         )
 

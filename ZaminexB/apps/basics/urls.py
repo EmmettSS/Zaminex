@@ -11,7 +11,7 @@ from .views import (
     ProvinceViewSet,
     DealTypeAttributeViewSet,
     DealTypeViewSet,
-    ListingFormSchemaView,
+    PropertyFileFormSchemaView,
     PropertyFormSchemaView,
     PropertyTypeAttributeViewSet,
     PropertyTypeViewSet,
@@ -52,8 +52,13 @@ urlpatterns = [
         name="schema-property-form",
     ),
     path(
+        "schema/property-file-form/",
+        PropertyFileFormSchemaView.as_view(),
+        name="schema-property-file-form",
+    ),
+    path(
         "schema/listing-form/",
-        ListingFormSchemaView.as_view(),
+        PropertyFileFormSchemaView.as_view(),
         name="schema-listing-form",
     ),
     path("schema/search/", SearchSchemaView.as_view(), name="schema-search"),

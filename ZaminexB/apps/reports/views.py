@@ -147,7 +147,7 @@ def property_report_print(request, property_id):
             "district__city",
             "district__city__province",
         )
-        .prefetch_related("listings__deal_type", "tasks", "followups", "images")
+        .prefetch_related("property_files__deal_type", "tasks", "followups", "images")
         .filter(pk=pid)
         .first()
     )

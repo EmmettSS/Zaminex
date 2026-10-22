@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Building2, ChevronLeft, ChevronRight, MapPin, Search, Sparkles } from "lucide-react";
 import { ThemeModeSwitch } from "../../../shared/components/ThemeModeSwitch";
 
-type PublicListing = {
+type PublicPropertyFile = {
   id: number;
   title: string;
   description: string;
@@ -20,11 +20,11 @@ type PublicListing = {
   imageUrl: string | null;
 };
 
-type ListingPageData = {
+type PropertyFilePageData = {
   count: number;
   next: string | null;
   previous: string | null;
-  results: PublicListing[];
+  results: PublicPropertyFile[];
 };
 
 const pageFromLocation = () => {
@@ -41,13 +41,13 @@ const formatAmount = (value: string | null) => {
     : null;
 };
 
-function PublicListingsPage() {
+function PublicPropertyFilesPage() {
   const initialParams = useMemo(() => new URLSearchParams(window.location.search), []);
   const [query, setQuery] = useState(initialParams.get("q") || "");
   const [search, setSearch] = useState(initialParams.get("q") || "");
   const [dealType, setDealType] = useState(initialParams.get("dealType") || "");
   const [page, setPage] = useState(pageFromLocation);
-  const [listings, setListings] = useState<PublicListing[]>([]);
+  const [propertyFiles, setPropertyFiles] = useState<PublicPropertyFile[]>([]);
   const [count, setCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -74,24 +74,24 @@ function PublicListingsPage() {
 
     setLoading(true);
     setError(null);
-    fetch(`/listings/api/explore/?${params.toString()}`, {
+    fetch(`/property-files/api/explore/?${params.toString()}`, {
       headers: { Accept: "application/json" },
       credentials: "same-origin",
       signal: controller.signal,
     })
       .then(async (response) => {
         const data = await response.json();
-        if (!response.ok) throw new Error(data?.detail || "دریافت آگهی‌ها انجام نشد.");
-        return data as ListingPageData;
+        if (!response.ok) throw new Error(data?.detail || "دریافت فایل‌ها انجام نشد.");
+        return data as PropertyFilePageData;
       })
       .then((data) => {
         if (controller.signal.aborted) return;
-        setListings(Array.isArray(data.results) ? data.results : []);
+        setPropertyFiles(Array.isArray(data.results) ? data.results : []);
         setCount(Number(data.count || 0));
       })
       .catch((reason: any) => {
         if (controller.signal.aborted) return;
-        setListings([]);
+        setPropertyFiles([]);
         setCount(0);
         setError(reason?.message || "در ارتباط با سرور خطایی رخ داد.");
       })
@@ -115,10 +115,10 @@ function PublicListingsPage() {
     setPage(1);
   };
 
-  const listingPrice = (listing: PublicListing) => {
-    const salePrice = formatAmount(listing.salePrice);
-    const deposit = formatAmount(listing.deposit);
-    const monthlyRent = formatAmount(listing.monthlyRent);
+  const propertyFilePrice = (propertyFile: PublicPropertyFile) => {
+    const salePrice = formatAmount(property_file.salePrice);
+    const deposit = formatAmount(property_file.deposit);
+    const monthlyRent = formatAmount(property_file.monthlyRent);
     if (salePrice) return { primary: salePrice, secondary: null };
     if (deposit || monthlyRent) {
       return {
@@ -133,7 +133,7 @@ function PublicListingsPage() {
     <main className="min-h-screen bg-surface-subtle text-foreground" dir="rtl">
       <header className="border-b border-border-strong bg-card">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <a href="/listings/explore/" className="flex items-center gap-3" aria-label="زمینکس">
+          <a href="/property-files/explore/" className="flex items-center gap-3" aria-label="زمینکس">
             <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-sm">
               <Building2 size={20} />
             </span>
@@ -158,22 +158,22 @@ function PublicListingsPage() {
           <div>
             <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-emerald-200">
               <Sparkles size={14} />
-              آگهی‌های فعال منتشرشده در وب‌سایت
+              فایل‌های فعال منتشرشده در وب‌سایت
             </div>
             <h1 className="max-w-3xl text-3xl font-extrabold leading-tight sm:text-5xl">
               خانه‌ای که می‌خواهید،
               <span className="block text-emerald-300">با جست‌وجویی ساده‌تر</span>
             </h1>
             <p className="mt-5 max-w-2xl text-sm leading-7 text-muted-foreground/70 sm:text-base">
-              آگهی‌های به‌روز فروش و اجاره را از میان گزینه‌های منتشرشده در وب‌سایت پیدا کنید.
+              فایل‌های به‌روز فروش و اجاره را از میان گزینه‌های منتشرشده در وب‌سایت پیدا کنید.
             </p>
           </div>
           <div className="rounded-3xl border border-white/10 bg-white/5 p-5 shadow-2xl backdrop-blur-sm sm:p-6">
-            <label htmlFor="listing-search" className="mb-2 block text-sm font-semibold text-white">جست‌وجوی آگهی</label>
+            <label htmlFor="propertyFile-search" className="mb-2 block text-sm font-semibold text-white">جست‌وجوی فایل</label>
             <div className="relative">
               <Search size={17} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
-                id="listing-search"
+                id="propertyFile-search"
                 value={query}
                 onChange={(event) => updateQuery(event.target.value)}
                 placeholder="عنوان، شهر یا محله را بنویسید"
@@ -187,7 +187,7 @@ function PublicListingsPage() {
               onChange={(event) => updateDealType(event.target.value)}
               className="w-full rounded-2xl border border-white/10 bg-slate-900 px-4 py-3 text-sm text-white outline-none transition focus:border-emerald-300 dark:focus:border-emerald-500/35 focus:ring-2 focus:ring-emerald-400/20"
             >
-              <option value="">همه آگهی‌ها</option>
+              <option value="">همه فایل‌ها</option>
               <option value="sale">فروش</option>
               <option value="mortgage_rent">رهن و اجاره</option>
               <option value="full_mortgage">رهن کامل</option>
@@ -195,7 +195,7 @@ function PublicListingsPage() {
               <option value="exchange">معاوضه</option>
               <option value="partnership">مشارکت در ساخت</option>
             </select>
-            <p className="mt-3 text-xs leading-6 text-muted-foreground">هر آگهی بر اساس نوع معامله خودش نمایش داده می‌شود.</p>
+            <p className="mt-3 text-xs leading-6 text-muted-foreground">هر فایل بر اساس نوع معامله خودش نمایش داده می‌شود.</p>
           </div>
         </div>
       </section>
@@ -203,8 +203,8 @@ function PublicListingsPage() {
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-xl font-extrabold text-foreground">آگهی‌های وب‌سایت</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{loading ? "در حال دریافت آگهی‌ها…" : `${count.toLocaleString("fa-IR")} آگهی پیدا شد`}</p>
+            <h2 className="text-xl font-extrabold text-foreground">فایل‌های وب‌سایت</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{loading ? "در حال دریافت فایل‌ها…" : `${count.toLocaleString("fa-IR")} فایل پیدا شد`}</p>
           </div>
           {hasFilters && (
             <button
@@ -225,38 +225,38 @@ function PublicListingsPage() {
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, index) => <div key={index} className="h-[340px] animate-pulse rounded-3xl bg-surface-muted" />)}
           </div>
-        ) : listings.length ? (
+        ) : propertyFiles.length ? (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {listings.map((listing) => {
-              const price = listingPrice(listing);
+            {propertyFiles.map((propertyFile) => {
+              const price = propertyFilePrice(propertyFile);
               return (
-                <article key={listing.id} className="group overflow-hidden rounded-3xl border border-border-strong bg-card shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
+                <article key={property_file.id} className="group overflow-hidden rounded-3xl border border-border-strong bg-card shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
                   <div className="relative h-52 overflow-hidden bg-surface-muted">
-                    {listing.imageUrl ? (
-                      <img src={listing.imageUrl} alt={listing.title} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                    {property_file.imageUrl ? (
+                      <img src={property_file.imageUrl} alt={property_file.title} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
                     ) : (
                       <div className="flex h-full items-center justify-center text-muted-foreground/70"><Building2 size={48} strokeWidth={1.25} /></div>
                     )}
                     <span className="absolute right-4 top-4 rounded-full bg-card/95 px-3 py-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300 shadow-sm">
-                      {listing.dealTypeDisplay || listing.dealTypeName || "آگهی"}
+                      {property_file.dealTypeDisplay || property_file.dealTypeName || "فایل"}
                     </span>
                   </div>
                   <div className="p-5">
-                    <h3 className="line-clamp-1 text-base font-bold text-foreground">{listing.title}</h3>
-                    {listing.propertyTitle && <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{listing.propertyTitle}</p>}
+                    <h3 className="line-clamp-1 text-base font-bold text-foreground">{property_file.title}</h3>
+                    {property_file.propertyTitle && <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{property_file.propertyTitle}</p>}
                     <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-                      {(listing.city || listing.district) && (
-                        <span className="inline-flex items-center gap-1"><MapPin size={13} />{[listing.city, listing.district].filter(Boolean).join("، ")}</span>
+                      {(property_file.city || property_file.district) && (
+                        <span className="inline-flex items-center gap-1"><MapPin size={13} />{[property_file.city, property_file.district].filter(Boolean).join("، ")}</span>
                       )}
-                      {listing.area > 0 && <span>{listing.area.toLocaleString("fa-IR")} متر مربع</span>}
-                      {listing.propertyType && <span>{listing.propertyType}</span>}
+                      {property_file.area > 0 && <span>{property_file.area.toLocaleString("fa-IR")} متر مربع</span>}
+                      {property_file.propertyType && <span>{property_file.propertyType}</span>}
                     </div>
-                    {listing.description && <p className="mt-3 line-clamp-2 min-h-10 text-sm leading-6 text-foreground-soft">{listing.description}</p>}
+                    {property_file.description && <p className="mt-3 line-clamp-2 min-h-10 text-sm leading-6 text-foreground-soft">{property_file.description}</p>}
                     <div className="mt-5 border-t border-border-strong pt-4">
                       <p className="text-sm font-extrabold text-emerald-800 dark:text-emerald-300">{price.primary}</p>
                       {price.secondary && <p className="mt-1 text-xs font-medium text-muted-foreground">{price.secondary}</p>}
                     </div>
-                    <a href={`/listings/${listing.id}/`} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/12 px-3.5 py-2 text-sm font-bold text-emerald-800 dark:text-emerald-300 transition hover:bg-emerald-100 dark:hover:bg-emerald-500/18">
+                    <a href={`/property-files/${property_file.id}/`} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/12 px-3.5 py-2 text-sm font-bold text-emerald-800 dark:text-emerald-300 transition hover:bg-emerald-100 dark:hover:bg-emerald-500/18">
                       مشاهده جزئیات
                       <ArrowUpRight size={15} />
                     </a>
@@ -268,13 +268,13 @@ function PublicListingsPage() {
         ) : (
           <div className="rounded-3xl border border-dashed border-border-strong bg-card px-6 py-16 text-center">
             <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-surface-muted text-muted-foreground"><Building2 size={24} /></span>
-            <h3 className="mt-4 text-base font-bold text-foreground">آگهی‌ای پیدا نشد</h3>
+            <h3 className="mt-4 text-base font-bold text-foreground">فایل‌ای پیدا نشد</h3>
             <p className="mt-2 text-sm text-muted-foreground">عبارت جست‌وجو یا نوع معامله را تغییر دهید.</p>
           </div>
         )}
 
         {!loading && totalPages > 1 && (
-          <nav aria-label="صفحه‌های آگهی‌ها" className="mt-8 flex items-center justify-center gap-3">
+          <nav aria-label="صفحه‌های فایل‌ها" className="mt-8 flex items-center justify-center gap-3">
             <button
               type="button"
               onClick={() => setPage((current) => Math.max(1, current - 1))}
@@ -302,4 +302,4 @@ function PublicListingsPage() {
   );
 }
 
-export { PublicListingsPage };
+export { PublicPropertyFilesPage };

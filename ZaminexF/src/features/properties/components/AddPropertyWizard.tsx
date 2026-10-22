@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
-import { Page, Role, Property, Listing, FollowUp, ConsultantItem, BadgeV } from "../../../shared/lib/types";
+import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV } from "../../../shared/lib/types";
 import { fmtShort, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianTaskStatus, toPersianTaskType, toPersianPriority, toPersianChannel, propertyStatusToUI, toPersianFollowupType } from "../../../shared/lib/utils";
 import { Badge } from "../../../shared/components/ui/Badge";
 import { Btn } from "../../../shared/components/ui/Btn";
@@ -441,7 +441,7 @@ function AddPropertyWizard({
             </div>
             <div className="p-3 bg-blue-50 dark:bg-blue-500/12 border border-blue-200 dark:border-blue-500/35 rounded-xl flex items-start gap-2.5">
               <Info size={14} className="text-blue-600 dark:text-blue-300 flex-shrink-0 mt-0.5" />
-              <p className="text-xs text-blue-700 dark:text-blue-300">قیمت و نوع معامله هنگام ثبت آگهی مشخص می‌شوند؛ یک ملک می‌تواند همزمان چند آگهی با شرایط متفاوت داشته باشد.</p>
+              <p className="text-xs text-blue-700 dark:text-blue-300">قیمت و نوع معامله هنگام ثبت فایل مشخص می‌شوند؛ یک ملک می‌تواند همزمان چند فایل با شرایط متفاوت داشته باشد.</p>
             </div>
             {canAssignProperty && 
               <ConsultantCombobox
@@ -598,7 +598,7 @@ function AddPropertyWizard({
                 <div key={k} className="flex justify-between py-1.5 border-b border-border/50 last:border-0"><span className="text-sm text-muted-foreground">{k}</span><span className="text-sm font-semibold max-w-xs truncate">{v}</span></div>
               ))}
             </div>
-            <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-500/12 border border-blue-200 dark:border-blue-500/35 flex items-start gap-2.5"><Info size={14} className="text-blue-600 dark:text-blue-300 flex-shrink-0 mt-0.5" /><p className="text-xs text-blue-700 dark:text-blue-300">پس از ثبت می‌توانید آگهی‌ها، اسناد و وظایف مرتبط را از صفحه جزئیات ملک مدیریت کنید.</p></div>
+            <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-500/12 border border-blue-200 dark:border-blue-500/35 flex items-start gap-2.5"><Info size={14} className="text-blue-600 dark:text-blue-300 flex-shrink-0 mt-0.5" /><p className="text-xs text-blue-700 dark:text-blue-300">پس از ثبت می‌توانید فایل‌ها، اسناد و وظایف مرتبط را از صفحه جزئیات ملک مدیریت کنید.</p></div>
           </div>
         )}
       </Card>

@@ -12,7 +12,7 @@ const PROPERTY_STATUS_TO_BACKEND: Record<string, string> = {
   Draft: "DRAFT",
 };
 
-const LISTING_STATUSES = ["Draft", "Pending Approval", "Published", "Expired", "Inactive"];
+const PROPERTY_FILE_STATUSES = ["Draft", "Pending Approval", "Published", "Expired", "Inactive"];
 const TASK_TYPES = ["Viewing", "Document", "Negotiation", "Follow-Up", "Administrative", "Site Visit", "Contract", "Inspection"];
 const TASK_STATUSES = ["PENDING", "IN_PROGRESS", "COMPLETED", "CANCELLED"];
 const TASK_PRIORITIES = ["Low", "Medium", "High", "Urgent"];
@@ -68,7 +68,7 @@ const CHART_STATUS_SERIES: Record<string, string> = {
 };
 
 const SKILL_RADAR = [
-  { skill: "مذاکره و نشست", value: 88 }, { skill: "پیگیری مستمر", value: 72 }, { skill: "فایل‌یابی و آگهی", value: 91 },
+  { skill: "مذاکره و نشست", value: 88 }, { skill: "پیگیری مستمر", value: 72 }, { skill: "فایل‌یابی و فایل", value: 91 },
   { skill: "مدیریت کاریز", value: 65 }, { skill: "ارتباط با مشتری", value: 84 }, { skill: "بستن معامله", value: 79 },
 ];
 
@@ -99,7 +99,7 @@ export {
   TRANSACTION_TYPES,
   PROPERTY_STATUSES,
   PROPERTY_STATUS_TO_BACKEND,
-  LISTING_STATUSES,
+  PROPERTY_FILE_STATUSES,
   TASK_TYPES,
   TASK_STATUSES,
   TASK_PRIORITIES,

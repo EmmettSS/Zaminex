@@ -118,7 +118,7 @@ def log_appraisal_report_delete(sender, instance, **kwargs):
     )
 
 
-@receiver(pre_save, sender="listings.Listing")
+@receiver(pre_save, sender="listings.PropertyFile")
 @skip_on_raw
 def cache_old_listing_status(sender, instance, **kwargs):
     if instance.pk:
@@ -129,16 +129,16 @@ def cache_old_listing_status(sender, instance, **kwargs):
             instance._old_listing_status = None
 
 
-@receiver(post_save, sender="listings.Listing")
+@receiver(post_save, sender="listings.PropertyFile")
 @skip_on_raw
 def log_listing_save(sender, instance, created, **kwargs):
     if created:
         log_activity(
             user=instance.created_by,
             action="create",
-            target_type="listing",
+            target_type="property_file",
             target_id=instance.pk,
-            description=f"آگهی «{instance.title}» ایجاد شد",
+            description=f"فایل «{instance.title}» ایجاد شد",
             metadata={"title": instance.title, "channel": instance.publish_channel},
         )
     else:
@@ -156,10 +156,10 @@ def log_listing_save(sender, instance, created, **kwargs):
             log_activity(
                 user=instance.created_by,
                 action=action,
-                target_type="listing",
+                target_type="property_file",
                 target_id=instance.pk,
                 description=(
-                    f"وضعیت آگهی «{instance.title}» به "
+                    f"وضعیت فایل «{instance.title}» به "
                     f"{status_label('listing', instance.status)} تغییر کرد"
                 ),
                 metadata={"old_status": old_status, "new_status": instance.status},
@@ -168,22 +168,22 @@ def log_listing_save(sender, instance, created, **kwargs):
             log_activity(
                 user=instance.created_by,
                 action="update",
-                target_type="listing",
+                target_type="property_file",
                 target_id=instance.pk,
-                description=f"آگهی «{instance.title}» ویرایش شد",
+                description=f"فایل «{instance.title}» ویرایش شد",
                 metadata={"title": instance.title},
             )
 
 
-@receiver(post_delete, sender="listings.Listing")
+@receiver(post_delete, sender="listings.PropertyFile")
 @skip_on_raw
 def log_listing_delete(sender, instance, **kwargs):
     log_activity(
         user=instance.created_by,
         action="delete",
-        target_type="listing",
+        target_type="property_file",
         target_id=instance.pk,
-        description=f"آگهی «{instance.title}» حذف شد",
+        description=f"فایل «{instance.title}» حذف شد",
     )
 
 

@@ -43,7 +43,7 @@ export function useBasicsCatalog(csrfToken?: string) {
 }
 
 export function useAttributeSchema(
-  kind: "property" | "listing",
+  kind: "property" | "propertyFile",
   typeId: string | number | null | undefined,
   csrfToken?: string
 ) {
@@ -64,7 +64,7 @@ export function useAttributeSchema(
     const path =
       kind === "property"
         ? `/basics/api/schema/property-form/?${param}=${typeId}`
-        : `/basics/api/schema/listing-form/?${param}=${typeId}`;
+        : `/basics/api/schema/property-file-form/?${param}=${typeId}`;
 
     (async () => {
       try {

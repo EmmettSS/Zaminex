@@ -116,7 +116,7 @@ class Command(BaseCommand):
             Province,
         )
         from apps.followups.models import FollowUp
-        from apps.listings.models import Listing
+        from apps.listings.models import PropertyFile
         from apps.properties.models import Property, PropertyImage
         from apps.tasks.models import Task
 
@@ -238,7 +238,7 @@ class Command(BaseCommand):
         listing_rows = []
         for idx, pid in enumerate(props):
             owner = consultants[idx % len(consultants)]
-            listing_rows.append(Listing(
+            listing_rows.append(PropertyFile(
                 property_id=pid,
                 title=f"فروش ملک بنچمارک {idx}",
                 status="ACTIVE",
@@ -248,7 +248,7 @@ class Command(BaseCommand):
                 sale_price=1_000_000_000 * (10 + idx % 50),
                 start_date=now - timedelta(days=idx % 60),
             ))
-            listing_rows.append(Listing(
+            listing_rows.append(PropertyFile(
                 property_id=pid,
                 title=f"اجاره ملک بنچمارک {idx}",
                 status="ACTIVE" if idx % 3 else "EXPIRED",
@@ -260,7 +260,7 @@ class Command(BaseCommand):
                 start_date=now - timedelta(days=idx % 60),
                 end_date=now + timedelta(days=30 - (idx % 60)),
             ))
-        Listing.objects.bulk_create(listing_rows, batch_size=500)
+        PropertyFile.objects.bulk_create(listing_rows, batch_size=500)
 
         task_rows = []
         for idx, pid in enumerate(props):
@@ -301,7 +301,7 @@ class Command(BaseCommand):
             "track": track,
             "counts": {
                 "properties": len(props),
-                "listings": Listing.objects.filter(
+                "listings": PropertyFile.objects.filter(
                     property__internal_code__startswith=_CODE_PREFIX
                 ).count(),
                 "tasks": Task.objects.filter(
@@ -403,7 +403,7 @@ class Command(BaseCommand):
         if opts["skip_seed"]:
             from apps.accounts.models import User
             from apps.followups.models import FollowUp
-            from apps.listings.models import Listing
+            from apps.listings.models import PropertyFile
             from apps.properties.models import Property
             from apps.tasks.models import Task
 
@@ -418,14 +418,14 @@ class Command(BaseCommand):
                 return
             dataset = {
                 "properties": Property.objects.count(),
-                "listings": Listing.objects.count(),
+                "listings": PropertyFile.objects.count(),
                 "tasks": Task.objects.count(),
                 "followups": FollowUp.objects.count(),
                 "source": "existing",
             }
             seed = {"admin": admin, "track": {"users": [], "refs": [], "png": None}}
             detail_prop = (
-                Property.objects.filter(listings__isnull=False).order_by("id").first()
+                Property.objects.filter(property_files__isnull=False).order_by("id").first()
             ) or Property.objects.order_by("id").first()
             report_prop = detail_prop
         else:
@@ -436,7 +436,7 @@ class Command(BaseCommand):
             seed = self._seed(n_props)
             dataset = {**seed["counts"], "source": "seeded"}
             detail_prop = (
-                Property.objects.filter(internal_code__startswith=_CODE_PREFIX, listings__isnull=False)
+                Property.objects.filter(internal_code__startswith=_CODE_PREFIX, property_files__isnull=False)
                 .order_by("id")
                 .first()
             )

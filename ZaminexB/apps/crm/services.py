@@ -8,7 +8,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.accounts.models import ManagementScope, ScopeMembership, ScopeTransferHistory
+from apps.accounts.models import SalesRange, ScopeTransferHistory
 from apps.accounts.permissions import has_permission, user_is_general_manager
 from apps.accounts.scoping import team_user_ids
 from apps.notifications.services import notify_users
@@ -21,59 +21,49 @@ def workflow_settings():
     return models.WorkflowSettings.load()
 
 
-def active_scope_for_user(user):
-    membership = (
-        ScopeMembership.objects.filter(user=user, ended_at__isnull=True, scope__is_active=True)
-        .order_by("started_at")
+def active_sales_range_for_user(user):
+    if user_is_general_manager(user):
+        return None
+    return (
+        SalesRange.objects.filter(is_active=True)
+        .filter(Q(members=user) | Q(managers=user))
+        .order_by("name", "pk")
         .first()
     )
-    return membership.scope if membership else None
 
 
-def managed_scope_ids(user):
+def active_scope_for_user(user):
+    return active_sales_range_for_user(user)
+
+
+def managed_sales_range_ids(user):
     if user_is_general_manager(user):
         return None
     return set(
-        ScopeMembership.objects.filter(
-            user=user,
-            membership_role=ScopeMembership.MembershipRole.MANAGER,
-            ended_at__isnull=True,
-            scope__is_active=True,
-        ).values_list("scope_id", flat=True)
+        SalesRange.objects.filter(managers=user, is_active=True).values_list("pk", flat=True)
     )
 
 
-def user_scope_ids(user):
+def user_sales_range_ids(user):
     if user_is_general_manager(user):
         return None
     return set(
-        ScopeMembership.objects.filter(user=user, ended_at__isnull=True, scope__is_active=True).values_list(
-            "scope_id", flat=True
-        )
+        SalesRange.objects.filter(is_active=True)
+        .filter(Q(members=user) | Q(managers=user))
+        .values_list("pk", flat=True)
     )
 
 
-def can_manage_scope(user, scope_id):
+def can_manage_sales_range(user, scope_id):
     if user_is_general_manager(user):
         return True
     if scope_id is None:
         return False
-    return scope_id in (managed_scope_ids(user) or set())
+    return scope_id in (managed_sales_range_ids(user) or set())
 
 
 def scope_team_ids(user):
-    ids = team_user_ids(user)
-    if ids is None:
-        return None
-    extra = set()
-    scope_ids = user_scope_ids(user)
-    if scope_ids:
-        extra = set(
-            ScopeMembership.objects.filter(scope_id__in=scope_ids, ended_at__isnull=True).values_list(
-                "user_id", flat=True
-            )
-        )
-    return set(ids) | extra
+    return team_user_ids(user)
 
 
 def check_version(instance, payload):
@@ -148,18 +138,18 @@ def notify(user, title, message, subject_type, subject_id):
     )
 
 
-def resolve_scope(user, requested_scope_id):
+def resolve_sales_range(user, requested_scope_id):
     if requested_scope_id:
-        scope = ManagementScope.objects.filter(pk=requested_scope_id, is_active=True).first()
-        if scope is None:
-            raise ValidationError({"scope": "رنج انتخاب‌شده فعال نیست."})
-        if not user_is_general_manager(user) and scope.pk not in (user_scope_ids(user) or set()):
+        sales_range = SalesRange.objects.filter(pk=requested_scope_id, is_active=True).first()
+        if sales_range is None:
+            raise ValidationError({"sales_range": "رنج انتخاب‌شده فعال نیست."})
+        if not user_is_general_manager(user) and sales_range.pk not in (user_sales_range_ids(user) or set()):
             raise PermissionDenied("رنج انتخاب‌شده خارج از حوزه شما است.")
-        return scope
-    scope = active_scope_for_user(user)
-    if scope is None and not user_is_general_manager(user):
-        raise ValidationError({"scope": "برای شما رنج فعالی ثبت نشده است."})
-    return scope
+        return sales_range
+    sales_range = active_sales_range_for_user(user)
+    if sales_range is None and not user_is_general_manager(user):
+        raise ValidationError({"sales_range": "برای شما رنج فعالی ثبت نشده است."})
+    return sales_range
 
 
 def subject_kind(subject):
@@ -167,7 +157,7 @@ def subject_kind(subject):
 
 
 def accept_lead(subject, user):
-    if not (user_is_general_manager(user) or can_manage_scope(user, subject.scope_id)):
+    if not (user_is_general_manager(user) or can_manage_sales_range(user, subject.sales_range_id)):
         raise PermissionDenied("شما اجازه پذیرش این سرنخ را ندارید.")
     if subject.lead_status == models.LeadStatus.ACCEPTED:
         return subject
@@ -189,17 +179,17 @@ def assign_case(subject, user, assignee, due_at, reason=""):
         raise ValidationError({"lead_status": "ابتدا پذیرش مدیر باید انجام شود."})
     if subject.status != models.CaseStatus.ACTIVE:
         raise ValidationError({"status": "پرونده فعال نیست."})
-    if not (user_is_general_manager(user) or can_manage_scope(user, subject.scope_id)):
+    if not (user_is_general_manager(user) or can_manage_sales_range(user, subject.sales_range_id)):
         raise PermissionDenied("شما اجازه ارجاع این پرونده را ندارید.")
     if assignee is None or not assignee.is_active:
         raise ValidationError({"assigned_to": "مسئول انتخاب‌شده فعال نیست."})
-    member = ScopeMembership.objects.filter(
-        scope_id=subject.scope_id, user=assignee, ended_at__isnull=True, scope__is_active=True
-    ).exists()
-    legacy = False
-    if subject.scope and subject.scope.legacy_range_id:
-        legacy = subject.scope.legacy_range.members.filter(pk=assignee.pk).exists() or subject.scope.legacy_range.managers.filter(pk=assignee.pk).exists()
-    if not member and not legacy and not user_is_general_manager(assignee):
+    member = bool(
+        subject.sales_range_id
+        and SalesRange.objects.filter(pk=subject.sales_range_id, is_active=True)
+        .filter(Q(members=assignee) | Q(managers=assignee))
+        .exists()
+    )
+    if not member and not user_is_general_manager(assignee):
         raise ValidationError({"assigned_to": "مسئول انتخاب‌شده عضو فعال این رنج نیست."})
     if due_at is None:
         due_at = timezone.now() + timedelta(days=workflow_settings().default_assignment_due_days)
@@ -269,25 +259,16 @@ def request_withdrawal(subject, user, reason):
     subject.save(update_fields=["acceptance_status", "version", "updated_at"])
     history(subject, models.AssignmentHistory.Action.WITHDRAWAL_REQUESTED, user, to_user=user, reason=reason)
     record_transition(subject_kind(subject), subject.pk, old, subject.acceptance_status, user, reason)
-    managers = scope_managers(subject.scope)
+    managers = sales_range_managers(subject.sales_range)
     for manager in managers:
         notify(manager, "درخواست انصراف", f"برای پرونده {subject.code} درخواست انصراف ثبت شد.", subject_kind(subject), subject.pk)
     return req
 
 
-def scope_managers(scope):
-    if scope is None:
+def sales_range_managers(sales_range):
+    if sales_range is None:
         return []
-    ids = set(
-        ScopeMembership.objects.filter(
-            scope=scope, membership_role=ScopeMembership.MembershipRole.MANAGER, ended_at__isnull=True
-        ).values_list("user_id", flat=True)
-    )
-    if scope.legacy_range_id:
-        ids |= set(scope.legacy_range.managers.values_list("pk", flat=True))
-    from apps.accounts.models import User
-
-    return list(User.objects.filter(pk__in=ids, is_active=True))
+    return list(sales_range.managers.filter(is_active=True))
 
 
 def review_withdrawal(req, user, approve, reason=""):
@@ -296,7 +277,7 @@ def review_withdrawal(req, user, approve, reason=""):
         raise ValidationError({"detail": "موضوع درخواست مشخص نیست."})
     if req.status != models.ConsultantWithdrawalRequest.Status.PENDING:
         raise ValidationError({"status": "این درخواست قبلاً تعیین تکلیف شده است."})
-    if not (user_is_general_manager(user) or can_manage_scope(user, subject.scope_id)):
+    if not (user_is_general_manager(user) or can_manage_sales_range(user, subject.sales_range_id)):
         raise PermissionDenied("شما اجازه تصمیم درباره این انصراف را ندارید.")
     if subject.assigned_to_id != req.requested_by_id:
         raise ValidationError({"requested_by": "مسئول پرونده از زمان درخواست تغییر کرده است."})
@@ -348,7 +329,7 @@ def request_extension(subject, user, requested_due_at, reason):
         reason=reason or "",
     )
     history(subject, models.AssignmentHistory.Action.EXTENSION_REQUESTED, user, to_user=user, reason=reason, old_due_at=subject.due_at, new_due_at=requested_due_at)
-    for manager in scope_managers(subject.scope):
+    for manager in sales_range_managers(subject.sales_range):
         notify(manager, "درخواست تمدید", f"برای پرونده {subject.code} درخواست تمدید ثبت شد.", subject_kind(subject), subject.pk)
     return req
 
@@ -359,7 +340,7 @@ def review_extension(req, user, approve, reason=""):
         raise ValidationError({"detail": "موضوع درخواست مشخص نیست."})
     if req.status != models.AssignmentRescheduleRequest.Status.PENDING:
         raise ValidationError({"status": "این درخواست قبلاً تعیین تکلیف شده است."})
-    if not (user_is_general_manager(user) or can_manage_scope(user, subject.scope_id)):
+    if not (user_is_general_manager(user) or can_manage_sales_range(user, subject.sales_range_id)):
         raise PermissionDenied("شما اجازه تصمیم درباره این تمدید را ندارید.")
     if workflow_settings().extension_decision_note_required and not (reason or "").strip():
         raise ValidationError({"reason": "ثبت دلیل تصمیم تمدید الزامی است."})
@@ -383,29 +364,29 @@ def review_extension(req, user, approve, reason=""):
     return req
 
 
-def transfer_scope(subject, user, new_scope, reason=""):
-    if not (user_is_general_manager(user) or can_manage_scope(user, subject.scope_id)):
+def transfer_sales_range(subject, user, new_sales_range, reason=""):
+    if not (user_is_general_manager(user) or can_manage_sales_range(user, subject.sales_range_id)):
         raise PermissionDenied("شما اجازه انتقال این پرونده را ندارید.")
-    if new_scope is None or not new_scope.is_active:
-        raise ValidationError({"scope": "رنج مقصد فعال نیست."})
-    if new_scope.pk == subject.scope_id:
-        raise ValidationError({"scope": "پرونده از قبل در این رنج قرار دارد."})
-    if not user_is_general_manager(user) and not can_manage_scope(user, new_scope.pk):
+    if new_sales_range is None or not new_sales_range.is_active:
+        raise ValidationError({"sales_range": "رنج مقصد فعال نیست."})
+    if new_sales_range.pk == subject.sales_range_id:
+        raise ValidationError({"sales_range": "پرونده از قبل در این رنج قرار دارد."})
+    if not user_is_general_manager(user) and not can_manage_sales_range(user, new_sales_range.pk):
         raise PermissionDenied("رنج مقصد خارج از حوزه مدیریتی شما است.")
-    old_scope = subject.scope
-    subject.scope = new_scope
+    old_sales_range = subject.sales_range
+    subject.sales_range = new_sales_range
     subject.assigned_to = None
     subject.assigned_at = None
     subject.accepted_at = None
     subject.due_at = None
     subject.acceptance_status = models.AcceptanceStatus.UNASSIGNED
     subject.version += 1
-    subject.save(update_fields=["scope", "assigned_to", "assigned_at", "accepted_at", "due_at", "acceptance_status", "version", "updated_at"])
+    subject.save(update_fields=["sales_range", "assigned_to", "assigned_at", "accepted_at", "due_at", "acceptance_status", "version", "updated_at"])
     ScopeTransferHistory.objects.create(
         subject_type=ScopeTransferHistory.SubjectType.PROPERTY_CASE if isinstance(subject, models.PropertyRegistrationRequest) else ScopeTransferHistory.SubjectType.INQUIRY,
         subject_id=subject.pk,
-        from_scope=old_scope,
-        to_scope=new_scope,
+        from_sales_range=old_sales_range,
+        to_sales_range=new_sales_range,
         actor=user,
         reason=reason or "",
     )
@@ -417,7 +398,7 @@ def transfer_scope(subject, user, new_scope, reason=""):
 
 
 def change_case_status(subject, user, status_value, reason="", duplicate_of=None):
-    if not (user_is_general_manager(user) or can_manage_scope(user, subject.scope_id)):
+    if not (user_is_general_manager(user) or can_manage_sales_range(user, subject.sales_range_id)):
         raise PermissionDenied("شما اجازه تغییر وضعیت این پرونده را ندارید.")
     if status_value not in models.CaseStatus.values:
         raise ValidationError({"status": "وضعیت نامعتبر است."})
@@ -428,14 +409,14 @@ def change_case_status(subject, user, status_value, reason="", duplicate_of=None
     if duplicate_of is not None:
         if type(duplicate_of) is not type(subject) or duplicate_of.pk == subject.pk:
             raise ValidationError({"duplicate_of": "پرونده اصلی باید از همان نوع و متفاوت از پرونده جاری باشد."})
-        if duplicate_of.scope_id != subject.scope_id:
+        if duplicate_of.sales_range_id != subject.sales_range_id:
             raise PermissionDenied("پرونده اصلی باید در همان رنج باشد.")
         if not can_view_case(user, duplicate_of):
             raise PermissionDenied("شما به پرونده اصلی دسترسی ندارید.")
     if isinstance(subject, models.PropertyRegistrationRequest) and subject.resulting_property_id:
         from apps.crm.models import Contract
 
-        finalized = Contract.objects.filter(deal__introduction__listing__property_id=subject.resulting_property_id, status=Contract.Status.FINALIZED).exists()
+        finalized = Contract.objects.filter(deal__introduction__property_file__property_id=subject.resulting_property_id, status=Contract.Status.FINALIZED).exists()
         if finalized and status_value != models.CaseStatus.COMPLETED:
             raise ValidationError({"status": "پرونده دارای قرارداد قطعی از این مسیر بسته نمی‌شود."})
     old = subject.status
@@ -461,9 +442,9 @@ def case_visibility_filter(user, relation):
     visible = Q(**{f"{relation}__created_by_id__in": ids}) | Q(
         **{f"{relation}__assigned_to_id__in": ids}
     )
-    scope_ids = user_scope_ids(user)
+    scope_ids = user_sales_range_ids(user)
     if scope_ids:
-        visible |= Q(**{f"{relation}__scope_id__in": scope_ids})
+        visible |= Q(**{f"{relation}__sales_range_id__in": scope_ids})
     return visible
 
 
@@ -475,7 +456,7 @@ def can_view_case(user, subject):
     ids = scope_team_ids(user)
     if subject.created_by_id == user.pk or subject.assigned_to_id == user.pk:
         return True
-    if subject.scope_id and subject.scope_id in (user_scope_ids(user) or set()):
+    if subject.sales_range_id and subject.sales_range_id in (user_sales_range_ids(user) or set()):
         return True
     if ids is None:
         return True
@@ -513,55 +494,56 @@ def save_receipt(user, action, key, payload, result):
     )
 
 
-def listing_snapshot(listing):
+def property_file_snapshot(property_file):
     return {
-        "listing_id": listing.pk,
-        "deal_type_id": listing.deal_type_id,
-        "deal_type_version_id": listing.deal_type_version_id,
-        "sale_price": str(listing.sale_price) if listing.sale_price is not None else None,
-        "deposit": str(listing.deposit) if listing.deposit is not None else None,
-        "monthly_rent": str(listing.monthly_rent) if listing.monthly_rent is not None else None,
-        "price_details": listing.price_details or {},
-        "status": listing.status,
+        "property_file_id": property_file.pk,
+        "listing_id": property_file.pk,
+        "deal_type_id": property_file.deal_type_id,
+        "deal_type_version_id": property_file.deal_type_version_id,
+        "sale_price": str(property_file.sale_price) if property_file.sale_price is not None else None,
+        "deposit": str(property_file.deposit) if property_file.deposit is not None else None,
+        "monthly_rent": str(property_file.monthly_rent) if property_file.monthly_rent is not None else None,
+        "price_details": property_file.price_details or {},
+        "status": property_file.status,
     }
 
 
 def match_inquiry(inquiry, user=None):
-    from apps.listings.models import Listing
+    from apps.listings.models import PropertyFile
     from apps.properties.models import Property
 
     results = []
     prefs = list(inquiry.preferences.all().prefetch_related("districts", "property_types"))
-    listings = Listing.objects.filter(
-        status=Listing.Status.ACTIVE,
+    listings = PropertyFile.objects.filter(
+        status=PropertyFile.Status.ACTIVE,
         property__review_status=Property.ReviewStatus.APPROVED,
     )
     if user is not None and not user_is_general_manager(user):
         ids = scope_team_ids(user) or set()
-        scope_ids = user_scope_ids(user) or set()
+        scope_ids = user_sales_range_ids(user) or set()
         scope = Q(assigned_to_id__in=ids) | Q(property__consultant_id__in=ids)
         if scope_ids:
-            scope |= Q(property__registration_case__scope_id__in=scope_ids)
+            scope |= Q(property__registration_case__sales_range_id__in=scope_ids)
         listings = listings.filter(scope).distinct()
     listings = listings.select_related("property", "deal_type").order_by("-created_at")
-    for listing in listings:
-        pref = next((p for p in prefs if p.deal_type_id == listing.deal_type_id), None)
+    for property_file in listings:
+        pref = next((p for p in prefs if p.deal_type_id == property_file.deal_type_id), None)
         reasons = []
         blockers = []
         if pref is None:
             blockers.append("نوع معامله در نیاز متقاضی نیست")
         else:
-            if pref.districts.exists() and listing.property.district_id not in set(pref.districts.values_list("id", flat=True)):
+            if pref.districts.exists() and property_file.property.district_id not in set(pref.districts.values_list("id", flat=True)):
                 blockers.append("منطقه با مناطق مطلوب منطبق نیست")
             elif pref.districts.exists():
                 reasons.append("منطقه منطبق است")
-            if pref.property_types.exists() and listing.property.property_type_ref_id not in set(pref.property_types.values_list("id", flat=True)):
+            if pref.property_types.exists() and property_file.property.property_type_ref_id not in set(pref.property_types.values_list("id", flat=True)):
                 blockers.append("نوع ملک با انواع مطلوب منطبق نیست")
             elif pref.property_types.exists():
                 reasons.append("نوع ملک منطبق است")
-            if pref.min_area and listing.property.area < pref.min_area:
+            if pref.min_area and property_file.property.area < pref.min_area:
                 blockers.append("متراژ کمتر از حداقل نیاز است")
-            if pref.max_area and listing.property.area > pref.max_area:
+            if pref.max_area and property_file.property.area > pref.max_area:
                 blockers.append("متراژ بیشتر از حداکثر نیاز است")
             if pref.min_area or pref.max_area:
                 if not any("متراژ" in b for b in blockers):
@@ -569,26 +551,27 @@ def match_inquiry(inquiry, user=None):
             criteria = pref.criteria or {}
             for key in criteria.get("required", []) if isinstance(criteria, dict) else []:
                 blockers.append(f"شرط ضروری بررسی‌نشده: {key}")
-            if listing.sale_price is not None and pref.max_amount is not None and listing.sale_price > pref.max_amount:
+            if property_file.sale_price is not None and pref.max_amount is not None and property_file.sale_price > pref.max_amount:
                 blockers.append("قیمت فروش بیشتر از بودجه است")
-            if listing.deposit is not None and pref.max_deposit is not None and listing.deposit > pref.max_deposit:
+            if property_file.deposit is not None and pref.max_deposit is not None and property_file.deposit > pref.max_deposit:
                 blockers.append("ودیعه بیشتر از بودجه است")
-            if listing.monthly_rent is not None and pref.max_monthly_rent is not None and listing.monthly_rent > pref.max_monthly_rent:
+            if property_file.monthly_rent is not None and pref.max_monthly_rent is not None and property_file.monthly_rent > pref.max_monthly_rent:
                 blockers.append("اجاره ماهانه بیشتر از بودجه است")
             if not blockers:
                 reasons.append("بودجه و شرایط اصلی منطبق است")
         results.append(
             {
-                "listing_id": listing.pk,
-                "property_id": listing.property_id,
-                "title": listing.title,
+                "property_file_id": property_file.pk,
+                "listing_id": property_file.pk,
+                "property_id": property_file.property_id,
+                "title": property_file.title,
                 "matched": not blockers,
                 "reasons": reasons,
                 "blockers": blockers,
-                "snapshot": listing_snapshot(listing),
+                "snapshot": property_file_snapshot(property_file),
             }
         )
-    results.sort(key=lambda item: (not item["matched"], item["listing_id"]))
+    results.sort(key=lambda item: (not item["matched"], item["property_file_id"]))
     return results
 
 
@@ -646,3 +629,14 @@ def allocated_total(allocations):
     for item in allocations:
         total += Decimal(str(item.get("amount") or 0))
     return total
+
+
+managed_scope_ids = managed_sales_range_ids
+user_scope_ids = user_sales_range_ids
+can_manage_scope = can_manage_sales_range
+resolve_scope = resolve_sales_range
+scope_managers = sales_range_managers
+transfer_scope = transfer_sales_range
+
+
+listing_snapshot = property_file_snapshot
