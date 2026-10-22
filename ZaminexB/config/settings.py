@@ -8,26 +8,24 @@ from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+TESTING = "test" in sys.argv or os.environ.get("DJANGO_TESTING", "").strip() == "1"
+DEBUG = os.environ.get("DJANGO_DEBUG", "0").strip().lower() in {"1", "true", "yes", "on"}
+
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "").strip()
-
-
-DEBUG = os.environ.get("DJANGO_DEBUG", "1").strip().lower() in {"1", "true", "yes", "on"}
-
 if not SECRET_KEY:
-    if DEBUG:
-        SECRET_KEY = "django-insecure-dev-only-not-for-production"
+    if TESTING:
+        SECRET_KEY = "django-insecure-test-only-zaminex-key"
     else:
-        raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set when DEBUG is False.")
+        raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set explicitly.")
 
 SECRET_ENCRYPTION_KEY = os.environ.get("SECRET_ENCRYPTION_KEY", "").strip()
 if not SECRET_ENCRYPTION_KEY:
-    if not DEBUG:
-        raise ImproperlyConfigured(
-            "SECRET_ENCRYPTION_KEY must be set when DEBUG is False."
-        )
-    SECRET_ENCRYPTION_KEY = hashlib.sha256(
-        b"zaminex:development:ai-api-key:" + SECRET_KEY.encode("utf-8")
-    ).hexdigest()
+    if TESTING:
+        SECRET_ENCRYPTION_KEY = hashlib.sha256(
+            b"zaminex-test-only-encryption-key"
+        ).hexdigest()
+    else:
+        raise ImproperlyConfigured("SECRET_ENCRYPTION_KEY must be set explicitly.")
 if SECRET_ENCRYPTION_KEY:
     try:
         _secret_encryption_key = bytes.fromhex(SECRET_ENCRYPTION_KEY)
@@ -108,6 +106,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'apps.common.context_processors.company_brand_theme',
             ],
         },
     },
@@ -117,11 +116,20 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 
 
-DATABASE_NAME = "zaminex"
-DATABASE_USER = "zaminex"
-DATABASE_PASSWORD = "zaminex"
-DATABASE_HOST = "localhost"
-DATABASE_PORT = "5432"
+DATABASE_NAME = os.environ.get("DATABASE_NAME", "zaminex").strip()
+DATABASE_USER = os.environ.get("DATABASE_USER", "zaminex").strip()
+DATABASE_PASSWORD = os.environ.get("DATABASE_PASSWORD", "")
+DATABASE_HOST = os.environ.get("DATABASE_HOST", "localhost").strip()
+DATABASE_PORT = os.environ.get("DATABASE_PORT", "5432").strip()
+if (
+    not os.environ.get("DATABASE_URL")
+    and not DATABASE_PASSWORD
+    and not DEBUG
+    and not TESTING
+):
+    raise ImproperlyConfigured(
+        "DATABASE_PASSWORD must be set outside debug/test mode, or configure DATABASE_URL."
+    )
 
 DATABASE_CONNECT_TIMEOUT = int(os.environ.get("DATABASE_CONNECT_TIMEOUT", "5"))
 

@@ -78,7 +78,15 @@ def scope_team_ids(user):
 
 def check_version(instance, payload):
     expected = payload.get("version")
-    if expected is not None and int(expected) != instance.version:
+    if expected is None:
+        return
+    if isinstance(expected, bool):
+        raise ValidationError({"version": "نسخهٔ ارسالی معتبر نیست."})
+    try:
+        expected = int(expected)
+    except (TypeError, ValueError):
+        raise ValidationError({"version": "نسخهٔ ارسالی معتبر نیست."})
+    if expected != instance.version:
         raise ValidationError({"version": "این رکورد توسط کاربر دیگری تغییر کرده است؛ صفحه را تازه کنید."})
 
 
@@ -380,6 +388,10 @@ def transfer_scope(subject, user, new_scope, reason=""):
         raise PermissionDenied("شما اجازه انتقال این پرونده را ندارید.")
     if new_scope is None or not new_scope.is_active:
         raise ValidationError({"scope": "رنج مقصد فعال نیست."})
+    if new_scope.pk == subject.scope_id:
+        raise ValidationError({"scope": "پرونده از قبل در این رنج قرار دارد."})
+    if not user_is_general_manager(user) and not can_manage_scope(user, new_scope.pk):
+        raise PermissionDenied("رنج مقصد خارج از حوزه مدیریتی شما است.")
     old_scope = subject.scope
     subject.scope = new_scope
     subject.assigned_to = None
@@ -413,6 +425,13 @@ def change_case_status(subject, user, status_value, reason="", duplicate_of=None
         raise ValidationError({"closure_reason": "دلیل الزامی است."})
     if status_value == models.CaseStatus.DUPLICATE and duplicate_of is None:
         raise ValidationError({"duplicate_of": "پرونده اصلی الزامی است."})
+    if duplicate_of is not None:
+        if type(duplicate_of) is not type(subject) or duplicate_of.pk == subject.pk:
+            raise ValidationError({"duplicate_of": "پرونده اصلی باید از همان نوع و متفاوت از پرونده جاری باشد."})
+        if duplicate_of.scope_id != subject.scope_id:
+            raise PermissionDenied("پرونده اصلی باید در همان رنج باشد.")
+        if not can_view_case(user, duplicate_of):
+            raise PermissionDenied("شما به پرونده اصلی دسترسی ندارید.")
     if isinstance(subject, models.PropertyRegistrationRequest) and subject.resulting_property_id:
         from apps.crm.models import Contract
 
@@ -422,18 +441,36 @@ def change_case_status(subject, user, status_value, reason="", duplicate_of=None
     old = subject.status
     subject.status = status_value
     subject.closure_reason = reason or ""
-    if duplicate_of is not None:
-        subject.duplicate_of = duplicate_of
+    subject.duplicate_of = duplicate_of if status_value == models.CaseStatus.DUPLICATE else None
     subject.version += 1
     subject.save(update_fields=["status", "closure_reason", "duplicate_of", "version", "updated_at"])
     record_transition(subject_kind(subject), subject.pk, old, status_value, user, reason)
     return subject
 
 
+def case_visibility_filter(user, relation):
+    """Return a Q filter matching the access rules used by can_view_case."""
+    if user_is_general_manager(user):
+        return Q()
+    if not has_permission(user, "case.view"):
+        return Q(**{f"{relation}__isnull": True})
+
+    ids = scope_team_ids(user)
+    if ids is None:
+        return Q()
+    visible = Q(**{f"{relation}__created_by_id__in": ids}) | Q(
+        **{f"{relation}__assigned_to_id__in": ids}
+    )
+    scope_ids = user_scope_ids(user)
+    if scope_ids:
+        visible |= Q(**{f"{relation}__scope_id__in": scope_ids})
+    return visible
+
+
 def can_view_case(user, subject):
     if user_is_general_manager(user):
         return True
-    if has_permission(user, "finance.view") and not has_permission(user, "case.view"):
+    if not has_permission(user, "case.view"):
         return False
     ids = scope_team_ids(user)
     if subject.created_by_id == user.pk or subject.assigned_to_id == user.pk:
@@ -489,17 +526,24 @@ def listing_snapshot(listing):
     }
 
 
-def match_inquiry(inquiry):
+def match_inquiry(inquiry, user=None):
     from apps.listings.models import Listing
     from apps.properties.models import Property
 
     results = []
     prefs = list(inquiry.preferences.all().prefetch_related("districts", "property_types"))
-    listings = (
-        Listing.objects.filter(status=Listing.Status.ACTIVE).filter(Q(property__review_status=Property.ReviewStatus.APPROVED) | Q(property__status__in=[Property.Status.AVAILABLE, Property.Status.RESERVED, Property.Status.SOLD]))
-        .select_related("property", "deal_type")
-        .order_by("-created_at")
+    listings = Listing.objects.filter(
+        status=Listing.Status.ACTIVE,
+        property__review_status=Property.ReviewStatus.APPROVED,
     )
+    if user is not None and not user_is_general_manager(user):
+        ids = scope_team_ids(user) or set()
+        scope_ids = user_scope_ids(user) or set()
+        scope = Q(assigned_to_id__in=ids) | Q(property__consultant_id__in=ids)
+        if scope_ids:
+            scope |= Q(property__registration_case__scope_id__in=scope_ids)
+        listings = listings.filter(scope).distinct()
+    listings = listings.select_related("property", "deal_type").order_by("-created_at")
     for listing in listings:
         pref = next((p for p in prefs if p.deal_type_id == listing.deal_type_id), None)
         reasons = []
@@ -559,7 +603,10 @@ def commission_amount(policy, base_amount):
 def refresh_commission_status(commission):
     from django.db.models import Sum
 
-    received = commission.allocations.filter(payment__status=models.Payment.Status.CONFIRMED, payment__direction=models.Payment.Direction.IN).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    received = commission.allocations.filter(
+        payment__status__in=(models.Payment.Status.CONFIRMED, models.Payment.Status.REVERSED),
+        payment__direction=models.Payment.Direction.IN,
+    ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
     if received <= 0:
         status_value = commission.status if commission.status == models.Commission.Status.APPROVED else models.Commission.Status.PENDING
         if commission.status in (models.Commission.Status.PARTIALLY_PAID, models.Commission.Status.PAID):
@@ -577,7 +624,9 @@ def refresh_commission_status(commission):
 def refresh_share_status(share):
     from django.db.models import Sum
 
-    paid = share.allocations.filter(payment__status=models.Payment.Status.CONFIRMED).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    paid = share.allocations.filter(
+        payment__status__in=(models.Payment.Status.CONFIRMED, models.Payment.Status.REVERSED)
+    ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
     if paid <= 0:
         status_value = share.status if share.status == models.CommissionShare.Status.APPROVED else models.CommissionShare.Status.PENDING
         if share.status in (models.CommissionShare.Status.PARTIALLY_PAID, models.CommissionShare.Status.PAID):

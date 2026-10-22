@@ -19,7 +19,21 @@ class District(models.Model):
 
 
 class CompanySettings(models.Model):
+    class BrandTheme(models.TextChoices):
+        GREEN = "green", "سبز فردا"
+        PETROLEUM = "petroleum", "آبی نفتی"
+        MIDNIGHT = "midnight", "آبی نیمه‌شب"
+        PLUM = "plum", "آلویی"
+        COPPER = "copper", "مسی"
+        SLATE = "slate", "خاکستری‌آبی"
+
     company_name = models.CharField(max_length=255, verbose_name="نام شرکت")
+    brand_theme = models.CharField(
+        max_length=16,
+        choices=BrandTheme.choices,
+        default=BrandTheme.GREEN,
+        verbose_name="رنگ سازمانی",
+    )
     license_number = models.CharField(max_length=50, blank=True, verbose_name="شماره پروانه")
     email = models.EmailField(blank=True, verbose_name="ایمیل")
     phone = models.CharField(max_length=50, blank=True, verbose_name="تلفن")
@@ -93,6 +107,7 @@ class CompanySettings(models.Model):
 
     DEFAULTS = {
         "company_name": "مشاور املاک زمینکس",
+        "brand_theme": BrandTheme.GREEN,
         "license_number": "3541/1402",
         "email": "admin@zaminex.ir",
         "phone": "011-3322-5500",

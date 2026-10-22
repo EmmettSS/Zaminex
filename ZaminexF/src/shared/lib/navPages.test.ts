@@ -3,7 +3,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Sidebar } from "../../features/auth/Sidebar";
 import { getRoleNavPages } from "./navPages";
-import { PermissionProvider } from "./permissions";
+import { buildAppPath } from "./appRouting";
+import { pageIsAllowed, PermissionProvider } from "./permissions";
 
 describe("task view navigation", () => {
   it("offers consultants both the task list and the kanban board", () => {
@@ -83,11 +84,15 @@ describe("CRM sidebar navigation", () => {
       expect(adminMarkup).toContain(item.label);
     }
 
-    const consultantMarkup = renderRoleSidebar("consultant", []);
+    const consultantPermissions = [
+      "contact.view", "case.view", "inquiry.view", "pipeline.view", "deal.manage",
+      "introduction.manage", "viewing.manage",
+    ];
+    const consultantMarkup = renderRoleSidebar("consultant", consultantPermissions);
     expect(consultantMarkup).toContain("ماژول CRM");
     expect(consultantMarkup).toContain("کارتابل پذیرش");
     expect(consultantMarkup).not.toContain("تنظیمات CRM");
-    for (const item of getRoleNavPages("consultant", []).filter((entry) => entry.page.startsWith("crm-"))) {
+    for (const item of getRoleNavPages("consultant", consultantPermissions).filter((entry) => entry.page.startsWith("crm-"))) {
       expect(consultantMarkup).toContain(item.label);
     }
   });
@@ -97,5 +102,54 @@ describe("CRM sidebar navigation", () => {
     expect(markup).not.toContain("تنظیمات CRM");
     expect(markup).toContain("پرونده‌های ثبت ملک");
     expect(markup).not.toContain("کمیسیون و وجوه");
+  });
+
+  it("exposes every operational CRM section to an agent with the seeded role permissions", () => {
+    const agentPermissions = [
+      "contact.view", "contact.manage", "case.view", "case.create", "case.appraise",
+      "inquiry.view", "inquiry.manage", "introduction.manage", "viewing.manage",
+      "deal.manage", "pipeline.view",
+    ];
+    const expectedPages = [
+      "crm-inbox", "crm-property-register", "crm-property-cases", "crm-inquiries",
+      "crm-contacts", "crm-pipelines", "crm-explore", "crm-deals",
+    ];
+    const pages = getRoleNavPages("consultant", agentPermissions).map((item) => item.page);
+    for (const page of expectedPages) {
+      expect(pages, `${page} must be visible in the agent CRM menu`).toContain(page);
+    }
+
+    const markup = renderRoleSidebar("consultant", agentPermissions);
+    for (const page of expectedPages) {
+      const item = getRoleNavPages("consultant", agentPermissions).find((entry) => entry.page === page);
+      expect(markup).toContain(item?.label);
+    }
+    expect(markup).not.toContain("تنظیمات CRM");
+  });
+
+  it("keeps administrator CRM routes reachable and maps them to canonical app URLs", () => {
+    const pages = getRoleNavPages("admin", []).map((item) => item.page);
+    const expected = [
+      "crm-dashboard", "crm-inbox", "crm-property-register", "crm-property-cases",
+      "crm-inquiries", "crm-contacts", "crm-pipelines", "crm-explore", "crm-deals",
+      "crm-contracts", "crm-finance", "crm-scopes", "crm-deal-types", "crm-reports",
+      "crm-settings",
+    ];
+    for (const page of expected) expect(pages).toContain(page);
+    expect(buildAppPath("crm-property-cases")).toBe("/app/crm/property-cases/");
+    expect(buildAppPath("crm-contacts")).toBe("/app/crm/contacts/");
+    expect(buildAppPath("crm-settings")).toBe("/app/crm/settings/");
+  });
+
+  it("guards direct CRM dashboard, inbox, explore, deals, and report routes by permission", () => {
+    expect(pageIsAllowed("crm-dashboard", "range_manager", [])).toBe(false);
+    expect(pageIsAllowed("crm-dashboard", "range_manager", ["analytics.view"])).toBe(true);
+    expect(pageIsAllowed("crm-inbox", "consultant", [])).toBe(false);
+    expect(pageIsAllowed("crm-inbox", "consultant", ["inquiry.view"])).toBe(true);
+    expect(pageIsAllowed("crm-explore", "consultant", [])).toBe(false);
+    expect(pageIsAllowed("crm-explore", "consultant", ["pipeline.view"])).toBe(true);
+    expect(pageIsAllowed("crm-deals", "consultant", ["pipeline.view"])).toBe(true);
+    expect(pageIsAllowed("crm-reports", "finance", [])).toBe(false);
+    expect(pageIsAllowed("crm-reports", "finance", ["finance.view"])).toBe(true);
   });
 });

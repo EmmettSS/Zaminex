@@ -90,6 +90,23 @@ class Task(models.Model):
         verbose_name="ملک مرتبط",
     )
 
+    property_case = models.ForeignKey(
+        "crm.PropertyRegistrationRequest",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="tasks",
+        verbose_name="پروندهٔ ملک مرتبط",
+    )
+    inquiry = models.ForeignKey(
+        "crm.Inquiry",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="tasks",
+        verbose_name="درخواست متقاضی مرتبط",
+    )
+
     due_date = models.DateField(
         help_text="When the task should be completed",
         verbose_name="تاریخ سررسید",
@@ -110,6 +127,14 @@ class Task(models.Model):
         indexes = [
             models.Index(fields=["assigned_to", "status"]),
             models.Index(fields=["due_date", "status"]),
+            models.Index(fields=["property_case", "due_date"]),
+            models.Index(fields=["inquiry", "due_date"]),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=~(models.Q(property_case__isnull=False) & models.Q(inquiry__isnull=False)),
+                name="ck_task_single_crm_subject",
+            ),
         ]
 
     def __str__(self):

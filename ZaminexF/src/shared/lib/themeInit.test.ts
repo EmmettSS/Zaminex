@@ -9,8 +9,9 @@ type StoredValue = string | null;
 
 function runFirstPaint(saved: StoredValue, prefersDark: boolean) {
   const classes = new Set<string>();
-  const documentElement = {
-    classList: {
+    const documentElement = {
+      dataset: { brandTheme: "" },
+      classList: {
       toggle: (name: string, value: boolean) => {
         if (value) classes.add(name);
         else classes.delete(name);
@@ -30,7 +31,8 @@ function runFirstPaint(saved: StoredValue, prefersDark: boolean) {
     scope: typeof window,
     scopeDocument: { documentElement: typeof documentElement },
   ) => void;
-  factory(window, { documentElement });
+  const document = { documentElement, querySelector: () => ({ setAttribute: () => {} }) };
+  factory(window, document);
   return { dark: classes.has("dark"), colorScheme: documentElement.style.colorScheme };
 }
 

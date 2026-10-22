@@ -20,7 +20,10 @@ from .serializers import (
 
 
 class FollowUpViewSet(viewsets.ModelViewSet):
-    queryset = FollowUp.objects.select_related("consultant", "property").all().order_by("-updated_at", "-created_at")
+    queryset = FollowUp.objects.select_related(
+        "consultant", "property", "property_case", "property_case__contact",
+        "inquiry", "inquiry__contact",
+    ).all().order_by("-updated_at", "-created_at")
     permission_classes = [permissions.IsAuthenticated]
     pagination_class = LargeListPagination
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
@@ -31,6 +34,10 @@ class FollowUpViewSet(viewsets.ModelViewSet):
         "consultant_name",
         "property__title",
         "property_title",
+        "property_case__code",
+        "property_case__contact__full_name",
+        "inquiry__code",
+        "inquiry__contact__full_name",
         "notes",
         "outcome",
     ]
@@ -45,9 +52,19 @@ class FollowUpViewSet(viewsets.ModelViewSet):
         if ids is not None:
             queryset = queryset.filter(consultant_id__in=ids)
 
+        from apps.crm import services as crm_services
+        from django.db.models import Q
+
+        queryset = queryset.filter(
+            (Q(property_case__isnull=True) | crm_services.case_visibility_filter(user, "property_case"))
+            & (Q(inquiry__isnull=True) | crm_services.case_visibility_filter(user, "inquiry"))
+        )
+
         archived = self.request.query_params.get("archived")
         consultant_id = self.request.query_params.get("consultantId")
         property_id = self.request.query_params.get("propertyId")
+        property_case_id = self.request.query_params.get("propertyCaseId")
+        inquiry_id = self.request.query_params.get("inquiryId")
         status_value = self.request.query_params.get("status")
         type_value = self.request.query_params.get("type")
 
@@ -62,6 +79,12 @@ class FollowUpViewSet(viewsets.ModelViewSet):
 
         if property_id:
             queryset = queryset.filter(property_id=property_id)
+
+        if property_case_id:
+            queryset = queryset.filter(property_case_id=property_case_id)
+
+        if inquiry_id:
+            queryset = queryset.filter(inquiry_id=inquiry_id)
 
         if status_value:
             queryset = queryset.filter(status=status_value)

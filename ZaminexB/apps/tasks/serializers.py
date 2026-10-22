@@ -46,6 +46,10 @@ class TaskSerializer(serializers.ModelSerializer):
     assigned_to_detail = UserMiniSerializer(source="assigned_to", read_only=True)
     created_by_detail = UserMiniSerializer(source="created_by", read_only=True)
     property_detail = PropertyMiniSerializer(source="property", read_only=True)
+    property_case_code = serializers.CharField(source="property_case.code", read_only=True, allow_null=True)
+    inquiry_code = serializers.CharField(source="inquiry.code", read_only=True, allow_null=True)
+    propertyCaseId = serializers.IntegerField(source="property_case_id", read_only=True, allow_null=True)
+    inquiryId = serializers.IntegerField(source="inquiry_id", read_only=True, allow_null=True)
 
     taskType = serializers.SerializerMethodField()
     assignee = serializers.SerializerMethodField()
@@ -78,6 +82,12 @@ class TaskSerializer(serializers.ModelSerializer):
             "creator",
             "property",
             "property_detail",
+            "property_case",
+            "property_case_code",
+            "propertyCaseId",
+            "inquiry",
+            "inquiry_code",
+            "inquiryId",
             "propertyId",
             "due_date",
             "due",
@@ -90,31 +100,6 @@ class TaskSerializer(serializers.ModelSerializer):
             "priorityLabel",
         ]
         read_only_fields = ["created_by", "created_at", "updated_at", "completed_at"]
-
-    def validate(self, attrs):
-        from apps.accounts.scoping import user_in_scope, user_is_admin
-        from apps.common.access import can_access_property
-
-        request = self.context.get("request")
-        user = getattr(request, "user", None) if request else None
-        if not user or not getattr(user, "is_authenticated", False):
-            return attrs
-
-        assigned_to = attrs.get(
-            "assigned_to", self.instance.assigned_to if self.instance else None
-        )
-        if assigned_to is not None and not user_is_admin(user):
-            if not user_in_scope(user, assigned_to.pk):
-                raise serializers.ValidationError(
-                    {"assigned_to": "این کاربر در رنج شما نیست."}
-                )
-
-        prop = attrs.get("property", self.instance.property if self.instance else None)
-        if prop is not None and not can_access_property(user, prop):
-            raise serializers.ValidationError(
-                {"property": "شما به این ملک دسترسی ندارید."}
-            )
-        return attrs
 
     def get_taskType(self, obj):
         return obj.get_task_type_display()
@@ -172,27 +157,72 @@ class TaskSerializer(serializers.ModelSerializer):
             else:
                 data["property"] = pid
 
+        if "propertyCaseId" in data and "property_case" not in data:
+            data["property_case"] = data.pop("propertyCaseId")
+
+        if "inquiryId" in data and "inquiry" not in data:
+            data["inquiry"] = data.pop("inquiryId")
+
         if "due" in data and "due_date" not in data:
             data["due_date"] = data["due"]
 
         return super().to_internal_value(data)
 
     def validate(self, attrs):
+        from apps.accounts.scoping import user_in_scope, user_is_admin
         from apps.common.access import can_access_property
+        from apps.crm.services import can_view_case
 
         request = self.context.get("request")
         user = getattr(request, "user", None) if request else None
-        prop = attrs.get("property")
-        if prop is None and self.instance is not None:
-            prop = self.instance.property
-        if user and prop is not None and not can_access_property(user, prop):
-            raise serializers.ValidationError({"property": "شما به این ملک دسترسی ندارید."})
+        instance = self.instance
+
+        if user and getattr(user, "is_authenticated", False):
+            assigned_to = attrs.get(
+                "assigned_to", instance.assigned_to if instance else None
+            )
+            if (
+                assigned_to is not None
+                and assigned_to.pk != user.pk
+                and not user_is_admin(user)
+                and not user_in_scope(user, assigned_to.pk)
+            ):
+                raise serializers.ValidationError(
+                    {"assigned_to": "این کاربر در رنج شما نیست."}
+                )
+
+            prop = attrs.get("property", instance.property if instance else None)
+            if prop is not None and not can_access_property(user, prop):
+                raise serializers.ValidationError(
+                    {"property": "شما به این ملک دسترسی ندارید."}
+                )
+
+            property_case = attrs.get(
+                "property_case", instance.property_case if instance else None
+            )
+            inquiry = attrs.get("inquiry", instance.inquiry if instance else None)
+            if property_case is not None and inquiry is not None:
+                raise serializers.ValidationError(
+                    {"property_case": "وظیفه فقط به یک پرونده یا درخواست متصل می‌شود."}
+                )
+            if property_case is not None and not can_view_case(user, property_case):
+                raise serializers.ValidationError(
+                    {"property_case": "شما به این پرونده دسترسی ندارید."}
+                )
+            if inquiry is not None and not can_view_case(user, inquiry):
+                raise serializers.ValidationError(
+                    {"inquiry": "شما به این درخواست دسترسی ندارید."}
+                )
 
         new_status = attrs.get("status")
-        instance = self.instance
         if new_status == Task.Status.COMPLETED:
             if not instance or not instance.completed_at:
                 attrs["completed_at"] = timezone.now()
-        elif new_status and new_status != Task.Status.COMPLETED and instance and instance.completed_at:
+        elif (
+            new_status
+            and new_status != Task.Status.COMPLETED
+            and instance
+            and instance.completed_at
+        ):
             attrs["completed_at"] = None
         return attrs
