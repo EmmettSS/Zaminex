@@ -14,7 +14,7 @@ urlpatterns = [
     path("app/<path:app_path>/", views.dashboard, name="app-route"),
     path("accounts/", include("apps.accounts.urls")),
     path("properties/", include("apps.properties.urls")),
-    path("property-files/", include("apps.listings.urls")),
+    path("property-files/", include("apps.listings.property_file_alias_urls")),
     path("listings/", include("apps.listings.urls")),
     path("followups/api/", include("apps.followups.urls")),
     path("tasks/api/", include("apps.tasks.urls")),
