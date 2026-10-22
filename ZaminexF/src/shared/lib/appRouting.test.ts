@@ -44,6 +44,8 @@ describe("app route mapping", () => {
       ["settings-permissions", "/app/settings/permissions/"],
       ["settings-ranges", "/app/settings/ranges/"],
       ["my-profile-security", "/app/profile/security/"],
+      ["crm-dashboard", "/app/crm/"],
+      ["crm-settings", "/app/crm/settings/"],
     ] as const;
 
     cases.forEach(([page, expectedPath]) => {

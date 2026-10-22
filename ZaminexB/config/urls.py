@@ -1,5 +1,5 @@
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import include, path, re_path
 from apps.common.media import serve_media
 from . import views 
 
@@ -20,6 +20,9 @@ urlpatterns = [
     path("tickets/api/", include("apps.tickets.urls")),
     path("common/api/", include("apps.common.urls")),
     path("basics/api/", include("apps.basics.urls")),
+    re_path(r"^crm/?$", views.crm_dashboard_alias, name="crm-dashboard-alias"),
+    re_path(r"^crm/setting/?$", views.crm_settings_alias, name="crm-settings-singular-alias"),
+    re_path(r"^crm/settings/?$", views.crm_settings_alias, name="crm-settings-alias"),
     path("crm/api/", include("apps.crm.urls")),
     path("", include("apps.reports.urls")),
     path("media/<path:path>", serve_media, name="protected-media"),

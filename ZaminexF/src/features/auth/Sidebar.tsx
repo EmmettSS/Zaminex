@@ -14,6 +14,7 @@ import { toast } from "../../shared/lib/utils";
 import { PasswordResetModal } from "../../shared/components/PasswordResetModal";
 import { Page, Role, NavSection } from "../../shared/lib/types";
 import { pageIsAllowed, roleLabel, usePermissions } from "../../shared/lib/permissions";
+import { getRoleNavPages } from "../../shared/lib/navPages";
 function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, userImageUrl, onLogout, ticketUnreadCount = 0 }: {
   role: Role; page: Page; navigate: (p: Page) => void; collapsed: boolean; setCollapsed: (v: boolean) => void; userName: string; userImageUrl?: string | null; onLogout: () => void; ticketUnreadCount?: number;
 }) {
@@ -32,7 +33,26 @@ function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, user
   ];
   const { permissions } = usePermissions();
   const baseSections = role === "admin" || role === "range_manager" ? adminSections : consultantSections;
-  const sections = baseSections
+  const crmPages = getRoleNavPages(role, permissions)
+    .filter((item) => item.page.startsWith("crm-"))
+    .map(({ page, label }) => ({ page, label }));
+  const sectionsWithCrm: NavSection[] = crmPages.length
+    ? [
+        ...baseSections.slice(0, 1),
+        {
+          heading: "CRM",
+          items: [
+            {
+              label: "ماژول CRM",
+              icon: <Users size={16} />,
+              children: crmPages,
+            },
+          ],
+        },
+        ...baseSections.slice(1),
+      ]
+    : baseSections;
+  const sections = sectionsWithCrm
     .map((section) => {
       const items = section.items
         .map((item: any) => {
@@ -46,7 +66,7 @@ function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, user
       return { ...section, items };
     })
     .filter((section) => section.items.length > 0);
-  const [expanded, setExpanded] = useState<string[]>(["املاک", "آگهی‌ها", "وظایف", "گزارش‌ها", "تیکت‌ها"]);
+  const [expanded, setExpanded] = useState<string[]>(["املاک", "آگهی‌ها", "وظایف", "گزارش‌ها", "تیکت‌ها", "ماژول CRM"]);
   const toggle = (l: string) => setExpanded((p) => p.includes(l) ? p.filter((x) => x !== l) : [...p, l]);
   const isActive = (p: Page) => page === p;
   const hasActive = (item: { children?: { page: Page }[] }) => item.children?.some((c) => isActive(c.page));

@@ -1,7 +1,7 @@
 from django.middleware.csrf import get_token
 
 from .models import UserRole
-from .permissions import has_permission, permission_codes_for_user
+from .permissions import has_permission, permission_codes_for_user, user_is_general_manager
 from .scoping import range_names_for_user
 
 
@@ -21,15 +21,19 @@ ROLE_LABELS = {
 
 
 def frontend_role_for(user) -> str:
+    if user_is_general_manager(user):
+        return "admin"
     return FRONTEND_ROLE_MAP.get(getattr(user, "role", ""), "consultant")
 
 
 def role_label_for(user) -> str:
+    if user_is_general_manager(user):
+        return ROLE_LABELS[UserRole.ADMIN]
     return ROLE_LABELS.get(getattr(user, "role", ""), "کارشناس")
 
 
 def default_page_for(user) -> str:
-    if getattr(user, "role", "") == UserRole.ADMIN:
+    if user_is_general_manager(user):
         return "admin-dashboard"
     if getattr(user, "role", "") == UserRole.FINANCE:
         return "crm-finance"

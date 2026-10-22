@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-10-21T20:54:25.703Z",
+  "generatedAt": "2026-10-22T10:21:22.624Z",
   "entry": "src/main.tsx",
   "sources": {
     "src/app/App.tsx": "064f8060d2e4e6f464244c7e517ef35072dc8df4d4a17e7d6d62db86e49f9dca",
     "src/features/activity/pages/ActivityLogPage.tsx": "310c32c9efd90ca5bdbfac54370e12a145e1feef7905b29b977631a654e4db84",
     "src/features/attributes/pages/AttributesPage.tsx": "583ccfe1980e02bd66ae261a4bf01cef174dbcaccf1d9750e38bf58ff7c747ce",
     "src/features/auth/LoginPage.tsx": "8648600f3a59f96ee538284efd81ad6de3c8059f3a9f7fed34f29555581bf690",
-    "src/features/auth/Sidebar.tsx": "a5ebc4afe0dbe69a5a6d5db77beeab8fae75229d7fe96bafea57fb5faa289bfc",
+    "src/features/auth/Sidebar.tsx": "5a39b8ec859f7e7c6a1b075f1ab768ce308cae658c3066e6cd75a8eaa6e1d2d5",
     "src/features/auth/TopBar.tsx": "eec621706b901fff415f61778f700f67f70bfe17a2a26bd27791d02cb2b1443a",
     "src/features/consultants/components/AddConsultantPage.tsx": "161ee5b464ee8d13d0ae1c43d9b12c5e045ba482d1c4fe81c8ed83b19983fd45",
     "src/features/consultants/components/ConsultantAnalyticsSection.tsx": "a7d415a1b5237bd35831956abec2c996db44b15028d86cd698cd22b61578ba0f",
@@ -104,7 +104,7 @@
     "src/shared/lib/listingExplore.ts": "fd84fd292dbd90b0fc03b78f1fc13648d2b82025dce56a34dc59f7717f9da421",
     "src/shared/lib/navPages.ts": "7d707ffc8029bbe656f34346f2ba6050b8242e55fae3e714a4e23a9504ddebf4",
     "src/shared/lib/notificationTarget.ts": "15fb730a81ffdb6789aacc9c3692f6c3844ff995570c5fd8f5dcb079254f3715",
-    "src/shared/lib/permissions.tsx": "93584f34d593c8b2a24f60e295ea360f6d9a394d88b0cf7e4b1f6c42a44d2f70",
+    "src/shared/lib/permissions.tsx": "83e7e538ebd6740b2e6134401cd110bd30f5844a8ed368904f1bbbcb80de0628",
     "src/shared/lib/useAttributeSchema.ts": "cc1814d830819b715be48a56dd34b1a5944cd676a894bd9ece264f2a40f4c459",
     "src/shared/lib/utils.ts": "52c89dbae7826159e4138ec376239271a5487e50afeac8464d05249bd36ea364",
     "src/styles/index.css": "e1d430e61c5e9c5f02f24ec988223e958e52b1425e3235caee17902c839b6d6e"
