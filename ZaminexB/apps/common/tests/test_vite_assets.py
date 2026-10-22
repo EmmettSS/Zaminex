@@ -318,3 +318,15 @@ class FrontendBundleFreshnessTests(ViteAssetsTestCase):
             self.assertIsNone(find_stale_source_files())
 
         self.assertEqual(self._run(), [])
+
+
+class CommittedBundleConsistencyTests(TestCase):
+    def test_manifest_points_at_files_that_exist(self):
+        self.assertEqual(find_missing_assets(), {})
+
+    def test_bundle_was_built_from_the_current_sources(self):
+        self.assertEqual(find_stale_source_files(), [])
+
+    def test_system_checks_are_silent_for_the_committed_bundle(self):
+        self.assertEqual(check_frontend_assets(None), [])
+        self.assertEqual(check_frontend_bundle_freshness(None), [])
