@@ -197,6 +197,32 @@ class ListingSerializer(AttributeValuesMixin, serializers.ModelSerializer):
             )
         if user and prop is not None and not can_access_property(user, prop):
             raise serializers.ValidationError({"property": "شما به این ملک دسترسی ندارید."})
+        deal_type = (
+            attrs["deal_type"]
+            if "deal_type" in attrs
+            else getattr(self.instance, "deal_type", None)
+        )
+        status_value = (
+            self.instance.status
+            if self.instance is not None
+            else Listing.Status.ACTIVE
+        )
+        if (
+            prop is not None
+            and deal_type is not None
+            and status_value != Listing.Status.ARCHIVED
+        ):
+            conflicts = Listing.objects.filter(
+                property=prop, deal_type=deal_type
+            ).exclude(status=Listing.Status.ARCHIVED)
+            if self.instance is not None:
+                conflicts = conflicts.exclude(pk=self.instance.pk)
+            if conflicts.exists():
+                raise serializers.ValidationError(
+                    {
+                        "dealType": "برای این ملک با این نوع معامله آگهی دیگری ثبت شده است؛ همان آگهی را ویرایش کنید."
+                    }
+                )
         if user and getattr(user, "role", "") != "ADMIN":
             assigned_to = attrs.get("assigned_to")
             if assigned_to is not None and assigned_to.pk != user.pk:

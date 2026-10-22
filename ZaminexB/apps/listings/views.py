@@ -609,6 +609,16 @@ class ListingViewSet(viewsets.ModelViewSet):
             return Response({"detail": "آگهی باید بایگانی‌شده باشد."}, status=status.HTTP_400_BAD_REQUEST)
         if listing.property.status not in (Property.Status.AVAILABLE, Property.Status.RESERVED):
             raise ValidationError({"property": "ابتدا باید ملک مربوطه توسط مدیر تأیید شود."})
+        if (
+            listing.deal_type_id is not None
+            and Listing.objects.filter(
+                property_id=listing.property_id, deal_type_id=listing.deal_type_id
+            )
+            .exclude(status=Listing.Status.ARCHIVED)
+            .exclude(pk=listing.pk)
+            .exists()
+        ):
+            raise ValidationError({"detail": "برای این ملک با این نوع معامله آگهی فعال دیگری وجود دارد."})
         listing.status = Listing.Status.ACTIVE
         listing.save(update_fields=['status', 'updated_at'])
         return Response(ListingSerializer(listing).data)

@@ -3,17 +3,33 @@ from django.conf import settings
 from django.db import migrations, models
 
 
+OPEN_STATUSES = ("ACTIVE", "PAUSED", "DRAFT")
+BATCH_SIZE = 500
+
 
 def archive_duplicate_listings(apps, schema_editor):
     Listing = apps.get_model("listings", "Listing")
-    seen = {}
-    for listing in Listing.objects.filter(deal_type__isnull=False).order_by("property_id", "deal_type_id", "created_at", "id"):
+    keepers = {}
+    duplicates = []
+    queryset = (
+        Listing.objects.filter(deal_type__isnull=False)
+        .exclude(status="ARCHIVED")
+        .order_by("property_id", "deal_type_id", "-created_at", "-id")
+    )
+    for listing in queryset.iterator(chunk_size=2000):
         key = (listing.property_id, listing.deal_type_id)
-        if key in seen:
-            listing.status = "ARCHIVED"
-            listing.save(update_fields=["status"])
+        keeper = keepers.get(key)
+        if keeper is None:
+            keepers[key] = listing
+        elif keeper.status not in OPEN_STATUSES and listing.status in OPEN_STATUSES:
+            duplicates.append(keeper.pk)
+            keepers[key] = listing
         else:
-            seen[key] = listing.pk
+            duplicates.append(listing.pk)
+    for start in range(0, len(duplicates), BATCH_SIZE):
+        Listing.objects.filter(
+            pk__in=duplicates[start : start + BATCH_SIZE]
+        ).update(status="ARCHIVED")
 
 
 class Migration(migrations.Migration):
@@ -55,7 +71,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name='listing',
-            constraint=models.UniqueConstraint(condition=models.Q(('deal_type__isnull', False)), fields=('property', 'deal_type'), name='uq_listing_property_deal_type'),
+            constraint=models.UniqueConstraint(condition=models.Q(('deal_type__isnull', False)) & ~models.Q(('status', 'ARCHIVED')), fields=('property', 'deal_type'), name='uq_listing_property_deal_type'),
         ),
         migrations.AddField(
             model_name='listingpricehistory',
