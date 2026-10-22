@@ -8,8 +8,5 @@ ZaminexF/node_modules/
 ZaminexF/dist/
 ZaminexB/media/
 ZaminexB/staticfiles/
-# Local database exports may contain personal data and credential hashes.
-zaminex_backup*.sql
-zaminex_backup*.dump
 .venv/
 __venv__/
