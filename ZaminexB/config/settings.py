@@ -3,25 +3,25 @@ import os
 import sys
 from pathlib import Path
 
+import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# These defaults keep a fresh local checkout runnable without environment setup.
-# Set the corresponding variables explicitly when deploying outside development.
-TESTING = "test" in sys.argv or os.environ.get("DJANGO_TESTING", "").strip() == "1"
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "").strip()
+
+
 DEBUG = os.environ.get("DJANGO_DEBUG", "1").strip().lower() in {"1", "true", "yes", "on"}
 
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "").strip()
 if not SECRET_KEY:
-    if DEBUG or TESTING:
+    if DEBUG:
         SECRET_KEY = "django-insecure-dev-only-not-for-production"
     else:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set when DEBUG is False.")
 
 SECRET_ENCRYPTION_KEY = os.environ.get("SECRET_ENCRYPTION_KEY", "").strip()
 if not SECRET_ENCRYPTION_KEY:
-    if not (DEBUG or TESTING):
+    if not DEBUG:
         raise ImproperlyConfigured(
             "SECRET_ENCRYPTION_KEY must be set when DEBUG is False."
         )
@@ -47,7 +47,7 @@ DEFAULT_LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
 _env_hosts = os.environ.get("ALLOWED_HOSTS", "").strip()
 if _env_hosts:
     ALLOWED_HOSTS = [h.strip() for h in _env_hosts.split(",") if h.strip()]
-elif DEBUG or TESTING:
+elif DEBUG:
     ALLOWED_HOSTS = list(DEFAULT_LOCAL_HOSTS)
 else:
     raise ImproperlyConfigured(
@@ -118,22 +118,51 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 
 
-SQLITE_DATABASE_PATH = os.environ.get(
-    "SQLITE_DATABASE_PATH", str(BASE_DIR / "db.sqlite3")
-).strip()
-if SQLITE_DATABASE_PATH != ":memory:":
-    _sqlite_path = Path(SQLITE_DATABASE_PATH).expanduser()
-    if not _sqlite_path.is_absolute():
-        _sqlite_path = BASE_DIR / _sqlite_path
-    SQLITE_DATABASE_PATH = str(_sqlite_path.resolve())
-    del _sqlite_path
+DATABASE_NAME = "zaminex"
+DATABASE_USER = "zaminex"
+DATABASE_PASSWORD = "zaminex"
+DATABASE_HOST = "localhost"
+DATABASE_PORT = "5432"
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": SQLITE_DATABASE_PATH,
+DATABASE_CONNECT_TIMEOUT = int(os.environ.get("DATABASE_CONNECT_TIMEOUT", "5"))
+
+if os.environ.get("DATABASE_URL"):
+    _database_default = dj_database_url.parse(
+        os.environ["DATABASE_URL"],
+        conn_max_age=600,
+        conn_health_checks=True,
+    )
+    _database_default.setdefault("OPTIONS", {})["connect_timeout"] = (
+        DATABASE_CONNECT_TIMEOUT
+    )
+    DATABASES = {"default": _database_default}
+    del _database_default
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": DATABASE_NAME,
+            "USER": DATABASE_USER,
+            "PASSWORD": DATABASE_PASSWORD,
+            "HOST": DATABASE_HOST,
+            "PORT": DATABASE_PORT,
+            "CONN_MAX_AGE": 600,
+            "CONN_HEALTH_CHECKS": True,
+            "OPTIONS": {"connect_timeout": DATABASE_CONNECT_TIMEOUT},
+        }
     }
-}
+
+if "postgresql" not in DATABASES["default"]["ENGINE"]:
+    raise ImproperlyConfigured(
+        "Zaminex requires PostgreSQL, but the configured engine is "
+        f"'{DATABASES['default']['ENGINE']}'. Check the DATABASE_* values in "
+        "config/settings.py."
+    )
+
+
+if "test" in sys.argv:
+    DATABASES["default"].setdefault("TEST", {})
+    DATABASES["default"]["TEST"]["NAME"] = "test_zaminex"
 
 
 
