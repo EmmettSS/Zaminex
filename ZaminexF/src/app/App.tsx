@@ -182,6 +182,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   const [unreadCount, setUnreadCount] = useState(0);
   const [ticketUnreadCount, setTicketUnreadCount] = useState(0);
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(initialRoute.ticketId ?? null);
+  const [selectedCrmRecordId, setSelectedCrmRecordId] = useState<string | null>(initialRoute.crmRecordId ?? null);
 
   const [collapsed, setCollapsed] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -224,6 +225,11 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         setSelectedConsultantId(id ?? null);
       }
 
+      setSelectedCrmRecordId(
+        ["crm-property-cases", "crm-inquiries", "crm-contacts"].includes(nextPage)
+          ? id ?? null
+          : null,
+      );
       const destination = buildAppPath(nextPage, id);
       const currentLocation = `${window.location.pathname}${window.location.search}`;
       if (currentLocation !== destination) {
@@ -254,6 +260,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       setSelectedFollowupId(nextRoute.followupId ?? null);
       setSelectedFollowup(undefined);
       setSelectedTicketId(nextRoute.ticketId ?? null);
+      setSelectedCrmRecordId(nextRoute.crmRecordId ?? null);
       setNotifOpen(false);
       setCmdOpen(false);
     };
@@ -311,7 +318,9 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         ? "admin-dashboard"
         : role === "range_manager"
           ? "properties"
-          : "consultant-dashboard";
+          : role === "finance"
+            ? "crm-finance"
+            : "consultant-dashboard";
     const safePage = pageIsAllowed(fallback, role, permissions) ? fallback : "my-profile";
     if (page !== safePage) navigate(safePage);
   }, [page, role, permissions, navigate, initialData.isAuthenticated]);
@@ -1772,7 +1781,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
           />
         );
       case "crm-dashboard": case "crm-inbox": case "crm-property-register": case "crm-property-cases": case "crm-inquiries": case "crm-contacts": case "crm-pipelines": case "crm-explore": case "crm-deals": case "crm-contracts": case "crm-finance": case "crm-scopes": case "crm-deal-types": case "crm-reports": case "crm-settings":
-        return <CrmPages csrfToken={initialData.csrfToken} page={page} role={role} navigate={navigate} />;
+        return <CrmPages csrfToken={initialData.csrfToken} page={page} role={role} navigate={navigate} recordId={selectedCrmRecordId} />;
       case "activity": return <ActivityLogPage csrfToken={initialData.csrfToken} />;
       case "manage-attributes": return <AttributesPage csrfToken={initialData.csrfToken} />;
       case "manage-districts": return <DistrictsPage csrfToken={initialData.csrfToken} onDistrictsChanged={() => {

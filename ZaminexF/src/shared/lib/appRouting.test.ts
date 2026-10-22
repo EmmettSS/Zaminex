@@ -12,6 +12,9 @@ describe("app route mapping", () => {
       ["edit-consultant", 46, "/app/consultants/46/edit/", { consultantId: "46" }],
       ["edit-followup", 47, "/app/follow-ups/47/edit/", { followupId: "47" }],
       ["tickets-received", 48, "/app/tickets/received/48/", { ticketId: "48" }],
+      ["crm-property-cases", 49, "/app/crm/property-cases/49/", { crmRecordId: "49" }],
+      ["crm-inquiries", 50, "/app/crm/inquiries/50/", { crmRecordId: "50" }],
+      ["crm-contacts", 51, "/app/crm/contacts/51/", { crmRecordId: "51" }],
     ] as const;
 
     cases.forEach(([page, id, expectedPath, ids]) => {
@@ -68,6 +71,7 @@ describe("app route mapping", () => {
   it("rejects unsafe identifiers and falls back to the relevant list", () => {
     expect(parseAppLocation("/app/properties/%2F/", "", "consultant-dashboard")).toEqual({ page: "properties" });
     expect(parseAppLocation("/app/listings/0/", "", "consultant-dashboard")).toEqual({ page: "listings" });
+    expect(parseAppLocation("/app/crm/property-cases/0/", "", "admin-dashboard")).toEqual({ page: "crm-property-cases" });
   });
 
   it("uses the current page title and a safe detail title", () => {

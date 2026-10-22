@@ -14,6 +14,8 @@ from apps.crm import models
 from apps.crm.views import pipeline_stage
 from apps.listings.models import Listing
 from apps.properties.models import Property
+from apps.tasks.models import Task
+from apps.followups.models import FollowUp, FollowUpType
 
 
 class CrmWorkflowTests(TestCase):
@@ -372,6 +374,182 @@ class CrmWorkflowTests(TestCase):
         self.assertEqual(res.status_code, 200)
         res = self.client.post(f"/crm/api/property-cases/{case.pk}/assign/", {"assigned_to": self.agent2.pk, "due_at": (timezone.now() + timedelta(days=5)).isoformat()}, format="json")
         self.assertEqual(res.status_code, 400)
+
+    def test_scope_transfer_and_status_change_enforce_versions_and_write_timeline(self):
+        case = self.make_case()
+        destination = ManagementScope.objects.create(name="جنوب برای انتقال")
+        ScopeMembership.objects.create(
+            scope=destination,
+            user=self.manager,
+            membership_role="MANAGER",
+            started_at=timezone.now(),
+        )
+        self.auth(self.manager)
+
+        same_scope_transfer = self.client.post(
+            f"/crm/api/property-cases/{case.pk}/transfer_scope/",
+            {"scope": case.scope_id, "version": case.version},
+            format="json",
+        )
+        self.assertEqual(same_scope_transfer.status_code, 400)
+
+        stale_transfer = self.client.post(
+            f"/crm/api/property-cases/{case.pk}/transfer_scope/",
+            {"scope": destination.pk, "version": case.version + 1},
+            format="json",
+        )
+        self.assertEqual(stale_transfer.status_code, 400)
+        case.refresh_from_db()
+        self.assertEqual(case.scope_id, self.scope.pk)
+
+        transfer = self.client.post(
+            f"/crm/api/property-cases/{case.pk}/transfer_scope/",
+            {"scope": destination.pk, "version": case.version, "reason": "تغییر حوزه"},
+            format="json",
+        )
+        self.assertEqual(transfer.status_code, 200, transfer.content)
+        case.refresh_from_db()
+        self.assertEqual(case.scope_id, destination.pk)
+        self.assertEqual(case.version, 2)
+
+        stale_status = self.client.post(
+            f"/crm/api/property-cases/{case.pk}/change_status/",
+            {"status": "COMPLETED", "version": 1},
+            format="json",
+        )
+        self.assertEqual(stale_status.status_code, 400)
+        current_status = self.client.post(
+            f"/crm/api/property-cases/{case.pk}/change_status/",
+            {"status": "COMPLETED", "version": case.version},
+            format="json",
+        )
+        self.assertEqual(current_status.status_code, 200, current_status.content)
+
+        timeline = self.client.get(
+            f"/crm/api/property-cases/{case.pk}/timeline/?page_size=100"
+        )
+        self.assertEqual(timeline.status_code, 200, timeline.content)
+        event_types = {item["type"] for item in timeline.data["results"]}
+        self.assertIn("assignment.scope_transferred", event_types)
+        self.assertIn("stage.changed", event_types)
+
+    def test_duplicate_status_link_is_cleared_when_case_reopens(self):
+        case = self.make_case()
+        original = self.make_case()
+        self.auth(self.manager)
+
+        duplicate = self.client.post(
+            f"/crm/api/property-cases/{case.pk}/change_status/",
+            {
+                "status": "DUPLICATE",
+                "duplicate_of": original.pk,
+                "closure_reason": "پروندهٔ تکراری",
+                "version": case.version,
+            },
+            format="json",
+        )
+        self.assertEqual(duplicate.status_code, 200, duplicate.content)
+        case.refresh_from_db()
+        self.assertEqual(case.duplicate_of_id, original.pk)
+
+        reopened = self.client.post(
+            f"/crm/api/property-cases/{case.pk}/change_status/",
+            {"status": "ACTIVE", "version": case.version},
+            format="json",
+        )
+        self.assertEqual(reopened.status_code, 200, reopened.content)
+        case.refresh_from_db()
+        self.assertIsNone(case.duplicate_of_id)
+
+    def test_case_task_and_followup_links_are_searchable_and_timeline_visible(self):
+        case = self.make_case()
+        due_at = timezone.now() + timedelta(days=2)
+        self.auth(self.admin)
+
+        task_response = self.client.post(
+            "/tasks/api/tasks/",
+            {
+                "title": "بررسی سند پرونده",
+                "description": "پیگیری مدارک پرونده",
+                "assigned_to": self.agent.pk,
+                "propertyCaseId": case.pk,
+                "due_date": due_at.date().isoformat(),
+                "priority": "HIGH",
+                "taskType": "DOCUMENT",
+            },
+            format="json",
+        )
+        self.assertEqual(task_response.status_code, 201, task_response.content)
+        self.assertEqual(task_response.data["propertyCaseId"], case.pk)
+
+        followup_response = self.client.post(
+            "/followups/api/followups/",
+            {
+                "title": "تماس درباره پرونده",
+                "type": FollowUpType.CALL,
+                "contact": case.contact.full_name,
+                "date": due_at.isoformat(),
+                "consultantId": self.agent.pk,
+                "propertyCaseId": case.pk,
+                "notes": "دریافت مدارک تکمیلی",
+            },
+            format="json",
+        )
+        self.assertEqual(followup_response.status_code, 201, followup_response.content)
+        self.assertEqual(followup_response.data["propertyCaseId"], case.pk)
+
+        task_list = self.client.get(
+            f"/tasks/api/tasks/?propertyCaseId={case.pk}&search=سند"
+        )
+        self.assertEqual(task_list.status_code, 200, task_list.content)
+        self.assertEqual([item["id"] for item in task_list.data["results"]], [task_response.data["id"]])
+
+        followup_list = self.client.get(
+            f"/followups/api/followups/?propertyCaseId={case.pk}&search=پرونده"
+        )
+        self.assertEqual(followup_list.status_code, 200, followup_list.content)
+        self.assertEqual(
+            [item["id"] for item in followup_list.data["results"]],
+            [followup_response.data["id"]],
+        )
+
+        self.auth(self.manager)
+        timeline = self.client.get(
+            f"/crm/api/property-cases/{case.pk}/timeline/?page_size=100"
+        )
+        self.assertEqual(timeline.status_code, 200, timeline.content)
+        timeline_types = {item["type"] for item in timeline.data["results"]}
+        self.assertTrue({"case.created", "task", "followup"}.issubset(timeline_types))
+
+        finance_task = Task.objects.create(
+            title="کار مالی بدون دسترسی به پرونده",
+            assigned_to=self.finance,
+            created_by=self.finance,
+            property_case=case,
+            due_date=due_at.date(),
+        )
+        FollowUp.objects.create(
+            title="پیگیری مالی بدون دسترسی به پرونده",
+            consultant=self.finance,
+            contact_name=case.contact.full_name,
+            property_case=case,
+            scheduled_at=due_at,
+        )
+        self.auth(self.finance)
+        finance_tasks = self.client.get(
+            f"/tasks/api/tasks/?propertyCaseId={case.pk}"
+        )
+        self.assertEqual(finance_tasks.status_code, 200, finance_tasks.content)
+        self.assertNotIn(finance_task.pk, [item["id"] for item in finance_tasks.data["results"]])
+        finance_followups = self.client.get(
+            f"/followups/api/followups/?propertyCaseId={case.pk}"
+        )
+        self.assertEqual(finance_followups.status_code, 200, finance_followups.content)
+        self.assertEqual(finance_followups.data["results"], [])
+        self.assertEqual(
+            self.client.get(f"/crm/api/property-cases/{case.pk}/timeline/").status_code,
+            404,
+        )
 
     def test_listing_review_endpoints_removed(self):
         self.auth(self.admin)

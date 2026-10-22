@@ -10,6 +10,7 @@ from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import MethodNotAllowed, PermissionDenied, ValidationError
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -205,11 +206,40 @@ def idempotent_action(action_key):
     return decorate
 
 
+class CrmListPagination(PageNumberPagination):
+    page_size = 25
+    page_size_query_param = "page_size"
+    max_page_size = 100
+
+
 class CrmBase(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
+    pagination_class = CrmListPagination
+    search_fields = ()
+    list_filter_fields = {}
     allow_create = False
     allow_update = False
     allow_destroy = False
+
+    def apply_list_query(self, queryset):
+        params = self.request.query_params
+        search = str(params.get("search", "")).strip()[:120]
+        if search and self.search_fields:
+            search_query = Q()
+            for field in self.search_fields:
+                search_query |= Q(**{f"{field}__icontains": search})
+            queryset = queryset.filter(search_query).distinct()
+        for parameter, field in self.list_filter_fields.items():
+            value = str(params.get(parameter, "")).strip()
+            if value and len(value) <= 80:
+                queryset = queryset.filter(**{field: value})
+        return queryset
+
+    def filter_queryset(self, queryset):
+        queryset = super().filter_queryset(queryset)
+        if getattr(self, "action", None) == "list":
+            queryset = self.apply_list_query(queryset)
+        return queryset
 
     def create(self, request, *args, **kwargs):
         if not self.allow_create:
@@ -355,6 +385,8 @@ def add_deal_participant(deal, payload, user):
 
 class ContactViewSet(CrmBase):
     allow_create = True
+    allow_update = True
+    search_fields = ("full_name", "national_code", "email", "phones__phone", "property_cases__code", "inquiries__code")
     serializer_class = serializers.ContactSerializer
     queryset = models.Contact.objects.all().prefetch_related("phones")
 
@@ -381,9 +413,27 @@ class ContactViewSet(CrmBase):
         require_permission(self.request.user, "contact.manage")
         serializer.save()
 
+    @action(detail=True, methods=["get"])
+    def related(self, request, pk=None):
+        contact = self.get_object()
+        property_cases = models.PropertyRegistrationRequest.objects.filter(contact=contact).select_related("contact", "scope", "assigned_to")
+        inquiries = models.Inquiry.objects.filter(contact=contact).select_related("contact", "scope", "assigned_to")
+        return Response({
+            "property_cases": [
+                {"id": item.pk, "type": "PROPERTY_CASE", "code": item.code, "status": item.status, "stage": pipeline_stage(item), "assigned_to": item.assigned_to.get_full_name() or item.assigned_to.username if item.assigned_to else "", "created_at": item.created_at}
+                for item in property_cases if services.can_view_case(request.user, item)
+            ],
+            "inquiries": [
+                {"id": item.pk, "type": "INQUIRY", "code": item.code, "status": item.status, "stage": pipeline_stage(item), "assigned_to": item.assigned_to.get_full_name() or item.assigned_to.username if item.assigned_to else "", "created_at": item.created_at}
+                for item in inquiries if services.can_view_case(request.user, item)
+            ],
+        })
+
 
 class ManagementScopeViewSet(CrmBase):
     allow_create = True
+    search_fields = ("name",)
+    list_filter_fields = {"active": "is_active"}
     serializer_class = serializers.ManagementScopeSerializer
     queryset = ManagementScope.objects.all()
 
@@ -450,6 +500,8 @@ class ManagementScopeViewSet(CrmBase):
 
 
 class ScopeMembershipViewSet(CrmBase):
+    search_fields = ("scope__name", "user__username", "user__first_name", "user__last_name")
+    list_filter_fields = {"scope": "scope_id", "role": "membership_role"}
     serializer_class = serializers.ScopeMembershipSerializer
     queryset = ScopeMembership.objects.all().select_related("user", "scope")
 
@@ -463,6 +515,8 @@ class ScopeMembershipViewSet(CrmBase):
 
 class DealTypeVersionViewSet(CrmBase):
     allow_create = True
+    search_fields = ("deal_type__name", "deal_type__display_name", "status", "family")
+    list_filter_fields = {"status": "status", "deal_type": "deal_type_id"}
     serializer_class = serializers.DealTypeVersionSerializer
     queryset = DealTypeVersion.objects.all().select_related("deal_type")
 
@@ -617,6 +671,7 @@ class CaseMixin:
     def transfer_scope(self, request, pk=None):
         model = models.PropertyRegistrationRequest if self.basename == "property-cases" else models.Inquiry
         obj = model.objects.select_for_update().get(pk=self.get_object().pk)
+        services.check_version(obj, request.data)
         scope = get_object_or_404(ManagementScope, pk=request.data.get("scope"))
         services.transfer_scope(obj, request.user, scope, request.data.get("reason", ""))
         return Response(self.get_serializer(obj).data)
@@ -628,6 +683,7 @@ class CaseMixin:
     def change_status(self, request, pk=None):
         model = models.PropertyRegistrationRequest if self.basename == "property-cases" else models.Inquiry
         obj = model.objects.select_for_update().get(pk=self.get_object().pk)
+        services.check_version(obj, request.data)
         duplicate = None
         if request.data.get("duplicate_of"):
             duplicate = get_object_or_404(
@@ -642,10 +698,169 @@ class CaseMixin:
         self.check_view(obj)
         return Response(serializers.AssignmentHistorySerializer(obj.assignment_history.all(), many=True).data)
 
+    @action(detail=True, methods=["get"])
+    def timeline(self, request, pk=None):
+        obj = self.get_object()
+        self.check_view(obj)
+        is_property_case = isinstance(obj, models.PropertyRegistrationRequest)
+        kind = services.subject_kind(obj)
+        events = []
+
+        def add(event_id, event_type, title, at, detail="", **extra):
+            if at is None:
+                return
+            events.append({
+                "id": str(event_id),
+                "type": event_type,
+                "title": title,
+                "at": at,
+                "detail": detail or "",
+                **extra,
+            })
+
+        add(
+            f"case-created-{obj.pk}",
+            "case.created",
+            "پرونده ایجاد شد",
+            obj.created_at,
+            obj.code,
+        )
+        for transition in models.StageTransitionHistory.objects.filter(
+            subject_type=kind, subject_id=obj.pk
+        ).select_related("changed_by"):
+            add(
+                f"stage-{transition.pk}",
+                "stage.changed",
+                "مرحله تغییر کرد",
+                transition.changed_at,
+                f"{transition.from_stage or '—'} ← {transition.to_stage or '—'} · {transition.reason}",
+                actor=(transition.changed_by.get_full_name().strip() or transition.changed_by.username)
+                if transition.changed_by else "",
+            )
+
+        assignment_filter = {"property_case": obj} if is_property_case else {"inquiry": obj}
+        for history in models.AssignmentHistory.objects.filter(**assignment_filter).select_related(
+            "actor", "from_user", "to_user"
+        ):
+            people = []
+            if history.from_user:
+                people.append(f"از: {history.from_user.get_full_name().strip() or history.from_user.username}")
+            if history.to_user:
+                people.append(f"به: {history.to_user.get_full_name().strip() or history.to_user.username}")
+            if history.reason:
+                people.append(history.reason)
+            add(
+                f"assignment-{history.pk}",
+                "assignment." + history.action.lower(),
+                history.get_action_display(),
+                history.created_at,
+                " · ".join(people),
+                actor=(history.actor.get_full_name().strip() or history.actor.username)
+                if history.actor else "",
+            )
+
+        if is_property_case:
+            reviews = models.PropertyReview.objects.filter(
+                registration_request=obj
+            ).select_related("submitted_by", "reviewed_by")
+            for review in reviews:
+                add(
+                    f"review-submitted-{review.pk}",
+                    "review.submitted",
+                    "نسخه برای بررسی ارسال شد",
+                    review.submitted_at,
+                    f"نسخه {review.version}",
+                    actor=(review.submitted_by.get_full_name().strip() or review.submitted_by.username)
+                    if review.submitted_by else "",
+                )
+                if review.reviewed_at:
+                    add(
+                        f"review-decided-{review.pk}",
+                        "review.decided",
+                        review.get_decision_display(),
+                        review.reviewed_at,
+                        review.reason,
+                        actor=(review.reviewed_by.get_full_name().strip() or review.reviewed_by.username)
+                        if review.reviewed_by else "",
+                    )
+
+        task_filter = {"property_case": obj} if is_property_case else {"inquiry": obj}
+        for task in Task.objects.filter(**task_filter).select_related("assigned_to"):
+            add(
+                f"task-{task.pk}",
+                "task",
+                task.title,
+                task.updated_at,
+                task.description or task.note,
+                status=task.get_status_display(),
+                due=task.due_date,
+                assigned_to=(task.assigned_to.get_full_name().strip() or task.assigned_to.username)
+                if task.assigned_to else "",
+            )
+
+        from apps.followups.models import FollowUp
+        for followup in FollowUp.objects.filter(**task_filter).select_related("consultant"):
+            add(
+                f"followup-{followup.pk}",
+                "followup",
+                followup.title,
+                followup.updated_at,
+                followup.outcome or followup.notes or "",
+                status=followup.get_status_display(),
+                due=followup.scheduled_at,
+                assigned_to=followup.consultant_name,
+            )
+
+        if not is_property_case:
+            for introduction in models.Introduction.objects.filter(inquiry=obj).select_related("listing"):
+                add(
+                    f"introduction-{introduction.pk}",
+                    "introduction",
+                    f"فایل معرفی شد: {introduction.listing.title}",
+                    introduction.created_at,
+                    introduction.feedback,
+                    status=introduction.get_status_display(),
+                )
+                for viewing in introduction.viewings.all().select_related("assigned_to"):
+                    add(
+                        f"viewing-{viewing.pk}",
+                        "viewing",
+                        "بازدید برنامه‌ریزی شد",
+                        viewing.completed_at or viewing.scheduled_at,
+                        viewing.notes,
+                        status=viewing.get_result_display(),
+                        due=viewing.scheduled_at,
+                        assigned_to=(viewing.assigned_to.get_full_name().strip() or viewing.assigned_to.username)
+                        if viewing.assigned_to else "",
+                    )
+            for deal in models.Deal.objects.filter(inquiry=obj).select_related("contract"):
+                add(
+                    f"deal-{deal.pk}",
+                    "deal",
+                    "مذاکره",
+                    deal.closed_at or deal.started_at,
+                    deal.closure_reason or deal.result_notes,
+                    status=deal.get_stage_display(),
+                )
+                contract = getattr(deal, "contract", None)
+                if contract:
+                    add(
+                        f"contract-{contract.pk}",
+                        "contract",
+                        f"قرارداد {contract.contract_number}",
+                        contract.finalized_at or contract.created_at,
+                        "",
+                        status=contract.get_status_display(),
+                    )
+
+        events.sort(key=lambda item: item["at"], reverse=True)
+        page = self.paginate_queryset(events)
+        return self.get_paginated_response(page) if page is not None else Response(events)
+
     @action(detail=False, methods=["get"])
     def inbox(self, request):
         user = request.user
-        qs = self.get_queryset()
+        qs = self.apply_list_query(self.get_queryset())
         items = []
         for obj in qs:
             kind = None
@@ -676,17 +891,21 @@ class CaseMixin:
                         data["request_reason"] = pending_request.reason
                         data["requested_due_at"] = pending_request.requested_due_at
                 items.append(data)
-        return Response(items)
+        page = self.paginate_queryset(items)
+        return self.get_paginated_response(page) if page is not None else Response(items)
 
     @action(detail=False, methods=["get"])
     def pipeline(self, request):
+        queryset = self.apply_list_query(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        subjects = page if page is not None else queryset
         data = []
-        for obj in self.get_queryset():
+        for obj in subjects:
             stage = pipeline_stage(obj)
             item = self.get_serializer(obj).data
             item["pipeline_stage"] = stage
             data.append(item)
-        return Response(data)
+        return self.get_paginated_response(data) if page is not None else Response(data)
 
 
 def pipeline_stage(obj):
@@ -722,8 +941,12 @@ def pipeline_stage(obj):
 
 class PropertyCaseViewSet(CaseMixin, CrmBase):
     allow_create = True
+    search_fields = ("code", "contact__full_name", "contact__national_code", "contact__phones__phone", "property_title", "description", "assigned_to__username")
+    list_filter_fields = {"status": "status", "lead_status": "lead_status", "acceptance_status": "acceptance_status", "scope": "scope_id", "assigned_to": "assigned_to_id"}
     serializer_class = serializers.PropertyCaseSerializer
-    queryset = models.PropertyRegistrationRequest.objects.all().select_related("contact", "scope", "assigned_to").prefetch_related("appraisal")
+    queryset = models.PropertyRegistrationRequest.objects.all().select_related(
+        "contact", "scope", "assigned_to", "resulting_property"
+    ).prefetch_related("appraisal")
 
     def get_queryset(self):
         return self.scoped_queryset(super().get_queryset())
@@ -1060,6 +1283,8 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
 
 class InquiryViewSet(CaseMixin, CrmBase):
     allow_create = True
+    search_fields = ("code", "contact__full_name", "contact__national_code", "contact__phones__phone", "description", "assigned_to__username")
+    list_filter_fields = {"status": "status", "lead_status": "lead_status", "acceptance_status": "acceptance_status", "scope": "scope_id", "assigned_to": "assigned_to_id"}
     serializer_class = serializers.InquirySerializer
     queryset = models.Inquiry.objects.all().select_related("contact", "scope", "assigned_to").prefetch_related("preferences")
 
@@ -1128,7 +1353,9 @@ class InquiryViewSet(CaseMixin, CrmBase):
     def matches(self, request, pk=None):
         inquiry = self.get_object()
         self.check_view(inquiry)
-        return Response(services.match_inquiry(inquiry, user=request.user))
+        results = services.match_inquiry(inquiry, user=request.user)
+        page = self.paginate_queryset(results)
+        return self.get_paginated_response(page) if page is not None else Response(results)
 
     @action(detail=True, methods=["post"])
     @convert_errors
@@ -1161,6 +1388,8 @@ class InquiryViewSet(CaseMixin, CrmBase):
 
 
 class WithdrawalViewSet(CrmBase):
+    search_fields = ("property_case__code", "inquiry__code", "requested_by__username", "reason", "status")
+    list_filter_fields = {"status": "status"}
     serializer_class = serializers.WithdrawalSerializer
     queryset = models.ConsultantWithdrawalRequest.objects.all()
 
@@ -1189,6 +1418,8 @@ class WithdrawalViewSet(CrmBase):
 
 
 class RescheduleViewSet(CrmBase):
+    search_fields = ("property_case__code", "inquiry__code", "requested_by__username", "reason", "status")
+    list_filter_fields = {"status": "status"}
     serializer_class = serializers.RescheduleSerializer
     queryset = models.AssignmentRescheduleRequest.objects.all()
 
@@ -1217,6 +1448,8 @@ class RescheduleViewSet(CrmBase):
 
 
 class IntroductionViewSet(CrmBase):
+    search_fields = ("listing__title", "inquiry__code", "inquiry__contact__full_name", "feedback", "status")
+    list_filter_fields = {"status": "status"}
     serializer_class = serializers.IntroductionSerializer
     queryset = models.Introduction.objects.all().select_related("inquiry", "listing")
 
@@ -1269,6 +1502,8 @@ class IntroductionViewSet(CrmBase):
 
 class ViewingViewSet(CrmBase):
     allow_create = True
+    search_fields = ("introduction__inquiry__code", "introduction__listing__title", "notes", "result")
+    list_filter_fields = {"result": "result", "assigned_to": "assigned_to_id"}
     serializer_class = serializers.ViewingSerializer
     queryset = models.Viewing.objects.all().select_related("introduction")
 
@@ -1433,6 +1668,8 @@ class ViewingViewSet(CrmBase):
 
 
 class DealViewSet(CrmBase):
+    search_fields = ("inquiry__code", "inquiry__contact__full_name", "listing__title", "assigned_to__username", "stage")
+    list_filter_fields = {"stage": "stage", "assigned_to": "assigned_to_id"}
     serializer_class = serializers.DealSerializer
     queryset = models.Deal.objects.all().select_related("introduction", "listing", "inquiry")
 
@@ -1508,6 +1745,8 @@ def require_general_manager(user):
 
 class ContractViewSet(CrmBase):
     allow_create = True
+    search_fields = ("contract_number", "deal__inquiry__code", "deal__inquiry__contact__full_name", "status")
+    list_filter_fields = {"status": "status"}
     serializer_class = serializers.ContractSerializer
     queryset = (
         models.Contract.objects.all()
@@ -1757,6 +1996,8 @@ class ContractViewSet(CrmBase):
 
 class CommissionPolicyViewSet(CrmBase):
     allow_create = True
+    search_fields = ("name", "deal_type__display_name", "status")
+    list_filter_fields = {"status": "status", "deal_type": "deal_type_id"}
     serializer_class = serializers.CommissionPolicySerializer
     queryset = models.CommissionPolicyVersion.objects.all()
 
@@ -1810,6 +2051,8 @@ class CommissionPolicyViewSet(CrmBase):
 
 
 class CommissionViewSet(CrmBase):
+    search_fields = ("contract__contract_number", "debtor_contact__full_name", "status")
+    list_filter_fields = {"status": "status"}
     serializer_class = serializers.CommissionSerializer
     queryset = models.Commission.objects.all().prefetch_related("shares", "allocations")
 
@@ -1985,6 +2228,8 @@ class CommissionViewSet(CrmBase):
 
 class PaymentViewSet(CrmBase):
     allow_create = True
+    search_fields = ("contact__full_name", "user__username", "status", "direction")
+    list_filter_fields = {"status": "status", "direction": "direction"}
     serializer_class = serializers.PaymentSerializer
     queryset = models.Payment.objects.all().prefetch_related("allocations")
 
@@ -2119,8 +2364,18 @@ class PaymentViewSet(CrmBase):
 
 
 class ListingCrmViewSet(CrmBase):
-    serializer_class = serializers.ContactSerializer
-    queryset = Listing.objects.all()
+    search_fields = ("title", "property__title", "property__internal_code", "property__district__display_name", "deal_type__display_name")
+    list_filter_fields = {"status": "status", "deal_type": "deal_type_id"}
+    queryset = Listing.objects.all().select_related("property", "deal_type")
+
+    def get_serializer_class(self):
+        from apps.listings.serializers import ListingSerializer
+        return ListingSerializer
+
+    def get_queryset(self):
+        if not (user_is_general_manager(self.request.user) or has_permission(self.request.user, "pipeline.view")):
+            return super().get_queryset().none()
+        return scoped_listing_queryset(self.request.user).select_related("property", "deal_type")
 
     @action(detail=False, methods=["post"])
     @convert_errors
@@ -2205,15 +2460,17 @@ class ListingCrmViewSet(CrmBase):
 
     @action(detail=False, methods=["get"])
     def explore(self, request):
-        qs = Listing.objects.filter(
+        if not (user_is_general_manager(request.user) or has_permission(request.user, "pipeline.view")):
+            raise PermissionDenied("شما اجازه مشاهده فایل‌های عرضه را ندارید.")
+        qs = scoped_listing_queryset(request.user).filter(
             status=Listing.Status.ACTIVE,
             property__review_status=Property.ReviewStatus.APPROVED,
         ).select_related("property", "deal_type")
-        search = request.query_params.get("search")
-        if search:
-            qs = qs.filter(Q(title__icontains=search) | Q(property__title__icontains=search) | Q(property__district__name__icontains=search))
+        qs = self.apply_list_query(qs)
+        page = self.paginate_queryset(qs)
+        listings = page if page is not None else qs[:200]
         data = []
-        for listing in qs[:200]:
+        for listing in listings:
             data.append(
                 {
                     "id": listing.pk,
@@ -2226,7 +2483,7 @@ class ListingCrmViewSet(CrmBase):
                     "property": {"id": listing.property_id, "title": listing.property.title, "area": listing.property.area, "rooms": listing.property.rooms, "district": listing.property.district.display_name if listing.property.district else listing.property.neighborhood},
                 }
             )
-        return Response(data)
+        return self.get_paginated_response(data) if page is not None else Response(data)
 
 
 class DashboardViewSet(viewsets.ViewSet):

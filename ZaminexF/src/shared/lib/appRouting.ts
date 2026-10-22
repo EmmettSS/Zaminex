@@ -9,6 +9,7 @@ export type AppRoute = {
   consultantId?: string;
   followupId?: string;
   ticketId?: string;
+  crmRecordId?: string;
 };
 
 const PAGE_TITLES: Record<Page, string> = {
@@ -150,6 +151,16 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
     if (ticketPage && ticketId && parts.length === 3) return route(ticketPage, { ticketId });
   }
 
+  if (first === "crm" && ["property-cases", "inquiries", "contacts"].includes(second || "")) {
+    const crmPage: Page = second === "property-cases"
+      ? "crm-property-cases"
+      : second === "inquiries" ? "crm-inquiries" : "crm-contacts";
+    if (parts.length === 2) return route(crmPage);
+    const crmRecordId = decodeId(third);
+    if (parts.length === 3) return crmRecordId ? route(crmPage, { crmRecordId }) : route(crmPage);
+    return route(crmPage);
+  }
+
   const staticRoutes: Record<string, Page> = {
     "my-properties": "my-properties",
     "all-properties": "all-properties",
@@ -288,11 +299,11 @@ export function buildAppPath(page: Page, paramId?: string | number): string {
     case "crm-property-register":
       return "/app/crm/property-register/";
     case "crm-property-cases":
-      return "/app/crm/property-cases/";
+      return id ? `/app/crm/property-cases/${id}/` : "/app/crm/property-cases/";
     case "crm-inquiries":
-      return "/app/crm/inquiries/";
+      return id ? `/app/crm/inquiries/${id}/` : "/app/crm/inquiries/";
     case "crm-contacts":
-      return "/app/crm/contacts/";
+      return id ? `/app/crm/contacts/${id}/` : "/app/crm/contacts/";
     case "crm-pipelines":
       return "/app/crm/pipelines/";
     case "crm-explore":

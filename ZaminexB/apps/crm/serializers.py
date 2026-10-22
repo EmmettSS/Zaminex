@@ -128,7 +128,32 @@ class PropertyCaseSerializer(serializers.ModelSerializer):
     assigned_to_name = serializers.CharField(source="assigned_to.username", read_only=True, default=None)
     scope_name = serializers.CharField(source="scope.name", read_only=True, default=None)
     submitted_review_version = serializers.SerializerMethodField()
+    resulting_property_detail = serializers.SerializerMethodField()
     appraisal = PropertyAppraisalSerializer(read_only=True)
+
+    def get_resulting_property_detail(self, obj):
+        prop = obj.resulting_property
+        if not prop:
+            return None
+        return {
+            "id": prop.pk,
+            "title": prop.title,
+            "address": prop.address,
+            "district": prop.district_id,
+            "neighborhood": prop.neighborhood,
+            "area": prop.area,
+            "rooms": prop.rooms,
+            "floor": prop.floor,
+            "built_year": prop.built_year,
+            "property_type": prop.property_type,
+            "deal_type": prop.deal_type,
+            "property_type_ref": prop.property_type_ref_id,
+            "property_usage": prop.property_usage_id,
+            "description": prop.description,
+            "owner_first_name": prop.owner_first_name,
+            "owner_last_name": prop.owner_last_name,
+            "owner_phone": prop.owner_phone,
+        }
 
     def get_submitted_review_version(self, obj):
         return (
@@ -139,7 +164,7 @@ class PropertyCaseSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = models.PropertyRegistrationRequest
-        fields = ["id", "code", "contact", "contact_name", "description", "property_title", "scope", "scope_name", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_to", "assigned_to_name", "assigned_at", "accepted_at", "due_at", "resulting_property", "status", "duplicate_of", "closure_reason", "version", "submitted_review_version", "appraisal", "created_at", "updated_at"]
+        fields = ["id", "code", "contact", "contact_name", "description", "property_title", "scope", "scope_name", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_to", "assigned_to_name", "assigned_at", "accepted_at", "due_at", "resulting_property", "status", "duplicate_of", "closure_reason", "version", "submitted_review_version", "resulting_property_detail", "appraisal", "created_at", "updated_at"]
         read_only_fields = ["code", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_at", "accepted_at", "resulting_property", "version", "created_at", "updated_at"]
 
 

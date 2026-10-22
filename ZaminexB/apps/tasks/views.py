@@ -35,6 +35,10 @@ class TaskViewSet(viewsets.ModelViewSet):
         "created_by__username",
         "property__title",
         "property__internal_code",
+        "property_case__code",
+        "property_case__contact__full_name",
+        "inquiry__code",
+        "inquiry__contact__full_name",
     ]
     ordering_fields = ["due_date", "created_at", "updated_at", "priority", "status"]
     ordering = ["-created_at"]
@@ -50,6 +54,10 @@ class TaskViewSet(viewsets.ModelViewSet):
             "created_by",
             "created_by__consultant_profile",
             "property",
+            "property_case",
+            "property_case__contact",
+            "inquiry",
+            "inquiry__contact",
         ).prefetch_related(
             Prefetch(
                 "property__listings",
@@ -60,6 +68,13 @@ class TaskViewSet(viewsets.ModelViewSet):
         ids = team_user_ids(user)
         if ids is not None:
             qs = qs.filter(Q(assigned_to_id__in=ids) | Q(created_by_id__in=ids))
+
+        from apps.crm import services as crm_services
+
+        qs = qs.filter(
+            (Q(property_case__isnull=True) | crm_services.case_visibility_filter(user, "property_case"))
+            & (Q(inquiry__isnull=True) | crm_services.case_visibility_filter(user, "inquiry"))
+        )
 
         scope = self.request.query_params.get("scope")
         if scope == "mine":
@@ -74,6 +89,14 @@ class TaskViewSet(viewsets.ModelViewSet):
         property_id = self.request.query_params.get("propertyId")
         if property_id:
             qs = qs.filter(property_id=property_id)
+
+        property_case_id = self.request.query_params.get("propertyCaseId")
+        if property_case_id:
+            qs = qs.filter(property_case_id=property_case_id)
+
+        inquiry_id = self.request.query_params.get("inquiryId")
+        if inquiry_id:
+            qs = qs.filter(inquiry_id=inquiry_id)
 
         task_status = self.request.query_params.get("status")
         if task_status:

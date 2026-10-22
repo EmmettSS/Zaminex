@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
 from apps.properties.models import Property
+from apps.crm.models import Inquiry, PropertyRegistrationRequest
 from .models import FollowUp, FollowUpStatus, FollowUpType
 
 User = get_user_model()
@@ -15,6 +16,10 @@ class FollowUpListSerializer(serializers.ModelSerializer):
     consultantId = serializers.PrimaryKeyRelatedField(source="consultant", read_only=True)
     propertyId = serializers.PrimaryKeyRelatedField(source="property", read_only=True)
     property = serializers.CharField(source="property_title", read_only=True)
+    propertyCaseId = serializers.IntegerField(source="property_case_id", read_only=True, allow_null=True)
+    property_case_code = serializers.CharField(source="property_case.code", read_only=True, allow_null=True)
+    inquiryId = serializers.IntegerField(source="inquiry_id", read_only=True, allow_null=True)
+    inquiry_code = serializers.CharField(source="inquiry.code", read_only=True, allow_null=True)
     isOverdue = serializers.SerializerMethodField()
     createdAt = serializers.DateTimeField(source="created_at", read_only=True)
     updatedAt = serializers.DateTimeField(source="updated_at", read_only=True)
@@ -31,6 +36,10 @@ class FollowUpListSerializer(serializers.ModelSerializer):
             "consultantId",
             "property",
             "propertyId",
+            "propertyCaseId",
+            "property_case_code",
+            "inquiryId",
+            "inquiry_code",
             "outcome",
             "status",
             "probability",
@@ -73,6 +82,18 @@ class FollowUpWriteSerializer(serializers.ModelSerializer):
         required=False,
         allow_null=True,
     )
+    propertyCaseId = serializers.PrimaryKeyRelatedField(
+        queryset=PropertyRegistrationRequest.objects.all(),
+        source="property_case",
+        required=False,
+        allow_null=True,
+    )
+    inquiryId = serializers.PrimaryKeyRelatedField(
+        queryset=Inquiry.objects.all(),
+        source="inquiry",
+        required=False,
+        allow_null=True,
+    )
     notes = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     outcome = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     probability = serializers.IntegerField(required=False, allow_null=True)
@@ -92,6 +113,8 @@ class FollowUpWriteSerializer(serializers.ModelSerializer):
             "date",
             "consultantId",
             "propertyId",
+            "propertyCaseId",
+            "inquiryId",
             "notes",
             "outcome",
             "status",
@@ -130,6 +153,26 @@ class FollowUpWriteSerializer(serializers.ModelSerializer):
             prop = self.instance.property
         if user and prop is not None and not can_access_property(user, prop):
             raise serializers.ValidationError({"propertyId": "شما به این ملک دسترسی ندارید."})
+
+        property_case = attrs.get(
+            "property_case", self.instance.property_case if self.instance else None
+        )
+        inquiry = attrs.get("inquiry", self.instance.inquiry if self.instance else None)
+        if property_case is not None and inquiry is not None:
+            raise serializers.ValidationError(
+                {"propertyCaseId": "پیگیری فقط به یک پرونده یا درخواست متصل می‌شود."}
+            )
+        if user and getattr(user, "is_authenticated", False):
+            from apps.crm.services import can_view_case
+
+            if property_case is not None and not can_view_case(user, property_case):
+                raise serializers.ValidationError(
+                    {"propertyCaseId": "شما به این پرونده دسترسی ندارید."}
+                )
+            if inquiry is not None and not can_view_case(user, inquiry):
+                raise serializers.ValidationError(
+                    {"inquiryId": "شما به این درخواست دسترسی ندارید."}
+                )
 
         status_value = attrs.get("status")
         outcome_value = attrs.get("outcome", None)

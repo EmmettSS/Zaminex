@@ -388,6 +388,8 @@ def transfer_scope(subject, user, new_scope, reason=""):
         raise PermissionDenied("شما اجازه انتقال این پرونده را ندارید.")
     if new_scope is None or not new_scope.is_active:
         raise ValidationError({"scope": "رنج مقصد فعال نیست."})
+    if new_scope.pk == subject.scope_id:
+        raise ValidationError({"scope": "پرونده از قبل در این رنج قرار دارد."})
     if not user_is_general_manager(user) and not can_manage_scope(user, new_scope.pk):
         raise PermissionDenied("رنج مقصد خارج از حوزه مدیریتی شما است.")
     old_scope = subject.scope
@@ -439,18 +441,36 @@ def change_case_status(subject, user, status_value, reason="", duplicate_of=None
     old = subject.status
     subject.status = status_value
     subject.closure_reason = reason or ""
-    if duplicate_of is not None:
-        subject.duplicate_of = duplicate_of
+    subject.duplicate_of = duplicate_of if status_value == models.CaseStatus.DUPLICATE else None
     subject.version += 1
     subject.save(update_fields=["status", "closure_reason", "duplicate_of", "version", "updated_at"])
     record_transition(subject_kind(subject), subject.pk, old, status_value, user, reason)
     return subject
 
 
+def case_visibility_filter(user, relation):
+    """Return a Q filter matching the access rules used by can_view_case."""
+    if user_is_general_manager(user):
+        return Q()
+    if not has_permission(user, "case.view"):
+        return Q(**{f"{relation}__isnull": True})
+
+    ids = scope_team_ids(user)
+    if ids is None:
+        return Q()
+    visible = Q(**{f"{relation}__created_by_id__in": ids}) | Q(
+        **{f"{relation}__assigned_to_id__in": ids}
+    )
+    scope_ids = user_scope_ids(user)
+    if scope_ids:
+        visible |= Q(**{f"{relation}__scope_id__in": scope_ids})
+    return visible
+
+
 def can_view_case(user, subject):
     if user_is_general_manager(user):
         return True
-    if has_permission(user, "finance.view") and not has_permission(user, "case.view"):
+    if not has_permission(user, "case.view"):
         return False
     ids = scope_team_ids(user)
     if subject.created_by_id == user.pk or subject.assigned_to_id == user.pk:

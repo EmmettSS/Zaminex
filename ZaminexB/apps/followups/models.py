@@ -67,6 +67,22 @@ class FollowUp(models.Model):
     )
     property_title = models.CharField(max_length=255, blank=True, null=True, verbose_name="عنوان ملک")
 
+    property_case = models.ForeignKey(
+        "crm.PropertyRegistrationRequest",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="followups",
+        verbose_name="پروندهٔ ملک مرتبط",
+    )
+    inquiry = models.ForeignKey(
+        "crm.Inquiry",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="followups",
+        verbose_name="درخواست متقاضی مرتبط",
+    )
     notes = models.TextField(blank=True, null=True, verbose_name="یادداشت‌ها")
     outcome = models.TextField(blank=True, null=True, verbose_name="نتیجه")
     status = models.CharField(
@@ -100,6 +116,14 @@ class FollowUp(models.Model):
             models.Index(fields=["property"]),
             models.Index(fields=["scheduled_at"]),
             models.Index(fields=["is_archived"]),
+            models.Index(fields=["property_case", "scheduled_at"]),
+            models.Index(fields=["inquiry", "scheduled_at"]),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=~(models.Q(property_case__isnull=False) & models.Q(inquiry__isnull=False)),
+                name="ck_followup_single_crm_subject",
+            ),
         ]
 
     def __str__(self):

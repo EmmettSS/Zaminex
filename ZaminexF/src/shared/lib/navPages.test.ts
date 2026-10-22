@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Sidebar } from "../../features/auth/Sidebar";
 import { getRoleNavPages } from "./navPages";
 import { buildAppPath } from "./appRouting";
-import { PermissionProvider } from "./permissions";
+import { pageIsAllowed, PermissionProvider } from "./permissions";
 
 describe("task view navigation", () => {
   it("offers consultants both the task list and the kanban board", () => {
@@ -84,11 +84,15 @@ describe("CRM sidebar navigation", () => {
       expect(adminMarkup).toContain(item.label);
     }
 
-    const consultantMarkup = renderRoleSidebar("consultant", []);
+    const consultantPermissions = [
+      "contact.view", "case.view", "inquiry.view", "pipeline.view", "deal.manage",
+      "introduction.manage", "viewing.manage",
+    ];
+    const consultantMarkup = renderRoleSidebar("consultant", consultantPermissions);
     expect(consultantMarkup).toContain("ماژول CRM");
     expect(consultantMarkup).toContain("کارتابل پذیرش");
     expect(consultantMarkup).not.toContain("تنظیمات CRM");
-    for (const item of getRoleNavPages("consultant", []).filter((entry) => entry.page.startsWith("crm-"))) {
+    for (const item of getRoleNavPages("consultant", consultantPermissions).filter((entry) => entry.page.startsWith("crm-"))) {
       expect(consultantMarkup).toContain(item.label);
     }
   });
@@ -135,5 +139,17 @@ describe("CRM sidebar navigation", () => {
     expect(buildAppPath("crm-property-cases")).toBe("/app/crm/property-cases/");
     expect(buildAppPath("crm-contacts")).toBe("/app/crm/contacts/");
     expect(buildAppPath("crm-settings")).toBe("/app/crm/settings/");
+  });
+
+  it("guards direct CRM dashboard, inbox, explore, deals, and report routes by permission", () => {
+    expect(pageIsAllowed("crm-dashboard", "range_manager", [])).toBe(false);
+    expect(pageIsAllowed("crm-dashboard", "range_manager", ["analytics.view"])).toBe(true);
+    expect(pageIsAllowed("crm-inbox", "consultant", [])).toBe(false);
+    expect(pageIsAllowed("crm-inbox", "consultant", ["inquiry.view"])).toBe(true);
+    expect(pageIsAllowed("crm-explore", "consultant", [])).toBe(false);
+    expect(pageIsAllowed("crm-explore", "consultant", ["pipeline.view"])).toBe(true);
+    expect(pageIsAllowed("crm-deals", "consultant", ["pipeline.view"])).toBe(true);
+    expect(pageIsAllowed("crm-reports", "finance", [])).toBe(false);
+    expect(pageIsAllowed("crm-reports", "finance", ["finance.view"])).toBe(true);
   });
 });
