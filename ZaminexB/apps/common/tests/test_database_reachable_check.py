@@ -140,6 +140,27 @@ class DatabaseReachableCheckTests(TestCase):
         self.assertEqual(trgm, [])
         self.assertEqual(pending, [])
 
+    def test_sqlite_failures_get_sqlite_specific_guidance(self):
+        class _DeadSQLiteConnection(_DeadConnection):
+            vendor = "sqlite"
+
+            def __init__(self):
+                super().__init__({"NAME": "/tmp/zaminex-test.sqlite3", "OPTIONS": {}})
+
+            def ensure_connection(self):
+                self.attempts += 1
+                raise OperationalError("unable to open database file")
+
+        with patch("django.db.connection", _DeadSQLiteConnection()), patch.object(
+            checks, "_command_name", return_value="runserver"
+        ):
+            issue = check_database_reachable(None)[0]
+
+        self.assertIn("SQLite", issue.msg)
+        self.assertIn("/tmp/zaminex-test.sqlite3", issue.msg)
+        self.assertIn("migrate", issue.hint)
+        self.assertNotIn("PostgreSQL", issue.hint)
+
     def test_reports_the_database_url_when_one_is_set(self):
         with patch("django.db.connection", _DeadConnection()), patch.object(
             checks, "_command_name", return_value="runserver"
@@ -162,23 +183,14 @@ class DatabaseReachableCheckTests(TestCase):
             issues = check_database_reachable(None)
 
         self.assertEqual(len(issues), 1)
-        self.assertIn("Cannot reach the PostgreSQL server", issues[0].msg)
+        self.assertIn("configured database backend unknown", issues[0].msg)
 
 
-class ConnectTimeoutSettingTests(TestCase):
-    def test_the_default_connection_carries_a_connect_timeout(self):
-        from django.conf import settings as django_settings
-
-        options = django_settings.DATABASES["default"].get("OPTIONS", {})
-        self.assertIn("connect_timeout", options)
-        self.assertGreater(int(options["connect_timeout"]), 0)
-
-    def test_the_setting_exposes_the_bound(self):
+class LocalSQLiteDatabaseSettingTests(TestCase):
+    def test_local_default_uses_sqlite(self):
         from django.conf import settings as django_settings
 
         self.assertEqual(
-            django_settings.DATABASE_CONNECT_TIMEOUT,
-            int(
-                django_settings.DATABASES["default"]["OPTIONS"]["connect_timeout"]
-            ),
+            django_settings.DATABASES["default"]["ENGINE"],
+            "django.db.backends.sqlite3",
         )

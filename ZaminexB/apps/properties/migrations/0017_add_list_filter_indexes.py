@@ -1,5 +1,4 @@
 from django.conf import settings
-from django.contrib.postgres.operations import AddIndexConcurrently
 from django.db import migrations, models
 
 
@@ -14,35 +13,35 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        AddIndexConcurrently(
+        migrations.AddIndex(
             model_name="property",
             index=models.Index(
                 fields=["-created_at"], name="idx_property_created_at"
             ),
         ),
-        AddIndexConcurrently(
+        migrations.AddIndex(
             model_name="property",
             index=models.Index(
                 fields=["status", "-created_at"], name="idx_property_status_created"
             ),
         ),
-        AddIndexConcurrently(
+        migrations.AddIndex(
             model_name="property",
             index=models.Index(
                 fields=["deal_type", "-created_at"], name="idx_property_deal_created"
             ),
         ),
-        AddIndexConcurrently(
+        migrations.AddIndex(
             model_name="property",
             index=models.Index(
                 fields=["property_type"], name="idx_property_type"
             ),
         ),
-        AddIndexConcurrently(
+        migrations.AddIndex(
             model_name="property",
             index=models.Index(fields=["area"], name="idx_property_area"),
         ),
-        AddIndexConcurrently(
+        migrations.AddIndex(
             model_name="property",
             index=models.Index(fields=["price"], name="idx_property_price"),
         ),

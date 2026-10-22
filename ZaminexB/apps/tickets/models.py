@@ -5,7 +5,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from django.conf import settings
-from django.contrib.postgres.fields import ArrayField
+from apps.tickets.fields import PortableArrayField
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator, MaxValueValidator
 from django.db import models
@@ -204,7 +204,7 @@ class Ticket(models.Model):
         related_name="created_tickets",
         verbose_name="ثبت‌کننده",
     )
-    tags = ArrayField(
+    tags = PortableArrayField(
         models.CharField(max_length=MAX_TICKET_TAG_LENGTH),
         default=list,
         blank=True,

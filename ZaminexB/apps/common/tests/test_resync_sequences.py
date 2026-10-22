@@ -318,14 +318,15 @@ class ResyncSequencesCommandTests(TestCase):
 
         self.assertIn("migrate", str(caught.exception))
 
-    def test_a_non_postgres_connection_is_rejected(self):
+    def test_sqlite_does_not_need_sequence_resynchronization(self):
+        output = StringIO()
         with patch.object(
             resync_sequences, "connection", SimpleNamespace(vendor="sqlite")
         ):
-            with self.assertRaises(CommandError) as caught:
-                call_command("resync_sequences")
+            call_command("resync_sequences", stdout=output)
 
-        self.assertIn("PostgreSQL", str(caught.exception))
+        self.assertIn("SQLite", output.getvalue())
+        self.assertIn("no sequence resynchronization is needed", output.getvalue())
 
 
 class ReportedRegressionTests(TestCase):
