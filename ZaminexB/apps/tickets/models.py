@@ -313,7 +313,7 @@ class Ticket(models.Model):
             kwargs["property_file"] = kwargs.pop("listing")
         super().__init__(*args, **kwargs)
 
-    @property
+    @builtins.property
     def listing(self):
         return self.property_file
 
