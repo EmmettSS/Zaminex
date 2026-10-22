@@ -1,77 +1,145 @@
 # Zaminex Real Estate CRM
 
-A Persian (RTL) real-estate CRM with a Django backend and React frontend. **Local development uses SQLite by default**; PostgreSQL is not needed to run or test the project.
+A Persian (RTL) real-estate CRM with a Django backend, React frontend, and **PostgreSQL** database. The default local configuration is intended for a personal development machine and starts without environment-variable setup.
 
 ## Requirements
 
 - Python 3.11 or newer
-- Node.js 20 or newer only if you edit/rebuild the React frontend
-- No database server and no environment variables are required for local development
+- PostgreSQL 18 or newer
+- Node.js 20 or newer only if you edit/rebuild the React frontend; built assets are already present
 
-The default SQLite file is `ZaminexB/db.sqlite3`. It is created automatically when you run migrations and is ignored by Git. To use a different SQLite file, you may optionally set `SQLITE_DATABASE_PATH`; relative paths are resolved from `ZaminexB`.
+## Local PostgreSQL setup on Ubuntu
 
-## First run on Ubuntu
+Install PostgreSQL locally:
+
+```bash
+sudo apt update
+sudo apt install postgresql postgresql-contrib
+```
+
+The local development settings default to database `zaminex`, user `zaminex`, password `zaminex`, host `localhost`, and port `5432`. These shared defaults are **for local development only**; do not use them for a public deployment.
+
+If the local role or database does not already exist, create them once:
+
+```bash
+sudo -u postgres psql
+```
+
+At the PostgreSQL prompt:
+
+```sql
+CREATE USER zaminex WITH LOGIN PASSWORD 'zaminex';
+CREATE DATABASE zaminex OWNER zaminex;
+\q
+```
+
+If either already exists, do not recreate it or drop its database. Check the connection with:
+
+```bash
+psql -h localhost -U zaminex -d zaminex -c "SELECT 1"
+```
+
+The Django settings also accept optional `DATABASE_*` variables or `DATABASE_URL` overrides. They are not needed for the default local setup. Local defaults use `DEBUG=True` and development-only Django secret keys; configure secure keys and credentials before any public deployment.
+
+## First run
 
 From the repository root:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r ZaminexB/requirements.txt
 cd ZaminexB
-pip install -r requirements.txt
 python manage.py migrate
 python manage.py loaddata fixtures/seed_data.json
 python manage.py seed_basics
 python manage.py bootstrap_general_manager --username YOUR_ADMIN_NAME
-python manage.py runserver
+python manage.py runserver 127.0.0.1:8000
 ```
 
-Open <http://127.0.0.1:8000/>. The `bootstrap_general_manager` command prompts for the password privately. Choose a strong password; there is no default username/password.
+Open <http://127.0.0.1:8000/>. The general-manager bootstrap command prompts for a password privately. There is no default application username or password.
 
-For an existing `db.sqlite3`, **do not load the seed data again**. Back up the database, then run only:
+For an **existing** database, make a backup first, then run `python manage.py migrate` and `python manage.py runserver`. Do not load `seed_data.json` again into a database that already contains application data.
+
+## Database backups and the included test dump
+
+Before changing or replacing a database, back it up. A PostgreSQL backup can be made with:
+
+```bash
+pg_dump -h localhost -U zaminex -d zaminex -f "$HOME/zaminex-before-change.sql"
+```
+
+The repository includes `zaminex_backup.sql` as PostgreSQL-format test/reference data. Keep this file intact. It is not an SQLite file and cannot be loaded with SQLite commands or Django's `loaddata`. Do not restore it over a working database. If you need its test data, restore it into a separate, empty PostgreSQL database instead:
+
+```bash
+sudo -u postgres psql
+```
+
+```sql
+CREATE DATABASE zaminex_test OWNER zaminex;
+\q
+```
+
+Then, from `ZaminexB`, load the dump and run the PostgreSQL sequence/migration steps against that test database:
+
+```bash
+psql -h localhost -U zaminex -d zaminex_test -v ON_ERROR_STOP=1 -f ../zaminex_backup.sql
+DATABASE_NAME=zaminex_test python manage.py resync_sequences
+DATABASE_NAME=zaminex_test python manage.py migrate
+DATABASE_NAME=zaminex_test python manage.py runserver 127.0.0.1:8000
+```
+
+The `DATABASE_NAME=...` prefix only overrides the database for that individual command; normal startup still uses the default `zaminex` database. If `DATABASE_URL` is already set in your shell, it takes precedence over the `DATABASE_*` settings.
+
+## Administrator accounts
+
+There are no default application usernames or passwords. After migrations, create the first general manager with a securely prompted password:
 
 ```bash
 cd ZaminexB
+python manage.py bootstrap_general_manager --username YOUR_ADMIN_NAME
+```
+
+The command never accepts or prints the password on the command line, requires a strong password, and can promote an existing account only with the explicit `--promote-existing` option.
+
+## Backing up and updating an existing installation
+
+After entering real data, back it up before changing code or schema. When updating the project:
+
+```bash
+cd ZaminexB
+python -m pip install -r requirements.txt
 python manage.py migrate
-python manage.py runserver
 ```
 
-The development settings provide local-only defaults for Django's secret keys, `DEBUG`, and allowed hosts, so no `DJANGO_SECRET_KEY`, `SECRET_ENCRYPTION_KEY`, database credentials, or other exports are needed for this workflow. These development defaults are not appropriate for a public deployment; production must configure its own secret keys and turn debug mode off.
-
-## Database and backups
-
-The application uses `ZaminexB/db.sqlite3` by default. Before upgrading code or changing data, stop the development server and make a copy of that file somewhere outside the repository, for example:
+Your existing database remains in place; do not reload `seed_data.json` after an update. If you changed Django models yourself, create and apply migrations:
 
 ```bash
-cp ZaminexB/db.sqlite3 "$HOME/zaminex-db-backup.sqlite3"
-```
-
-After getting a newer code version, install any updated Python requirements and run `python manage.py migrate`. Do not reload `seed_data.json` into a database that already contains your data.
-
-`zaminex_backup.sql` is a PostgreSQL-format dump retained in the repository as test/reference data. It is **not** a SQLite database and cannot be restored into `db.sqlite3` with SQLite commands or Django's `loaddata`. Do not delete or overwrite it. This SQLite setup does not use that SQL dump.
-
-The `resync_sequences` management command is PostgreSQL-specific; do not run it when using SQLite. SQLite manages its own integer row IDs.
-
-## Changing models
-
-After editing Django models:
-
-```bash
-cd ZaminexB
 python manage.py makemigrations
 python manage.py migrate
 ```
 
-To run the backend test suite with the default SQLite test database:
+## `resync_sequences`
+
+PostgreSQL sequence counters can fall behind restored data. Run this after restoring a PostgreSQL dump, before adding new records:
 
 ```bash
 cd ZaminexB
-python manage.py test
+python manage.py resync_sequences
 ```
+
+To inspect without changing anything:
+
+```bash
+python manage.py resync_sequences --dry-run
+```
+
+SQLite does not apply here; Zaminex's configured database is PostgreSQL.
 
 ## Frontend
 
-The built frontend assets are already present, so Node.js is not needed just to run the application. If you edit files under `ZaminexF/src/`, rebuild them with:
+Node.js is not needed just to run the project because built assets are included. If you edit files under `ZaminexF/src/`, rebuild them with:
 
 ```bash
 cd ZaminexF
@@ -79,37 +147,22 @@ npm ci
 npm run build
 ```
 
-Then return to `ZaminexB` and restart `python manage.py runserver`.
+Then restart Django with `python manage.py runserver 127.0.0.1:8000` from `ZaminexB`.
+
+## Tests
+
+Run the Django test suite from `ZaminexB` against the configured PostgreSQL test database:
+
+```bash
+python manage.py test
+```
 
 ## Troubleshooting
 
-### Django says migrations are pending
-
-Run `python manage.py migrate` from `ZaminexB`. On a new database this creates the tables in the SQLite file; on an existing database it applies only migrations that have not run yet.
-
-### `relation`/table already exists during `migrate`
-
-Back up `db.sqlite3` first. Then inspect the migration repair without changing anything:
-
-```bash
-cd ZaminexB
-python manage.py repair_migrations --dry-run
-```
-
-Only if the report confirms that the database objects match the unapplied migrations, run:
-
-```bash
-python manage.py repair_migrations
-python manage.py migrate
-```
-
-### Blank page or missing frontend assets
-
-If the Vite manifest or built assets are missing, rebuild the frontend as described above (`npm ci`, then `npm run build`).
-
-### Production deployment
-
-The built-in no-environment-variable defaults are for local testing only. Before any public deployment, explicitly configure secure Django secret keys and production settings; do not expose the development server or its defaults to the public internet.
+- **PostgreSQL connection refused:** confirm the local PostgreSQL server is reachable with `psql -h localhost -U zaminex -d zaminex -c "SELECT 1"`; check the defaults in `config/settings.py` or optional `DATABASE_*`/`DATABASE_URL` overrides.
+- **Duplicate-key/sequence error after restoring data:** run `python manage.py resync_sequences`.
+- **A relation already exists during `migrate`:** back up the database, inspect with `python manage.py repair_migrations --dry-run`, and only then run `python manage.py repair_migrations` if its report confirms the existing schema matches.
+- **Blank page or missing frontend assets:** rebuild the frontend as described above.
 
 ## AI API setup guide (Persian)
 

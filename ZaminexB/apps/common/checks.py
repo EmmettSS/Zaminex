@@ -78,51 +78,32 @@ def check_database_reachable(app_configs, **kwargs):
 
     from django.db import connection
 
+    host, port, name, user = _server_identity(connection)
+    probe_host, probe_port = host or "localhost", port or "5432"
+    source = (
+        "the DATABASE_URL environment variable"
+        if os.environ.get("DATABASE_URL")
+        else "config/settings.py"
+    )
     try:
-        vendor = connection.vendor
+        timeout = connection.settings_dict.get("OPTIONS", {}).get("connect_timeout")
     except Exception:
-        vendor = ""
-    if vendor == "sqlite":
-        try:
-            database_path = connection.settings_dict.get("NAME") or ":memory:"
-        except Exception:
-            database_path = "the configured SQLite file"
-        message = f"Cannot open the SQLite database at {database_path}: {error}"
-        steps = [
-            "1) Confirm that the directory containing the SQLite file exists and is writable.",
-            f"2) Check SQLITE_DATABASE_PATH and permissions for {database_path}.",
-            "3) For a new database, run 'python manage.py migrate' from the ZaminexB directory.",
-        ]
-    elif vendor == "postgresql":
-        host, port, name, user = _server_identity(connection)
-        probe_host, probe_port = host or "localhost", port or "5432"
-        source = (
-            "the DATABASE_URL environment variable"
-            if os.environ.get("DATABASE_URL")
-            else "the DATABASE_* environment variables"
-        )
-        try:
-            timeout = connection.settings_dict.get("OPTIONS", {}).get("connect_timeout")
-        except Exception:
-            timeout = None
+        timeout = None
 
-        where = f"{host}:{port}" if host else "the configured server"
-        who = f" (database '{name}', user '{user}')" if name else ""
-        message = f"Cannot reach the PostgreSQL server at {where}{who}: {error}"
-        steps = [
-            "1) Confirm that PostgreSQL is available locally using the normal tools for this computer.",
-            f'2) Test the connection with psql -h {probe_host} -p {probe_port} -U {user} -d {name} -c "SELECT 1"; enter the password only at the hidden prompt.',
-            f"3) Check {source} for matching host, port, database, and username; credentials have no shared password default.",
-        ]
-        if timeout:
-            steps.append(
-                f"(Each attempt gives up after {timeout} s — DATABASE_CONNECT_TIMEOUT."
-                " Without that bound the process waits forever and prints nothing,"
-                " which is exactly what makes this failure look like a hang.)"
-            )
-    else:
-        message = f"Cannot connect to the configured database backend {vendor or 'unknown'}: {error}"
-        steps = ["Check the configured database backend and its connection settings."]
+    where = f"{host}:{port}" if host else "the configured server"
+    who = f" (database '{name}', user '{user}')" if name else ""
+    message = f"Cannot reach the PostgreSQL server at {where}{who}: {error}"
+    steps = [
+        "1) Confirm PostgreSQL is available locally using the normal tools for this computer.",
+        f'2) Test the connection with psql -h {probe_host} -p {probe_port} -U {user} -d {name} -c "SELECT 1"; enter the password only at the hidden prompt.',
+        f"3) Check {source} for matching host, port, database, username, and password; the local development defaults are defined in config/settings.py.",
+    ]
+    if timeout:
+        steps.append(
+            f"(Each attempt gives up after {timeout} s — DATABASE_CONNECT_TIMEOUT."
+            " Without that bound the process waits forever and prints nothing,"
+            " which is exactly what makes this failure look like a hang.)"
+        )
 
     is_blocking = _command_name() in {"runserver", "test"}
     issue = Error if is_blocking else Warning

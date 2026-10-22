@@ -146,18 +146,11 @@ class Command(BaseCommand):
         self.stdout.write(style(text) if style else text)
 
     def handle(self, *args, **options):
-        if connection.vendor == "sqlite":
-            self.stdout.write(
-                self.style.SUCCESS(
-                    "SQLite manages integer row IDs automatically; no sequence "
-                    "resynchronization is needed."
-                )
-            )
-            return
         if connection.vendor != "postgresql":
             raise CommandError(
-                "resync_sequences supports PostgreSQL only; this connection "
-                f"uses '{connection.vendor}'."
+                "Zaminex stores its data in PostgreSQL, but this connection "
+                f"uses '{connection.vendor}'. Point the project at its "
+                "PostgreSQL database and run the command again."
             )
 
         dry_run = options["dry_run"]
