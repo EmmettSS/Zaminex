@@ -14,8 +14,13 @@ class CompanySettingsSerializer(serializers.ModelSerializer):
     licenseNumber = serializers.CharField(
         source="license_number", required=False, allow_blank=True
     )
+    brandTheme = serializers.ChoiceField(
+        source="brand_theme",
+        choices=CompanySettings.BrandTheme.choices,
+        required=False,
+    )
 
     class Meta:
         model = CompanySettings
-        fields = ["companyName", "licenseNumber", "email", "phone", "address", "updated_at"]
+        fields = ["companyName", "licenseNumber", "email", "phone", "address", "brandTheme", "updated_at"]
         read_only_fields = ["updated_at"]

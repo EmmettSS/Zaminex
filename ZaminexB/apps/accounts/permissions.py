@@ -4,7 +4,7 @@ from django.core.exceptions import PermissionDenied
 from django.contrib.auth.decorators import login_required
 from rest_framework.permissions import BasePermission
 
-from .models import GROUP_GENERAL_MANAGER, GROUP_ROLE_MAP, RolePermission, UserRole
+from .models import GROUP_GENERAL_MANAGER, GROUP_ROLE_MAP, Role, UserRole
 from .permission_catalog import DEFAULT_ROLE_PERMISSIONS, PERMISSION_CODES
 
 
@@ -58,13 +58,16 @@ def permission_codes_for_user(user) -> set[str]:
         return cached
 
     role_codes = user_role_codes(user)
-    codes = set(
-        RolePermission.objects.filter(roles__code__in=role_codes).values_list(
-            "code", flat=True
-        )
-    )
+    configured_roles = {
+        role.code: set(role.permissions.values_list("code", flat=True))
+        for role in Role.objects.filter(code__in=role_codes).prefetch_related("permissions")
+    }
+    codes = set()
     for role_code in role_codes:
-        codes |= set(DEFAULT_ROLE_PERMISSIONS.get(role_code, frozenset()))
+        if role_code in configured_roles:
+            codes |= configured_roles[role_code]
+        else:
+            codes |= set(DEFAULT_ROLE_PERMISSIONS.get(role_code, frozenset()))
     user._zaminex_permission_codes = codes
     return codes
 

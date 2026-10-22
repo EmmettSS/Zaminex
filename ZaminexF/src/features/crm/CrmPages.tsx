@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { apiErrorMessage, apiFetch, readJson } from "../../shared/lib/apiClient";
 import type { Page } from "../../shared/lib/types";
+import { JalaliDateTimeInput } from "../../shared/components/ui/JalaliDateTimeInput";
 
 type Props = {
   csrfToken: string;
@@ -25,6 +26,9 @@ const stageLabels: Record<string, string> = {
   REVIEW: "بررسی مدیر",
   LISTING: "فایل عرضه",
   NEEDS: "تکمیل نیاز",
+  INTRODUCTION: "معرفی فایل",
+  VIEWING: "بازدید",
+  NEGOTIATION: "مذاکره",
   COMPLETED: "تکمیل‌شده",
   CLOSED: "بسته",
   DUPLICATE: "تکراری",
@@ -63,11 +67,93 @@ async function patch(csrfToken: string, url: string, body: Row = {}) {
   return data;
 }
 
+type PendingPost = { key: string; expiresAt: number };
+const pendingPostKeys = new Map<string, PendingPost>();
+const inFlightPosts = new Map<string, Promise<any>>();
+
+function newIdempotencyKey() {
+  return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 async function post(csrfToken: string, url: string, body: Row = {}) {
-  const res = await apiFetch(url, { method: "POST", body: JSON.stringify(body) }, csrfToken);
-  const data = await readJson(res);
-  if (!res.ok) throw new Error(apiErrorMessage(data, "عملیات ناموفق بود"));
-  return data;
+  const serializedBody = JSON.stringify(body);
+  const signature = `${url}\n${serializedBody}`;
+  const inFlight = inFlightPosts.get(signature);
+  if (inFlight) return inFlight;
+
+  const cached = pendingPostKeys.get(signature);
+  const idempotencyKey = cached && cached.expiresAt > Date.now()
+    ? cached.key
+    : newIdempotencyKey();
+  pendingPostKeys.set(signature, { key: idempotencyKey, expiresAt: Date.now() + 120_000 });
+
+  const request = (async () => {
+    const res = await apiFetch(url, {
+      method: "POST",
+      body: serializedBody,
+      headers: { "Idempotency-Key": idempotencyKey },
+    }, csrfToken);
+    const data = await readJson(res);
+    if (!res.ok) {
+      if (res.status >= 400 && res.status < 500) pendingPostKeys.delete(signature);
+      throw new Error(apiErrorMessage(data, "عملیات ناموفق بود"));
+    }
+    pendingPostKeys.delete(signature);
+    return data;
+  })();
+
+  inFlightPosts.set(signature, request);
+  try {
+    return await request;
+  } finally {
+    if (inFlightPosts.get(signature) === request) inFlightPosts.delete(signature);
+  }
+}
+
+const inFlightUploads = new Map<string, Promise<any>>();
+const retryableUploadKeys = new Map<string, PendingPost>();
+
+async function postForm(csrfToken: string, url: string, formData: FormData) {
+  const file = formData.get("file");
+  if (!(file instanceof File)) throw new Error("فایل قرارداد را انتخاب کنید.");
+  if (file.size > 10 * 1024 * 1024) throw new Error("حداکثر حجم پیوست قرارداد ۱۰ مگابایت است.");
+  const fileDigest = typeof crypto !== "undefined" && crypto.subtle
+    ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer())))
+        .map((byte) => byte.toString(16).padStart(2, "0")).join("")
+    : `${file.name}:${file.size}:${file.lastModified}`;
+  const signature = `${url}\n${String(formData.get("document_type") || "").trim()}\n${fileDigest}`;
+  const inFlight = inFlightUploads.get(signature);
+  if (inFlight) return inFlight;
+
+  const cached = retryableUploadKeys.get(signature);
+  const idempotencyKey = cached && cached.expiresAt > Date.now()
+    ? cached.key
+    : newIdempotencyKey();
+  retryableUploadKeys.set(signature, { key: idempotencyKey, expiresAt: Date.now() + 120_000 });
+
+  const request = (async () => {
+    const res = await apiFetch(url, {
+      method: "POST",
+      body: formData,
+      headers: { "Idempotency-Key": idempotencyKey },
+    }, csrfToken);
+    const data = await readJson(res);
+    if (!res.ok) {
+      if (res.status >= 400 && res.status < 500) retryableUploadKeys.delete(signature);
+      throw new Error(apiErrorMessage(data, "بارگذاری پیوست ناموفق بود"));
+    }
+    retryableUploadKeys.delete(signature);
+    return data;
+  })();
+
+  inFlightUploads.set(signature, request);
+  try {
+    return await request;
+  } finally {
+    if (inFlightUploads.get(signature) === request) inFlightUploads.delete(signature);
+  }
 }
 
 function Shell({ title, subtitle, children, error, loading, onReload }: { title: string; subtitle?: string; children: React.ReactNode; error?: string; loading?: boolean; onReload?: () => void }) {
@@ -90,13 +176,13 @@ function Card({ children, className = "" }: { children: React.ReactNode; classNa
   return <div className={`rounded-2xl border bg-card p-4 shadow-sm ${className}`}>{children}</div>;
 }
 
-function Btn({ children, onClick, color = "primary", type = "button" }: { children: React.ReactNode; onClick?: () => void; color?: string; type?: "button" | "submit" }) {
+function Btn({ children, onClick, color = "primary", type = "button", disabled = false }: { children: React.ReactNode; onClick?: () => void; color?: string; type?: "button" | "submit"; disabled?: boolean }) {
   const styles: Record<string, string> = {
     primary: "bg-emerald-700 text-white hover:bg-emerald-800",
     light: "border bg-card text-foreground hover:bg-secondary",
     danger: "bg-red-600 text-white hover:bg-red-700",
   };
-  return <button type={type} onClick={onClick} className={`rounded-xl px-3 py-2 text-sm font-medium ${styles[color] || styles.primary}`}>{children}</button>;
+  return <button type={type} onClick={onClick} disabled={disabled} className={`rounded-xl px-3 py-2 text-sm font-medium ${styles[color] || styles.primary} ${disabled ? "cursor-not-allowed opacity-50" : ""}`}>{children}</button>;
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -193,8 +279,9 @@ function Inbox({ csrfToken, navigate }: { csrfToken: string; navigate: Props["na
   const urls = useMemo(() => ["/crm/api/property-cases/inbox/", "/crm/api/inquiries/inbox/"], []);
   const { data, error, loading, reload } = useLoad(urls, csrfToken);
   const [msg, setMsg] = useState("");
-  async function act(base: string, id: number, action: string) {
-    try { await post(csrfToken, `${base}${id}/${action}/`); setMsg("انجام شد."); reload(); } catch (e) { setMsg(e instanceof Error ? e.message : "خطا"); }
+  const [decisionReasons, setDecisionReasons] = useState<Record<string, string>>({});
+  async function act(url: string, body: Row = {}) {
+    try { await post(csrfToken, url, body); setMsg("انجام شد."); reload(); } catch (e) { setMsg(e instanceof Error ? e.message : "خطا"); }
   }
   const groups: [string, Row[], string][] = [["پرونده‌های ملک", data[urls[0]] || [], "/crm/api/property-cases/"], ["درخواست‌های متقاضی", data[urls[1]] || [], "/crm/api/inquiries/"]];
   return (
@@ -207,12 +294,26 @@ function Inbox({ csrfToken, navigate }: { csrfToken: string; navigate: Props["na
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {rows.map((r) => (
                 <Card key={r.id}>
-                  <div className="flex justify-between gap-2"><strong>{r.code}</strong><span className="rounded-full bg-emerald-50 dark:bg-emerald-500/12 px-2 py-1 text-xs text-emerald-800 dark:text-emerald-300 dark:text-emerald-300">{r.inbox_kind}</span></div>
+                  <div className="flex justify-between gap-2"><strong>{r.code}</strong><span className="rounded-full bg-emerald-50 dark:bg-emerald-500/12 px-2 py-1 text-xs text-emerald-800 dark:text-emerald-300">{r.inbox_kind}</span></div>
                   <div className="mt-2 text-sm text-muted-foreground">{r.contact_name} {r.property_title ? `· ${r.property_title}` : ""}</div>
                   <div className="mt-1 text-xs text-muted-foreground">مسئول: {r.assigned_to_name || "—"} · موعد: {r.due_at ? new Date(r.due_at).toLocaleString("fa-IR") : "—"}</div>
+                  {r.inbox_kind === "WITHDRAWAL_REVIEW" || r.inbox_kind === "EXTENSION_REVIEW" ? (
+                    <div className="mt-3 space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-500/30 dark:bg-amber-500/5">
+                      <p className="text-xs text-muted-foreground">درخواست مسئول: {r.request_reason || "بدون توضیح"}{r.requested_due_at ? ` · موعد پیشنهادی: ${new Date(r.requested_due_at).toLocaleString("fa-IR")}` : ""}</p>
+                      <Field label="دلیل تصمیم"><input value={decisionReasons[String(r.workflow_request_id)] || ""} onChange={(event) => setDecisionReasons((current) => ({ ...current, [String(r.workflow_request_id)]: event.target.value }))} className={inputCls} /></Field>
+                    </div>
+                  ) : null}
                   <div className="mt-4 flex flex-wrap gap-2">
-                    {r.inbox_kind === "LEAD_ACCEPTANCE" ? <Btn onClick={() => act(base, r.id, "accept_lead")}>پذیرش سرنخ</Btn> : null}
-                    {r.inbox_kind === "ASSIGNMENT_ACCEPTANCE" ? <Btn onClick={() => act(base, r.id, "accept_assignment")}>پذیرش ارجاع</Btn> : null}
+                    {r.inbox_kind === "LEAD_ACCEPTANCE" ? <Btn onClick={() => act(`${base}${r.id}/accept_lead/`)}>پذیرش سرنخ</Btn> : null}
+                    {r.inbox_kind === "ASSIGNMENT_ACCEPTANCE" ? <Btn onClick={() => act(`${base}${r.id}/accept_assignment/`)}>پذیرش ارجاع</Btn> : null}
+                    {r.inbox_kind === "WITHDRAWAL_REVIEW" ? <>
+                      <Btn onClick={() => act(`/crm/api/withdrawals/${r.workflow_request_id}/decide/`, { approve: true, reason: decisionReasons[String(r.workflow_request_id)] || "" })}>تأیید انصراف</Btn>
+                      <Btn color="light" onClick={() => act(`/crm/api/withdrawals/${r.workflow_request_id}/decide/`, { approve: false, reason: decisionReasons[String(r.workflow_request_id)] || "" })}>رد انصراف</Btn>
+                    </> : null}
+                    {r.inbox_kind === "EXTENSION_REVIEW" ? <>
+                      <Btn onClick={() => act(`/crm/api/reschedules/${r.workflow_request_id}/decide/`, { approve: true, reason: decisionReasons[String(r.workflow_request_id)] || "" })}>تأیید تمدید</Btn>
+                      <Btn color="light" onClick={() => act(`/crm/api/reschedules/${r.workflow_request_id}/decide/`, { approve: false, reason: decisionReasons[String(r.workflow_request_id)] || "" })}>رد تمدید</Btn>
+                    </> : null}
                     <Btn color="light" onClick={() => navigate(base.includes("inquiries") ? "crm-inquiries" : "crm-property-cases")}>باز کردن پرونده</Btn>
                   </div>
                 </Card>
@@ -264,6 +365,11 @@ function PropertyCases({ csrfToken }: { csrfToken: string }) {
   const districts: Row[] = data["/basics/api/districts/"] || [];
   const [selected, setSelected] = useState<Row | null>(null);
   const [msg, setMsg] = useState("");
+  useEffect(() => {
+    if (!selected) return;
+    const refreshed = rows.find((row) => row.id === selected.id);
+    if (refreshed && refreshed !== selected) setSelected(refreshed);
+  }, [rows, selected]);
   async function run(url: string, body: Row = {}) {
     try { await post(csrfToken, url, body); setMsg("انجام شد."); reload(); } catch (e) { setMsg(e instanceof Error ? e.message : "خطا"); }
   }
@@ -291,22 +397,23 @@ function PropertyCases({ csrfToken }: { csrfToken: string }) {
                 <Btn color="light" onClick={() => run(`/crm/api/property-cases/${selected.id}/accept_assignment/`)}>پذیرش مسئول</Btn>
                 <Btn color="light" onClick={() => run(`/crm/api/property-cases/${selected.id}/submit_review/`)}>ارسال برای بررسی</Btn>
               </div>
-              <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run(`/crm/api/property-cases/${selected.id}/assign/`, { assigned_to: Number(fd.get("assigned_to")), due_at: new Date(String(fd.get("due_at"))).toISOString(), version: selected.version }); }} className="space-y-3 border-t pt-3">
+              <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const dueAt = String(fd.get("due_at") || ""); if (!dueAt) { setMsg("انتخاب تاریخ و ساعت موعد الزامی است."); return; } run(`/crm/api/property-cases/${selected.id}/assign/`, { assigned_to: Number(fd.get("assigned_to")), due_at: new Date(dueAt).toISOString(), version: selected.version }); }} className="space-y-3 border-t pt-3">
                 <Field label="ارجاع به"><select name="assigned_to" className={inputCls}>{members.filter((m) => !m.ended_at).map((m) => <option key={m.id} value={m.user}>{m.user_name} · {m.scope_name}</option>)}</select></Field>
-                <Field label="موعد انجام"><input name="due_at" type="datetime-local" required className={inputCls} /></Field>
+                <JalaliDateTimeInput name="due_at" label="موعد انجام" value="" onChange={() => {}} required />
                 <Btn type="submit" color="light">ثبت ارجاع</Btn>
               </form>
-              <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run(`/crm/api/property-cases/${selected.id}/save_workspace/`, { address: fd.get("address"), district: Number(fd.get("district")), area: Number(fd.get("area")), rooms: Number(fd.get("rooms") || 0), report_text: fd.get("report_text"), is_complete: true, findings: { visit: "done" }, version: selected.version }); }} className="space-y-3 border-t pt-3">
-                <Field label="نشانی"><input name="address" className={inputCls} /></Field>
+              <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const reportText = String(fd.get("report_text") || "").trim(); const isComplete = fd.get("is_complete") === "on"; if (!reportText || !isComplete) { setMsg("برای ذخیره گزارش کامل، متن کارشناسی را وارد و تأیید تکمیل را علامت بزنید."); return; } run(`/crm/api/property-cases/${selected.id}/save_workspace/`, { address: fd.get("address"), district: Number(fd.get("district")), area: Number(fd.get("area")), rooms: Number(fd.get("rooms") || 0), report_text: reportText, is_complete: isComplete, findings: {}, version: selected.version }); }} className="space-y-3 border-t pt-3">
+                <Field label="نشانی"><input name="address" required className={inputCls} /></Field>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="منطقه"><select name="district" className={inputCls}>{districts.map((d) => <option key={d.id} value={d.id}>{d.display_name}</option>)}</select></Field>
-                  <Field label="متراژ"><input name="area" type="number" className={inputCls} /></Field>
+                  <Field label="منطقه"><select name="district" required className={inputCls}>{districts.map((d) => <option key={d.id} value={d.id}>{d.display_name}</option>)}</select></Field>
+                  <Field label="متراژ"><input name="area" type="number" min="1" required className={inputCls} /></Field>
                 </div>
-                <Field label="تعداد خواب"><input name="rooms" type="number" className={inputCls} /></Field>
-                <Field label="گزارش کارشناسی"><textarea name="report_text" className={inputCls} /></Field>
+                <Field label="تعداد خواب"><input name="rooms" type="number" min="0" defaultValue="0" className={inputCls} /></Field>
+                <Field label="گزارش کارشناسی"><textarea name="report_text" required className={inputCls} /></Field>
+                <label className="flex items-center gap-2 text-sm"><input name="is_complete" type="checkbox" required />گزارش کارشناسی را کامل و دقیق بررسی کردم</label>
                 <Btn type="submit" color="light">ذخیره کارشناسی</Btn>
               </form>
-              <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run(`/crm/api/property-cases/${selected.id}/review/`, { decision: fd.get("decision"), reason: fd.get("reason") || "", property_title: fd.get("property_title") || selected.property_title || "", version: selected.resulting_property ? undefined : undefined }); }} className="space-y-3 border-t pt-3">
+              <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run(`/crm/api/property-cases/${selected.id}/review/`, { decision: fd.get("decision"), reason: fd.get("reason") || "", property_title: fd.get("property_title") || selected.property_title || "", version: selected.submitted_review_version }); }} className="space-y-3 border-t pt-3">
                 <Field label="عنوان مدیریتی ملک"><input name="property_title" defaultValue={selected.property_title || ""} className={inputCls} /></Field>
                 <Field label="تصمیم مدیر"><select name="decision" className={inputCls}><option value="APPROVED">تأیید ملک</option><option value="CHANGES_REQUIRED">برگشت برای اصلاح</option></select></Field>
                 <Field label="دلیل برگشت"><input name="reason" className={inputCls} /></Field>
@@ -324,11 +431,19 @@ function PropertyCases({ csrfToken }: { csrfToken: string }) {
                   <Btn type="submit" color="light">ثبت یا ویرایش فایل عرضه</Btn>
                 </form>
               ) : null}
-              <div className="flex flex-wrap gap-2 border-t pt-3">
-                <Btn color="light" onClick={() => run(`/crm/api/property-cases/${selected.id}/request_extension/`, { requested_due_at: new Date(Date.now() + 86400000 * 3).toISOString(), reason: "درخواست تمدید از صفحه پرونده" })}>درخواست تمدید</Btn>
-                <Btn color="light" onClick={() => run(`/crm/api/property-cases/${selected.id}/request_withdrawal/`, { reason: "درخواست انصراف از صفحه پرونده" })}>درخواست انصراف</Btn>
-                <Btn color="light" onClick={() => run(`/crm/api/property-cases/${selected.id}/reopen_appraisal/`, { reason: "کارشناسی مجدد" })}>کارشناسی مجدد</Btn>
-              </div>
+              <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const requestedDueAt = String(fd.get("requested_due_at") || ""); if (!requestedDueAt) { setMsg("موعد پیشنهادی تمدید را انتخاب کنید."); return; } run(`/crm/api/property-cases/${selected.id}/request_extension/`, { requested_due_at: requestedDueAt, reason: fd.get("extension_reason") || "" }); }} className="space-y-3 border-t pt-3">
+                <JalaliDateTimeInput name="requested_due_at" label="موعد پیشنهادی تمدید" value="" onChange={() => {}} required />
+                <Field label="دلیل درخواست"><input name="extension_reason" className={inputCls} /></Field>
+                <Btn type="submit" color="light">درخواست تمدید</Btn>
+              </form>
+              <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run(`/crm/api/property-cases/${selected.id}/request_withdrawal/`, { reason: fd.get("withdrawal_reason") || "" }); }} className="space-y-3 border-t pt-3">
+                <Field label="دلیل درخواست انصراف"><input name="withdrawal_reason" className={inputCls} /></Field>
+                <Btn type="submit" color="light">درخواست انصراف</Btn>
+              </form>
+              <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run(`/crm/api/property-cases/${selected.id}/reopen_appraisal/`, { reason: fd.get("reopen_reason") || "" }); }} className="space-y-3 border-t pt-3">
+                <Field label="دلیل کارشناسی مجدد"><input name="reopen_reason" required className={inputCls} /></Field>
+                <Btn type="submit" color="light">درخواست کارشناسی مجدد</Btn>
+              </form>
             </div>
           ) : <div className="text-sm text-muted-foreground">یک پرونده را برای ادامه انتخاب کنید.</div>}
         </Card>
@@ -346,10 +461,16 @@ function Inquiries({ csrfToken }: { csrfToken: string }) {
   const [selected, setSelected] = useState<Row | null>(null);
   const [matches, setMatches] = useState<Row[]>([]);
   const [msg, setMsg] = useState("");
+  useEffect(() => {
+    if (!selected) return;
+    const refreshed = rows.find((row) => row.id === selected.id);
+    if (refreshed && refreshed !== selected) setSelected(refreshed);
+  }, [rows, selected]);
   async function run(url: string, body: Row = {}) {
     try { const out = await post(csrfToken, url, body); setMsg("انجام شد."); reload(); return out; } catch (e) { setMsg(e instanceof Error ? e.message : "خطا"); }
   }
   async function showMatches(id: number) {
+    setSelected(rows.find((row) => row.id === id) || null);
     try { const res = await apiFetch(`/crm/api/inquiries/${id}/matches/`, { method: "GET" }, csrfToken); const body = await readJson(res); if (!res.ok) throw new Error(apiErrorMessage(body)); setMatches(body); } catch (e) { setMsg(e instanceof Error ? e.message : "خطا"); }
   }
   return (
@@ -372,15 +493,24 @@ function Inquiries({ csrfToken }: { csrfToken: string }) {
             <div className="space-y-4">
               <div><div className="text-xs text-muted-foreground">{selected.code}</div><h3 className="font-bold">{selected.contact_name}</h3></div>
               <div className="flex flex-wrap gap-2"><Btn color="light" onClick={() => run(`/crm/api/inquiries/${selected.id}/accept_lead/`)}>پذیرش مدیر</Btn><Btn color="light" onClick={() => run(`/crm/api/inquiries/${selected.id}/accept_assignment/`)}>پذیرش مسئول</Btn></div>
-              <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run(`/crm/api/inquiries/${selected.id}/assign/`, { assigned_to: Number(fd.get("assigned_to")), due_at: new Date(String(fd.get("due_at"))).toISOString(), version: selected.version }); }} className="space-y-3 border-t pt-3">
+              <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const dueAt = String(fd.get("due_at") || ""); if (!dueAt) { setMsg("انتخاب تاریخ و ساعت موعد الزامی است."); return; } run(`/crm/api/inquiries/${selected.id}/assign/`, { assigned_to: Number(fd.get("assigned_to")), due_at: new Date(dueAt).toISOString(), version: selected.version }); }} className="space-y-3 border-t pt-3">
                 <Field label="ارجاع به"><select name="assigned_to" className={inputCls}>{members.filter((m) => !m.ended_at).map((m) => <option key={m.id} value={m.user}>{m.user_name} · {m.scope_name}</option>)}</select></Field>
-                <Field label="موعد"><input name="due_at" type="datetime-local" required className={inputCls} /></Field>
+                <JalaliDateTimeInput name="due_at" label="موعد" value="" onChange={() => {}} required />
                 <Btn type="submit" color="light">ثبت ارجاع</Btn>
               </form>
-              <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run(`/crm/api/inquiries/${selected.id}/save_needs/`, { preferences: [{ deal_type: Number(fd.get("deal_type")), max_amount: fd.get("max_amount") || null, max_deposit: fd.get("max_deposit") || null, max_monthly_rent: fd.get("max_monthly_rent") || null, min_area: fd.get("min_area") ? Number(fd.get("min_area")) : null, criteria: {} }] }); }} className="space-y-3 border-t pt-3">
+              <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run(`/crm/api/inquiries/${selected.id}/save_needs/`, { preferences: [{ deal_type: Number(fd.get("deal_type")), max_amount: fd.get("max_amount") || null, max_deposit: fd.get("max_deposit") || null, max_monthly_rent: fd.get("max_monthly_rent") || null, min_area: fd.get("min_area") ? Number(fd.get("min_area")) : null, criteria: {} }], version: selected.version }); }} className="space-y-3 border-t pt-3">
                 <Field label="نوع معامله"><select name="deal_type" className={inputCls}>{dealTypes.map((d) => <option key={d.id} value={d.id}>{d.display_name}</option>)}</select></Field>
                 <div className="grid grid-cols-2 gap-2"><Field label="حداکثر مبلغ"><input name="max_amount" type="number" className={inputCls} /></Field><Field label="حداقل متراژ"><input name="min_area" type="number" className={inputCls} /></Field><Field label="حداکثر ودیعه"><input name="max_deposit" type="number" className={inputCls} /></Field><Field label="حداکثر اجاره"><input name="max_monthly_rent" type="number" className={inputCls} /></Field></div>
                 <Btn type="submit">ذخیره نیاز و بودجه</Btn>
+              </form>
+              <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const requestedDueAt = String(fd.get("requested_due_at") || ""); if (!requestedDueAt) { setMsg("موعد پیشنهادی تمدید را انتخاب کنید."); return; } run(`/crm/api/inquiries/${selected.id}/request_extension/`, { requested_due_at: requestedDueAt, reason: fd.get("extension_reason") || "" }); }} className="space-y-3 border-t pt-3">
+                <JalaliDateTimeInput name="requested_due_at" label="موعد پیشنهادی تمدید" value="" onChange={() => {}} required />
+                <Field label="دلیل درخواست"><input name="extension_reason" className={inputCls} /></Field>
+                <Btn type="submit" color="light">درخواست تمدید</Btn>
+              </form>
+              <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run(`/crm/api/inquiries/${selected.id}/request_withdrawal/`, { reason: fd.get("withdrawal_reason") || "" }); }} className="space-y-3 border-t pt-3">
+                <Field label="دلیل درخواست انصراف"><input name="withdrawal_reason" className={inputCls} /></Field>
+                <Btn type="submit" color="light">درخواست انصراف</Btn>
               </form>
             </div>
           ) : <div className="text-sm text-muted-foreground">یک درخواست را انتخاب کنید.</div>}
@@ -392,7 +522,7 @@ function Inquiries({ csrfToken }: { csrfToken: string }) {
 
 function Pipelines({ csrfToken }: { csrfToken: string }) {
   const { data, error, loading, reload } = useLoad(["/crm/api/property-cases/pipeline/", "/crm/api/inquiries/pipeline/"], csrfToken);
-  const stages = ["LEAD", "ASSIGNMENT", "ACCEPTANCE", "APPRAISAL", "REVIEW", "LISTING", "NEEDS", "COMPLETED"];
+  const stages = ["LEAD", "ASSIGNMENT", "ACCEPTANCE", "APPRAISAL", "REVIEW", "LISTING", "NEEDS", "INTRODUCTION", "VIEWING", "NEGOTIATION", "COMPLETED"];
   const all: Row[] = [...(data["/crm/api/property-cases/pipeline/"] || []), ...(data["/crm/api/inquiries/pipeline/"] || [])];
   return (
     <Shell title="کاریز عملیات" subtitle="کارت‌ها رکورد واقعی‌اند و جابه‌جایی کارت مرحله را مستقیم تغییر نمی‌دهد؛ اقدام از داخل پرونده انجام می‌شود." error={error} loading={loading} onReload={reload}>
@@ -432,7 +562,7 @@ function Deals({ csrfToken }: { csrfToken: string }) {
     <Shell title="معرفی، بازدید و مذاکره" subtitle="مذاکره فقط از بازدید با نتیجه مثبت و با انتخاب صریح همان بازدید شروع می‌شود." error={error} loading={loading} onReload={reload}>
       {msg ? <div className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
       <div className="grid gap-4 xl:grid-cols-3">
-        <section><h2 className="mb-3 font-bold">معرفی‌ها</h2><div className="space-y-3">{intros.map((r) => <Card key={r.id}><strong>{r.listing_title}</strong><div className="text-sm text-muted-foreground">{r.inquiry_code} · {r.status}</div><form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run("/crm/api/viewings/", { introduction: r.id, scheduled_at: new Date(String(fd.get("scheduled_at"))).toISOString() }); }} className="mt-3 flex gap-2"><input name="scheduled_at" type="datetime-local" required className={inputCls} /><Btn type="submit" color="light">ثبت بازدید</Btn></form></Card>)}</div></section>
+        <section><h2 className="mb-3 font-bold">معرفی‌ها</h2><div className="space-y-3">{intros.map((r) => <Card key={r.id}><strong>{r.listing_title}</strong><div className="text-sm text-muted-foreground">{r.inquiry_code} · {r.status}</div><form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const scheduledAt = String(fd.get("scheduled_at") || ""); if (!scheduledAt) { setMsg("انتخاب تاریخ و ساعت بازدید الزامی است."); return; } run("/crm/api/viewings/", { introduction: r.id, scheduled_at: scheduledAt }); }} className="mt-3 flex flex-wrap items-end gap-2"><div className="min-w-[15rem] flex-1"><JalaliDateTimeInput name="scheduled_at" label="زمان بازدید" value="" onChange={() => {}} required /></div><Btn type="submit" color="light">ثبت بازدید</Btn></form></Card>)}</div></section>
         <section><h2 className="mb-3 font-bold">بازدیدها</h2><div className="space-y-3">{viewings.map((r) => <Card key={r.id}><div className="text-sm">بازدید {r.id} · {new Date(r.scheduled_at).toLocaleString("fa-IR")}</div><div className="mt-1 text-sm font-medium">{r.result}</div><div className="mt-3 flex flex-wrap gap-2"><Btn color="light" onClick={() => run(`/crm/api/viewings/${r.id}/complete/`, { result: "INTERESTED" })}>نتیجه مثبت</Btn><Btn color="light" onClick={() => run(`/crm/api/viewings/${r.id}/complete/`, { result: "NOT_INTERESTED" })}>عدم تمایل</Btn><Btn onClick={() => run(`/crm/api/viewings/${r.id}/start_deal/`, {})}>شروع مذاکره</Btn></div></Card>)}</div></section>
         <section><h2 className="mb-3 font-bold">مذاکره‌ها</h2><div className="space-y-3">{deals.map((r) => <Card key={r.id}><div className="text-sm">مذاکره {r.id} · فایل {r.listing}</div><div className="mt-1 font-medium">{r.stage}</div><div className="mt-3 flex flex-wrap gap-2"><Btn color="light" onClick={() => run(`/crm/api/deals/${r.id}/succeed/`, { result_notes: "توافق ثبت شد" })}>نتیجه موفق</Btn><Btn color="light" onClick={() => run(`/crm/api/deals/${r.id}/close/`, { closure_reason: "عدم توافق" })}>ناموفق</Btn></div></Card>)}</div></section>
       </div>
@@ -444,12 +574,26 @@ function Contracts({ csrfToken, role }: { csrfToken: string; role: string }) {
   const isGm = role === "admin";
   const { data, error, loading, reload } = useLoad(isGm ? ["/crm/api/contracts/", "/crm/api/deals/"] : [], csrfToken);
   const [msg, setMsg] = useState("");
+  const [uploadingId, setUploadingId] = useState<number | null>(null);
   async function run(url: string, body: Row = {}) { try { await post(csrfToken, url, body); setMsg("انجام شد."); reload(); } catch (e) { setMsg(e instanceof Error ? e.message : "خطا"); } }
+  async function uploadAttachment(contractId: number, form: HTMLFormElement) {
+    setUploadingId(contractId);
+    try {
+      await postForm(csrfToken, `/crm/api/contracts/${contractId}/add_attachment/`, new FormData(form));
+      form.reset();
+      setMsg("پیوست قرارداد بارگذاری شد.");
+      reload();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "بارگذاری پیوست ناموفق بود");
+    } finally {
+      setUploadingId(null);
+    }
+  }
   if (!isGm) return <Shell title="قراردادها"><Card>دسترسی قرارداد، امضا و اصلاحیه فقط برای مدیر کل است.</Card></Shell>;
   const contracts: Row[] = data["/crm/api/contracts/"] || [];
   const deals: Row[] = (data["/crm/api/deals/"] || []).filter((d: Row) => d.stage === "AGREED");
   return (
-    <Shell title="قراردادها" subtitle="مبلغ و شرایط توافق در قرارداد ثبت می‌شود و پس از شروع امضا، ویرایش شرایط ممکن نیست." error={error} loading={loading} onReload={reload}>
+    <Shell title="قراردادها" subtitle="نسخه واقعی قرارداد را به‌صورت فایل بارگذاری کنید؛ ثبت امضا در این فاز فقط ثبت دستی/حضوری است و امضای الکترونیکی انجام نمی‌شود." error={error} loading={loading} onReload={reload}>
       {msg ? <div className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
       <div className="mb-4 flex flex-wrap gap-2">{deals.map((d) => <Btn key={d.id} color="light" onClick={() => run("/crm/api/contracts/", { deal: d.id })}>ساخت قرارداد برای مذاکره {d.id}</Btn>)}</div>
       <div className="grid gap-4 md:grid-cols-2">
@@ -464,7 +608,16 @@ function Contracts({ csrfToken, role }: { csrfToken: string; role: string }) {
               <input name="note" placeholder="شرایط" className={`${inputCls} col-span-3`} />
               <div className="col-span-3"><Btn type="submit" color="light">ذخیره شرایط</Btn></div>
             </form>
-            <div className="mt-3 space-y-2">{(c.parties || []).map((p: Row) => <div key={p.id} className="flex items-center justify-between rounded-xl border p-2 text-sm"><span>{p.contact_name} · {p.party_role} · {p.signature_status}</span><Btn color="light" onClick={() => run(`/crm/api/contracts/${c.id}/sign/`, { contract_party: p.id })}>ثبت امضا</Btn></div>)}</div>
+            <div className="mt-3 space-y-2">{(c.parties || []).map((p: Row) => <div key={p.id} className="flex items-center justify-between rounded-xl border p-2 text-sm"><span>{p.contact_name} · {p.party_role} · {p.signature_status}</span><Btn color="light" onClick={() => run(`/crm/api/contracts/${c.id}/sign/`, { contract_party: p.id })}>ثبت امضای دستی</Btn></div>)}</div>
+            <div className="mt-3 rounded-xl border p-3">
+              <h3 className="mb-2 font-semibold">پیوست‌های واقعی قرارداد</h3>
+              <div className="mb-3 space-y-1">{(c.attachments || []).map((attachment: Row) => <a key={attachment.id} href={attachment.file} className="block text-sm text-primary underline" rel="noreferrer">{attachment.filename || attachment.document_type || "دریافت فایل قرارداد"} · دانلود امن</a>)}{!(c.attachments || []).length ? <p className="text-sm text-muted-foreground">هنوز فایلی بارگذاری نشده است.</p> : null}</div>
+              <form onSubmit={(e) => { e.preventDefault(); uploadAttachment(c.id, e.currentTarget); }} className="grid gap-2 sm:grid-cols-3">
+                <input name="document_type" placeholder="نوع مدرک (اختیاری)" className={inputCls} />
+                <input name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.docx,application/pdf,image/png,image/jpeg,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required className={`${inputCls} sm:col-span-2`} />
+                <div className="sm:col-span-3"><Btn type="submit" color="light" disabled={uploadingId === c.id}>{uploadingId === c.id ? "در حال بارگذاری…" : "بارگذاری فایل واقعی (حداکثر ۱۰ مگابایت)"}</Btn></div>
+              </form>
+            </div>
             <div className="mt-3 flex flex-wrap gap-2"><Btn onClick={() => run(`/crm/api/contracts/${c.id}/finalize/`)}>قطعی‌سازی</Btn><Btn color="light" onClick={() => run(`/crm/api/contracts/${c.id}/add_amendment/`, { reason: "اصلاحیه از صفحه قرارداد", new_terms_snapshot: c.terms_snapshot || {} })}>ثبت اصلاحیه</Btn></div>
           </Card>
         ))}
@@ -525,13 +678,14 @@ function CrmSettings({ csrfToken, navigate }: { csrfToken: string; navigate: Pro
 }
 
 function Finance({ csrfToken }: { csrfToken: string }) {
-  const { data, error, loading, reload } = useLoad(["/crm/api/commissions/", "/crm/api/payments/", "/crm/api/commission-policies/", "/crm/api/contracts/"], csrfToken);
+  const { data, error, loading, reload } = useLoad(["/crm/api/commissions/", "/crm/api/payments/", "/crm/api/commission-policies/", "/crm/api/contracts/", "/basics/api/deal-types/"], csrfToken);
   const [msg, setMsg] = useState("");
   async function run(url: string, body: Row = {}) { try { await post(csrfToken, url, body); setMsg("انجام شد."); reload(); } catch (e) { setMsg(e instanceof Error ? e.message : "خطا"); } }
   const commissions: Row[] = data["/crm/api/commissions/"] || [];
   const payments: Row[] = data["/crm/api/payments/"] || [];
   const policies: Row[] = data["/crm/api/commission-policies/"] || [];
   const contracts: Row[] = data["/crm/api/contracts/"] || [];
+  const dealTypes: Row[] = data["/basics/api/deal-types/"] || [];
   return (
     <Shell title="کمیسیون و وجوه" subtitle="سیاست کمیسیون عدد پیش‌فرض ندارد؛ فقط سیاست منتشرشده‌ای که مدیر وارد کند مبنای محاسبه است. همه مبالغ تومان‌اند." error={error} loading={loading} onReload={reload}>
       {msg ? <div className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
@@ -540,10 +694,10 @@ function Finance({ csrfToken }: { csrfToken: string }) {
           <h3 className="mb-3 font-bold">سیاست کمیسیون</h3>
           <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run("/crm/api/commission-policies/", { name: fd.get("name"), deal_type: Number(fd.get("deal_type")), version_number: Number(fd.get("version_number") || 1), calculation_method: fd.get("calculation_method"), parameters: fd.get("calculation_method") === "PERCENT" ? { percent: fd.get("value") } : { flat_amount: fd.get("value") } }); }} className="space-y-3">
             <Field label="نام"><input name="name" required className={inputCls} /></Field>
-            <Field label="شناسه نوع معامله"><input name="deal_type" type="number" required className={inputCls} /></Field>
-            <Field label="نسخه"><input name="version_number" type="number" defaultValue={1} className={inputCls} /></Field>
+            <Field label="نوع معامله"><select name="deal_type" required className={inputCls}>{dealTypes.map((d) => <option key={d.id} value={d.id}>{d.display_name}</option>)}</select></Field>
+            <Field label="نسخه"><input name="version_number" type="number" min="1" defaultValue={1} required className={inputCls} /></Field>
             <Field label="روش"><select name="calculation_method" className={inputCls}><option value="PERCENT">درصدی</option><option value="FLAT">مبلغ ثابت</option></select></Field>
-            <Field label="درصد یا مبلغ"><input name="value" className={inputCls} /></Field>
+            <Field label="درصد یا مبلغ"><input name="value" type="number" min="0.01" step="0.01" required className={inputCls} /></Field>
             <Btn type="submit" color="light">ساخت نسخه سیاست</Btn>
           </form>
           <div className="mt-3 space-y-2">{policies.map((p) => <div key={p.id} className="flex justify-between rounded-xl border p-2 text-sm"><span>{p.name} · نسخه {p.version_number} · {p.status}</span><Btn color="light" onClick={() => run(`/crm/api/commission-policies/${p.id}/publish/`)}>انتشار</Btn></div>)}</div>
@@ -551,11 +705,15 @@ function Finance({ csrfToken }: { csrfToken: string }) {
         <div className="space-y-3 xl:col-span-2">
           <Card>
             <h3 className="mb-3 font-bold">ساخت مطالبه از قرارداد قطعی</h3>
-            <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run("/crm/api/commissions/create_from_contract/", { contract: Number(fd.get("contract")), debtor_contact: Number(fd.get("debtor_contact")), policy_version: fd.get("policy_version") ? Number(fd.get("policy_version")) : undefined, base_amount: fd.get("base_amount") || undefined }); }} className="grid gap-3 md:grid-cols-4">
-              <Field label="قرارداد"><select name="contract" className={inputCls}>{contracts.filter((c) => c.status === "FINALIZED").map((c) => <option key={c.id} value={c.id}>{c.contract_number}</option>)}</select></Field>
-              <Field label="شناسه بدهکار"><input name="debtor_contact" type="number" required className={inputCls} /></Field>
-              <Field label="سیاست"><select name="policy_version" className={inputCls}><option value="">بدون سیاست</option>{policies.filter((p) => p.status === "PUBLISHED").map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
-              <Field label="مبلغ مبنا"><input name="base_amount" type="number" className={inputCls} /></Field>
+            <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const sharePercent = String(fd.get("share_percent") || "").trim(); const beneficiaryType = String(fd.get("beneficiary_type") || "USER"); const beneficiaryUser = String(fd.get("beneficiary_user") || "").trim(); if (sharePercent && beneficiaryType === "USER" && !beneficiaryUser) { setMsg("برای سهم کارشناس، شناسه ذی‌نفع را وارد کنید."); return; } const shares = sharePercent ? [{ beneficiary_type: beneficiaryType, share_percent: sharePercent, ...(beneficiaryType === "USER" ? { beneficiary_user: Number(beneficiaryUser) } : {}) }] : []; run("/crm/api/commissions/create_from_contract/", { contract: Number(fd.get("contract")), debtor_contact: Number(fd.get("debtor_contact")), policy_version: fd.get("policy_version") ? Number(fd.get("policy_version")) : undefined, base_amount: fd.get("base_amount") || undefined, final_amount: fd.get("final_amount") || undefined, shares }); }} className="grid gap-3 md:grid-cols-4">
+              <Field label="قرارداد"><select name="contract" required className={inputCls}>{contracts.filter((c) => c.status === "FINALIZED").map((c) => <option key={c.id} value={c.id}>{c.contract_number}</option>)}</select></Field>
+              <Field label="شناسه بدهکار"><input name="debtor_contact" type="number" min="1" required className={inputCls} /></Field>
+              <Field label="سیاست منتشرشده"><select name="policy_version" className={inputCls}><option value="">بدون سیاست</option>{policies.filter((p) => p.status === "PUBLISHED").map((p) => <option key={p.id} value={p.id}>{p.name} · {p.deal_type}</option>)}</select></Field>
+              <Field label="مبلغ مبنا"><input name="base_amount" type="number" min="1" className={inputCls} /></Field>
+              <Field label="مبلغ نهایی دستی (بدون سیاست)"><input name="final_amount" type="number" min="1" className={inputCls} /></Field>
+              <Field label="نوع ذی‌نفع سهم"><select name="beneficiary_type" className={inputCls}><option value="USER">کارشناس</option><option value="COMPANY">مجموعه</option></select></Field>
+              <Field label="درصد سهم (اختیاری)"><input name="share_percent" type="number" min="0.01" max="100" step="0.01" className={inputCls} /></Field>
+              <Field label="شناسه کاربر ذی‌نفع"><input name="beneficiary_user" type="number" min="1" className={inputCls} /></Field>
               <div><Btn type="submit">ساخت مطالبه</Btn></div>
             </form>
           </Card>
@@ -563,14 +721,35 @@ function Finance({ csrfToken }: { csrfToken: string }) {
             <Card key={c.id}>
               <div className="flex flex-wrap justify-between gap-2"><strong>مطالبه {c.id} · قرارداد {c.contract}</strong><span>{c.status}</span></div>
               <div className="mt-2 text-sm text-muted-foreground">نهایی: {faNum(c.final_amount)} تومان · وصول: {faNum(c.received_amount)} · مانده: {faNum(c.remaining_amount)}</div>
-              <div className="mt-2 text-xs text-muted-foreground">{(c.shares || []).map((s: Row) => `سهم ${s.id}: ${faNum(s.amount)} تومان (${s.status})`).join(" · ")}</div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Btn color="light" onClick={() => run(`/crm/api/commissions/${c.id}/approve/`, {})}>تأیید مطالبه و سهم‌ها</Btn>
-                <Btn color="light" onClick={() => run("/crm/api/payments/", { direction: "IN", contact: c.debtor_contact, amount: String(c.remaining_amount), paid_at: new Date().toISOString(), allocations: [{ commission: c.id, amount: String(c.remaining_amount) }] })}>ثبت وصول کامل مانده</Btn>
+              {c.status === "PENDING" ? (
+                <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run(`/crm/api/commissions/${c.id}/approve/`, { adjustment_amount: fd.get("adjustment_amount") || "0", adjustment_reason: fd.get("adjustment_reason") || "" }); }} className="mt-3 grid gap-2 rounded-xl border p-3 md:grid-cols-3">
+                  <Field label="تعدیل مبلغ (اختیاری)"><input name="adjustment_amount" type="number" step="1" defaultValue="0" className={inputCls} /></Field>
+                  <Field label="دلیل تعدیل"><input name="adjustment_reason" className={inputCls} /></Field>
+                  <div className="flex items-end"><Btn type="submit" color="light">تأیید مطالبه و سهم‌ها</Btn></div>
+                </form>
+              ) : null}
+              {(c.status === "APPROVED" || c.status === "PARTIALLY_PAID") && Number(c.remaining_amount) > 0 ? (
+                <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const amount = String(fd.get("amount") || ""); run("/crm/api/payments/", { direction: "IN", contact: c.debtor_contact, amount, paid_at: new Date().toISOString(), allocations: [{ commission: c.id, amount }] }); }} className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border p-3">
+                  <Field label="مبلغ وصول"><input name="amount" type="number" min="1" max={Number(c.remaining_amount)} defaultValue={Number(c.remaining_amount)} required className={inputCls} /></Field>
+                  <Btn type="submit" color="light">ثبت وصول کامل یا جزئی</Btn>
+                </form>
+              ) : null}
+              <div className="mt-3 space-y-2">
+                {(c.shares || []).map((s: Row) => (
+                  <div key={s.id} className="rounded-xl border p-3">
+                    <div className="mb-2 text-xs text-muted-foreground">سهم {s.id} · {s.beneficiary_type === "COMPANY" ? "مجموعه" : `کاربر ${s.beneficiary_user}`} · مبلغ {faNum(s.amount)} تومان · مانده {faNum(s.remaining_amount)} · {s.status}</div>
+                    {(s.status === "APPROVED" || s.status === "PARTIALLY_PAID") && Number(s.remaining_amount) > 0 ? (
+                      <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const amount = String(fd.get("amount") || ""); run("/crm/api/payments/", { direction: "OUT", ...(s.beneficiary_type === "USER" ? { user: s.beneficiary_user } : {}), amount, paid_at: new Date().toISOString(), allocations: [{ commission_share: s.id, amount }] }); }} className="flex flex-wrap items-end gap-2">
+                        <Field label="مبلغ پرداخت"><input name="amount" type="number" min="1" max={Number(s.remaining_amount)} defaultValue={Number(s.remaining_amount)} required className={inputCls} /></Field>
+                        <Btn type="submit" color="light">ثبت پرداخت سهم (کامل/جزئی)</Btn>
+                      </form>
+                    ) : null}
+                  </div>
+                ))}
               </div>
             </Card>
           ))}
-          <Card><h3 className="mb-3 font-bold">وجوه</h3><div className="space-y-2">{payments.map((p) => <div key={p.id} className="flex justify-between rounded-xl border p-2 text-sm"><span>{p.direction} · {faNum(p.amount)} تومان · {p.status}</span>{p.status === "CONFIRMED" ? <Btn color="light" onClick={() => run(`/crm/api/payments/${p.id}/reverse/`)}>برگشت وجه</Btn> : null}</div>)}</div></Card>
+          <Card><h3 className="mb-3 font-bold">وجوه</h3><div className="space-y-2">{payments.map((p) => <div key={p.id} className="flex flex-wrap justify-between gap-2 rounded-xl border p-2 text-sm"><span>{p.direction} · {faNum(p.amount)} تومان · {p.status}</span>{p.status === "CONFIRMED" && !p.reversal_of ? <Btn color="light" onClick={() => run(`/crm/api/payments/${p.id}/reverse/`)}>برگشت وجه</Btn> : null}</div>)}</div></Card>
         </div>
       </div>
     </Shell>

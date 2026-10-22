@@ -222,6 +222,7 @@ def _active_listing_queryset(user=None, params=None):
     queryset = Listing.objects.filter(
         status=Listing.Status.ACTIVE,
         property__status__in=(Property.Status.AVAILABLE, Property.Status.RESERVED),
+        property__review_status=Property.ReviewStatus.APPROVED,
     )
     active_owners = active_recipient_queryset().order_by().values("pk")
     queryset = queryset.filter(
@@ -257,6 +258,7 @@ class PublicListingExploreView(generics.ListAPIView):
                 status=Listing.Status.ACTIVE,
                 publish_channel=Listing.PublishChannel.WEBSITE,
                 property__status__in=(Property.Status.AVAILABLE, Property.Status.RESERVED),
+                property__review_status=Property.ReviewStatus.APPROVED,
             )
             .select_related(
                 "deal_type",
@@ -282,6 +284,7 @@ class PublicListingDetailView(generics.RetrieveAPIView):
                 status=Listing.Status.ACTIVE,
                 publish_channel=Listing.PublishChannel.WEBSITE,
                 property__status__in=(Property.Status.AVAILABLE, Property.Status.RESERVED),
+                property__review_status=Property.ReviewStatus.APPROVED,
             )
             .select_related(
                 "deal_type",
@@ -303,6 +306,7 @@ def public_listing_detail(request, pk):
             status=Listing.Status.ACTIVE,
             publish_channel=Listing.PublishChannel.WEBSITE,
             property__status__in=(Property.Status.AVAILABLE, Property.Status.RESERVED),
+            property__review_status=Property.ReviewStatus.APPROVED,
         ).select_related("property"),
         pk=pk,
     )
@@ -510,6 +514,9 @@ class ListingViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         user = self.request.user
         require_permission(user, "listing.create", "شما اجازه ساخت آگهی را ندارید.")
+        property_obj = serializer.validated_data.get("property")
+        if property_obj and property_obj.review_status != Property.ReviewStatus.APPROVED:
+            raise ValidationError({"property": "فایل عرضه فقط برای ملک تأییدشده ساخته می‌شود."})
         if user_is_admin(user):
             serializer.save(
                 created_by=user,
@@ -524,8 +531,6 @@ class ListingViewSet(viewsets.ModelViewSet):
         ):
             assigned_to = user
 
-        if serializer.validated_data.get("property") and serializer.validated_data["property"].review_status != "APPROVED" and serializer.validated_data["property"].status not in (Property.Status.AVAILABLE, Property.Status.RESERVED, Property.Status.SOLD):
-            raise ValidationError({"property": "فایل عرضه فقط برای ملک تأییدشده ساخته می‌شود."})
         listing = serializer.save(
             created_by=user,
             assigned_to=assigned_to,
@@ -542,13 +547,14 @@ class ListingViewSet(viewsets.ModelViewSet):
             user, instance.assigned_to_id
         ):
             raise PermissionDenied("شما اجازه ویرایش این آگهی را ندارید.")
+        updated_property = serializer.validated_data.get("property", instance.property)
+        if updated_property.review_status != Property.ReviewStatus.APPROVED:
+            raise PermissionDenied("فایل عرضه فقط برای ملک تأییدشده قابل ویرایش است.")
         if user_is_admin(user):
             serializer.save()
             return
 
         payload_changed = _listing_payload_changed(instance, serializer)
-        if instance.property.review_status != "APPROVED" and instance.property.status not in (Property.Status.AVAILABLE, Property.Status.RESERVED, Property.Status.SOLD):
-            raise PermissionDenied("فایل عرضه فقط برای ملک تأییدشده قابل ویرایش است.")
         assigned_to = serializer.validated_data.get("assigned_to") or instance.assigned_to
         if not has_permission(user, "listing.assign") or not user_in_scope(
             user, assigned_to.pk if assigned_to else None

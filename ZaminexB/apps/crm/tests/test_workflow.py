@@ -1,14 +1,17 @@
 from datetime import timedelta
 from decimal import Decimal
+from tempfile import TemporaryDirectory
 
 from django.contrib.auth.models import Group
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import ManagementScope, ScopeMembership, User
 from apps.basics.models import DealType, DealTypeVersion, District, City, Province
 from apps.crm import models
+from apps.crm.views import pipeline_stage
 from apps.listings.models import Listing
 from apps.properties.models import Property
 
@@ -84,25 +87,31 @@ class CrmWorkflowTests(TestCase):
         res = self.client.post("/crm/api/inquiries/", {"contact": self.buyer.pk, "description": "خریدار"}, format="json")
         self.assertEqual(res.status_code, 201, res.content)
         inquiry = models.Inquiry.objects.get(pk=res.data["id"])
+        self.assertEqual(pipeline_stage(inquiry), "LEAD")
         self.auth(self.manager)
         self.client.post(f"/crm/api/inquiries/{inquiry.pk}/accept_lead/", {}, format="json")
         self.client.post(f"/crm/api/inquiries/{inquiry.pk}/assign/", {"assigned_to": self.agent2.pk, "due_at": (timezone.now() + timedelta(days=5)).isoformat()}, format="json")
         self.auth(self.agent2)
         self.client.post(f"/crm/api/inquiries/{inquiry.pk}/accept_assignment/", {}, format="json")
-        res = self.client.post(f"/crm/api/inquiries/{inquiry.pk}/save_needs/", {"preferences": [{"deal_type": self.deal_type.pk, "max_amount": "2000000", "min_area": 50, "districts": [self.district.pk]}]}, format="json")
+        inquiry.refresh_from_db()
+        self.assertEqual(pipeline_stage(inquiry), "NEEDS")
+        res = self.client.post(f"/crm/api/inquiries/{inquiry.pk}/save_needs/", {"preferences": [{"deal_type": self.deal_type.pk, "max_amount": "2000000", "min_area": 50, "districts": [self.district.pk]}], "version": inquiry.version}, format="json")
         self.assertEqual(res.status_code, 200, res.content)
         res = self.client.get(f"/crm/api/inquiries/{inquiry.pk}/matches/")
         self.assertTrue(res.data[0]["matched"])
         res = self.client.post(f"/crm/api/inquiries/{inquiry.pk}/introduce/", {"listing_id": listing.pk}, format="json")
         self.assertEqual(res.status_code, 201, res.content)
         intro = models.Introduction.objects.get(pk=res.data["id"])
+        self.assertEqual(pipeline_stage(inquiry), "INTRODUCTION")
         res = self.client.post("/crm/api/viewings/", {"introduction": intro.pk, "scheduled_at": (timezone.now() + timedelta(days=1)).isoformat()}, format="json")
         self.assertEqual(res.status_code, 201, res.content)
         viewing = models.Viewing.objects.get(pk=res.data["id"])
+        self.assertEqual(pipeline_stage(inquiry), "VIEWING")
         self.client.post(f"/crm/api/viewings/{viewing.pk}/complete/", {"result": "INTERESTED"}, format="json")
         res = self.client.post(f"/crm/api/viewings/{viewing.pk}/start_deal/", {"participants": [{"contact": self.buyer.pk, "participant_role": "BUYER", "is_primary": True}, {"contact": self.contact.pk, "participant_role": "SELLER", "is_primary": True}]}, format="json")
         self.assertEqual(res.status_code, 201, res.content)
         deal = models.Deal.objects.get(pk=res.data["id"])
+        self.assertEqual(pipeline_stage(inquiry), "NEGOTIATION")
         self.auth(self.agent2)
         res = self.client.post(f"/crm/api/deals/{deal.pk}/succeed/", {"result_notes": "توافق شد"}, format="json")
         self.assertEqual(res.status_code, 200, res.content)
@@ -113,6 +122,64 @@ class CrmWorkflowTests(TestCase):
         res = self.client.post("/crm/api/contracts/", {"deal": deal.pk}, format="json")
         self.assertEqual(res.status_code, 201, res.content)
         contract = models.Contract.objects.get(pk=res.data["id"])
+        with TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            upload_url = f"/crm/api/contracts/{contract.pk}/add_attachment/"
+            upload_data = {
+                "document_type": "نسخه امضاشده",
+                "file": SimpleUploadedFile(
+                    "signed-contract.pdf",
+                    b"%PDF-1.7\\ncontract document\\n%%EOF",
+                    content_type="application/pdf",
+                ),
+            }
+            first_upload = self.client.post(
+                upload_url,
+                upload_data,
+                format="multipart",
+                HTTP_IDEMPOTENCY_KEY="contract-upload-once",
+            )
+            self.assertEqual(first_upload.status_code, 201, first_upload.content)
+            repeated_upload = self.client.post(
+                upload_url,
+                {
+                    "document_type": "نسخه امضاشده",
+                    "file": SimpleUploadedFile(
+                        "signed-contract.pdf",
+                        b"%PDF-1.7\\ncontract document\\n%%EOF",
+                        content_type="application/pdf",
+                    ),
+                },
+                format="multipart",
+                HTTP_IDEMPOTENCY_KEY="contract-upload-once",
+            )
+            self.assertEqual(repeated_upload.status_code, 201, repeated_upload.content)
+            self.assertEqual(first_upload.data["id"], repeated_upload.data["id"])
+            self.assertEqual(contract.attachments.count(), 1)
+            attachment_url = repeated_upload.data["file"]
+            from urllib.parse import urlparse
+
+            media_path = urlparse(attachment_url).path
+            self.auth(self.finance)
+            self.assertEqual(self.client.get(media_path).status_code, 403)
+            self.client.force_authenticate(user=None)
+            self.assertEqual(self.client.get(media_path).status_code, 403)
+            self.auth(self.admin)
+            downloaded = self.client.get(media_path)
+            self.assertEqual(downloaded.status_code, 200)
+            self.assertEqual(downloaded["Content-Disposition"], "attachment")
+            self.assertIn("no-store", downloaded["Cache-Control"])
+            self.assertEqual(downloaded.content, b"%PDF-1.7\\ncontract document\\n%%EOF")
+            invalid_upload = self.client.post(
+                upload_url,
+                {
+                    "file": SimpleUploadedFile(
+                        "fake.pdf", b"plain text", content_type="application/pdf"
+                    )
+                },
+                format="multipart",
+            )
+            self.assertEqual(invalid_upload.status_code, 400)
+            self.assertEqual(contract.attachments.count(), 1)
         self.client.post(f"/crm/api/contracts/{contract.pk}/save_terms/", {"sale_price": "900000", "terms_snapshot": {"note": "شرایط"}}, format="json")
         for party in contract.parties.all():
             res = self.client.post(f"/crm/api/contracts/{contract.pk}/sign/", {"contract_party": party.pk}, format="json")
@@ -121,6 +188,8 @@ class CrmWorkflowTests(TestCase):
         self.assertEqual(res.status_code, 200, res.content)
         contract.refresh_from_db()
         self.assertEqual(contract.status, models.Contract.Status.FINALIZED)
+        inquiry.refresh_from_db()
+        self.assertEqual(pipeline_stage(inquiry), "COMPLETED")
         policy = models.CommissionPolicyVersion.objects.create(name="فروش پایه", deal_type=self.deal_type, version_number=1, calculation_method="PERCENT", parameters={"percent": "10"}, status="PUBLISHED")
         self.auth(self.finance)
         res = self.client.post("/crm/api/commissions/create_from_contract/", {"contract": contract.pk, "debtor_contact": self.buyer.pk, "policy_version": policy.pk, "base_amount": "900000", "shares": [{"beneficiary_user": self.agent2.pk, "share_percent": "40"}]}, format="json")
@@ -131,10 +200,169 @@ class CrmWorkflowTests(TestCase):
         share = commission.shares.first()
         res = self.client.post("/crm/api/payments/", {"direction": "IN", "contact": self.buyer.pk, "amount": "50000", "paid_at": timezone.now().isoformat(), "allocations": [{"commission": commission.pk, "amount": "50000"}]}, format="json")
         self.assertEqual(res.status_code, 201, res.content)
+        incoming_payment_id = res.data["id"]
         commission.refresh_from_db()
         self.assertEqual(commission.status, models.Commission.Status.PARTIALLY_PAID)
+        duplicate_target_payment = self.client.post("/crm/api/payments/", {"direction": "IN", "contact": self.buyer.pk, "amount": "50000", "paid_at": timezone.now().isoformat(), "allocations": [{"commission": commission.pk, "amount": "25000"}, {"commission": commission.pk, "amount": "25000"}]}, format="json")
+        self.assertEqual(duplicate_target_payment.status_code, 400)
+        self.assertEqual(models.Payment.objects.filter(direction=models.Payment.Direction.IN).count(), 1)
         res = self.client.post("/crm/api/payments/", {"direction": "OUT", "user": self.agent2.pk, "amount": "999999", "paid_at": timezone.now().isoformat(), "allocations": [{"commission_share": share.pk, "amount": "999999"}]}, format="json")
         self.assertEqual(res.status_code, 400)
+        reversal = self.client.post(f"/crm/api/payments/{incoming_payment_id}/reverse/", {}, format="json")
+        self.assertEqual(reversal.status_code, 201, reversal.content)
+        commission.refresh_from_db()
+        commission_summary = self.client.get(f"/crm/api/commissions/{commission.pk}/")
+        self.assertEqual(commission_summary.status_code, 200, commission_summary.content)
+        self.assertEqual(commission_summary.data["received_amount"], 0)
+        self.assertEqual(commission_summary.data["remaining_amount"], 90000)
+        reversal_id = reversal.data["id"]
+        reverse_again = self.client.post(f"/crm/api/payments/{reversal_id}/reverse/", {}, format="json")
+        self.assertEqual(reverse_again.status_code, 400)
+
+    def test_create_command_is_idempotent_and_rejects_key_reuse_with_different_payload(self):
+        self.auth(self.admin)
+        endpoint = "/crm/api/contacts/"
+        first = self.client.post(
+            endpoint,
+            {"full_name": "تماس تکرارنشدنی", "email": "once@example.test"},
+            format="json",
+            HTTP_IDEMPOTENCY_KEY="contact-create-once",
+        )
+        self.assertEqual(first.status_code, 201, first.content)
+        repeated = self.client.post(
+            endpoint,
+            {"full_name": "تماس تکرارنشدنی", "email": "once@example.test"},
+            format="json",
+            HTTP_IDEMPOTENCY_KEY="contact-create-once",
+        )
+        self.assertEqual(repeated.status_code, 201, repeated.content)
+        self.assertEqual(first.data["id"], repeated.data["id"])
+        self.assertEqual(models.Contact.objects.filter(full_name="تماس تکرارنشدنی").count(), 1)
+
+        changed_payload = self.client.post(
+            endpoint,
+            {"full_name": "نام متفاوت"},
+            format="json",
+            HTTP_IDEMPOTENCY_KEY="contact-create-once",
+        )
+        self.assertEqual(changed_payload.status_code, 400)
+        self.assertFalse(models.Contact.objects.filter(full_name="نام متفاوت").exists())
+
+    def test_matches_and_introduction_are_limited_to_the_inquiry_scope(self):
+        outside_user = User.objects.create_user(username="outside-agent", password="x", role="AGENT")
+        outside_contact = models.Contact.objects.create(full_name="مالک بیرون رنج", created_by=outside_user)
+        now = timezone.now()
+        inquiry = models.Inquiry.objects.create(
+            contact=self.buyer,
+            code="I-SCOPE-TEST",
+            created_by=self.agent2,
+            scope=self.scope,
+            lead_status=models.LeadStatus.ACCEPTED,
+            lead_accepted_by=self.manager,
+            lead_accepted_at=now,
+            acceptance_status=models.AcceptanceStatus.ACCEPTED,
+            assigned_to=self.agent2,
+            assigned_at=now,
+            accepted_at=now,
+            due_at=now + timedelta(days=5),
+        )
+        outside_property = Property.objects.create(
+            title="ملک خارج از رنج",
+            consultant=outside_user,
+            property_type=Property.PropertyType.APARTMENT,
+            deal_type=Property.DealType.SALE,
+            area=100,
+            address="تهران",
+            status=Property.Status.AVAILABLE,
+            review_status=Property.ReviewStatus.APPROVED,
+        )
+        outside_listing = Listing.objects.create(
+            property=outside_property,
+            deal_type=self.deal_type,
+            title="فایل خارج از رنج",
+            created_by=outside_user,
+            assigned_to=outside_user,
+            status=Listing.Status.ACTIVE,
+            publish_channel=Listing.PublishChannel.WEBSITE,
+        )
+        models.PropertyContact.objects.create(
+            property=outside_property,
+            contact=outside_contact,
+            role=models.PropertyContact.Role.OWNER,
+            is_primary=True,
+        )
+        self.auth(self.agent2)
+        matches = self.client.get(f"/crm/api/inquiries/{inquiry.pk}/matches/")
+        self.assertEqual(matches.status_code, 200, matches.content)
+        self.assertEqual(matches.data, [])
+        introduced = self.client.post(
+            f"/crm/api/inquiries/{inquiry.pk}/introduce/",
+            {"listing_id": outside_listing.pk},
+            format="json",
+        )
+        self.assertEqual(introduced.status_code, 404)
+        self.assertFalse(models.Introduction.objects.filter(inquiry=inquiry).exists())
+
+    def test_dashboard_counts_only_the_users_active_scope(self):
+        in_scope_case = self.make_case()
+        outside_manager = User.objects.create_user(username="outside-manager", password="x", role="RANGE_MANAGER")
+        outside_agent = User.objects.create_user(username="outside-member", password="x", role="AGENT")
+        outside_scope = ManagementScope.objects.create(name="جنوب")
+        now = timezone.now()
+        ScopeMembership.objects.create(scope=outside_scope, user=outside_manager, membership_role="MANAGER", started_at=now)
+        ScopeMembership.objects.create(scope=outside_scope, user=outside_agent, membership_role="MEMBER", started_at=now)
+        outside_contact = models.Contact.objects.create(full_name="تماس رنج دیگر", created_by=outside_agent)
+        models.PropertyRegistrationRequest.objects.create(
+            contact=outside_contact,
+            code="R-OUTSIDE-TEST",
+            created_by=outside_agent,
+            scope=outside_scope,
+        )
+        self.auth(self.manager)
+        summary = self.client.get("/crm/api/crm-dashboard/summary/")
+        self.assertEqual(summary.status_code, 200, summary.content)
+        self.assertEqual(summary.data["property_cases"], 1)
+        self.assertEqual(summary.data["pending_leads"], 1)
+        in_scope_case.refresh_from_db()
+
+    def test_default_crud_mutations_are_closed(self):
+        contact = models.Contact.objects.create(full_name="مخاطب آزمون", created_by=self.admin)
+        self.auth(self.admin)
+        patch = self.client.patch(
+            f"/crm/api/contacts/{contact.pk}/",
+            {"full_name": "تغییر غیرمجاز"},
+            format="json",
+        )
+        self.assertEqual(patch.status_code, 405)
+        delete = self.client.delete(f"/crm/api/contacts/{contact.pk}/")
+        self.assertEqual(delete.status_code, 405)
+        membership = self.client.post(
+            "/crm/api/scope-memberships/",
+            {"scope": self.scope.pk, "user": self.agent.pk, "membership_role": "MEMBER"},
+            format="json",
+        )
+        self.assertEqual(membership.status_code, 405)
+
+    def test_idempotency_key_cannot_replay_a_different_record_path(self):
+        first = self.make_case()
+        second = self.make_case()
+        self.auth(self.manager)
+        first_response = self.client.post(
+            f"/crm/api/property-cases/{first.pk}/accept_lead/",
+            {},
+            format="json",
+            HTTP_IDEMPOTENCY_KEY="same-action-key",
+        )
+        self.assertEqual(first_response.status_code, 200, first_response.content)
+        second_response = self.client.post(
+            f"/crm/api/property-cases/{second.pk}/accept_lead/",
+            {},
+            format="json",
+            HTTP_IDEMPOTENCY_KEY="same-action-key",
+        )
+        self.assertEqual(second_response.status_code, 400)
+        second.refresh_from_db()
+        self.assertEqual(second.lead_status, models.LeadStatus.PENDING)
 
     def test_assignment_waiting_period(self):
         case = self.make_case()

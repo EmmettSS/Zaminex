@@ -83,7 +83,7 @@ def check_database_reachable(app_configs, **kwargs):
     source = (
         "the DATABASE_URL environment variable"
         if os.environ.get("DATABASE_URL")
-        else "config/settings.py"
+        else "the DATABASE_* environment variables"
     )
     try:
         timeout = connection.settings_dict.get("OPTIONS", {}).get("connect_timeout")
@@ -94,18 +94,9 @@ def check_database_reachable(app_configs, **kwargs):
     who = f" (database '{name}', user '{user}')" if name else ""
     message = f"Cannot reach the PostgreSQL server at {where}{who}: {error}"
     steps = [
-        "1) Is the server running? Windows: services.msc -> 'postgresql-x64-18'"
-        " -> Start. Linux: sudo systemctl start postgresql.",
-        f'2) Prove it by hand: psql -U postgres -h {probe_host} -p {probe_port}'
-        ' -c "SELECT 1".'
-        " If that hangs too, the port is held by something that is not"
-        f" PostgreSQL (Windows: netstat -ano | findstr :{probe_port}; Linux:"
-        f" ss -ltnp | grep :{probe_port}).",
-        f"3) If psql answers but Django does not, the values read from {source}"
-        " (HOST/PORT/NAME/USER/PASSWORD) do not match the server, or the role"
-        " and database were never created: psql -U postgres -c \"CREATE USER"
-        " zaminex WITH PASSWORD 'zaminex';\" -c \"CREATE DATABASE zaminex OWNER"
-        ' zaminex;".',
+        "1) Confirm that PostgreSQL is available locally using the normal tools for this computer.",
+        f'2) Test the connection with psql -h {probe_host} -p {probe_port} -U {user} -d {name} -c "SELECT 1"; enter the password only at the hidden prompt.',
+        f"3) Check {source} for matching host, port, database, and username; credentials have no shared password default.",
     ]
     if timeout:
         steps.append(

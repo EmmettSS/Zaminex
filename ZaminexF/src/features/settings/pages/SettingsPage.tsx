@@ -17,14 +17,25 @@ import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
 import { toast } from "../../../shared/lib/utils";
 import { usePermissions } from "../../../shared/lib/permissions";
+import { applyBrandTheme, BRAND_THEMES, normalizeBrandTheme, type BrandThemeId } from "../../../shared/lib/appTheme";
 import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, CheckCircle2, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Circle, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, MessageSquare, Sparkles, GripVertical, MoreVertical, Building, History, Flame, Image, Filter, Smartphone } from "lucide-react";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, ReferenceLine, ScatterChart, Scatter, ZAxis, RadialBarChart, RadialBar } from "recharts";
-const EMPTY_COMPANY = {
+type CompanyForm = {
+  companyName: string;
+  licenseNumber: string;
+  email: string;
+  phone: string;
+  address: string;
+  brandTheme: BrandThemeId;
+};
+
+const EMPTY_COMPANY: CompanyForm = {
   companyName: "",
   licenseNumber: "",
   email: "",
   phone: "",
   address: "",
+  brandTheme: "green",
 };
 
 function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigate: (p: Page) => void; role: Role; csrfToken: string }) {
@@ -74,7 +85,7 @@ function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigat
   const [rangeSaving, setRangeSaving] = useState(false);
   const [rangesLoading, setRangesLoading] = useState(false);
 
-  const [company, setCompany] = useState(EMPTY_COMPANY);
+  const [company, setCompany] = useState<CompanyForm>(EMPTY_COMPANY);
   const [companyLoading, setCompanyLoading] = useState(false);
   const [companySaving, setCompanySaving] = useState(false);
 
@@ -105,6 +116,7 @@ function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigat
           email: data.email ?? "",
           phone: data.phone ?? "",
           address: data.address ?? "",
+          brandTheme: normalizeBrandTheme(data.brandTheme),
         });
       } catch (err: any) {
         if (cancelled) return;
@@ -117,7 +129,8 @@ function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigat
     return () => { cancelled = true; };
   }, [page, csrfToken]);
 
-  const setCompanyField = (k: string, v: string) => setCompany((p) => ({ ...p, [k]: v }));
+  const setCompanyField = (k: keyof CompanyForm, v: string) =>
+    setCompany((current) => ({ ...current, [k]: v } as CompanyForm));
 
   const loadLoginOptions = useCallback(async () => {
     setLoginOptionsLoading(true);
@@ -328,7 +341,9 @@ function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigat
         email: data.email ?? "",
         phone: data.phone ?? "",
         address: data.address ?? "",
+        brandTheme: normalizeBrandTheme(data.brandTheme),
       });
+      applyBrandTheme(data.brandTheme);
       toast({ type: "success", message: "تنظیمات ذخیره شد." });
     } catch (err: any) {
       toast({ type: "error", message: err?.message || "خطا در ذخیره تنظیمات" });
@@ -352,6 +367,28 @@ function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigat
             <>
               <div className="grid grid-cols-2 gap-4"><Input label="نام شرکت" value={company.companyName} onChange={(v) => setCompanyField("companyName", v)} readOnly={!canEditCompany} /><Input label="شماره پروانه کسب اتحادیه" value={company.licenseNumber} onChange={(v) => setCompanyField("licenseNumber", v)} readOnly={!canEditCompany} /><Input label="ایمیل ثبت‌شده" value={company.email} onChange={(v) => setCompanyField("email", v)} readOnly={!canEditCompany} /><Input label="تلفن دفتر" value={company.phone} onChange={(v) => setCompanyField("phone", v)} readOnly={!canEditCompany} /></div>
               <Input label="آدرس دفتر" value={company.address} onChange={(v) => setCompanyField("address", v)} textarea rows={2} readOnly={!canEditCompany} />
+              <fieldset className="space-y-3 rounded-xl border border-border p-4" disabled={!canEditCompany}>
+                <legend className="px-1 text-sm font-semibold">رنگ سازمانی همه کاربران</legend>
+                <p className="text-xs leading-6 text-muted-foreground">این پالت برای کل فضای کاری ذخیره می‌شود؛ حالت روشن/تیرهٔ هر کاربر مستقل می‌ماند.</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {BRAND_THEMES.map((theme) => (
+                    <label key={theme.id} className="flex cursor-pointer items-center gap-3 rounded-xl border border-border p-3 transition hover:bg-secondary/40 has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:disabled]:cursor-not-allowed">
+                      <input
+                        type="radio"
+                        name="brandTheme"
+                        value={theme.id}
+                        checked={company.brandTheme === theme.id}
+                        disabled={!canEditCompany || companyLoading || companySaving}
+                        onChange={() => setCompany((current) => ({ ...current, brandTheme: theme.id }))}
+                        aria-label={theme.name}
+                        className="accent-primary"
+                      />
+                      <span aria-hidden="true" className="h-6 w-6 shrink-0 rounded-full ring-2 ring-white shadow" style={{ backgroundColor: theme.color }} />
+                      <span className="text-xs font-medium">{theme.name}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               {canEditCompany && <Btn variant="primary" onClick={saveCompany} disabled={companySaving || companyLoading}><Check size={13} />{companySaving ? "در حال ذخیره…" : "ذخیره تغییرات"}</Btn>}
             </>
           )}

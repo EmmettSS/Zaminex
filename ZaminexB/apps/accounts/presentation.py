@@ -3,6 +3,7 @@ from django.middleware.csrf import get_token
 from .models import UserRole
 from .permissions import has_permission, permission_codes_for_user, user_is_general_manager
 from .scoping import range_names_for_user
+from apps.common.models import CompanySettings
 
 
 FRONTEND_ROLE_MAP = {
@@ -51,6 +52,12 @@ def build_initial_data(request, page_name=None) -> dict:
         "role": frontend_role_for(user),
         "roleCode": getattr(user, "role", ""),
         "roleLabel": role_label_for(user),
+        "brandTheme": (
+            CompanySettings.objects.filter(pk=1)
+            .values_list("brand_theme", flat=True)
+            .first()
+            or CompanySettings.BrandTheme.GREEN
+        ),
         "permissions": sorted(permission_codes_for_user(user)),
         "rangeNames": range_names_for_user(user),
         "userName": user.get_full_name() or user.username,

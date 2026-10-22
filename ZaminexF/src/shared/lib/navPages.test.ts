@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Sidebar } from "../../features/auth/Sidebar";
 import { getRoleNavPages } from "./navPages";
+import { buildAppPath } from "./appRouting";
 import { PermissionProvider } from "./permissions";
 
 describe("task view navigation", () => {
@@ -97,5 +98,42 @@ describe("CRM sidebar navigation", () => {
     expect(markup).not.toContain("تنظیمات CRM");
     expect(markup).toContain("پرونده‌های ثبت ملک");
     expect(markup).not.toContain("کمیسیون و وجوه");
+  });
+
+  it("exposes every operational CRM section to an agent with the seeded role permissions", () => {
+    const agentPermissions = [
+      "contact.view", "contact.manage", "case.view", "case.create", "case.appraise",
+      "inquiry.view", "inquiry.manage", "introduction.manage", "viewing.manage",
+      "deal.manage", "pipeline.view",
+    ];
+    const expectedPages = [
+      "crm-inbox", "crm-property-register", "crm-property-cases", "crm-inquiries",
+      "crm-contacts", "crm-pipelines", "crm-explore", "crm-deals",
+    ];
+    const pages = getRoleNavPages("consultant", agentPermissions).map((item) => item.page);
+    for (const page of expectedPages) {
+      expect(pages, `${page} must be visible in the agent CRM menu`).toContain(page);
+    }
+
+    const markup = renderRoleSidebar("consultant", agentPermissions);
+    for (const page of expectedPages) {
+      const item = getRoleNavPages("consultant", agentPermissions).find((entry) => entry.page === page);
+      expect(markup).toContain(item?.label);
+    }
+    expect(markup).not.toContain("تنظیمات CRM");
+  });
+
+  it("keeps administrator CRM routes reachable and maps them to canonical app URLs", () => {
+    const pages = getRoleNavPages("admin", []).map((item) => item.page);
+    const expected = [
+      "crm-dashboard", "crm-inbox", "crm-property-register", "crm-property-cases",
+      "crm-inquiries", "crm-contacts", "crm-pipelines", "crm-explore", "crm-deals",
+      "crm-contracts", "crm-finance", "crm-scopes", "crm-deal-types", "crm-reports",
+      "crm-settings",
+    ];
+    for (const page of expected) expect(pages).toContain(page);
+    expect(buildAppPath("crm-property-cases")).toBe("/app/crm/property-cases/");
+    expect(buildAppPath("crm-contacts")).toBe("/app/crm/contacts/");
+    expect(buildAppPath("crm-settings")).toBe("/app/crm/settings/");
   });
 });

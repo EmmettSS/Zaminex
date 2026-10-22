@@ -11,12 +11,12 @@ The whole interface is Persian (RTL).
 2. [Requirements](#2-requirements)
 3. [Install PostgreSQL](#3-install-postgresql)
 4. [Create the database user and database (once)](#4-create-the-database-user-and-database-once)
-5. [Default accounts](#5-default-accounts)
-6. [`zaminex_backup.sql` and `seed_data.json`](#6-zaminex_backupsql-and-seed_datajson)
+5. [Administrator accounts](#5-administrator-accounts)
+6. [Database backups and `seed_data.json`](#6-database-backups-and-seed_datajson)
 7. [Situation 1: you got the project for the first time](#7-situation-1-you-got-the-project-for-the-first-time)
 8. [Situation 2: you worked on the project and want to save it](#8-situation-2-you-worked-on-the-project-and-want-to-save-it)
 9. [Situation 3: you have the project and receive a new version of the code](#9-situation-3-you-have-the-project-and-receive-a-new-version-of-the-code)
-10. [Restore a backup (moving to a new computer or server)](#10-restore-a-backup-moving-to-a-new-computer-or-server)
+10. [Restore your own private backup (moving to a new computer)](#10-restore-your-own-private-backup-moving-to-a-new-computer)
 11. [The `resync_sequences` command — why and when](#11-the-resync_sequences-command--why-and-when)
 12. [Build the frontend (only if you edit React)](#12-build-the-frontend-only-if-you-edit-react)
 13. [Run the project](#13-run-the-project)
@@ -43,97 +43,61 @@ The whole interface is Persian (RTL).
 
 - **Python 3.11** or newer
 - **PostgreSQL 18** or newer
-- **Node.js 18** or newer — *only* if you want to change the look of the project (React). It is not needed to run the project.
+- **Node.js 20** or newer — *only* if you need to build or test the React interface. It is not needed to run the application when built assets are already present.
 
 ---
 
 ## 3. Install PostgreSQL
 
-### Windows
+Install PostgreSQL locally using the package manager or official installer for your operating system. Use a supported PostgreSQL release; this project requires PostgreSQL.
 
-1. Download the installer from:
-   https://sbp.enterprisedb.com/getfile.jsp?fileid=1260302
-2. Run the installer. When it asks for a password, use **`zaminex`**.
-3. At the end of the installation, **uncheck** the **StackBuilder** checkbox.
-4. To make the `psql` command available everywhere, open **PowerShell as Administrator** and run:
-   ```powershell
-   setx PATH "$env:PATH;C:\Program Files\PostgreSQL\18\bin" /M
-   ```
-   Close PowerShell, open it again and check:
-   ```powershell
-   psql --version
-   ```
-
-### Linux (Ubuntu/Debian)
-
-```bash
-sudo apt update
-sudo apt install postgresql postgresql-contrib -y
-sudo systemctl start postgresql
-sudo systemctl enable postgresql
-```
-
-To make the `psql` command available everywhere:
-
-```bash
-echo 'export PATH=$PATH:/usr/lib/postgresql/18/bin' >> ~/.bashrc
-source ~/.bashrc
-psql --version
-```
-
-If you did not set a password during the installation, this sets it to `zaminex`:
-
-```bash
-sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'zaminex';"
-```
-
-### Mac
-
-1. Download the installer: https://sbp.enterprisedb.com/getfile.jsp?fileid=1260319
-2. Run the installer. Set the password to **`zaminex`** and uncheck the StackBuilder checkbox.
-3. To make the `psql` command available everywhere:
-   ```bash
-   echo 'export PATH=$PATH:/Library/PostgreSQL/18/bin' >> ~/.zshrc
-   source ~/.zshrc
-   psql --version
-   ```
+On Ubuntu/Debian, the PostgreSQL packages are available through the distribution package manager. Do not copy a database password from project documentation or source files.
 
 ---
 
-## 4. Create the database user and database (once)
+## 4. Create the local database account (once)
 
-If you have just installed everything, run these two commands **once**. If they already exist, do not run them again.
+Choose a unique database password and enter it through PostgreSQL's hidden password prompt. Do not place it in a command, source file, or shell history.
 
-```bash
-psql -U postgres -c "CREATE USER zaminex WITH PASSWORD 'zaminex';"
-psql -U postgres -c "CREATE DATABASE zaminex OWNER zaminex;"
+```text
+CREATE USER zaminex LOGIN;
+\password zaminex
+CREATE DATABASE zaminex OWNER zaminex;
 ```
 
-> If Windows asks for a password, it is the one you chose while installing PostgreSQL (`zaminex`).
+If the user or database already exists, do not recreate it. Configure the application with `DATABASE_NAME`, `DATABASE_USER`, `DATABASE_PASSWORD`, `DATABASE_HOST`, and `DATABASE_PORT` environment variables.
 
 ---
 
-## 5. Default accounts
+## 5. Administrator accounts
 
-| Role | Username | Password |
-|------|----------|----------|
-| Admin | `ZaminexAdmin` | `SSASAZPT4` |
-| Consultant | `consultant` | `123456789` |
+There are no default application usernames or passwords. Set `DJANGO_SECRET_KEY`, `SECRET_ENCRYPTION_KEY`, and the database credentials in your local environment before starting Django. `DEBUG` is off by default; set `DJANGO_DEBUG=1` only for local development.
+
+After migrations, create the first general manager with a securely prompted password:
+
+```bash
+cd ZaminexB
+python manage.py bootstrap_general_manager --username YOUR_ADMIN_NAME
+```
+
+The command never accepts or prints the password on the command line, requires a strong password, and can promote an existing account only with the explicit `--promote-existing` option.
 
 ---
 
-## 6. `zaminex_backup.sql` and `seed_data.json`
+## 6. Database backups and `seed_data.json`
 
-These two files look similar but do completely different jobs:
+The repository intentionally does **not** ship a database dump. SQL backups can contain personal records, property data, login history, and password hashes. Keep your own backup outside Git or in an ignored local file; never commit or distribute it. A local `zaminex_backup.sql` is ignored by Git and remains usable for your own restore.
+
+These files serve different purposes:
 
 | File | What is inside | When to use it |
 |---|---|---|
-| `zaminex_backup.sql` | **All your real data**: properties, consultants, tasks, tickets, settings, and more | Moving your data to another computer/server, or bringing it back after a crash |
-| `ZaminexB/fixtures/seed_data.json` | Only the **basic reference data**: property types, usages, provinces/cities/districts, company settings (234 items) | Only when the database is **empty** and you have no backup |
+| Your private `zaminex_backup.sql` | **Your own database data**: properties, consultants, tasks, tickets, settings, and more | Moving your own data to another computer or restoring it after a failure; do not use a dump supplied by someone else |
+| `ZaminexB/fixtures/seed_data.json` | Only the **basic reference data**: property types, usages, provinces/cities/districts, company settings (234 items) | When initializing an empty database without a private backup |
 
 Three golden rules:
 
-- **First time:** if you have `zaminex_backup.sql`, restore it (best option). Only if you have no backup and start from nothing, use `seed_data.json`.
+- **First time:** restore only your own private backup if you have one. Otherwise, start from an empty database and use `seed_data.json`.
 - **Never replace `seed_data.json` with real data.** That file must stay basic data only.
 - **When you get a new version of the project, do not load `seed_data.json` again.** Your database stays as it is; you only need `migrate`.
 
@@ -141,9 +105,9 @@ Three golden rules:
 
 ## 7. Situation 1: you got the project for the first time
 
-### Route A (recommended): you have `zaminex_backup.sql`
+### Route A: you have your own private backup
 
-Create the user and database first ([section 4](#4-create-the-database-user-and-database-once)), then run **exactly** these commands, in this order:
+The repository does not include a backup. Place your own dump at the repository root as the ignored local file `zaminex_backup.sql`, or change the `-f` argument below to its private path. Create the user and database first ([section 4](#4-create-the-database-user-and-database-once)), then run these commands in order:
 
 ```bash
 cd ZaminexB
@@ -177,10 +141,11 @@ pip install -r requirements.txt
 python manage.py migrate
 python manage.py loaddata fixtures/seed_data.json
 python manage.py seed_basics
+python manage.py bootstrap_general_manager --username YOUR_ADMIN_NAME
 python manage.py runserver
 ```
 
-Then open http://localhost:8000/ and log in with the accounts from [section 5](#5-default-accounts).
+Then open http://localhost:8000/ and sign in with the general-manager account you just created. The bootstrap command prompts for its password privately.
 
 ---
 
@@ -241,9 +206,9 @@ python manage.py runserver
 
 ---
 
-## 10. Restore a backup (moving to a new computer or server)
+## 10. Restore your own private backup (moving to a new computer)
 
-To bring your data back on another computer or server, run these five commands **in this order**:
+The repository does not supply database exports. Keep a backup you create yourself outside Git; if it is stored at the repository root as `zaminex_backup.sql`, `.gitignore` prevents it from being committed. To restore your own data on another computer, run these commands in order:
 
 ```bash
 cd ZaminexB
@@ -293,7 +258,7 @@ handed out twice.
 
 ### When to run it
 
-- **Always** right after restoring a backup ([section 10](#10-restore-a-backup-moving-to-a-new-computer-or-server)), that is, between `psql -f zaminex_backup.sql` and `migrate`.
+- **Always** right after restoring a backup ([section 10](#10-restore-your-own-private-backup-moving-to-a-new-computer)), that is, between `psql -f zaminex_backup.sql` and `migrate`.
 - Any time you import or restore data with `psql` or another tool.
 
 ### The main command
@@ -398,40 +363,18 @@ ERRORS:
 
 **Check the causes in this order:**
 
-1. **Is the PostgreSQL service running?**
-   - Windows: `Win+R` → `services.msc` → find `postgresql-x64-18` → right-click → **Start**.
-     Also set *Startup type* to **Automatic**, or it stops again after every reboot.
-   - Windows (PowerShell as Administrator): `net start postgresql-x64-18`
-   - Linux: `sudo systemctl start postgresql`
-2. **Can you reach it by hand?**
-   ```powershell
-   psql -U postgres -h localhost -p 5432 -c "SELECT 1"
-   ```
-   - It prints `1` → the server is fine, go to step 3.
-   - `Connection refused` → the service is not running (step 1).
-   - **It hangs with no output** → something that is not PostgreSQL holds port 5432 (a stopped
-     Docker/WSL container that published it, a `netsh portproxy` rule, a second installation).
-     Find it:
-     ```powershell
-     netstat -ano | findstr :5432
-     tasklist /FI "PID eq <PID from above>"
-     ```
-     Stop that program, or move PostgreSQL to another port and set `DATABASE_PORT` in
-     `ZaminexB/config/settings.py` to match.
-3. **Do the values in `ZaminexB/config/settings.py` match your server?**
-   `DATABASE_HOST` / `DATABASE_PORT` / `DATABASE_NAME` / `DATABASE_USER` / `DATABASE_PASSWORD`
-   (defaults: `localhost` / `5432` / `zaminex` / `zaminex` / `zaminex`).
-   If a `DATABASE_URL` environment variable exists it overrides all of them — check it with
-   `echo $env:DATABASE_URL` and clear it with `Remove-Item Env:DATABASE_URL` when it points at
-   some other project.
-4. **Do the user and the database exist?**
+1. Confirm PostgreSQL is running locally using the tools available on your operating system.
+2. Test the local connection without putting a password in the command line:
    ```bash
-   psql -U postgres -c "CREATE USER zaminex WITH PASSWORD 'zaminex';"
-   psql -U postgres -c "CREATE DATABASE zaminex OWNER zaminex;"
+   psql -h localhost -U zaminex -d zaminex -c "SELECT 1"
    ```
+3. Configure `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER`, and
+   `DATABASE_PASSWORD` in the process environment. Settings have no shared password default.
+4. If the local role or database is missing, create it from an interactive PostgreSQL prompt and
+   set its password with PostgreSQL's hidden `\password zaminex` prompt.
 
-If your database is genuinely far away and slow to reach, raise the bound instead of removing it:
-`DATABASE_CONNECT_TIMEOUT=30`.
+If a local database is slow to respond, adjust `DATABASE_CONNECT_TIMEOUT` rather than removing the
+connection timeout.
 
 ### Error `duplicate key value violates unique constraint "…_pkey"`
 
@@ -497,12 +440,11 @@ npm run build
 
 ## 15. Final checklist
 
-- [ ] PostgreSQL is installed, password `zaminex`, PATH set permanently
-- [ ] The PostgreSQL **service is running** (`services.msc` → `postgresql-x64-18`)
+- [ ] PostgreSQL is installed with a unique local database password
+- [ ] The local PostgreSQL server is reachable with the database settings in the process environment
 - [ ] The `zaminex` user and the `zaminex` database exist
 - [ ] `pip install -r requirements.txt` has been run
-- [ ] The `zaminex_backup.sql` backup was restored **and `python manage.py resync_sequences` was run
-      right after it** — or the database was created empty with `seed_data.json`
+- [ ] If restoring your own private backup, `python manage.py resync_sequences` was run right after it — or the database was created empty with `seed_data.json`
 - [ ] `python manage.py migrate` finished without errors
 - [ ] If `migrate` complained about a relation that already exists, `python manage.py
       repair_migrations` was run first and `migrate` was run again afterwards

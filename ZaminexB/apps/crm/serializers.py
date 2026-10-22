@@ -127,11 +127,19 @@ class PropertyCaseSerializer(serializers.ModelSerializer):
     contact_name = serializers.CharField(source="contact.full_name", read_only=True)
     assigned_to_name = serializers.CharField(source="assigned_to.username", read_only=True, default=None)
     scope_name = serializers.CharField(source="scope.name", read_only=True, default=None)
+    submitted_review_version = serializers.SerializerMethodField()
     appraisal = PropertyAppraisalSerializer(read_only=True)
+
+    def get_submitted_review_version(self, obj):
+        return (
+            obj.resulting_property.submitted_review_version
+            if obj.resulting_property_id
+            else None
+        )
 
     class Meta:
         model = models.PropertyRegistrationRequest
-        fields = ["id", "code", "contact", "contact_name", "description", "property_title", "scope", "scope_name", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_to", "assigned_to_name", "assigned_at", "accepted_at", "due_at", "resulting_property", "status", "duplicate_of", "closure_reason", "version", "appraisal", "created_at", "updated_at"]
+        fields = ["id", "code", "contact", "contact_name", "description", "property_title", "scope", "scope_name", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_to", "assigned_to_name", "assigned_at", "accepted_at", "due_at", "resulting_property", "status", "duplicate_of", "closure_reason", "version", "submitted_review_version", "appraisal", "created_at", "updated_at"]
         read_only_fields = ["code", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_at", "accepted_at", "resulting_property", "version", "created_at", "updated_at"]
 
 
@@ -139,6 +147,28 @@ class InquiryPreferenceSerializer(serializers.ModelSerializer):
     class Meta:
         model = models.InquiryPreference
         fields = ["id", "deal_type", "deal_type_version", "min_amount", "max_amount", "max_deposit", "max_monthly_rent", "min_area", "max_area", "criteria", "districts", "property_types"]
+
+    def validate(self, attrs):
+        minimum_area = attrs.get("min_area")
+        maximum_area = attrs.get("max_area")
+        if minimum_area is not None and maximum_area is not None and minimum_area > maximum_area:
+            raise serializers.ValidationError({"max_area": "حداکثر متراژ نمی‌تواند از حداقل کمتر باشد."})
+        minimum_amount = attrs.get("min_amount")
+        maximum_amount = attrs.get("max_amount")
+        if minimum_amount is not None and maximum_amount is not None and minimum_amount > maximum_amount:
+            raise serializers.ValidationError({"max_amount": "حداکثر بودجه نمی‌تواند از حداقل کمتر باشد."})
+        criteria = attrs.get("criteria", {})
+        if not isinstance(criteria, dict):
+            raise serializers.ValidationError({"criteria": "معیارهای نیاز باید یک شیء باشند."})
+        deal_type = attrs.get("deal_type")
+        deal_type_version = attrs.get("deal_type_version")
+        if deal_type_version and (
+            deal_type is None
+            or deal_type_version.deal_type_id != deal_type.pk
+            or deal_type_version.status != DealTypeVersion.Status.PUBLISHED
+        ):
+            raise serializers.ValidationError({"deal_type_version": "نسخهٔ منتشرشده باید متعلق به همان نوع معامله باشد."})
+        return attrs
 
 
 class InquirySerializer(serializers.ModelSerializer):
@@ -232,18 +262,30 @@ class ContractPartySerializer(serializers.ModelSerializer):
 
 class ContractSerializer(serializers.ModelSerializer):
     parties = ContractPartySerializer(many=True, read_only=True)
+    attachments = serializers.SerializerMethodField()
 
     class Meta:
         model = models.Contract
-        fields = ["id", "deal", "contract_number", "deal_type_version", "terms_snapshot", "sale_price", "deposit", "monthly_rent", "status", "signed_at", "effective_at", "finalized_at", "created_by", "finalized_by", "version", "parties", "created_at", "updated_at"]
+        fields = ["id", "deal", "contract_number", "deal_type_version", "terms_snapshot", "sale_price", "deposit", "monthly_rent", "status", "signed_at", "effective_at", "finalized_at", "created_by", "finalized_by", "version", "parties", "attachments", "created_at", "updated_at"]
         read_only_fields = ["contract_number", "status", "signed_at", "finalized_at", "finalized_by", "version", "created_at", "updated_at"]
+
+    def get_attachments(self, obj):
+        attachments = obj.attachments.all()
+        return ContractAttachmentSerializer(attachments, many=True, context=self.context).data
+
+
+class FinanceContractSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.Contract
+        fields = ["id", "contract_number", "sale_price", "deposit", "monthly_rent", "status"]
+        read_only_fields = fields
 
 
 class ContractAttachmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = models.ContractAttachment
-        fields = "__all__"
-        read_only_fields = ["uploaded_by", "uploaded_at"]
+        fields = ["id", "contract", "document_type", "file", "filename", "uploaded_by", "uploaded_at"]
+        read_only_fields = fields
 
 
 class ContractAmendmentSerializer(serializers.ModelSerializer):
@@ -271,7 +313,9 @@ class CommissionShareSerializer(serializers.ModelSerializer):
     def get_paid_amount(self, obj):
         from django.db.models import Sum
 
-        return obj.allocations.filter(payment__status=models.Payment.Status.CONFIRMED).aggregate(total=Sum("amount"))["total"] or 0
+        return obj.allocations.filter(
+            payment__status__in=(models.Payment.Status.CONFIRMED, models.Payment.Status.REVERSED)
+        ).aggregate(total=Sum("amount"))["total"] or 0
 
     def get_remaining_amount(self, obj):
         return obj.amount - self.get_paid_amount(obj)
@@ -290,7 +334,10 @@ class CommissionSerializer(serializers.ModelSerializer):
     def get_received_amount(self, obj):
         from django.db.models import Sum
 
-        return obj.allocations.filter(payment__status=models.Payment.Status.CONFIRMED, payment__direction=models.Payment.Direction.IN).aggregate(total=Sum("amount"))["total"] or 0
+        return obj.allocations.filter(
+            payment__status__in=(models.Payment.Status.CONFIRMED, models.Payment.Status.REVERSED),
+            payment__direction=models.Payment.Direction.IN,
+        ).aggregate(total=Sum("amount"))["total"] or 0
 
     def get_remaining_amount(self, obj):
         return obj.final_amount - self.get_received_amount(obj)

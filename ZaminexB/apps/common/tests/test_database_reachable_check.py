@@ -93,10 +93,11 @@ class DatabaseReachableCheckTests(TestCase):
         ):
             hint = check_database_reachable(None)[0].hint
 
-        self.assertIn("services.msc", hint)
-        self.assertIn("systemctl", hint)
+        self.assertIn("locally", hint)
         self.assertIn("psql", hint)
-        self.assertIn("netstat", hint)
+        self.assertIn("hidden prompt", hint)
+        self.assertNotIn("systemctl", hint)
+        self.assertNotIn("WITH PASSWORD 'zaminex'", hint)
         self.assertIn("DATABASE_CONNECT_TIMEOUT", hint)
 
     def test_is_an_error_for_runserver(self):

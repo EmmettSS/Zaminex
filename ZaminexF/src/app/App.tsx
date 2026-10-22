@@ -6,35 +6,35 @@ import { Layers } from "lucide-react";
 import { Sidebar } from "../features/auth/Sidebar";
 import { TopBar } from "../features/auth/TopBar";
 
-import { LoginPage } from "../features/auth/LoginPage";
-import { AdminDashboard } from "../features/dashboard/AdminDashboard";
-import { ConsultantDashboard } from "../features/dashboard/pages/ConsultantDashboard";
-import { PropertiesPage } from "../features/properties/PropertiesPage";
-import { PropertyDetail } from "../features/properties/pages/PropertyDetail";
-import { PropertyReportsPage } from "../features/properties/pages/PropertyReportsPage";
-import { AddPropertyWizard } from "../features/properties/components/AddPropertyWizard";
-import { EditPropertyWizard } from "../features/properties/components/EditPropertyWizard";
-import { ListingsPage } from "../features/listings/pages/ListingsPage";
-import { ListingDetailPage } from "../features/listings/pages/ListingDetailPage";
-import { CreateListingWizard } from "../features/listings/components/CreateListingWizard";
-import { StatusChangeModal } from "../features/listings/components/StatusChangeModal";
-import { TasksKanban } from "../features/tasks/pages/TasksKanban";
-import { TasksCalendar } from "../features/tasks/pages/TasksCalendar";
-import { ConsultantsPage } from "../features/consultants/pages/ConsultantsPage";
-import { ConsultantAnalyticsSection } from "../features/consultants/components/ConsultantAnalyticsSection";
-import { AddConsultantPage } from "../features/consultants/components/AddConsultantPage";
-import { EditConsultantPage } from "../features/consultants/components/EditConsultantPage";
-import { FollowUpsPage } from "../features/followups/pages/FollowUpsPage";
-import { CreateFollowUp } from "../features/followups/components/CreateFollowUp";
-import { TicketsPage } from "../features/tickets/pages/TicketsPage";
-import { MyProfilePage } from "../features/profile/pages/MyProfilePage";
-import { MyPropertiesPage } from "../features/properties/pages/MyPropertiesPage";
-import { MyTasksPage } from "../features/tasks/pages/MyTasksPage";
-import { DistrictsPage } from "../features/districts/pages/DistrictsPage";
-import { AttributesPage } from "../features/attributes/pages/AttributesPage";
-import { ActivityLogPage } from "../features/activity/pages/ActivityLogPage";
-import { SettingsPage } from "../features/settings/pages/SettingsPage";
-import CrmPages from "../features/crm/CrmPages";
+const LoginPage = React.lazy(() => import("../features/auth/LoginPage").then((module) => ({ default: module.LoginPage })));
+const AdminDashboard = React.lazy(() => import("../features/dashboard/AdminDashboard").then((module) => ({ default: module.AdminDashboard })));
+const ConsultantDashboard = React.lazy(() => import("../features/dashboard/pages/ConsultantDashboard").then((module) => ({ default: module.ConsultantDashboard })));
+const PropertiesPage = React.lazy(() => import("../features/properties/PropertiesPage").then((module) => ({ default: module.PropertiesPage })));
+const PropertyDetail = React.lazy(() => import("../features/properties/pages/PropertyDetail").then((module) => ({ default: module.PropertyDetail })));
+const PropertyReportsPage = React.lazy(() => import("../features/properties/pages/PropertyReportsPage").then((module) => ({ default: module.PropertyReportsPage })));
+const AddPropertyWizard = React.lazy(() => import("../features/properties/components/AddPropertyWizard").then((module) => ({ default: module.AddPropertyWizard })));
+const EditPropertyWizard = React.lazy(() => import("../features/properties/components/EditPropertyWizard").then((module) => ({ default: module.EditPropertyWizard })));
+const ListingsPage = React.lazy(() => import("../features/listings/pages/ListingsPage").then((module) => ({ default: module.ListingsPage })));
+const ListingDetailPage = React.lazy(() => import("../features/listings/pages/ListingDetailPage").then((module) => ({ default: module.ListingDetailPage })));
+const CreateListingWizard = React.lazy(() => import("../features/listings/components/CreateListingWizard").then((module) => ({ default: module.CreateListingWizard })));
+const StatusChangeModal = React.lazy(() => import("../features/listings/components/StatusChangeModal").then((module) => ({ default: module.StatusChangeModal })));
+const TasksKanban = React.lazy(() => import("../features/tasks/pages/TasksKanban").then((module) => ({ default: module.TasksKanban })));
+const TasksCalendar = React.lazy(() => import("../features/tasks/pages/TasksCalendar").then((module) => ({ default: module.TasksCalendar })));
+const ConsultantsPage = React.lazy(() => import("../features/consultants/pages/ConsultantsPage").then((module) => ({ default: module.ConsultantsPage })));
+const ConsultantAnalyticsSection = React.lazy(() => import("../features/consultants/components/ConsultantAnalyticsSection").then((module) => ({ default: module.ConsultantAnalyticsSection })));
+const AddConsultantPage = React.lazy(() => import("../features/consultants/components/AddConsultantPage").then((module) => ({ default: module.AddConsultantPage })));
+const EditConsultantPage = React.lazy(() => import("../features/consultants/components/EditConsultantPage").then((module) => ({ default: module.EditConsultantPage })));
+const FollowUpsPage = React.lazy(() => import("../features/followups/pages/FollowUpsPage").then((module) => ({ default: module.FollowUpsPage })));
+const CreateFollowUp = React.lazy(() => import("../features/followups/components/CreateFollowUp").then((module) => ({ default: module.CreateFollowUp })));
+const TicketsPage = React.lazy(() => import("../features/tickets/pages/TicketsPage").then((module) => ({ default: module.TicketsPage })));
+const MyProfilePage = React.lazy(() => import("../features/profile/pages/MyProfilePage").then((module) => ({ default: module.MyProfilePage })));
+const MyPropertiesPage = React.lazy(() => import("../features/properties/pages/MyPropertiesPage").then((module) => ({ default: module.MyPropertiesPage })));
+const MyTasksPage = React.lazy(() => import("../features/tasks/pages/MyTasksPage").then((module) => ({ default: module.MyTasksPage })));
+const DistrictsPage = React.lazy(() => import("../features/districts/pages/DistrictsPage").then((module) => ({ default: module.DistrictsPage })));
+const AttributesPage = React.lazy(() => import("../features/attributes/pages/AttributesPage").then((module) => ({ default: module.AttributesPage })));
+const ActivityLogPage = React.lazy(() => import("../features/activity/pages/ActivityLogPage").then((module) => ({ default: module.ActivityLogPage })));
+const SettingsPage = React.lazy(() => import("../features/settings/pages/SettingsPage").then((module) => ({ default: module.SettingsPage })));
+const CrmPages = React.lazy(() => import("../features/crm/CrmPages"));
 
 import { ToastContainer } from "../shared/components/ui/ToastContainer";
 import { ConfirmModal } from "../shared/components/ConfirmModal";
@@ -1771,7 +1771,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             onUnreadChanged={fetchTicketUnreadCount}
           />
         );
-      case "crm-dashboard": case "crm-inbox": case "crm-property-register": case "crm-property-cases": case "crm-inquiries": case "crm-contacts": case "crm-pipelines": case "crm-explore": case "crm-deals": case "crm-contracts": case "crm-finance": case "crm-scopes": case "crm-deal-types": case "crm-reports":
+      case "crm-dashboard": case "crm-inbox": case "crm-property-register": case "crm-property-cases": case "crm-inquiries": case "crm-contacts": case "crm-pipelines": case "crm-explore": case "crm-deals": case "crm-contracts": case "crm-finance": case "crm-scopes": case "crm-deal-types": case "crm-reports": case "crm-settings":
         return <CrmPages csrfToken={initialData.csrfToken} page={page} role={role} navigate={navigate} />;
       case "activity": return <ActivityLogPage csrfToken={initialData.csrfToken} />;
       case "manage-attributes": return <AttributesPage csrfToken={initialData.csrfToken} />;
@@ -1892,7 +1892,9 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   if (!initialData.isAuthenticated) {
     return (
       <>
-        <LoginPage initialData={initialData} navigate={navigate} />
+        <React.Suspense fallback={<div className="p-6 text-sm text-muted-foreground">در حال بارگذاری صفحه ورود…</div>}>
+          <LoginPage initialData={initialData} navigate={navigate} />
+        </React.Suspense>
         <ToastContainer />
       </>
     );
@@ -1904,7 +1906,11 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       <Sidebar role={role} page={page} navigate={navigate} collapsed={collapsed} setCollapsed={setCollapsed} userName={userName} userImageUrl={currentUserImageUrl} ticketUnreadCount={ticketUnreadCount} onLogout={() => setLogoutConfirm(true)} />
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
         <TopBar userName={userName} userImageUrl={currentUserImageUrl} role={role} onCmd={() => setCmdOpen(true)} onNotif={() => setNotifOpen((p) => !p)} notifOpen={notifOpen} unreadCount={unreadCount} />
-        <main className="flex-1 overflow-y-auto" style={{ scrollbarWidth: "none" }}>{renderPage()}</main>
+        <main className="flex-1 overflow-y-auto" style={{ scrollbarWidth: "none" }}>
+          <React.Suspense fallback={<div className="p-6 text-sm text-muted-foreground">در حال بارگذاری بخش…</div>}>
+            {renderPage()}
+          </React.Suspense>
+        </main>
       </div>
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} navigate={navigate} role={role} permissions={permissions} />
       <NotifDrawer open={notifOpen} onClose={() => setNotifOpen(false)} notifications={notifications} csrfToken={initialData.csrfToken} onOpenTicket={(id, folder) => navigate(folder === "sent" ? "tickets-sent" : "tickets-received", id)} onOpenProperty={(id) => navigate("property-detail", id)} onOpenListing={(id) => navigate("listing-detail", id)} />

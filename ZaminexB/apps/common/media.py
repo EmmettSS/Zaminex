@@ -8,6 +8,7 @@ from django.http import Http404, HttpResponseForbidden
 from django.views.static import serve
 
 from apps.accounts.models import AdminProfile, ConsultantProfile
+from apps.accounts.permissions import user_is_general_manager
 from apps.properties.models import PropertyAppraisalReport, PropertyImage
 
 
@@ -46,11 +47,19 @@ def _can_access_media(user, rel_path: str) -> bool:
             property_id=image.property_id,
             status=Listing.Status.ACTIVE,
             publish_channel=Listing.PublishChannel.WEBSITE,
+            property__review_status="APPROVED",
         ).exists()
 
-    if getattr(user, "role", "") == "ADMIN":
+    if parts[0] == "contracts":
+        if not user_is_general_manager(user) or len(parts) < 3 or parts[1] != "attachments":
+            return False
+        from apps.crm.models import ContractAttachment
+
+        return ContractAttachment.objects.filter(file=rel_path, contract__isnull=False).exists()
+
+    if user_is_general_manager(user):
         return True
-    
+
     if parts[0] == "properties" and len(parts) > 1 and parts[1] == "appraisals":
         report = (
             PropertyAppraisalReport.objects.select_related("property")
@@ -83,4 +92,11 @@ def serve_media(request, path):
         raise Http404("مسیر فایل نامعتبر است.")
     if not _can_access_media(request.user, rel_path):
         return HttpResponseForbidden("شما به این فایل دسترسی ندارید.")
-    return serve(request, rel_path, document_root=settings.MEDIA_ROOT)
+    response = serve(request, rel_path, document_root=settings.MEDIA_ROOT)
+    if rel_path.startswith("contracts/"):
+        response["Content-Disposition"] = "attachment"
+        response["Cache-Control"] = "private, no-store, max-age=0"
+        response["Pragma"] = "no-cache"
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Content-Security-Policy"] = "sandbox; default-src 'none'"
+    return response

@@ -164,7 +164,7 @@ describe("theme switch wiring", () => {
       readFileSync(path.resolve(sourceRoot, "shared/components/AppThemeProvider.tsx"), "utf-8"),
     ).not.toContain("forcedTheme");
     expect(readFileSync(path.resolve(sourceRoot, "main.tsx"), "utf-8")).toContain(
-      "applySavedThemePreference();",
+      "applySavedThemePreference(initialData.brandTheme);",
     );
   });
 
