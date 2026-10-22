@@ -87,7 +87,6 @@ const PAGE_PERMISSIONS: Partial<Record<Page, PermissionCode[]>> = {
   "crm-finance": ["finance.view"],
   "crm-scopes": ["scope.manage"],
   "crm-deal-types": ["dealtype.manage"],
-  "crm-settings": ["scope.manage"],
   "my-profile-edit": ["profile.edit"],
   "my-profile-security": ["profile.edit"],
 };
@@ -116,6 +115,7 @@ export function pageIsAllowed(
   role: Role,
   permissions?: string[] | null,
 ): boolean {
+  if (page === "crm-settings") return role === "admin";
   if (role === "admin") return true;
   if (!permissions) return true;
   const required = PAGE_PERMISSIONS[page];

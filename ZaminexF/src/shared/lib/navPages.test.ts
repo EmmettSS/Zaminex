@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Sidebar } from "../../features/auth/Sidebar";
 import { getRoleNavPages } from "./navPages";
+import { PermissionProvider } from "./permissions";
 
 describe("task view navigation", () => {
   it("offers consultants both the task list and the kanban board", () => {
@@ -50,5 +51,51 @@ describe("listing group navigation", () => {
       const pages = getRoleNavPages(role).map((item) => item.page);
       expect(new Set(pages).size).toBe(pages.length);
     }
+  });
+});
+
+
+const renderRoleSidebar = (
+  role: "admin" | "range_manager" | "consultant" | "finance",
+  permissions: string[] | null,
+) => renderToStaticMarkup(
+  createElement(PermissionProvider, {
+    permissions,
+    children: createElement(Sidebar, {
+      role,
+      page: "crm-settings",
+      navigate: () => {},
+      collapsed: false,
+      setCollapsed: () => {},
+      userName: "کاربر تست",
+      onLogout: () => {},
+    }),
+  }),
+);
+
+describe("CRM sidebar navigation", () => {
+  it("shows the CRM entry and the role-appropriate destinations", () => {
+    const adminMarkup = renderRoleSidebar("admin", []);
+    expect(adminMarkup).toContain("ماژول CRM");
+    expect(adminMarkup).toContain("نمای کلی عملیات");
+    expect(adminMarkup).toContain("تنظیمات CRM");
+    for (const item of getRoleNavPages("admin", []).filter((entry) => entry.page.startsWith("crm-"))) {
+      expect(adminMarkup).toContain(item.label);
+    }
+
+    const consultantMarkup = renderRoleSidebar("consultant", []);
+    expect(consultantMarkup).toContain("ماژول CRM");
+    expect(consultantMarkup).toContain("کارتابل پذیرش");
+    expect(consultantMarkup).not.toContain("تنظیمات CRM");
+    for (const item of getRoleNavPages("consultant", []).filter((entry) => entry.page.startsWith("crm-"))) {
+      expect(consultantMarkup).toContain(item.label);
+    }
+  });
+
+  it("filters restricted CRM destinations using granted permissions", () => {
+    const markup = renderRoleSidebar("range_manager", ["scope.manage", "case.view"]);
+    expect(markup).not.toContain("تنظیمات CRM");
+    expect(markup).toContain("پرونده‌های ثبت ملک");
+    expect(markup).not.toContain("کمیسیون و وجوه");
   });
 });
