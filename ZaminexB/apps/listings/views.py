@@ -356,6 +356,19 @@ class PropertyFileViewSet(viewsets.ModelViewSet):
                 'property', 'created_by', 'assigned_to', 'deal_type'
             )
 
+        responsibility = (self.request.query_params.get("responsibility") or "").strip().lower()
+        if responsibility == "mine":
+            qs = qs.filter(assigned_to_id=user.pk)
+        elif responsibility == "range" and user_is_admin(user):
+            range_id = self.request.query_params.get("sales_range") or self.request.query_params.get("scope")
+            if range_id and str(range_id).isdigit():
+                from apps.accounts.models import SalesRange
+
+                sr = SalesRange.objects.filter(pk=int(range_id)).first()
+                if sr is not None:
+                    member_ids = set(sr.members.values_list("pk", flat=True)) | set(sr.managers.values_list("pk", flat=True))
+                    qs = qs.filter(assigned_to_id__in=member_ids)
+
         qs = qs.prefetch_related("created_by__groups", "assigned_to__groups")
         if self.action == "list":
             qs = qs.select_related(
@@ -692,12 +705,8 @@ class PropertyFileViewSet(viewsets.ModelViewSet):
         if not new_status or str(new_status) not in valid_statuses:
             return Response({"detail": "وضعیت نامعتبر است."}, status=status.HTTP_400_BAD_REQUEST)
 
-        if str(new_status) == PropertyFile.Status.ACTIVE and property_file.status == PropertyFile.Status.DRAFT:
-            raise ValidationError({"status": "انتشار فایل پیش‌نویس فقط با تأیید مدیر ممکن است."})
-        if str(new_status) == PropertyFile.Status.DRAFT:
-            raise ValidationError({"status": "برای بازگرداندن فایل، از عملیات رد با ذکر دلیل استفاده کنید."})
-        if property_file.status == PropertyFile.Status.DRAFT:
-            raise ValidationError({"status": "پیش‌نویس تا زمان تأیید مدیر قابل تغییر وضعیت نیست."})
+        if str(new_status) == PropertyFile.Status.ACTIVE and property_file.status == PropertyFile.Status.DRAFT and property_file.property.review_status != Property.ReviewStatus.APPROVED:
+            raise ValidationError({"property": "فایل عرضه فقط برای ملک تأییدشده فعال می‌شود."})
 
         property_file.status = str(new_status)
         property_file.save(update_fields=['status', 'updated_at'])
