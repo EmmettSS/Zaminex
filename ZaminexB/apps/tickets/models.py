@@ -14,13 +14,12 @@ from django.utils import timezone
 
 class TicketSubject(models.TextChoices):
     PROPERTY = "PROPERTY", "املاک موجود"
-    PROPERTY_FILE = "PROPERTY_FILE", "فایل‌های موجود"
+    LISTING = "LISTING", "فایل‌های عرضه"
+    PROPERTY_FILE = "PROPERTY_FILE", "فایل‌های موجود (نام پیشین)"
     FOLLOWUP = "FOLLOWUP", "پیگیری‌های موجود"
     TASK = "TASK", "وظایف موجود"
     TICKET = "TICKET", "تیکت‌های موجود"
 
-
-TicketSubject.LISTING = TicketSubject.PROPERTY_FILE
 
 
 class TicketType(models.TextChoices):
@@ -272,7 +271,7 @@ class Ticket(models.Model):
                         & models.Q(related_ticket__isnull=True)
                     )
                     | (
-                        models.Q(subject_type=TicketSubject.PROPERTY_FILE)
+                        models.Q(subject_type__in=[TicketSubject.LISTING, TicketSubject.PROPERTY_FILE])
                         & models.Q(property__isnull=True)
                         & models.Q(property_file__isnull=False)
                         & models.Q(followup__isnull=True)
@@ -349,6 +348,7 @@ class Ticket(models.Model):
     def subject_object(self):
         return {
             TicketSubject.PROPERTY: self.property,
+            TicketSubject.LISTING: self.property_file,
             TicketSubject.PROPERTY_FILE: self.property_file,
             TicketSubject.FOLLOWUP: self.followup,
             TicketSubject.TASK: self.task,

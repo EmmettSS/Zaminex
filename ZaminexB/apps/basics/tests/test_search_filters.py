@@ -176,7 +176,7 @@ class PriceFilterTests(TestCase):
                 sale_price=price,
             )
 
-        Property.objects.create(
+        cls.archived = Property.objects.create(
             title="قدیمی",
             internal_code="ZF_7003",
             consultant=cls.agent,
@@ -186,7 +186,7 @@ class PriceFilterTests(TestCase):
             address="آدرس",
             neighborhood="محله",
         )
-        
+
         Property.objects.create(
             title="بدون قیمت",
             internal_code="ZF_7004",
@@ -206,7 +206,7 @@ class PriceFilterTests(TestCase):
         return {row["internalCode"] for row in response.json()["results"]}
 
     def test_a_minimum_uses_the_listing_price(self):
-        self.assertEqual(self._codes("?priceMin=2000000000"), {"ZF_7002", "ZF_7003"})
+        self.assertEqual(self._codes("?priceMin=2000000000"), {"ZF_7002"})
 
     def test_a_maximum_uses_the_listing_price(self):
         self.assertEqual(self._codes("?priceMax=2000000000"), {"ZF_7001"})
@@ -219,8 +219,10 @@ class PriceFilterTests(TestCase):
     def test_a_property_without_a_price_is_excluded(self):
         self.assertNotIn("ZF_7004", self._codes("?priceMin=1"))
 
-    def test_the_legacy_column_still_participates(self):
-        self.assertIn("ZF_7003", self._codes("?priceMin=8000000000"))
+    def test_an_unclassified_archived_amount_never_participates(self):
+        self.archived.refresh_from_db()
+        self.assertTrue(self.archived.legacy_data["pricing_review_required"])
+        self.assertNotIn("ZF_7003", self._codes("?priceMin=8000000000"))
 
 
 class SearchSchemaTests(CacheClearingMixin, TestCase):

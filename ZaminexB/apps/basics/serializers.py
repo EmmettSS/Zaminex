@@ -547,6 +547,7 @@ class CitySerializer(SystemKeyFromLabelMixin, serializers.ModelSerializer):
 
 class DistrictSerializer(SystemKeyFromLabelMixin, serializers.ModelSerializer):
     system_key_scope = "city"
+    needsLocationReview = serializers.BooleanField(source="needs_location_review", read_only=True)
 
     displayName = serializers.CharField(source="display_name")
     city = serializers.PrimaryKeyRelatedField(
@@ -578,7 +579,7 @@ class DistrictSerializer(SystemKeyFromLabelMixin, serializers.ModelSerializer):
         fields = [
             "id", "name", "displayName", "city", "cityName",
             "provinceId", "provinceName", "fullPath",
-            "sortOrder", "isActive", "propertyCount",
+            "sortOrder", "isActive", "propertyCount", "needsLocationReview",
         ]
 
     def get_propertyCount(self, obj) -> int:

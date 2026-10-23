@@ -15,7 +15,6 @@ from django.utils import timezone
 from apps.common import cache_utils
 
 from .models import (
-    AdminProfile,
     ConsultantProfile,
     LoginSettings,
     SmsLoginCode,
@@ -99,33 +98,12 @@ def _inactive_account_message() -> str:
 
 
 def find_user_by_mobile(mobile: str):
-    candidates = []
-
-    consultant = (
-        ConsultantProfile.objects.filter(mobile=mobile).select_related("user").first()
-    )
-    if consultant is not None and consultant.user.role in (
-        UserRole.AGENT,
-        UserRole.RANGE_MANAGER,
-        UserRole.FINANCE,
-    ):
-        candidates.append(
-            (consultant.user, consultant.is_active, _inactive_account_message())
-        )
-
-    admin = AdminProfile.objects.filter(mobile=mobile).select_related("user").first()
-    if admin is not None and admin.user.role == UserRole.ADMIN:
-        candidates.append((admin.user, admin.is_active, "این حساب کاربری غیرفعال است."))
-
-    for user, profile_active, _reason in candidates:
-        if user.is_active and profile_active:
-            return user, None
-
-    for user, profile_active, reason in candidates:
-        if not user.is_active or not profile_active:
-            return None, reason
-
-    return None, None
+    profile = ConsultantProfile.objects.filter(mobile=mobile).select_related("user").first()
+    if profile is None or not profile.user.groups.filter(name__in=["GENERAL_MANAGER", "AGENT", "RANGE_MANAGER", "FINANCE", "CONTRACT_OFFICER"]).exists():
+        return None, None
+    if not profile.user.is_active or not profile.is_active:
+        return None, _inactive_account_message()
+    return profile.user, None
 
 
 def _generate_code() -> str:

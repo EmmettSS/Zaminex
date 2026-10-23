@@ -30,10 +30,9 @@ EXCLUDED_APPS = ["contenttypes", "auth.permission", "admin.logentry", "sessions.
 
 VERIFIED_MODELS = [
     "accounts.User",
-    "accounts.ConsultantProfile",
-    "accounts.AdminProfile",
+    "accounts.StaffProfile",
     "accounts.LoginAttempt",
-    "common.District",
+    "basics.District",
     "activity.ActivityLog",
     "common.CompanySettings",
     "notifications.Notification",

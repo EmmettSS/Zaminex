@@ -4,7 +4,7 @@ from decimal import Decimal, InvalidOperation
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status, viewsets
@@ -220,6 +220,7 @@ class CrmBase(viewsets.ModelViewSet):
     allow_create = False
     allow_update = False
     allow_destroy = False
+    ordering_fields = ("id",)
 
     def apply_list_query(self, queryset):
         params = self.request.query_params
@@ -232,7 +233,16 @@ class CrmBase(viewsets.ModelViewSet):
         for parameter, field in self.list_filter_fields.items():
             value = str(params.get(parameter, "")).strip()
             if value and len(value) <= 80:
+                if field == "is_active":
+                    if value not in {"true", "false", "1", "0"}:
+                        raise ValidationError({parameter: "وضعیت فعال معتبر نیست."})
+                    value = value in {"true", "1"}
+                elif field.endswith("_id") or field.endswith("__id"):
+                    value = _integer(value, parameter, minimum=1)
                 queryset = queryset.filter(**{field: value})
+        ordering = params.get("ordering", "")
+        if ordering and ordering.lstrip("-") in self.ordering_fields:
+            queryset = queryset.order_by(ordering, "pk")
         return queryset
 
     def filter_queryset(self, queryset):
@@ -387,6 +397,9 @@ def add_deal_participant(deal, payload, user):
 
 
 class ContactViewSet(CrmBase):
+    def get_serializer_context(self):
+        return {**super().get_serializer_context(), "visible_contact_ids": self.get_queryset().values_list("pk", flat=True)}
+
     allow_create = True
     allow_update = True
     search_fields = ("full_name", "national_code", "email", "phones__phone", "property_cases__code", "inquiries__code")
@@ -412,16 +425,29 @@ class ContactViewSet(CrmBase):
         require_permission(self.request.user, "contact.manage")
         serializer.save(created_by=self.request.user)
 
+    @transaction.atomic
     def perform_update(self, serializer):
+        from .services.foundation import require_version
+
         require_permission(self.request.user, "contact.manage")
-        serializer.save()
+        locked = models.Contact.objects.select_for_update().get(pk=serializer.instance.pk)
+        require_version(locked, self.request.data)
+        serializer.instance = locked
+        serializer.save(version=locked.version + 1)
+
+    @idempotent_action("crm.contact.update")
+    def update(self, request, *args, **kwargs):
+        return super().update(request, *args, **kwargs)
 
     @action(detail=True, methods=["get"])
     def related(self, request, pk=None):
         contact = self.get_object()
         property_cases = models.PropertyRegistrationRequest.objects.filter(contact=contact).select_related("contact", "sales_range", "assigned_to")
         inquiries = models.Inquiry.objects.filter(contact=contact).select_related("contact", "sales_range", "assigned_to")
+        visible_properties = scoped_property_queryset(request.user).values_list("pk", flat=True)
+        parties = models.PropertyParty.objects.filter(contact=contact, property_id__in=visible_properties).select_related("property")
         return Response({
+            "properties": [{"id": party.property_id, "title": party.property.title, "internal_code": party.property.internal_code, "role": party.role, "share_percent": party.share_percent, "is_primary": party.is_primary, "ended_at": party.ended_at} for party in parties],
             "property_cases": [
                 {"id": item.pk, "type": "PROPERTY_CASE", "code": item.code, "status": item.status, "stage": pipeline_stage(item), "assigned_to": item.assigned_to.get_full_name() or item.assigned_to.username if item.assigned_to else "", "created_at": item.created_at}
                 for item in property_cases if services.can_view_case(request.user, item)
@@ -455,6 +481,8 @@ class ContactViewSet(CrmBase):
 
 class ManagementScopeViewSet(CrmBase):
     allow_create = True
+    allow_update = True
+    ordering_fields = ("id", "name", "created_at")
     search_fields = ("name",)
     list_filter_fields = {"active": "is_active"}
     serializer_class = serializers.ManagementScopeSerializer
@@ -479,14 +507,24 @@ class ManagementScopeViewSet(CrmBase):
                 defaults={"started_at": timezone.now()},
             )
 
+    @transaction.atomic
     def perform_update(self, serializer):
+        from .services.foundation import require_version
+
         require_permission(self.request.user, "scope.manage")
-        serializer.save()
+        locked = SalesRange.objects.select_for_update().get(pk=serializer.instance.pk)
+        require_version(locked, self.request.data)
+        serializer.instance = locked
+        serializer.save(version=locked.version + 1)
+
+    @idempotent_action("crm.scope.update")
+    def update(self, request, *args, **kwargs):
+        return super().update(request, *args, **kwargs)
 
     @action(detail=True, methods=["get"])
     def members(self, request, pk=None):
         sales_range = self.get_object()
-        qs = ScopeMembership.objects.filter(sales_range=sales_range).select_related("user", "sales_range", "scope")
+        qs = ScopeMembership.objects.filter(sales_range=sales_range).select_related("user", "sales_range")
         return Response(serializers.ScopeMembershipSerializer(qs, many=True).data)
 
     @action(detail=True, methods=["post"])
@@ -495,8 +533,12 @@ class ManagementScopeViewSet(CrmBase):
     @idempotent_action("crm.scopes.change_membership")
     def change_membership(self, request, pk=None):
         require_permission(request.user, "scope.manage")
-        sales_range = self.get_object()
-        user_id = request.data.get("user")
+        from apps.accounts.scope_memberships import active_memberships
+        from .services.foundation import require_version
+
+        sales_range = SalesRange.objects.select_for_update().get(pk=self.get_object().pk)
+        require_version(sales_range, request.data)
+        user_id = _integer(request.data.get("user"), "user", minimum=1)
         role = request.data.get("membership_role", ScopeMembership.MembershipRole.MEMBER)
         if role not in ScopeMembership.MembershipRole.values:
             raise ValidationError({"membership_role": "نقش عضویت معتبر نیست."})
@@ -504,41 +546,38 @@ class ManagementScopeViewSet(CrmBase):
         if not target.is_active:
             raise ValidationError({"user": "کاربر غیرفعال عضو رنج نمی‌شود."})
         expected_role = UserRole.RANGE_MANAGER if role == ScopeMembership.MembershipRole.MANAGER else UserRole.AGENT
-        if target.role != expected_role:
+        if not target.groups.filter(name=expected_role).exists():
             raise ValidationError({"user": "نقش کاربر با نوع عضویت انتخاب‌شده سازگار نیست."})
         end_membership = request.data.get("end", False)
         if not isinstance(end_membership, bool):
             raise ValidationError({"end": "مقدار پایان عضویت باید درست یا نادرست باشد."})
         now = timezone.now()
-        relation = sales_range.managers if role == ScopeMembership.MembershipRole.MANAGER else sales_range.members
+        current = active_memberships(at=now).filter(sales_range=sales_range, user=target, membership_role=role)
         if end_membership:
-            ScopeMembership.objects.filter(
-                sales_range=sales_range,
-                user=target,
-                membership_role=role,
-                ended_at__isnull=True,
-            ).update(ended_at=now)
-            relation.remove(target)
-            membership = ScopeMembership.objects.filter(
-                sales_range=sales_range, user=target, membership_role=role
-            ).order_by("-started_at").first()
-            return Response(serializers.ScopeMembershipSerializer(membership).data if membership else {})
-        relation.add(target)
-        membership, _ = ScopeMembership.objects.get_or_create(
-            sales_range=sales_range,
-            user=target,
-            membership_role=role,
-            ended_at=None,
-            defaults={"started_at": now},
-        )
-        return Response(serializers.ScopeMembershipSerializer(membership).data, status=status.HTTP_201_CREATED)
+            membership = current.order_by("-started_at").first()
+            if membership is None:
+                raise ValidationError({"user": "عضویت فعالی برای پایان‌دادن وجود ندارد."})
+            current.update(ended_at=now)
+            membership.refresh_from_db()
+            from apps.accounts.scope_memberships import synchronize_projection
+
+            synchronize_projection(membership)
+        else:
+            if not sales_range.is_active:
+                raise ValidationError({"sales_range": "رنج غیرفعال عضو جدید نمی‌پذیرد."})
+            membership = current.order_by("-started_at").first()
+            if membership is None:
+                membership = ScopeMembership.objects.create(sales_range=sales_range, user=target, membership_role=role, started_at=now)
+        sales_range.version += 1
+        sales_range.save(update_fields=["version"])
+        return Response(serializers.ScopeMembershipSerializer(membership).data, status=status.HTTP_200_OK if end_membership else status.HTTP_201_CREATED)
 
 
 class ScopeMembershipViewSet(CrmBase):
     search_fields = ("sales_range__name", "user__username", "user__first_name", "user__last_name")
     list_filter_fields = {"sales_range": "sales_range_id", "role": "membership_role"}
     serializer_class = serializers.ScopeMembershipSerializer
-    queryset = ScopeMembership.objects.all().select_related("user", "sales_range", "scope")
+    queryset = ScopeMembership.objects.all().select_related("user", "sales_range")
 
     def get_queryset(self):
         ids = services.user_sales_range_ids(self.request.user)
@@ -981,7 +1020,7 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
     list_filter_fields = {"status": "status", "lead_status": "lead_status", "acceptance_status": "acceptance_status", "sales_range": "sales_range_id", "assigned_to": "assigned_to_id"}
     serializer_class = serializers.PropertyCaseSerializer
     queryset = models.PropertyRegistrationRequest.objects.all().select_related(
-        "contact", "scope", "sales_range", "assigned_to", "resulting_property"
+        "contact", "sales_range", "assigned_to", "resulting_property"
     ).prefetch_related("appraisal")
 
     def get_queryset(self):
@@ -1211,7 +1250,8 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
             prop.save()
             PropertyFile.objects.filter(property=prop, status=PropertyFile.Status.ACTIVE).update(status=PropertyFile.Status.PAUSED)
         contact = obj.contact
-        models.PropertyContact.objects.get_or_create(property=prop, contact=contact, defaults={"role": models.PropertyContact.Role.OWNER, "is_primary": True})
+        if not models.PropertyParty.objects.filter(property=prop, role="OWNER", ended_at__isnull=True).exists():
+            models.PropertyParty.objects.get_or_create(property=prop, contact=contact, role="OWNER", defaults={"is_primary": True})
         appraisal, _ = models.PropertyAppraisal.objects.get_or_create(registration_request=obj)
         appraisal.property = prop
         appraisal.findings = findings
@@ -1242,7 +1282,7 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
         appraisal = getattr(obj, "appraisal", None)
         if appraisal is None or not appraisal.is_complete or not (appraisal.report_text or appraisal.findings):
             raise ValidationError({"appraisal": "گزارش کارشناسی کامل نیست."})
-        if not prop.address or not prop.district_id or not prop.area or prop.area <= 0:
+        if not prop.address or not prop.district_id or prop.district.needs_location_review or not prop.area or prop.area <= 0:
             raise ValidationError({"property": "نشانی، منطقه و متراژ مثبت الزامی است."})
         prop.review_version += 1
         prop.submitted_review_version = prop.review_version
@@ -1345,7 +1385,7 @@ class InquiryViewSet(CaseMixin, CrmBase):
     search_fields = ("code", "contact__full_name", "contact__national_code", "contact__phones__phone", "description", "assigned_to__username")
     list_filter_fields = {"status": "status", "lead_status": "lead_status", "acceptance_status": "acceptance_status", "sales_range": "sales_range_id", "assigned_to": "assigned_to_id"}
     serializer_class = serializers.InquirySerializer
-    queryset = models.Inquiry.objects.all().select_related("contact", "scope", "sales_range", "assigned_to").prefetch_related("preferences")
+    queryset = models.Inquiry.objects.all().select_related("contact", "sales_range", "assigned_to").prefetch_related("preferences")
 
     def get_queryset(self):
         return self.scoped_queryset(super().get_queryset(), "inquiry.view")
@@ -1412,9 +1452,7 @@ class InquiryViewSet(CaseMixin, CrmBase):
     def matches(self, request, pk=None):
         inquiry = self.get_object()
         self.check_view(inquiry)
-        results = services.match_inquiry(inquiry, user=request.user)
-        page = self.paginate_queryset(results)
-        return self.get_paginated_response(page) if page is not None else Response(results)
+        return Response(services.match_inquiry(inquiry, user=request.user))
 
     @action(detail=True, methods=["post"])
     @convert_errors
@@ -2358,7 +2396,7 @@ class PaymentViewSet(CrmBase):
                 received = commission.allocations.filter(
                     payment__status__in=(models.Payment.Status.CONFIRMED, models.Payment.Status.REVERSED),
                     payment__direction=models.Payment.Direction.IN,
-                ).aggregate(total=models.Sum("amount"))["total"] or Decimal("0")
+                ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
                 if received + amount > commission.final_amount:
                     raise ValidationError({"allocations": "تخصیص از مانده مطالبه بیشتر است."})
                 commission_ids.add(commission.pk)
@@ -2386,7 +2424,7 @@ class PaymentViewSet(CrmBase):
                 paid = share.allocations.filter(
                     payment__status__in=(models.Payment.Status.CONFIRMED, models.Payment.Status.REVERSED),
                     payment__direction=models.Payment.Direction.OUT,
-                ).aggregate(total=models.Sum("amount"))["total"] or Decimal("0")
+                ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
                 if paid + amount > share.amount:
                     raise ValidationError({"allocations": "پرداخت از مبلغ سهم بیشتر است."})
                 share_ids.add(share.pk)
@@ -2519,6 +2557,13 @@ class PropertyFileCrmViewSet(CrmBase):
 
     @action(detail=False, methods=["post"], url_path="save-listing")
     def save_listing(self, request):
+        return self._save_listing(request)
+
+    @action(detail=False, methods=["post"], url_path="save_listing")
+    def save_listing_alias(self, request):
+        return self._save_listing(request)
+
+    def _save_listing(self, request):
         return self.save_property_file(request)
 
     @action(detail=False, methods=["get"])

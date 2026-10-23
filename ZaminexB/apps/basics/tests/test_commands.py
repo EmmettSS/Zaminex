@@ -123,8 +123,10 @@ class LinkPropertiesTests(TestCase):
         prop.refresh_from_db()
         self.assertEqual(prop.property_usage.name, "commercial")
 
-    def test_listings_inherit_the_deal_type_from_their_property(self):
-        prop = self._property("L-3", "APARTMENT", deal_type="RENT")
+    def test_listings_inherit_the_archived_deal_type_when_they_have_none(self):
+        prop = self._property("L-3", "APARTMENT")
+        prop.legacy_data = {"pricing": {"deal_type": "RENT"}}
+        prop.save(update_fields=["legacy_data"])
         listing = Listing.objects.create(
             property=prop,
             title="آگهی",

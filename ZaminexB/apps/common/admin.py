@@ -10,16 +10,7 @@ from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 
 from .crypto import SecretDecryptionError, decrypt_secret
-from .models import AIConfiguration, CompanySettings, District
-
-
-@admin.register(District)
-class DistrictAdmin(admin.ModelAdmin):
-    list_display = ['name', 'is_active', 'created_at', 'updated_at']
-    list_filter = ['is_active']
-    search_fields = ['name']
-    ordering = ['name']
-    list_editable = ['is_active']
+from .models import AIConfiguration, CompanySettings
 
 
 def read_probe_result(settings_row) -> dict | None:

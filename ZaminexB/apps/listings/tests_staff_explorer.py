@@ -54,6 +54,7 @@ class StaffListingExploreTests(TestCase):
             address="تهران",
             neighborhood="مرکز شهر",
             status=Property.Status.AVAILABLE,
+            review_status=Property.ReviewStatus.APPROVED,
         )
         self.own_listing = self._listing(
             "آگهی خودم", self.agent, self.sale, Listing.PublishChannel.WEBSITE
@@ -366,8 +367,7 @@ class StaffListingExploreTests(TestCase):
         self._assert_inactive_owner_hidden(listing)
 
     def test_non_staff_owner_is_not_an_active_recipient(self):
-        self.other_agent.role = "OTHER"
-        self.other_agent.save(update_fields=["role"])
+        self.other_agent.groups.clear()
         self._assert_inactive_owner_hidden(self.other_listing)
 
     def test_other_agents_private_listing_stays_inaccessible_for_reads_and_writes(self):

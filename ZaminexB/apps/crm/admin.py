@@ -114,16 +114,16 @@ class WithdrawalInline(admin.TabularInline):
 
 
 class CaseAdminBase(admin.ModelAdmin):
-    list_filter = ("lead_status", "acceptance_status", "status", "scope", "created_at")
+    list_filter = ("lead_status", "acceptance_status", "status", "sales_range", "created_at")
     search_fields = ("code", "contact__full_name", "description")
-    autocomplete_fields = ("contact", "scope", "created_by", "lead_accepted_by", "assigned_to", "duplicate_of")
+    autocomplete_fields = ("contact", "sales_range", "created_by", "lead_accepted_by", "assigned_to", "duplicate_of")
     readonly_fields = ("code", "version", "created_at", "updated_at")
     date_hierarchy = "created_at"
 
 
 @admin.register(models.PropertyRegistrationRequest)
 class PropertyRegistrationRequestAdmin(CaseAdminBase):
-    list_display = ("code", "contact", "scope", "lead_status", "acceptance_status", "assigned_to", "due_at", "status", "resulting_property")
+    list_display = ("code", "contact", "sales_range", "lead_status", "acceptance_status", "assigned_to", "due_at", "status", "resulting_property")
     autocomplete_fields = CaseAdminBase.autocomplete_fields + ("resulting_property",)
     inlines = [RegistrationRequestDealTypeInline, PropertyAppraisalInline, AssignmentHistoryInline, RescheduleInline, WithdrawalInline]
 
@@ -189,7 +189,7 @@ class InquiryPreferenceInline(admin.TabularInline):
 
 @admin.register(models.Inquiry)
 class InquiryAdmin(CaseAdminBase):
-    list_display = ("code", "contact", "scope", "lead_status", "acceptance_status", "assigned_to", "due_at", "status")
+    list_display = ("code", "contact", "sales_range", "lead_status", "acceptance_status", "assigned_to", "due_at", "status")
     inlines = [InquiryPreferenceInline, AssignmentHistoryInline, RescheduleInline, WithdrawalInline]
 
 

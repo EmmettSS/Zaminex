@@ -470,6 +470,7 @@ def consultant_detail_report(profile) -> dict:
         "kpis": {
             "propertyCount": properties_count,
             "activePropertyFiles": active_listings,
+            "activeListings": active_listings,
             "openTasks": open_count,
             "completedTasks": completed_count,
             "followupCount": followup_count,
@@ -504,7 +505,7 @@ def consultant_detail_report(profile) -> dict:
 def _consultant_profiles_for(user):
     profiles = ConsultantProfile.objects.select_related("user").filter(
         is_active=True,
-        user__role__in=[UserRole.AGENT, UserRole.RANGE_MANAGER],
+        user__groups__name__in=["AGENT", "RANGE_MANAGER"],
     )
     if user_is_admin(user):
         return profiles
@@ -518,7 +519,7 @@ class ConsultantDetailAnalyticsView(APIView):
     def get(self, request, pk=None):
         profile = (
             ConsultantProfile.objects.select_related("user")
-            .filter(pk=pk, user__role__in=[UserRole.AGENT, UserRole.RANGE_MANAGER])
+            .filter(pk=pk, user__groups__name__in=["AGENT", "RANGE_MANAGER"])
             .first()
         )
         if profile is None:
@@ -599,7 +600,6 @@ _CHANNEL_SUMMARY_ONLY = (
     "deposit",
     "monthly_rent",
     "property__status",
-    "property__price",
     "property__area",
     "property__neighborhood",
 )
@@ -674,7 +674,7 @@ def _dashboard_kpis(user) -> dict:
         scheduled_at__gte=timezone.now(),
     )
     consultants = ConsultantProfile.objects.filter(
-        user__role__in=[UserRole.AGENT, UserRole.RANGE_MANAGER]
+        user__groups__name__in=["AGENT", "RANGE_MANAGER"]
     )
     if ids is not None:
         props = props.filter(consultant_id__in=ids)
@@ -685,6 +685,7 @@ def _dashboard_kpis(user) -> dict:
     return {
         "totalProperties": props.count(),
         "activePropertyFiles": listings.count(),
+        "activeListings": listings.count(),
         "openTasks": tasks.count(),
         "followUpsDue": followups.count(),
         "consultants": consultants.count(),
@@ -813,7 +814,7 @@ class AnalyticsDashboardView(APIView):
                 ConsultantProfile.objects.select_related("user")
                 .filter(
                     user=user,
-                    user__role__in=[UserRole.AGENT, UserRole.RANGE_MANAGER],
+                    user__groups__name__in=["AGENT", "RANGE_MANAGER"],
                 )
                 .first()
             )
@@ -904,7 +905,7 @@ class AIInsightView(APIView):
         if entity == "consultant":
             profile = (
                 ConsultantProfile.objects.select_related("user")
-                .filter(pk=pk, user__role__in=[UserRole.AGENT, UserRole.RANGE_MANAGER])
+                .filter(pk=pk, user__groups__name__in=["AGENT", "RANGE_MANAGER"])
                 .first()
             )
             if profile is None:

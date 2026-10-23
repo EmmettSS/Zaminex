@@ -7,4 +7,4 @@ class AccountsConfig(AppConfig):
     verbose_name = "کاربران و حساب‌ها"
 
     def ready(self):
-        from . import signals
+        from . import signals, scope_memberships

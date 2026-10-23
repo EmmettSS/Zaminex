@@ -23,7 +23,7 @@ class PropertyMiniSerializer(serializers.ModelSerializer):
     def get_price(self, obj):
         price_map = self.context.get("effective_price_map")
         if price_map is not None:
-            price = price_map.get(obj.pk, obj.price)
+            price = price_map.get(obj.pk)
         else:
             from apps.analytics.metrics import effective_sale_price
 
@@ -68,7 +68,7 @@ class PropertyFileSerializer(AttributeValuesMixin, serializers.ModelSerializer):
     attributes = serializers.SerializerMethodField()
     attributeDetails = serializers.SerializerMethodField()
     assigned_to = serializers.PrimaryKeyRelatedField(
-        queryset=User.objects.filter(role__in=["AGENT", "RANGE_MANAGER"]),
+        queryset=User.objects.filter(groups__name__in=["AGENT", "RANGE_MANAGER"]),
         required=False,
         allow_null=True,
     )
@@ -94,16 +94,18 @@ class PropertyFileSerializer(AttributeValuesMixin, serializers.ModelSerializer):
         required=False, allow_null=True,
     )
     priceDetails = serializers.JSONField(source="price_details", required=False)
+    dealTypeVersion = serializers.PrimaryKeyRelatedField(source="deal_type_version", queryset=DealType.objects.none(), required=False, allow_null=True)
+    termsSchema = serializers.SerializerMethodField()
 
     property_detail = PropertyMiniSerializer(source='property', read_only=True)
     rejectionReason = serializers.CharField(source="rejection_reason", read_only=True)
     created_by_detail = UserMiniSerializer(source='created_by', read_only=True)
     assigned_to_detail = UserMiniSerializer(source='assigned_to', read_only=True)
-    
+
     channels = serializers.SerializerMethodField()
     score = serializers.SerializerMethodField()
     views = serializers.SerializerMethodField()
-    
+
     publishChannel = serializers.ChoiceField(
         choices=PropertyFile.PublishChannel.choices,
         source="publish_channel",
@@ -111,6 +113,7 @@ class PropertyFileSerializer(AttributeValuesMixin, serializers.ModelSerializer):
     effectiveExposureDays = serializers.SerializerMethodField()
     delegationIndicator = serializers.SerializerMethodField()
     isBurnedPropertyFile = serializers.SerializerMethodField()
+    isBurnedListing = serializers.SerializerMethodField()
     generatedHighProbLeads = serializers.SerializerMethodField()
     contentRichnessScore = serializers.SerializerMethodField()
     engagementHeatScore = serializers.SerializerMethodField()
@@ -124,9 +127,9 @@ class PropertyFileSerializer(AttributeValuesMixin, serializers.ModelSerializer):
             'property', 'property_detail', 'created_by_detail', 'assigned_to_detail',
             'channels', 'score', 'views',
             'effectiveExposureDays', 'delegationIndicator', 'isBurnedPropertyFile',
-            'generatedHighProbLeads', 'contentRichnessScore', 'engagementHeatScore',
+            'generatedHighProbLeads', 'contentRichnessScore', 'engagementHeatScore', 'isBurnedListing',
             'dealType', 'dealTypeName', 'dealTypeDisplay',
-            'salePrice', 'deposit', 'monthlyRent', 'priceDetails',
+            'salePrice', 'deposit', 'monthlyRent', 'priceDetails', 'terms', 'version', 'dealTypeVersion', 'termsSchema',
             'attributes', 'attributeDetails',
         ]
         read_only_fields = ['created_by', 'created_at', 'updated_at', 'status', 'rejectionReason']
@@ -134,6 +137,16 @@ class PropertyFileSerializer(AttributeValuesMixin, serializers.ModelSerializer):
 
     def get_channels(self, obj):
         return [obj.publish_channel] if obj.publish_channel else []
+
+    def get_termsSchema(self, obj):
+        version = obj.deal_type_version
+        return version.terms_schema if version is not None else {"fields": []}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from apps.basics.models import DealTypeVersion
+
+        self.fields["dealTypeVersion"].queryset = DealTypeVersion.objects.filter(status="PUBLISHED")
 
     def _property_file_metrics(self, obj):
         if not hasattr(self, "_property_file_metrics_cache"):
@@ -158,6 +171,9 @@ class PropertyFileSerializer(AttributeValuesMixin, serializers.ModelSerializer):
 
     def get_isBurnedPropertyFile(self, obj):
         return self._property_file_metrics(obj).get("isBurnedPropertyFile")
+
+    def get_isBurnedListing(self, obj):
+        return self.get_isBurnedPropertyFile(obj)
 
     def get_generatedHighProbLeads(self, obj):
         return self._property_file_metrics(obj).get("generatedHighProbLeads")
@@ -238,6 +254,17 @@ class PropertyFileSerializer(AttributeValuesMixin, serializers.ModelSerializer):
         return attrs
 
     @transaction.atomic
+    def validate_terms(self, value):
+        version = self.initial_data.get("dealTypeVersion") if hasattr(self, "initial_data") else None
+        if value and version:
+            from apps.basics.models import DealTypeVersion
+            from apps.basics.terms import validate_terms
+
+            target = DealTypeVersion.objects.filter(pk=version).first()
+            if target is not None:
+                validate_terms(target.terms_schema, value)
+        return value
+
     def create(self, validated_data):
         payload = self._pop_attribute_payload()
         instance = super().create(validated_data)
@@ -267,6 +294,7 @@ _PROPERTY_FILE_LIST_EXCLUDED = {
     "effectiveExposureDays",
     "delegationIndicator",
     "isBurnedPropertyFile",
+    "isBurnedListing",
     "generatedHighProbLeads",
     "contentRichnessScore",
     "engagementHeatScore",
@@ -570,12 +598,9 @@ class StaffPropertyFileOwnerMixin(serializers.Serializer):
     def _profile_image_url(self, owner):
         if owner is None:
             return None
-        for attribute in ("consultant_profile", "admin_profile"):
-            profile = getattr(owner, attribute, None)
-            image = getattr(profile, "profile_image", None)
-            if image:
-                return image.url
-        return None
+        profile = getattr(owner, "consultant_profile", None)
+        image = getattr(profile, "profile_image", None)
+        return image.url if image else None
 
     def get_consultantId(self, obj):
         owner = self._property_file_owner(obj)

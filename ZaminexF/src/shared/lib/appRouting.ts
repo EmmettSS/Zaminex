@@ -69,6 +69,7 @@ const PAGE_TITLES: Record<Page, string> = {
   "crm-deal-types": "انواع معامله",
   "crm-reports": "گزارش‌ها",
   "crm-settings": "تنظیمات CRM",
+  guide: "راهنمای ساختار",
 
   "my-profile-edit": "ویرایش پروفایل",
   "my-profile-security": "امنیت حساب",
@@ -181,7 +182,7 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
     "settings/workflow": "crm-settings",
     "settings/deal-types": "crm-deal-types",
     districts: "manage-districts",
-    "districts/list": "districts",
+    "districts/list": "manage-districts",
     attributes: "manage-attributes",
     "profile": "my-profile",
     "profile/edit": "my-profile-edit",
@@ -201,6 +202,7 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
     "crm/deal-types": "crm-deal-types",
     "crm/reports": "crm-reports",
     "crm/settings": "crm-settings",
+    guide: "guide",
     forgot: "forgot",
   };
   const staticPage = staticRoutes[parts.join("/")];
@@ -283,7 +285,7 @@ export function buildAppPath(page: Page, paramId?: string | number): string {
     case "manage-districts":
       return "/app/districts/";
     case "districts":
-      return "/app/districts/list/";
+      return "/app/districts/";
     case "manage-attributes":
       return "/app/attributes/";
     case "my-profile":
@@ -322,6 +324,8 @@ export function buildAppPath(page: Page, paramId?: string | number): string {
       return "/app/crm/reports/";
     case "crm-settings":
       return "/app/crm/settings/";
+    case "guide":
+      return "/app/guide/";
     case "forgot":
       return "/app/forgot/";
     case "login":

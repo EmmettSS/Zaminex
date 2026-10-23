@@ -3,153 +3,105 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Sidebar } from "../../features/auth/Sidebar";
 import { getRoleNavPages } from "./navPages";
-import { buildAppPath } from "./appRouting";
+import { NAVIGATION_GROUPS, getNavigationGroups, navigationStorageKey, readExpandedGroups } from "./navigation";
+import { buildAppPath, parseAppLocation } from "./appRouting";
 import { pageIsAllowed, PermissionProvider } from "./permissions";
+import type { Role } from "./types";
 
-describe("task view navigation", () => {
-  it("offers consultants both the task list and the kanban board", () => {
-    const pages = getRoleNavPages("consultant").map((item) => item.page);
-    expect(pages).toContain("my-tasks");
-    expect(pages).toContain("tasks-kanban");
-  });
+const roles: Role[] = ["admin", "range_manager", "consultant", "finance"];
 
-  it("lists the consultant task list before the kanban board", () => {
-    const pages = getRoleNavPages("consultant")
-      .filter((item) => item.section === "وظایف")
-      .map((item) => item.page);
-    expect(pages).toEqual(["my-tasks", "tasks-kanban"]);
-  });
-
-  it("keeps the all-task kanban available to admins", () => {
-    expect(getRoleNavPages("admin").map((item) => item.page)).toContain("tasks-kanban");
-  });
-});
-
-describe("propertyFile group navigation", () => {
-  it.each([
-    ["admin", ["property-files", "property-files-explore", "create-property-file"], ["همه فایل‌ها", "اکسپلور فایل‌ها", "ساخت فایل"]],
-    ["consultant", ["my-property-files", "property-files-explore", "create-property-file"], ["فایل‌های من", "اکسپلور فایل‌ها", "افزودن"]],
-  ] as const)("offers %s exactly three propertyFile children in order", (role, pages, labels) => {
-    const items = getRoleNavPages(role).filter((item) => item.section === "فایل‌ها");
-    expect(items.map((item) => item.page)).toEqual(pages);
-    expect(items.map((item) => item.label)).toEqual(labels);
-    const html = renderToStaticMarkup(createElement(Sidebar, {
-      role,
-      page: "property-files-explore",
-      navigate: () => {},
-      collapsed: false,
-      setCollapsed: () => {},
-      userName: "کاربر تست",
-      onLogout: () => {},
-    }));
-    expect(html).toContain(">فایل‌ها</span>");
-    for (const label of labels) expect(html).toContain(`>${label}</button>`);
-    expect(html).toMatch(/text-white bg-white\/10[^>]*>اکسپلور فایل‌ها<\/button>/);
-  });
-
-  it("does not duplicate propertyFile pages in either role's command navigation", () => {
-    for (const role of ["admin", "consultant"] as const) {
-      const pages = getRoleNavPages(role).map((item) => item.page);
-      expect(new Set(pages).size).toBe(pages.length);
-    }
-  });
-});
-
-
-const renderRoleSidebar = (
-  role: "admin" | "range_manager" | "consultant" | "finance",
-  permissions: string[] | null,
-) => renderToStaticMarkup(
-  createElement(PermissionProvider, {
+function renderSidebar(role: Role, permissions: string[] | null = null, collapsed = false) {
+  return renderToStaticMarkup(createElement(PermissionProvider, {
     permissions,
     children: createElement(Sidebar, {
-      role,
-      page: "crm-settings",
-      navigate: () => {},
-      collapsed: false,
-      setCollapsed: () => {},
-      userName: "کاربر تست",
-      onLogout: () => {},
+      role, page: "crm-inbox", navigate: () => {}, collapsed, setCollapsed: () => {},
+      userName: "کاربر آزمون", onLogout: () => {},
     }),
-  }),
-);
+  }));
+}
 
-describe("CRM sidebar navigation", () => {
-  it("shows the CRM entry and the role-appropriate destinations", () => {
-    const adminMarkup = renderRoleSidebar("admin", []);
-    expect(adminMarkup).toContain("ماژول CRM");
-    expect(adminMarkup).toContain("نمای کلی عملیات");
-    expect(adminMarkup).toContain("تنظیمات CRM");
-    for (const item of getRoleNavPages("admin", []).filter((entry) => entry.page.startsWith("crm-"))) {
-      expect(adminMarkup).toContain(item.label);
-    }
+describe("shared navigation registry", () => {
+  it("defines six ordered groups", () => {
+    expect(NAVIGATION_GROUPS.map((group) => group.heading)).toEqual([
+      "فضای کار", "سرنخ و پرونده‌ها", "پیگیری عملیات", "قرارداد و مالی", "مدیریت کاربران و دسترسی", "تنظیمات و راهنما",
+    ]);
+  });
 
-    const consultantPermissions = [
-      "contact.view", "case.view", "inquiry.view", "pipeline.view", "deal.manage",
-      "introduction.manage", "viewing.manage",
-    ];
-    const consultantMarkup = renderRoleSidebar("consultant", consultantPermissions);
-    expect(consultantMarkup).toContain("ماژول CRM");
-    expect(consultantMarkup).toContain("کارتابل پذیرش");
-    expect(consultantMarkup).not.toContain("تنظیمات CRM");
-    for (const item of getRoleNavPages("consultant", consultantPermissions).filter((entry) => entry.page.startsWith("crm-"))) {
-      expect(consultantMarkup).toContain(item.label);
+  it.each(roles)("uses the same destinations for the %s sidebar and command search", (role) => {
+    const groups = getNavigationGroups(role);
+    const commands = getRoleNavPages(role);
+    expect(commands.map((item) => item.page)).toEqual(groups.flatMap((group) => group.items.map((item) => item.page)));
+    expect(new Set(commands.map((item) => item.page)).size).toBe(commands.length);
+    const markup = renderSidebar(role);
+    for (const item of commands) expect(markup).toContain(item.label);
+  });
+
+  it.each(roles)("round trips every %s navigation destination", (role) => {
+    for (const item of getRoleNavPages(role)) {
+      const url = new URL(buildAppPath(item.page), "https://example.test");
+      expect(parseAppLocation(url.pathname, url.search, "login").page).toBe(item.page);
     }
   });
 
-  it("filters restricted CRM destinations using granted permissions", () => {
-    const markup = renderRoleSidebar("range_manager", ["scope.manage", "case.view"]);
-    expect(markup).not.toContain("تنظیمات CRM");
-    expect(markup).toContain("پرونده‌های ثبت ملک");
-    expect(markup).not.toContain("کمیسیون و وجوه");
-  });
-
-  it("exposes every operational CRM section to an agent with the seeded role permissions", () => {
-    const agentPermissions = [
-      "contact.view", "contact.manage", "case.view", "case.create", "case.appraise",
-      "inquiry.view", "inquiry.manage", "introduction.manage", "viewing.manage",
-      "deal.manage", "pipeline.view",
-    ];
-    const expectedPages = [
-      "crm-inbox", "crm-property-register", "crm-property-cases", "crm-inquiries",
-      "crm-contacts", "crm-pipelines", "crm-explore", "crm-deals",
-    ];
-    const pages = getRoleNavPages("consultant", agentPermissions).map((item) => item.page);
-    for (const page of expectedPages) {
-      expect(pages, `${page} must be visible in the agent CRM menu`).toContain(page);
+  it("keeps legacy capabilities reachable", () => {
+    const pages = getRoleNavPages("admin").map((item) => item.page);
+    for (const page of ["tasks-kanban", "tasks-calendar", "create-task", "add-property", "create-property-file", "tickets-all", "tickets-sent", "tickets-received", "create-ticket", "consultants", "add-consultant", "activity", "manage-districts", "manage-attributes", "settings-login-options", "settings-ranges", "my-profile-security"]) {
+      expect(pages).toContain(page);
     }
-
-    const markup = renderRoleSidebar("consultant", agentPermissions);
-    for (const page of expectedPages) {
-      const item = getRoleNavPages("consultant", agentPermissions).find((entry) => entry.page === page);
-      expect(markup).toContain(item?.label);
-    }
-    expect(markup).not.toContain("تنظیمات CRM");
   });
 
-  it("keeps administrator CRM routes reachable and maps them to canonical app URLs", () => {
-    const pages = getRoleNavPages("admin", []).map((item) => item.page);
-    const expected = [
-      "crm-dashboard", "crm-inbox", "crm-property-register", "crm-property-cases",
-      "crm-inquiries", "crm-contacts", "crm-pipelines", "crm-explore", "crm-deals",
-      "crm-contracts", "crm-finance", "crm-scopes", "crm-deal-types", "crm-reports",
-      "crm-settings",
-    ];
-    for (const page of expected) expect(pages).toContain(page);
-    expect(buildAppPath("crm-property-cases")).toBe("/app/crm/property-cases/");
-    expect(buildAppPath("crm-contacts")).toBe("/app/crm/contacts/");
-    expect(buildAppPath("crm-settings")).toBe("/app/crm/settings/");
+  it("uses role-specific property and file labels without parallel lists", () => {
+    const items = getRoleNavPages("consultant");
+    expect(items.find((item) => item.page === "my-properties")?.label).toBe("املاک من");
+    expect(items.find((item) => item.page === "my-property-files")?.label).toBe("فایل‌های عرضه من");
+    expect(items.some((item) => item.page === "properties")).toBe(false);
+    expect(items.some((item) => item.page === "property-files")).toBe(false);
   });
 
-  it("guards direct CRM dashboard, inbox, explore, deals, and report routes by permission", () => {
-    expect(pageIsAllowed("crm-dashboard", "range_manager", [])).toBe(false);
-    expect(pageIsAllowed("crm-dashboard", "range_manager", ["analytics.view"])).toBe(true);
-    expect(pageIsAllowed("crm-inbox", "consultant", [])).toBe(false);
-    expect(pageIsAllowed("crm-inbox", "consultant", ["inquiry.view"])).toBe(true);
-    expect(pageIsAllowed("crm-explore", "consultant", [])).toBe(false);
-    expect(pageIsAllowed("crm-explore", "consultant", ["pipeline.view"])).toBe(true);
-    expect(pageIsAllowed("crm-deals", "consultant", ["pipeline.view"])).toBe(true);
-    expect(pageIsAllowed("crm-reports", "finance", [])).toBe(false);
-    expect(pageIsAllowed("crm-reports", "finance", ["finance.view"])).toBe(true);
+  it("filters destinations by the same permissions as direct routes", () => {
+    const permissions = ["scope.manage", "case.view"];
+    const items = getRoleNavPages("range_manager", permissions);
+    expect(items.some((item) => item.page === "crm-scopes")).toBe(true);
+    expect(items.some((item) => item.page === "crm-finance")).toBe(false);
+    expect(items.some((item) => item.page === "crm-settings")).toBe(false);
+    for (const item of items) expect(pageIsAllowed(item.page, "range_manager", permissions)).toBe(true);
+  });
+
+  it("does not offer operational or contract pages to finance", () => {
+    const pages = getRoleNavPages("finance", ["finance.view", "profile.edit"]).map((item) => item.page);
+    expect(pages).toContain("crm-finance");
+    expect(pages).toContain("crm-reports");
+    for (const page of ["crm-contracts", "crm-contacts", "crm-deals", "crm-inbox", "consultants", "properties"]) expect(pages).not.toContain(page);
+  });
+
+  it("starts every group closed and keeps its content hidden", () => {
+    const markup = renderSidebar("admin");
+    expect(markup.match(/aria-expanded="false"/g)?.length).toBe(6);
+    expect(markup.match(/hidden=""/g)?.length).toBe(6);
+    expect(markup).toContain('aria-current="page"');
+  });
+
+  it("keeps collapsed group controls labelled", () => {
+    const markup = renderSidebar("admin", null, true);
+    for (const group of NAVIGATION_GROUPS) expect(markup).toContain(`aria-label="${group.heading}"`);
+    expect(markup).toContain('aria-label="خروج"');
+  });
+});
+
+describe("navigation preferences", () => {
+  const storage = (value: string | null) => ({ getItem: () => value });
+
+  it("defaults to closed for absent, invalid, or inaccessible preferences", () => {
+    for (const value of [null, "broken", "null", "{}", "42"]) expect(readExpandedGroups(storage(value), "key")).toEqual([]);
+    expect(readExpandedGroups({ getItem: () => { throw new Error("unavailable"); } }, "key")).toEqual([]);
+  });
+
+  it("retains only known groups in registry order", () => {
+    expect(readExpandedGroups(storage('["settings","workspace","unknown","workspace",12]'), "key")).toEqual(["workspace", "settings"]);
+  });
+
+  it("isolates preferences by user identifier", () => {
+    expect(navigationStorageKey("12")).not.toBe(navigationStorageKey("21"));
+    expect(navigationStorageKey("a:b")).not.toBe(navigationStorageKey("a%3Ab"));
   });
 });

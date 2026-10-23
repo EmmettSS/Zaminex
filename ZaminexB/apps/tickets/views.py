@@ -120,7 +120,7 @@ class PublicPropertyFileInquiryView(APIView):
             recipient = active_recipient_queryset().filter(pk=recipient.pk).first()
         if recipient is None:
             recipient = active_recipient_queryset(request.user).filter(
-                role="ADMIN"
+                groups__name="GENERAL_MANAGER"
             ).first()
         if recipient is None:
             return Response(
@@ -148,7 +148,7 @@ class PublicPropertyFileInquiryView(APIView):
             data={
                 "ticket_type": TicketType.REQUEST,
                 "priority": TicketPriority.NORMAL,
-                "subject_type": TicketSubject.PROPERTY_FILE,
+                "subject_type": TicketSubject.LISTING,
                 "subject_id": property_file.pk,
                 "recipient_ids": [recipient.pk],
                 "message": "\n".join(message_lines),
@@ -369,7 +369,7 @@ class TicketViewSet(viewsets.ModelViewSet):
                         property__consultant_id=user.pk,
                     )
                     | Q(
-                        subject_type=TicketSubject.PROPERTY_FILE,
+                        subject_type=TicketSubject.LISTING,
                         property_file__assigned_to_id=user.pk,
                     )
                     | Q(
@@ -806,7 +806,7 @@ class TicketSubjectOptionsView(APIView):
                     | Q(internal_code__icontains=q)
                     | Q(neighborhood__icontains=q)
                 )
-            elif subject_type == TicketSubject.PROPERTY_FILE:
+            elif subject_type in (TicketSubject.LISTING, TicketSubject.PROPERTY_FILE):
                 queryset = queryset.filter(
                     Q(title__icontains=q) | Q(property__title__icontains=q)
                 )
@@ -844,7 +844,7 @@ class TicketSubjectOptionsView(APIView):
         for subject in rows:
             if subject_type == TicketSubject.PROPERTY:
                 label = f"{subject.title} · {subject.internal_code}"
-            elif subject_type == TicketSubject.PROPERTY_FILE:
+            elif subject_type in (TicketSubject.LISTING, TicketSubject.PROPERTY_FILE):
                 label = subject.title
                 if getattr(subject, "property", None):
                     label += f" · {subject.property.title}"
@@ -857,7 +857,7 @@ class TicketSubjectOptionsView(APIView):
             result = {"id": subject.pk, "label": label}
             if subject_type == TicketSubject.PROPERTY:
                 result.update({"title": subject.title, "code": subject.internal_code})
-            elif subject_type == TicketSubject.PROPERTY_FILE:
+            elif subject_type in (TicketSubject.LISTING, TicketSubject.PROPERTY_FILE):
                 result.update(
                     {"title": subject.title, "propertyId": subject.property_id}
                 )
@@ -898,11 +898,11 @@ class TicketRecipientOptionsView(APIView):
             and is_admin
         )
         if include_inactive:
-            queryset = User.objects.filter(role__in=["ADMIN", "AGENT", "RANGE_MANAGER"])
+            queryset = User.objects.filter(groups__name__in=["GENERAL_MANAGER", "AGENT", "RANGE_MANAGER"])
             if not include_self:
                 queryset = queryset.exclude(pk=request.user.pk)
             queryset = queryset.select_related(
-                "consultant_profile", "admin_profile"
+                "consultant_profile"
             ).order_by("first_name", "last_name", "username")
         else:
             queryset = active_recipient_queryset(None if include_self else request.user)
@@ -910,7 +910,7 @@ class TicketRecipientOptionsView(APIView):
             from apps.accounts.scoping import team_user_ids
 
             ids = team_user_ids(request.user) or set()
-            queryset = queryset.filter(Q(pk__in=ids) | Q(role="ADMIN"))
+            queryset = queryset.filter(Q(pk__in=ids) | Q(groups__name="GENERAL_MANAGER"))
         q = (request.query_params.get("q") or "").strip()
         if q:
             queryset = queryset.filter(

@@ -194,11 +194,6 @@ class ConsultantScopeReportView(APIView):
     permission_classes = [IsAuthenticatedRole]
 
     def get(self, request):
-        if not has_permission(request.user, "analytics.view"):
-            return Response(
-                {"detail": "شما اجازه مشاهده این گزارش را ندارید."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
         data = cached_consultant_scope_report(request.user)
         return Response(data)
 

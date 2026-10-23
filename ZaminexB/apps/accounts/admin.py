@@ -38,20 +38,18 @@ admin.site.has_permission = types.MethodType(_admin_has_permission, admin.site)
 
 @admin.register(User)
 class UserAdmin(DjangoUserAdmin):
-    fieldsets = DjangoUserAdmin.fieldsets + (
-        ("نقش کاربری", {"fields": ("role",)}),
-    )
+    fieldsets = DjangoUserAdmin.fieldsets
     add_fieldsets = (
         (
             None,
             {
                 "classes": ("wide",),
-                "fields": ("username", "password1", "password2", "role", "is_staff"),
+                "fields": ("username", "password1", "password2", "is_staff", "groups"),
             },
         ),
     )
     list_display = ("username", "email", "first_name", "last_name", "role", "is_staff", "is_active")
-    list_filter = ("role", "is_staff", "is_active", "groups")
+    list_filter = ("is_staff", "is_active", "groups")
 
 
 
@@ -227,30 +225,20 @@ class ScopeMembershipInline(admin.TabularInline):
     fields = ("user", "membership_role", "started_at", "ended_at")
 
 
-@admin.register(ManagementScope)
-class ManagementScopeAdmin(admin.ModelAdmin):
-    list_display = ("name", "is_active", "legacy_range", "created_at")
-    list_filter = ("is_active",)
-    search_fields = ("name",)
-    autocomplete_fields = ("legacy_range",)
-    readonly_fields = ("created_at", "updated_at")
-    inlines = [ScopeMembershipInline]
-
-
 @admin.register(ScopeMembership)
 class ScopeMembershipAdmin(admin.ModelAdmin):
-    list_display = ("scope", "user", "membership_role", "started_at", "ended_at")
-    list_filter = ("membership_role", "scope", "started_at")
-    search_fields = ("scope__name", "user__username", "user__first_name", "user__last_name")
-    autocomplete_fields = ("scope", "user")
+    list_display = ("sales_range", "user", "membership_role", "started_at", "ended_at")
+    list_filter = ("membership_role", "sales_range", "started_at")
+    search_fields = ("sales_range__name", "user__username", "user__first_name", "user__last_name")
+    autocomplete_fields = ("sales_range", "user")
 
 
 @admin.register(ScopeTransferHistory)
 class ScopeTransferHistoryAdmin(admin.ModelAdmin):
-    list_display = ("subject_type", "subject_id", "from_scope", "to_scope", "actor", "created_at")
+    list_display = ("subject_type", "subject_id", "from_sales_range", "to_sales_range", "actor", "created_at")
     list_filter = ("subject_type", "created_at")
     search_fields = ("reason",)
-    autocomplete_fields = ("from_scope", "to_scope", "actor")
+    autocomplete_fields = ("from_sales_range", "to_sales_range", "actor")
     readonly_fields = ("created_at",)
 
     def has_add_permission(self, request):

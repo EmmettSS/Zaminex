@@ -26,6 +26,51 @@ import { toast, delegationLabel } from "../../../shared/lib/utils";
 import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, CheckCircle2, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Circle, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, MessageSquare, Sparkles, GripVertical, MoreVertical, Building, History, Flame, Image, Filter } from "lucide-react";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, ReferenceLine, ScatterChart, Scatter, ZAxis, RadialBarChart, RadialBar } from "recharts";
 import { StatusChangeModal } from "../components/StatusChangeModal";
+
+function ListingLifecycleCard({ propertyFile }: { propertyFile: PropertyFile }) {
+  const [versions, setVersions] = useState<{ version: number; snapshot: Record<string, unknown>; created_at: string }[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const response = await apiFetch(`/listings/api/listings/${propertyFile.id}/versions/`, { method: "GET" }, getCsrfToken());
+        const body = await readJson(response);
+        if (!response.ok) throw new Error(apiErrorMessage(body, "دریافت نسخه‌ها ناموفق بود"));
+        if (active) setVersions(Array.isArray(body) ? body : []);
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : "دریافت نسخه‌ها ناموفق بود");
+      }
+    })();
+    return () => { active = false; };
+  }, [propertyFile.id]);
+  const fields = propertyFile.termsSchema?.fields || [];
+  return (
+    <Card className="p-5">
+      <h3 className="text-sm font-semibold mb-3">شرایط معامله و نسخه‌ها</h3>
+      <div className="grid grid-cols-2 gap-3 text-sm">
+        {fields.map((field) => (
+          <div key={field.key} className="flex justify-between gap-3 rounded-xl bg-secondary p-3">
+            <span className="text-xs text-muted-foreground">{field.label}</span>
+            <span className="text-xs font-semibold">{String(propertyFile.terms?.[field.key] ?? "—")}</span>
+          </div>
+        ))}
+        {!fields.length ? <p className="col-span-2 text-xs text-muted-foreground">تعریف شرایط برای این نوع معامله ثبت نشده است.</p> : null}
+      </div>
+      <div className="mt-4 border-t pt-3">
+        {error ? <p className="text-xs text-destructive">{error}</p> : null}
+        {versions === null && !error ? <p className="text-xs text-muted-foreground">در حال دریافت تاریخچه…</p> : null}
+        {(versions || []).map((item) => (
+          <div key={item.version} className="mb-2 flex items-center justify-between rounded-xl border p-3 text-xs">
+            <span className="font-semibold">نسخه {item.version.toLocaleString("fa-IR")}</span>
+            <span className="text-muted-foreground">{String(item.snapshot?.status ?? "")} · {new Date(item.created_at).toLocaleString("fa-IR")}</span>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 function PropertyFileDetailPage({ 
   navigate, 
   role,
@@ -236,6 +281,8 @@ function PropertyFileDetailPage({
               </Card>
             )}
 
+            <ListingLifecycleCard propertyFile={propertyFile} />
+
             <Card className="p-5">
               <h3 className="text-sm font-semibold mb-3">جزئیات انتشار</h3>
               <div className="grid grid-cols-2 gap-4">
@@ -278,7 +325,7 @@ function PropertyFileDetailPage({
             <Card className="p-4">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">عملیات سریع</h3>
               <div className="space-y-2">
-                {canReviewPropertyFile && propertyFile.status === "DRAFT" && <Btn variant="primary" size="sm" fullWidth onClick={() => onAction("approve", propertyFile.id)}><Check size={13} />تایید و انتشار</Btn>}
+                {canChangeStatus && propertyFile.status === "DRAFT" && <Btn variant="primary" size="sm" fullWidth onClick={() => onAction("approve", propertyFile.id)}><Check size={13} />انتشار فایل</Btn>}
                 {propertyFile.status === "ARCHIVED"
                   ? <Btn variant="secondary" size="sm" fullWidth onClick={() => onAction("unarchive", propertyFile.id)}><CheckCircle2 size={13} />فعال کردن فایل</Btn>
                   : <Btn variant="secondary" size="sm" fullWidth disabled={propertyFile.status === "DRAFT"} onClick={() => onAction("archive", propertyFile.id)}><Archive size={13} />بایگانی فایل</Btn>}
@@ -291,7 +338,7 @@ function PropertyFileDetailPage({
       {statusModal && (
         <StatusChangeModal
           propertyFile={propertyFile}
-          canReject={canReviewPropertyFile}
+          canReject={false}
           onClose={() => setStatusModal(false)}
           onApply={(newSt, reason) => {
             if (newSt === "DRAFT" && canReviewPropertyFile) onAction("reject", propertyFile.id, undefined, reason);

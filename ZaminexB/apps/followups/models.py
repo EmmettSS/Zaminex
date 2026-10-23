@@ -52,7 +52,7 @@ class FollowUp(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="followups",
-        limit_choices_to={"role__in": ["AGENT", "RANGE_MANAGER"]},
+        limit_choices_to={"groups__name__in": ["AGENT", "RANGE_MANAGER"]},
         verbose_name="کارشناس",
     )
     consultant_name = models.CharField(max_length=255, blank=True, verbose_name="نام کارشناس")

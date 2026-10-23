@@ -1,5 +1,10 @@
+from decimal import Decimal
+
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+
+from apps.accounts.models import ScopeAlias
 
 
 class LegacyReviewStatus(models.TextChoices):
@@ -9,6 +14,7 @@ class LegacyReviewStatus(models.TextChoices):
 
 
 class Contact(models.Model):
+    version = models.PositiveIntegerField(default=1, verbose_name="نسخه")
     full_name = models.CharField(max_length=255, verbose_name="نام و نام خانوادگی")
     national_code = models.CharField(max_length=20, blank=True, db_index=True, verbose_name="کد ملی")
     email = models.EmailField(blank=True, verbose_name="ایمیل")
@@ -32,6 +38,17 @@ class Contact(models.Model):
 
 
 class ContactPhone(models.Model):
+    def save(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+        from .phones import normalize_phone
+
+        self.normalized_phone = normalize_phone(self.phone)
+        if not self.normalized_phone:
+            raise ValidationError({"phone": "شماره تماس باید شامل رقم باشد."})
+        if kwargs.get("update_fields") is not None:
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"normalized_phone"}
+        super().save(*args, **kwargs)
+
     contact = models.ForeignKey(Contact, on_delete=models.CASCADE, related_name="phones", verbose_name="شخص")
     phone = models.CharField(max_length=32, verbose_name="شماره تماس")
     normalized_phone = models.CharField(max_length=32, db_index=True, verbose_name="شماره نرمال‌شده")
@@ -47,7 +64,7 @@ class ContactPhone(models.Model):
         return self.phone
 
 
-class PropertyContact(models.Model):
+class PropertyParty(models.Model):
     class Role(models.TextChoices):
         OWNER = "OWNER", "مالک"
         REPRESENTATIVE = "REPRESENTATIVE", "نماینده"
@@ -56,14 +73,17 @@ class PropertyContact(models.Model):
 
     property = models.ForeignKey("properties.Property", on_delete=models.CASCADE, related_name="contact_links", verbose_name="ملک")
     contact = models.ForeignKey(Contact, on_delete=models.CASCADE, related_name="property_links", verbose_name="شخص")
+    ended_at = models.DateTimeField(null=True, blank=True, verbose_name="پایان ارتباط")
+    share_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))], verbose_name="سهم درصدی")
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.OWNER, verbose_name="نقش")
     is_primary = models.BooleanField(default=False, verbose_name="شخص اصلی")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
 
     class Meta:
+        db_table = "crm_propertycontact"
         verbose_name = "شخص مرتبط با ملک"
         verbose_name_plural = "اشخاص مرتبط با ملک"
-        constraints = [models.UniqueConstraint(fields=["property", "contact", "role"], name="uq_property_contact_role")]
+        constraints = [models.UniqueConstraint(fields=["property", "contact", "role"], name="uq_property_contact_role"), models.CheckConstraint(condition=models.Q(share_percent__isnull=True) | models.Q(share_percent__gte=0, share_percent__lte=100), name="ck_property_party_share_percent")]
 
 
 class CaseStatus(models.TextChoices):
@@ -85,12 +105,12 @@ class AcceptanceStatus(models.TextChoices):
     WITHDRAWAL_PENDING = "WITHDRAWAL_PENDING", "در انتظار تصمیم انصراف"
 
 
-class PropertyRegistrationRequest(models.Model):
+class PropertyRegistrationRequest(ScopeAlias, models.Model):
     code = models.CharField(max_length=40, unique=True, db_index=True, verbose_name="کد پرونده")
     contact = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name="property_cases", verbose_name="شخص مرتبط")
     description = models.TextField(blank=True, verbose_name="شرح اولیه")
     property_title = models.CharField(max_length=255, blank=True, verbose_name="عنوان ملک")
-    scope = models.ForeignKey("accounts.LegacyManagementScope", on_delete=models.PROTECT, null=True, blank=True, related_name="property_cases", verbose_name="رنج تاریخی")
+    legacy_scope_id = models.PositiveIntegerField(null=True, blank=True, editable=False)
     sales_range = models.ForeignKey("accounts.SalesRange", on_delete=models.PROTECT, null=True, blank=True, related_name="property_cases", verbose_name="رنج مسئول")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_property_cases", verbose_name="ثبت‌کننده")
     lead_status = models.CharField(max_length=20, choices=LeadStatus.choices, default=LeadStatus.PENDING, verbose_name="وضعیت پذیرش مدیر")
@@ -118,7 +138,7 @@ class PropertyRegistrationRequest(models.Model):
         verbose_name = "پرونده ثبت ملک"
         verbose_name_plural = "پرونده‌های ثبت ملک"
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["scope", "lead_status", "acceptance_status"]), models.Index(fields=["assigned_to", "acceptance_status"])]
+        indexes = [models.Index(fields=["sales_range", "lead_status", "acceptance_status"]), models.Index(fields=["assigned_to", "acceptance_status"])]
 
     def __str__(self):
         return self.code
@@ -257,11 +277,11 @@ class ConsultantWithdrawalRequest(models.Model):
         ordering = ["-requested_at"]
 
 
-class Inquiry(models.Model):
+class Inquiry(ScopeAlias, models.Model):
     code = models.CharField(max_length=40, unique=True, db_index=True, verbose_name="کد درخواست")
     contact = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name="inquiries", verbose_name="متقاضی")
     description = models.TextField(blank=True, verbose_name="شرح اولیه")
-    scope = models.ForeignKey("accounts.LegacyManagementScope", on_delete=models.PROTECT, null=True, blank=True, related_name="inquiries", verbose_name="رنج تاریخی")
+    legacy_scope_id = models.PositiveIntegerField(null=True, blank=True, editable=False)
     sales_range = models.ForeignKey("accounts.SalesRange", on_delete=models.PROTECT, null=True, blank=True, related_name="inquiries", verbose_name="رنج مسئول")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_inquiries", verbose_name="ثبت‌کننده")
     lead_status = models.CharField(max_length=20, choices=LeadStatus.choices, default=LeadStatus.PENDING, verbose_name="وضعیت پذیرش مدیر")
@@ -283,7 +303,7 @@ class Inquiry(models.Model):
         verbose_name = "درخواست متقاضی"
         verbose_name_plural = "درخواست‌های متقاضی"
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["scope", "lead_status", "acceptance_status"]), models.Index(fields=["assigned_to", "acceptance_status"])]
+        indexes = [models.Index(fields=["sales_range", "lead_status", "acceptance_status"]), models.Index(fields=["assigned_to", "acceptance_status"])]
 
     def __str__(self):
         return self.code
@@ -688,3 +708,6 @@ class WorkflowSettings(models.Model):
     def load(cls):
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
+
+
+PropertyContact = PropertyParty

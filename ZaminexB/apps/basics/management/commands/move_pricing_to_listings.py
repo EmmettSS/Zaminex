@@ -1,101 +1,49 @@
-from __future__ import annotations
+from decimal import Decimal
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
-from django.utils import timezone
 
 from apps.basics.models import DealType
-from apps.listings.models import PropertyFile
+from apps.listings.models import PropertyFile, PropertyFilePriceHistory
 from apps.properties.models import Property
-
-RENTAL_DEAL_TYPES = {"mortgage_rent", "full_mortgage"}
 
 
 class Command(BaseCommand):
-    help = "Copy legacy Property.price onto the matching PropertyFile pricing columns."
+    help = "انتقال صریح مبلغ فروش بایگانی‌شده به فایل عرضه بدون انتشار خودکار"
 
     def add_arguments(self, parser):
-        parser.add_argument(
-            "--dry-run",
-            action="store_true",
-            help="Report what would change without writing anything.",
-        )
-
-    def _apply_price(self, listing, price, deal_name):
-        if deal_name in RENTAL_DEAL_TYPES:
-            listing.deposit = price
-        else:
-            listing.sale_price = price
+        parser.add_argument("--dry-run", action="store_true")
 
     @transaction.atomic
     def handle(self, *args, **options):
-        dry_run = options["dry_run"]
-
-        self.stdout.write(self.style.MIGRATE_HEADING("\nانتقال قیمت از ملک به فایل"))
-
-        updated = created = skipped = 0
-
-        for prop in Property.objects.prefetch_related("property_files__deal_type"):
-            price = prop.price
-            if not price:
+        changed = skipped = 0
+        for prop in Property.objects.select_for_update():
+            snapshot = prop.legacy_data.get("pricing", {})
+            raw = snapshot.get("price")
+            if raw is None:
                 continue
-
-            listings = list(prop.property_files.all())
-
-            if listings:
-                for listing in listings:
-                    if listing.sale_price or listing.deposit or listing.monthly_rent:
-                        skipped += 1
-                        continue
-
-                    deal_name = listing.deal_type.name if listing.deal_type else "sale"
-                    self._apply_price(listing, price, deal_name)
-
-                    if not dry_run:
-                        listing.save(
-                            update_fields=[
-                                "sale_price",
-                                "deposit",
-                                "monthly_rent",
-                                "updated_at",
-                            ]
-                        )
-                    updated += 1
-                    self.stdout.write(
-                        f"    فایل #{listing.id} ({deal_name}) ← {price:,.0f}"
-                    )
-            else:
-                deal_name = "mortgage_rent" if prop.deal_type == "RENT" else "sale"
-                deal_type = DealType.objects.filter(name=deal_name).first()
-
-                listing = PropertyFile(
-                    property=prop,
-                    title=prop.title,
-                    description=prop.description or "",
-                    deal_type=deal_type,
-                    publish_channel=PropertyFile.PublishChannel.WEBSITE,
-                    status=PropertyFile.Status.DRAFT,
-                    created_by=prop.consultant,
-                    assigned_to=prop.consultant,
-                    start_date=timezone.now(),
-                )
-                self._apply_price(listing, price, deal_name)
-
-                if not dry_run:
-                    listing.save()
-                created += 1
-                self.stdout.write(
-                    f"    ملک #{prop.id} «{prop.title[:24]}» ← فایل جدید ({deal_name}) {price:,.0f}"
-                )
-
-        self.stdout.write(
-            f"\n  {updated} فایل به‌روزرسانی شد، {created} فایل ساخته شد، "
-            f"{skipped} فایل از قبل قیمت داشت"
-        )
-
-        if dry_run:
-            self.stdout.write(self.style.WARNING("\nاجرای آزمایشی — چیزی ذخیره نشد."))
+            if snapshot.get("deal_type") != "SALE":
+                skipped += 1
+                continue
+            amount = Decimal(str(raw))
+            deal_type = DealType.objects.filter(name="sale", family="SALE").first()
+            if deal_type is None:
+                skipped += 1
+                continue
+            supply = PropertyFile.objects.select_for_update().filter(property=prop, deal_type=deal_type).exclude(status="ARCHIVED").first()
+            if supply and (supply.sale_price is not None or supply.status == "SOLD"):
+                skipped += 1
+                continue
+            if supply is None:
+                version = deal_type.versions.filter(status="PUBLISHED").order_by("-version_number").first()
+                supply = PropertyFile(property=prop, deal_type=deal_type, deal_type_version=version, title=prop.title, status="DRAFT", publish_channel="WEBSITE", created_by=prop.consultant, assigned_to=prop.consultant)
+            supply.sale_price = amount
+            supply.version += 1 if supply.pk else 0
+            supply.save()
+            PropertyFilePriceHistory.objects.create(property_file=supply, sale_price=amount, deposit=supply.deposit, monthly_rent=supply.monthly_rent, price_details=supply.price_details)
+            prop.legacy_data = {**prop.legacy_data, "pricing_review_required": False}
+            prop.save(update_fields=["legacy_data"])
+            changed += 1
+        if options["dry_run"]:
             transaction.set_rollback(True)
-            return
-
-        self.stdout.write(self.style.SUCCESS("\nانتقال قیمت انجام شد."))
+        self.stdout.write(f"مبالغ فروش منتقل‌شده: {changed}؛ بدون تغییر یا نیازمند تعیین تکلیف: {skipped}")

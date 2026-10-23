@@ -108,9 +108,7 @@ def _normalise_request_data(data, *, aliases, list_fields, file_fields=()):
 def user_display_name(user) -> str:
     if not user:
         return "سیستم"
-    profile = getattr(user, "consultant_profile", None) or getattr(
-        user, "admin_profile", None
-    )
+    profile = getattr(user, "consultant_profile", None)
     profile_name = (getattr(profile, "full_name", "") or "").strip()
     return profile_name or (user.get_full_name() or "").strip() or user.username
 
@@ -132,7 +130,7 @@ def _subject_label(subject_type: str, subject) -> str:
         return "موضوع مرتبط"
     if subject_type == TicketSubject.PROPERTY:
         return f"{subject.title} · {subject.internal_code}"
-    if subject_type == TicketSubject.PROPERTY_FILE:
+    if subject_type in (TicketSubject.LISTING, TicketSubject.PROPERTY_FILE):
         property_title = getattr(getattr(subject, "property", None), "title", "")
         return f"{subject.title}{f' · {property_title}' if property_title else ''}"
     if subject_type == TicketSubject.FOLLOWUP:
@@ -164,7 +162,7 @@ def subject_summary(user, subject_type: str, subject) -> dict:
     }
     if subject_type == TicketSubject.PROPERTY:
         data.update({"title": subject.title, "internalCode": subject.internal_code})
-    elif subject_type == TicketSubject.PROPERTY_FILE:
+    elif subject_type in (TicketSubject.LISTING, TicketSubject.PROPERTY_FILE):
         data.update({"title": subject.title, "propertyId": subject.property_id})
     elif subject_type == TicketSubject.FOLLOWUP:
         data.update({"title": subject.title, "contact": subject.contact_name})
@@ -371,7 +369,7 @@ class TicketListSerializer(serializers.ModelSerializer):
             for p in self._participants(obj)
             if p.role == TicketParticipantRole.RECIPIENT
         ]
-        
+
         if (
             viewer
             and not getattr(viewer, "role", "") == "ADMIN"
@@ -392,7 +390,7 @@ class TicketListSerializer(serializers.ModelSerializer):
         participant = self._participant(obj)
         if participant:
             return bool(participant.is_read)
-        
+
         return True if viewer and getattr(viewer, "role", "") == "ADMIN" else False
 
     def get_isUnread(self, obj):
@@ -491,7 +489,7 @@ class TicketCreateSerializer(serializers.Serializer):
             file_fields={"attachments"},
         )
         if data.get("subject_type") == "LISTING":
-            data["subject_type"] = TicketSubject.PROPERTY_FILE
+            data["subject_type"] = TicketSubject.LISTING
         return super().to_internal_value(data)
 
     def validate(self, attrs):
@@ -511,7 +509,7 @@ class TicketCreateSerializer(serializers.Serializer):
             from apps.properties.models import Property
 
             subject = None
-            if subject_type == TicketSubject.PROPERTY_FILE:
+            if subject_type in (TicketSubject.LISTING, TicketSubject.PROPERTY_FILE):
                 subject = PropertyFile.objects.filter(
                     pk=attrs["subject_id"],
                     status=PropertyFile.Status.ACTIVE,

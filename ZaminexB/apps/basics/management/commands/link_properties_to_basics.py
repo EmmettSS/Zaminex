@@ -107,7 +107,7 @@ class Command(BaseCommand):
                 listing_skipped += 1
                 continue
 
-            source = (listing.property.deal_type or "").upper() if listing.property else ""
+            source = ((listing.property.legacy_data or {}).get("pricing", {}).get("deal_type") or "").upper() if listing.property else ""
             target = DEAL_TYPE_MAP.get(source)
             if not target:
                 listing_unmapped.append((listing.id, source or "—"))

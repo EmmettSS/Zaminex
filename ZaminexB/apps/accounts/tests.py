@@ -121,7 +121,7 @@ class ConsultantProfileViewSetTests(TestCase):
         )
         url = reverse("accounts:consultant-detail", args=[other_profile.id])
         res = self.client.patch(url, {"full_name": "Hacked Name"}, format="json")
-        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
 
 
 class ConsultantListAdminVisibilityTests(TestCase):
@@ -319,7 +319,7 @@ class ConsultantFullDeletionTests(TestCase):
         res = self.client_api.delete(
             reverse("accounts:consultant-detail", args=[self.profile.id])
         )
-        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
         self.assertTrue(User.objects.filter(pk=self.agent.pk).exists())
 
     def test_non_admin_cannot_create_consultant(self):
@@ -788,7 +788,7 @@ class SmsProviderFallbackTests(TestCase):
     def test_keys_are_not_stored_in_plain_text(self):
         config = SmsProviderSettings.objects.get(pk=1)
         self.assertNotEqual(config.smsir_api_key, "smsir-key")
-        self.assertTrue(config.smsir_api_key.startswith("enc:v1:"))
+        self.assertTrue(config.smsir_api_key.startswith("enc:v2:"))
         self.assertEqual(config.smsir_api_key_plain, "smsir-key")
         self.assertEqual(config.kavenegar_api_key_plain, "kave-key")
 
@@ -969,7 +969,7 @@ class SmsAdminTests(TestCase):
         self.assertEqual(res.status_code, 302)
 
         config.refresh_from_db()
-        self.assertTrue(config.smsir_api_key.startswith("enc:v1:"))
+        self.assertTrue(config.smsir_api_key.startswith("enc:v2:"))
         self.assertEqual(config.smsir_api_key_plain, "fresh-key")
 
     def test_singletons_cannot_be_added_or_deleted_once_present(self):

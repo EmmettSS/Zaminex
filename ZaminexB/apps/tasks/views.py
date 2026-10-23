@@ -59,6 +59,7 @@ class TaskViewSet(viewsets.ModelViewSet):
             "inquiry",
             "inquiry__contact",
         ).prefetch_related(
+            "assigned_to__groups", "created_by__groups",
             Prefetch(
                 "property__property_files",
                 queryset=PropertyFile.objects.select_related("deal_type"),

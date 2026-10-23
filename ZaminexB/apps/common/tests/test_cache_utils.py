@@ -488,7 +488,7 @@ class CacheAccessDisciplineTests(TestCase):
     ALLOWED = {
         "apps/common/cache_utils.py",
     }
-    
+
     SKIPPED_PARTS = {"tests", "migrations", "__pycache__"}
 
     def _production_importers(self):
@@ -501,7 +501,7 @@ class CacheAccessDisciplineTests(TestCase):
             relative = path.relative_to(root).as_posix()
             if any(part in self.SKIPPED_PARTS for part in path.parts):
                 continue
-            if path.name == "testing.py" or path.name.startswith("test_"):
+            if path.name == "testing.py" or path.name.startswith("test") or path.parent.name == "tests":
                 continue
             try:
                 tree = ast.parse(path.read_text(encoding="utf-8"))

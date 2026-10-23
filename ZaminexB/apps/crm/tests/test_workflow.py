@@ -165,12 +165,16 @@ class CrmWorkflowTests(TestCase):
             self.assertEqual(self.client.get(media_path).status_code, 403)
             self.client.force_authenticate(user=None)
             self.assertEqual(self.client.get(media_path).status_code, 403)
-            self.auth(self.admin)
-            downloaded = self.client.get(media_path)
+            from django.test import Client
+
+            browser = Client()
+            browser.force_login(self.admin)
+            downloaded = browser.get(media_path)
             self.assertEqual(downloaded.status_code, 200)
             self.assertEqual(downloaded["Content-Disposition"], "attachment")
             self.assertIn("no-store", downloaded["Cache-Control"])
-            self.assertEqual(downloaded.content, b"%PDF-1.7\\ncontract document\\n%%EOF")
+            self.assertEqual(b"".join(downloaded.streaming_content), b"%PDF-1.7\\ncontract document\\n%%EOF")
+            self.auth(self.admin)
             invalid_upload = self.client.post(
                 upload_url,
                 {
@@ -327,7 +331,7 @@ class CrmWorkflowTests(TestCase):
         self.assertEqual(summary.data["pending_leads"], 1)
         in_scope_case.refresh_from_db()
 
-    def test_default_crud_mutations_are_closed(self):
+    def test_contact_requires_a_version_and_direct_destructive_mutations_are_closed(self):
         contact = models.Contact.objects.create(full_name="مخاطب آزمون", created_by=self.admin)
         self.auth(self.admin)
         patch = self.client.patch(
@@ -335,7 +339,7 @@ class CrmWorkflowTests(TestCase):
             {"full_name": "تغییر غیرمجاز"},
             format="json",
         )
-        self.assertEqual(patch.status_code, 405)
+        self.assertEqual(patch.status_code, 400)
         delete = self.client.delete(f"/crm/api/contacts/{contact.pk}/")
         self.assertEqual(delete.status_code, 405)
         membership = self.client.post(

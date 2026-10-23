@@ -21,6 +21,7 @@ from .models import (
     LoginMethod,
     Role,
     RolePermission,
+    ROLE_GROUP_MAP,
     SalesRange,
     ScopeMembership,
     UserRole,
@@ -274,7 +275,7 @@ class ConsultantProfileViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         queryset = ConsultantProfile.objects.select_related("user").filter(
-            user__role__in=[UserRole.AGENT, UserRole.RANGE_MANAGER]
+            user__groups__name__in=["AGENT", "RANGE_MANAGER"]
         )
         if user_is_admin(user):
             return queryset
@@ -415,7 +416,7 @@ class AdminProfileViewSet(viewsets.GenericViewSet):
 
     def get_queryset(self):
         return AdminProfile.objects.select_related("user").filter(
-            user__role=UserRole.ADMIN
+            user__groups__name="GENERAL_MANAGER"
         )
 
     def _get_or_create_profile(self, user):
@@ -472,7 +473,9 @@ class RolePermissionMatrixView(APIView):
             if role.is_locked or role.code == UserRole.ADMIN:
                 codes = list(PERMISSION_CODES)
             else:
-                codes = sorted(role.permissions.values_list("code", flat=True))
+                from django.contrib.auth.models import Group
+
+                codes = sorted(set(Group.objects.filter(name=ROLE_GROUP_MAP.get(role.code)).values_list("permissions__codename", flat=True)) & set(PERMISSION_CODES))
             role_rows.append(
                 {
                     "code": role.code,
@@ -532,6 +535,9 @@ class RolePermissionMatrixView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         role.permissions.set(RolePermission.objects.filter(code__in=normalized))
+        from .signals import synchronize_role_group_permissions
+
+        synchronize_role_group_permissions(Role.permissions.through, role, "post_add", False)
         return Response(self._payload(request.user))
 
 
@@ -629,10 +635,10 @@ class RangeUserOptionsView(APIView):
 
         User = get_user_model()
         managers = User.objects.filter(
-            role=UserRole.RANGE_MANAGER, is_active=True
+            groups__name="RANGE_MANAGER", is_active=True
         ).order_by("first_name", "last_name", "username")
         members = User.objects.filter(
-            role=UserRole.AGENT, is_active=True
+            groups__name="AGENT", is_active=True
         ).order_by("first_name", "last_name", "username")
         return Response(
             {

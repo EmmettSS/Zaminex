@@ -84,7 +84,7 @@ class ReferenceCatalogTests(Phase5Base):
         ):
             self.client.get(f"/basics/api/schema/property-form/?propertyType={t1.pk}")
             self.client.get(f"/basics/api/schema/property-form/?propertyType={t2.pk}")
-            
+
             r1 = self.client.get(f"/basics/api/schema/property-form/?propertyType={t1.pk}")
             r2 = self.client.get(f"/basics/api/schema/property-form/?propertyType={t2.pk}")
         self.assertEqual(calls, [t1.pk, t2.pk])
@@ -97,7 +97,7 @@ class ReferenceCatalogTests(Phase5Base):
         calls = []
         with mock.patch.object(
             basics_views,
-            "_build_listing_form_payload",
+            "_build_property_file_form_payload",
             side_effect=lambda dt: calls.append(("listing", dt.pk)) or {"dealType": {"id": dt.pk}},
         ):
             self.client.get(f"/basics/api/schema/listing-form/?dealType={dt1.pk}")
@@ -115,7 +115,7 @@ class ReferenceCatalogTests(Phase5Base):
             self.client.get("/basics/api/schema/search/")
             self.client.get(f"/basics/api/schema/search/?propertyType={PropertyType.objects.first().pk if PropertyType.objects.exists() else 999}")
             self.client.get("/basics/api/schema/search/")
-            
+
         self.assertEqual(scalls.count((None, None)), 1)
 
 
@@ -197,7 +197,7 @@ class ReferenceInvalidationTests(Phase5Base):
         calls = []
         with mock.patch.object(
             basics_views,
-            "_build_listing_form_payload",
+            "_build_property_file_form_payload",
             side_effect=lambda dt: calls.append(1) or {"fields": []},
         ):
             self.client.get(f"/basics/api/schema/listing-form/?dealType={self.dt.pk}")
@@ -425,7 +425,7 @@ class CountCacheTests(Phase5Base):
         for p in self._make_properties(5, admin, offset=1000):
             p.is_shared = False
             p.save(update_fields=["is_shared"])
-            
+
         res_admin = self.client.get("/properties/api/properties/?page=1&page_size=20")
         self.assertEqual(res_admin.json()["count"], 30)
 
@@ -445,7 +445,7 @@ class CountCacheTests(Phase5Base):
 
         self.assertEqual(r1.json()["count"], 5)
         self.assertEqual(r2.json()["count"], 5)
-        
+
         count_queries = sum(
             1
             for q in ctx2.captured_queries
@@ -473,6 +473,6 @@ class CountCacheTests(Phase5Base):
         Property.objects.filter(id__in=page2_ids).delete()
 
         res = self.client.get("/properties/api/properties/?page=2&page_size=20")
-        
+
         self.assertEqual(res.status_code, 200)
         self.assertEqual(len(res.json()["results"]), 2)

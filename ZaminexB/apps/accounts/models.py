@@ -1,4 +1,4 @@
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, Group
 from django.conf import settings
 from django.core.validators import RegexValidator
 from django.db import models
@@ -28,17 +28,43 @@ ROLE_GROUP_MAP = {value: key for key, value in GROUP_ROLE_MAP.items()}
 
 
 class User(AbstractUser):
-    role = models.CharField(
-        max_length=20,
-        choices=UserRole.choices,
-        default=UserRole.AGENT,
-        db_index=True,
-        verbose_name="نقش کاربری",
-    )
+    def __init__(self, *args, **kwargs):
+        self._initial_role = kwargs.pop("role", None)
+        super().__init__(*args, **kwargs)
+
+    @property
+    def role(self):
+        if not self.pk:
+            return ""
+        from .permissions import user_group_names
+
+        names = user_group_names(self)
+        for group_name, role_code in GROUP_ROLE_MAP.items():
+            if group_name in names:
+                return role_code
+        return ""
+
+    def save(self, *args, **kwargs):
+        adding = self._state.adding
+        super().save(*args, **kwargs)
+        if adding:
+            role_code = self._initial_role or (UserRole.ADMIN if self.is_superuser else UserRole.AGENT)
+            group_name = ROLE_GROUP_MAP.get(role_code)
+            if group_name:
+                self.groups.add(Group.objects.get_or_create(name=group_name)[0])
+            self._initial_role = None
 
     class Meta:
         verbose_name = "کاربر"
         verbose_name_plural = "کاربران"
+
+    @property
+    def staff_profile(self):
+        return self.consultant_profile
+
+    @property
+    def admin_profile(self):
+        return self.consultant_profile
 
     @property
     def is_admin_role(self):
@@ -100,19 +126,21 @@ class Role(models.Model):
 
 
 class SalesRange(models.Model):
+    version = models.PositiveIntegerField(default=1, verbose_name="نسخه")
+    legacy_metadata = models.JSONField(default=list, blank=True, verbose_name="سوابق نگاشت")
     name = models.CharField(max_length=120, unique=True, verbose_name="نام رنج")
     managers = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
         blank=True,
         related_name="managed_ranges",
-        limit_choices_to={"role": UserRole.RANGE_MANAGER},
+        limit_choices_to={"groups__name": GROUP_RANGE_MANAGER},
         verbose_name="مدیران رنج",
     )
     members = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
         blank=True,
         related_name="sales_ranges",
-        limit_choices_to={"role": UserRole.AGENT},
+        limit_choices_to={"groups__name": GROUP_AGENT},
         verbose_name="کارشناسان رنج",
     )
     is_active = models.BooleanField(default=True, verbose_name="فعال")
@@ -145,7 +173,8 @@ class LoginAttempt(models.Model):
         return self.username
 
 
-class ConsultantProfile(models.Model):
+class StaffProfile(models.Model):
+    legacy_metadata = models.JSONField(default=dict, blank=True, verbose_name="سوابق پروفایل پیشین")
     mobile_validator = RegexValidator(
         regex=r"^09\d{9}$",
         message="شماره موبایل معتبر نیست. شماره باید با ۰۹ شروع شود و ۱۱ رقم باشد.",
@@ -160,15 +189,18 @@ class ConsultantProfile(models.Model):
     full_name = models.CharField(max_length=255, verbose_name="نام و نام خانوادگی")
     mobile = models.CharField(max_length=11, validators=[mobile_validator], unique=True, null=True, blank=True, verbose_name="شماره موبایل")
     branch = models.CharField(max_length=255, verbose_name="شعبه")
-    profile_image = models.ImageField(upload_to="consultants/profile/", blank=True, null=True, verbose_name="تصویر پروفایل", # apps.common.media looks this column up on every avatar request.
+    profile_image = models.ImageField(upload_to="consultants/profile/", blank=True, null=True, verbose_name="تصویر پروفایل",
         db_index=True)
     hired_at = models.DateField(default=datetime.date.today, verbose_name="تاریخ استخدام")
+    staff_code = models.CharField(max_length=40, unique=True, null=True, blank=True, verbose_name="کد پرسنلی")
+    version = models.PositiveIntegerField(default=1, verbose_name="نسخه")
     notes = models.TextField(blank=True, verbose_name="یادداشت‌ها")
     is_active = models.BooleanField(default=True, verbose_name="فعال")
 
     class Meta:
-        verbose_name = "پروفایل کارشناس"
-        verbose_name_plural = "پروفایل‌های کارشناسان"
+        db_table = "accounts_consultantprofile"
+        verbose_name = "پروفایل کارمند"
+        verbose_name_plural = "پروفایل‌های کارکنان"
         ordering = ["full_name"]
 
     def __str__(self):
@@ -301,60 +333,32 @@ class SmsLoginCode(models.Model):
         return f"{self.mobile} ({self.created_at:%Y-%m-%d %H:%M})"
 
 
-class AdminProfile(models.Model):
-    mobile_validator = RegexValidator(
-        regex=r"^09\d{9}$",
-        message="شماره موبایل معتبر نیست. شماره باید با ۰۹ شروع شود و ۱۱ رقم باشد.",
-    )
-
-    user = models.OneToOneField(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="admin_profile",
-        verbose_name="حساب کاربری",
-    )
-    full_name = models.CharField(max_length=255, blank=True, verbose_name="نام و نام خانوادگی")
-    mobile = models.CharField(max_length=11, validators=[mobile_validator], null=True, blank=True, verbose_name="شماره موبایل")
-    branch = models.CharField(max_length=255, blank=True, default="شعبه مرکزی", verbose_name="شعبه")
-    profile_image = models.ImageField(upload_to="admins/profile/", blank=True, null=True, verbose_name="تصویر پروفایل", # apps.common.media looks this column up on every avatar request.
-        db_index=True)
-    hired_at = models.DateField(default=datetime.date.today, verbose_name="تاریخ استخدام")
-    notes = models.TextField(blank=True, verbose_name="یادداشت‌ها")
-    is_active = models.BooleanField(default=True, verbose_name="فعال")
-
-    class Meta:
-        verbose_name = "پروفایل مدیر"
-        verbose_name_plural = "پروفایل‌های مدیران"
-        ordering = ["full_name"]
-
-    def __str__(self):
-        return self.full_name or self.user.username
-
-class LegacyManagementScope(models.Model):
-    name = models.CharField(max_length=120, unique=True, verbose_name="نام رنج قدیمی")
-    legacy_range = models.OneToOneField("accounts.SalesRange", on_delete=models.SET_NULL, null=True, blank=True, related_name="legacy_management_scope", verbose_name="رنج پیشین")
-    sales_range = models.OneToOneField("accounts.SalesRange", on_delete=models.SET_NULL, null=True, blank=True, related_name="crm_legacy_scope", verbose_name="رنج مرجع")
-    mapping_note = models.TextField(blank=True, verbose_name="یادداشت نگاشت داده‌های قدیمی")
-    is_active = models.BooleanField(default=True, verbose_name="فعال")
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
-    updated_at = models.DateTimeField(auto_now=True, verbose_name="تاریخ بروزرسانی")
-
-    class Meta:
-        db_table = "accounts_managementscope"
-        verbose_name = "رنج قدیمی CRM"
-        verbose_name_plural = "رنج‌های قدیمی CRM"
-        ordering = ["name"]
-
-    def __str__(self):
-        return self.name
+AdminProfile = StaffProfile
 
 
-class ScopeMembership(models.Model):
+class ScopeAlias:
+    @property
+    def scope(self):
+        return self.sales_range
+
+    @scope.setter
+    def scope(self, value):
+        self.sales_range = value
+
+    @property
+    def scope_id(self):
+        return self.sales_range_id
+
+    @scope_id.setter
+    def scope_id(self, value):
+        self.sales_range_id = value
+
+
+class ScopeMembership(ScopeAlias, models.Model):
     class MembershipRole(models.TextChoices):
         MANAGER = "MANAGER", "مدیر رنج"
         MEMBER = "MEMBER", "عضو"
 
-    scope = models.ForeignKey(LegacyManagementScope, on_delete=models.SET_NULL, null=True, blank=True, related_name="memberships", verbose_name="رنج تاریخی")
     sales_range = models.ForeignKey(SalesRange, on_delete=models.SET_NULL, null=True, blank=True, related_name="membership_history", verbose_name="رنج مرجع")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="scope_memberships", verbose_name="کاربر")
     membership_role = models.CharField(max_length=20, choices=MembershipRole.choices, verbose_name="نقش در رنج")
@@ -366,7 +370,7 @@ class ScopeMembership(models.Model):
         verbose_name = "عضویت رنج"
         verbose_name_plural = "سوابق عضویت رنج"
         ordering = ["-started_at"]
-        indexes = [models.Index(fields=["user", "ended_at"]), models.Index(fields=["scope", "ended_at"]), models.Index(fields=["sales_range", "ended_at"], name="idx_scope_range_end")]
+        indexes = [models.Index(fields=["user", "ended_at"]), models.Index(fields=["sales_range", "ended_at"], name="idx_scope_range_end")]
 
     def __str__(self):
         return f"{self.user} - {self.sales_range or self.scope}"
@@ -379,8 +383,6 @@ class ScopeTransferHistory(models.Model):
 
     subject_type = models.CharField(max_length=20, choices=SubjectType.choices, verbose_name="نوع موضوع")
     subject_id = models.PositiveIntegerField(db_index=True, verbose_name="شناسه موضوع")
-    from_scope = models.ForeignKey(LegacyManagementScope, on_delete=models.SET_NULL, null=True, blank=True, related_name="transfers_from", verbose_name="رنج مبدأ قدیمی")
-    to_scope = models.ForeignKey(LegacyManagementScope, on_delete=models.SET_NULL, null=True, blank=True, related_name="transfers_to", verbose_name="رنج مقصد قدیمی")
     from_sales_range = models.ForeignKey(SalesRange, on_delete=models.SET_NULL, null=True, blank=True, related_name="transfers_from", verbose_name="رنج مبدأ")
     to_sales_range = models.ForeignKey(SalesRange, on_delete=models.SET_NULL, null=True, blank=True, related_name="transfers_to", verbose_name="رنج مقصد")
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="scope_transfers", verbose_name="انجام‌دهنده")
@@ -393,4 +395,19 @@ class ScopeTransferHistory(models.Model):
         ordering = ["-created_at"]
 
 
-ManagementScope = LegacyManagementScope
+ManagementScope = SalesRange
+
+
+ConsultantProfile = StaffProfile
+
+
+class GroupSettings(models.Model):
+    group = models.OneToOneField(Group, on_delete=models.CASCADE, related_name="crm_settings", verbose_name="گروه")
+    version = models.PositiveIntegerField(default=1, verbose_name="نسخه")
+
+    class Meta:
+        verbose_name = "تنظیمات گروه"
+        verbose_name_plural = "تنظیمات گروه‌ها"
+
+
+UserGroupMembership = User.groups.through

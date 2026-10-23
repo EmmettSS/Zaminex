@@ -403,6 +403,7 @@ function AddPropertyWizard({
   return (
     <div className="p-6 max-w-2xl mx-auto">
       <div className="flex items-center gap-1.5 mb-6 text-xs text-muted-foreground"><button onClick={() => navigate(propertiesPage)} className="hover:text-foreground">املاک</button><ChevronRight size={12} /><span className="text-foreground font-medium">افزودن ملک</span></div>
+      <h1 className="mb-6 text-xl font-bold text-foreground">افزودن ملک</h1>
       <div className="flex items-center gap-0 mb-8">
         {labels.map((label, i) => {
           const n = i + 1; const done = n < step; const active = n === step;

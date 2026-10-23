@@ -21,30 +21,23 @@ def user_is_range_manager(user) -> bool:
         return True
     if getattr(user, "role", "") == UserRole.RANGE_MANAGER:
         return True
-    return SalesRange.objects.filter(managers=user, is_active=True).exists()
+    from .scope_memberships import active_memberships
+
+    return active_memberships().filter(user=user, membership_role="MANAGER").exists()
 
 
 def team_user_ids(user):
     if user_is_admin(user):
         return None
 
-    cached = getattr(user, "_zaminex_team_user_ids", _UNSET)
-    if cached is not _UNSET:
-        return cached
+    from .scope_memberships import active_memberships
 
     if user_is_range_manager(user):
-        ids = set(
-            SalesRange.objects.filter(managers=user, is_active=True).values_list(
-                "members__id", flat=True
-            )
-        )
-        ids.discard(None)
+        managed = active_memberships().filter(user=user, membership_role="MANAGER").values_list("sales_range_id", flat=True)
+        ids = set(active_memberships().filter(sales_range_id__in=managed).values_list("user_id", flat=True))
         ids.add(user.pk)
-    else:
-        ids = {user.pk}
-
-    user._zaminex_team_user_ids = ids
-    return ids
+        return ids
+    return {user.pk}
 
 
 def user_in_scope(user, other_user_id) -> bool:
@@ -72,15 +65,12 @@ def range_names_for_user(user) -> list[str]:
             .order_by("name")
             .values_list("name", flat=True)
         )
+    from .scope_memberships import active_memberships
+
+    memberships = active_memberships().filter(user=user)
     if user_is_range_manager(user):
-        names = SalesRange.objects.filter(
-            managers=user, is_active=True
-        ).order_by("name").values_list("name", flat=True)
-    else:
-        names = SalesRange.objects.filter(
-            members=user, is_active=True
-        ).order_by("name").values_list("name", flat=True)
-    return list(dict.fromkeys(names))
+        memberships = memberships.filter(membership_role="MANAGER")
+    return list(memberships.order_by("sales_range__name").values_list("sales_range__name", flat=True).distinct())
 
 
 def can_manage_team_member(actor, target_user) -> bool:

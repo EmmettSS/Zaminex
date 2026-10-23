@@ -120,3 +120,29 @@ DEFAULT_ROLE_PERMISSIONS = {
 }
 
 ROLE_DEFINITIONS = ROLE_DEFINITIONS + (("FINANCE", "مالی", 40, False),)
+
+FOUNDATION_PERMISSION_DEFINITIONS = (
+    ("staff.manage", "مدیریت کارکنان", "کارکنان", 50, 30),
+    ("group.manage", "مدیریت گروه‌ها و مجوزها", "گروه‌ها", 55, 10),
+    ("property.view", "مشاهده املاک مجاز", "املاک", 10, 5),
+    ("listing.view", "مشاهده فایل‌های عرضه", "فایل‌ها", 20, 5),
+    ("listing.create", "ایجاد فایل عرضه", "فایل‌ها", 20, 60),
+    ("listing.edit", "ویرایش فایل عرضه", "فایل‌ها", 20, 70),
+    ("listing.status", "تغییر وضعیت عرضه", "فایل‌ها", 20, 80),
+    ("introduction.view", "مشاهده معرفی‌ها", "متقاضی", 17, 50),
+    ("viewing.view", "مشاهده بازدیدها", "متقاضی", 17, 60),
+    ("deal.view", "مشاهده مذاکرات", "معامله", 18, 20),
+    ("contract.view", "مشاهده صف قرارداد", "قرارداد", 85, 20),
+    ("ticket.view", "مشاهده تیکت‌های مرتبط", "تیکت‌ها", 60, 30),
+    ("ticket.create", "ثبت تیکت", "تیکت‌ها", 60, 40),
+    ("report.view", "مشاهده گزارش‌های مجاز", "گزارش‌ها", 70, 40),
+)
+PERMISSION_DEFINITIONS += FOUNDATION_PERMISSION_DEFINITIONS
+PERMISSION_CODES = tuple(item[0] for item in PERMISSION_DEFINITIONS)
+DEFAULT_ROLE_PERMISSIONS = {
+    **DEFAULT_ROLE_PERMISSIONS,
+    "ADMIN": frozenset(PERMISSION_CODES),
+    "RANGE_MANAGER": DEFAULT_ROLE_PERMISSIONS["RANGE_MANAGER"] | {"property.view", "listing.view", "listing.create", "listing.edit", "listing.status", "introduction.view", "viewing.view", "deal.view", "ticket.view", "ticket.create", "report.view"},
+    "AGENT": DEFAULT_ROLE_PERMISSIONS["AGENT"] | {"property.view", "listing.view", "listing.create", "listing.edit", "listing.status", "introduction.view", "viewing.view", "deal.view", "ticket.view", "ticket.create"},
+    "FINANCE": FINANCE_PERMISSIONS | {"report.view"},
+}

@@ -5,7 +5,6 @@ from django.db import transaction
 from django.utils.text import slugify
 
 from apps.basics.models import City, District, Province
-from apps.common.models import District as LegacyDistrict
 from apps.properties.models import Property
 
 
@@ -79,8 +78,8 @@ class Command(BaseCommand):
 
         names: list[str] = []
 
-        for legacy in LegacyDistrict.objects.all():
-            label = (legacy.name or "").strip()
+        for legacy in District.objects.filter(city__isnull=True):
+            label = (legacy.display_name or legacy.name or "").strip()
             if label and label not in names:
                 names.append(label)
 
@@ -112,6 +111,15 @@ class Command(BaseCommand):
                 districts[label] = existing
                 reused += 1
                 self.stdout.write(f"    = {label}")
+                continue
+
+            unresolved = District.objects.filter(city__isnull=True, display_name=label).first()
+            if unresolved is not None:
+                unresolved.city = city
+                if not dry_run:
+                    unresolved.save(update_fields=["city", "updated_at"])
+                districts[label] = unresolved
+                reused += 1
                 continue
 
             district = District(

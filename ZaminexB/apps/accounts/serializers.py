@@ -128,7 +128,10 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
 
         user = instance.user
         if role and self.context.get("is_admin_request"):
-            user.role = role
+            from django.contrib.auth.models import Group
+            from .models import ROLE_GROUP_MAP
+
+            user.groups.set([Group.objects.get_or_create(name=ROLE_GROUP_MAP[role])[0]])
         if first_name is not None:
             user.first_name = first_name
         if last_name is not None:
@@ -286,14 +289,14 @@ class SalesRangeSerializer(serializers.ModelSerializer):
         source="managers",
         write_only=True,
         required=False,
-        queryset=User.objects.filter(role=UserRole.RANGE_MANAGER, is_active=True),
+        queryset=User.objects.filter(groups__name="RANGE_MANAGER", is_active=True),
     )
     member_ids = serializers.PrimaryKeyRelatedField(
         many=True,
         source="members",
         write_only=True,
         required=False,
-        queryset=User.objects.filter(role=UserRole.AGENT, is_active=True),
+        queryset=User.objects.filter(groups__name="AGENT", is_active=True),
     )
 
     class Meta:

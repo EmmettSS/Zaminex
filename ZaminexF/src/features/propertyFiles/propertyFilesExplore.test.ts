@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PropertyFilesPage } from "./pages/PropertyFilesPage";
+import { getRoleNavPages } from "../../shared/lib/navPages";
 import { buildAppPath, parseAppLocation } from "../../shared/lib/appRouting";
 
 const read = (relativePath: string): string =>
@@ -40,12 +41,14 @@ describe("staff propertyFile explorer routes", () => {
   });
 
   it("wires sidebar navigation and browser history to an independent explore route", () => {
-    expect(app).toMatch(/case "property-files":\s*case "my-property-files":\s*case "property-files-explore":/);
+    expect(app).toContain('pageRegistry["my-property-files"] = pageRegistry["property-files"]');
+    expect(app).toContain('pageRegistry["property-files-explore"] = pageRegistry["property-files"]');
     expect(app).toContain('initialTab={page === "property-files-explore" ? "explore" : "mine"}');
     expect(app).toContain("navigate={navigate}");
-    expect(sidebar).toContain('page: "property-files-explore"');
-    expect(sidebar).toContain("navigate(c.page)");
-    expect(sidebar).toContain('"فایل‌ها"');
+    for (const role of ["admin", "range_manager", "consultant"] as const) {
+      expect(getRoleNavPages(role).some((item) => item.page === "property-files-explore")).toBe(true);
+    }
+    expect(sidebar).toContain("navigate(item.page)");
     expect(routing).toContain('return "/app/property-files/explore/"');
     expect(app).toContain('window.history.pushState({ page: nextPage }, "", destination)');
     expect(app).toContain('window.addEventListener("popstate", handlePopState)');

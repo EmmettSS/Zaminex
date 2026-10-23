@@ -69,7 +69,7 @@ def effective_sale_price(property_obj: Property) -> Decimal | None:
     if prices:
         return max(prices)
 
-    return property_obj.price
+    return None
 
 
 def annotate_effective_prices(properties) -> dict[int, Decimal]:
@@ -522,7 +522,7 @@ def content_richness_score(property_file: PropertyFile, images_count: int | None
 
     has_price = any(
         [property_file.sale_price, property_file.deposit, property_file.monthly_rent]
-    ) or bool(prop and prop.price)
+    )
 
     if prop and property_file.title and has_price and prop.area and prop.neighborhood and desc:
         score += 1

@@ -107,7 +107,7 @@ class OptionsAgreementTests(_OptionsBase):
         _sale_listing(self.priced, 2_900_000_000, self.agent)
         self.unpriced = _make_property(
             self.agent, title="بدون آگهی", neighborhood="نیاوران",
-            status=Property.Status.SOLD, price=1_750_000_000, area=90,
+            status=Property.Status.SOLD, area=90,
         )
 
     def _option(self, title):
@@ -129,8 +129,8 @@ class OptionsAgreementTests(_OptionsBase):
     def test_price_prefers_the_highest_sale_listing(self):
         self.assertEqual(self._option("قیمت‌دار")["price"], "2900000000")
 
-    def test_price_falls_back_to_the_property_column(self):
-        self.assertEqual(self._option("بدون آگهی")["price"], "1750000000")
+    def test_price_is_empty_without_a_sale_supply(self):
+        self.assertIsNone(self._option("بدون آگهی")["price"])
 
     def test_scalar_fields_match_the_list_serializer(self):
         for title in ("قیمت‌دار", "بدون آگهی"):
@@ -226,12 +226,10 @@ class OptionsQueryScaleTests(_OptionsBase):
                     consultant=self.agent,
                     title=f"{tag}{i}",
                     property_type="APARTMENT",
-                    deal_type="SALE",
                     status=Property.Status.AVAILABLE,
                     area=100,
                     address="تهران",
                     neighborhood=f"محله {i % 10}",
-                    price=1_000_000_000 + i,
                     internal_code=f"Z{tag}_{i:05d}",
                 )
                 for i in range(n)

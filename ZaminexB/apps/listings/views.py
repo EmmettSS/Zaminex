@@ -240,11 +240,9 @@ def _active_property_file_queryset(user=None, params=None):
         "property__district__city",
         "property__consultant",
         "property__consultant__consultant_profile",
-        "property__consultant__admin_profile",
         "assigned_to",
         "assigned_to__consultant_profile",
-        "assigned_to__admin_profile",
-    ).prefetch_related("property__images")
+    ).prefetch_related("property__images", "property__consultant__groups", "assigned_to__groups")
 
 
 class PublicPropertyFileExploreView(generics.ListAPIView):
@@ -358,6 +356,7 @@ class PropertyFileViewSet(viewsets.ModelViewSet):
                 'property', 'created_by', 'assigned_to', 'deal_type'
             )
 
+        qs = qs.prefetch_related("created_by__groups", "assigned_to__groups")
         if self.action == "list":
             qs = qs.select_related(
                 'assigned_to__consultant_profile',
@@ -512,6 +511,33 @@ class PropertyFileViewSet(viewsets.ModelViewSet):
         )
         return Response(serializer.data)
 
+    @action(detail=True, methods=["get"])
+    def versions(self, request, pk=None):
+        property_file = self.get_object()
+        return Response([
+            {"version": item.version_number, "snapshot": item.snapshot, "changed_by": item.changed_by_id, "created_at": item.created_at}
+            for item in property_file.versions.all()
+        ])
+
+    @action(detail=True, methods=["post"])
+    def transition(self, request, pk=None):
+        property_file = self.get_object()
+        if not has_permission(request.user, "property_file.status"):
+            return Response({"detail": "شما اجازه تغییر وضعیت فایل را ندارید."}, status=status.HTTP_403_FORBIDDEN)
+        if not user_is_admin(request.user) and not user_in_scope(request.user, property_file.assigned_to_id):
+            return Response({"detail": "شما اجازه انجام این عملیات را ندارید."}, status=status.HTTP_403_FORBIDDEN)
+        expected_version = request.data.get("version")
+        if expected_version is not None and str(expected_version) != str(property_file.version):
+            return Response({"detail": "نسخه فایل تغییر کرده است؛ صفحه را تازه کنید.", "code": "version_conflict"}, status=status.HTTP_409_CONFLICT)
+        target = str(request.data.get("status") or "").upper()
+        factory = getattr(PropertyFile, "transition_to", None)
+        values = dict(PropertyFile.Status.choices)
+        if target not in values:
+            raise ValidationError({"status": "وضعیت مقصد معتبر نیست."})
+        property_file.transition_to(target, str(request.data.get("reason") or ""))
+        property_file.save(update_fields=["status", "rejection_reason", "updated_at"])
+        return Response(PropertyFileSerializer(property_file, context=self.get_serializer_context()).data)
+
     def perform_create(self, serializer):
         user = self.request.user
         require_permission(user, "property_file.create", "شما اجازه ساخت فایل را ندارید.")
@@ -588,7 +614,7 @@ class PropertyFileViewSet(viewsets.ModelViewSet):
             property_file.status = PropertyFile.Status.ACTIVE
         else:
             return Response({"detail": "فایل باید فعال یا متوقف‌شده باشد."}, status=status.HTTP_400_BAD_REQUEST)
-            
+
         property_file.save(update_fields=['status', 'updated_at'])
         return Response(PropertyFileSerializer(property_file).data)
 

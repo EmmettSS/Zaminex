@@ -4,9 +4,11 @@ from .models import CompanySettings, District
 
 
 class DistrictSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(source="display_name", max_length=255)
+    needs_location_review = serializers.BooleanField(read_only=True)
     class Meta:
         model = District
-        fields = ["id", "name", "is_active", "created_at", "updated_at"]
+        fields = ["id", "name", "is_active", "created_at", "updated_at", "needs_location_review"]
 
 
 class CompanySettingsSerializer(serializers.ModelSerializer):

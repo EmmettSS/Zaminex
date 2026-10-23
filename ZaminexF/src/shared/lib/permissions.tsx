@@ -3,6 +3,8 @@ import React, { createContext, useContext, useMemo } from "react";
 import type { Page, Role } from "./types";
 
 export type PermissionCode =
+  | "staff.manage"
+  | "group.manage"
   | "property.create"
   | "property.edit"
   | "property.archive"
@@ -32,6 +34,8 @@ export type PermissionCode =
   | "contact.view" | "contact.manage" | "case.view" | "case.create" | "case.accept_lead" | "case.assign" | "case.appraise" | "property.review_decide" | "inquiry.view" | "inquiry.manage" | "introduction.manage" | "viewing.manage" | "deal.manage" | "pipeline.view" | "scope.manage" | "dealtype.manage" | "contract.manage" | "finance.view" | "finance.manage" | "finance.policy";
 
 export const ALL_PERMISSION_CODES: PermissionCode[] = [
+  "staff.manage",
+  "group.manage",
   "property.create",
   "property.edit",
   "property.archive",
@@ -70,7 +74,7 @@ const PAGE_PERMISSIONS: Partial<Record<Page, PermissionCode[]>> = {
   "create-task": ["task.manage"],
   "create-followup": ["followup.manage"],
   "tickets-all": ["ticket.view_all"],
-  consultants: ["consultant.manage"],
+  consultants: ["staff.manage", "consultant.manage"],
   "add-consultant": ["consultant.manage"],
   "edit-consultant": ["consultant.manage"],
   activity: ["activity.view"],

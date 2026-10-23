@@ -1,8 +1,11 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 
 
 class Notification(models.Model):
+    event_key = models.CharField(max_length=200, unique=True, default=uuid.uuid4, verbose_name="کلید رویداد")
     class NotificationType(models.TextChoices):
         PASSWORD_RESET_REQUEST = 'password_reset_request', 'درخواست تغییر رمز عبور'
         PASSWORD_CHANGED = 'password_changed', 'تغییر رمز عبور'
