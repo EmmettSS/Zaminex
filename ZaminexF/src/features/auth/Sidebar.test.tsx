@@ -89,4 +89,18 @@ describe("sidebar group interactions", () => {
     const view = render(<Sidebar {...props} />);
     expect(view.getByRole("button", { name: "فضای کار" }).getAttribute("aria-expanded")).toBe("false");
   });
+
+  it("shows single case registration item under پرونده‌ها and marks it active on crm-property-register", () => {
+    const navigate = vi.fn();
+    const view = render(<Sidebar {...props} page="crm-property-register" navigate={navigate} />);
+    const casesToggle = view.getByRole("button", { name: "پرونده‌ها" });
+    expect(view.queryByRole("button", { name: "سرنخ و پرونده‌ها" })).toBeNull();
+    fireEvent.click(casesToggle);
+    expect(view.queryByRole("button", { name: "ثبت ملک" })).toBeNull();
+    expect(view.queryByRole("button", { name: "افزودن ملک" })).toBeNull();
+    const registerItem = view.getByRole("button", { name: "ثبت پرونده" });
+    expect(registerItem.getAttribute("aria-current")).toBe("page");
+    fireEvent.click(registerItem);
+    expect(navigate).toHaveBeenCalledWith("add-property");
+  });
 });

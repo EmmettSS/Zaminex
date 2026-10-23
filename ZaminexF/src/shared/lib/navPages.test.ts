@@ -23,7 +23,7 @@ function renderSidebar(role: Role, permissions: string[] | null = null, collapse
 describe("shared navigation registry", () => {
   it("defines the restored ordered groups", () => {
     expect(NAVIGATION_GROUPS.map((group) => group.heading)).toEqual([
-      "فضای کار", "وظایف", "سرنخ و پرونده‌ها", "تیکت‌ها", "پیگیری‌ها", "قرارداد و مالی", "کارشناسان", "اطلاعات پایه",
+      "فضای کار", "وظایف", "پرونده‌ها", "تیکت‌ها", "پیگیری‌ها", "قرارداد و مالی", "کارشناسان", "اطلاعات پایه",
     ]);
   });
 
@@ -78,10 +78,14 @@ describe("shared navigation registry", () => {
   });
 
   it("merges the file explorer into a single tab named for the offering files", () => {
-    const cases = getNavigationGroups("admin").find((group) => group.heading === "سرنخ و پرونده‌ها");
+    const cases = getNavigationGroups("admin").find((group) => group.heading === "پرونده‌ها");
     expect(cases?.items.find((item) => item.page === "property-files")?.label).toBe("فایل‌ها");
     expect(cases?.items.find((item) => item.page === "property-files-explore")?.label).toBe("اکسپلور فایل‌های عرضه");
     expect(cases?.items.some((item) => item.page === "crm-explore")).toBe(false);
+    expect(cases?.items.some((item) => item.page === "crm-property-register")).toBe(false);
+    expect(cases?.items.some((item) => item.label === "ثبت ملک")).toBe(false);
+    expect(cases?.items.some((item) => item.label === "افزودن ملک")).toBe(false);
+    expect(cases?.items.find((item) => item.page === "add-property")?.label).toBe("ثبت پرونده");
   });
 
   it("uses role-specific property and file labels without parallel lists", () => {
