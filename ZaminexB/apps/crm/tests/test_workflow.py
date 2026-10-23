@@ -327,7 +327,7 @@ class CrmWorkflowTests(TestCase):
         self.assertEqual(summary.data["pending_leads"], 1)
         in_scope_case.refresh_from_db()
 
-    def test_default_crud_mutations_are_closed(self):
+    def test_contact_requires_a_version_and_direct_destructive_mutations_are_closed(self):
         contact = models.Contact.objects.create(full_name="مخاطب آزمون", created_by=self.admin)
         self.auth(self.admin)
         patch = self.client.patch(
@@ -335,7 +335,7 @@ class CrmWorkflowTests(TestCase):
             {"full_name": "تغییر غیرمجاز"},
             format="json",
         )
-        self.assertEqual(patch.status_code, 405)
+        self.assertEqual(patch.status_code, 400)
         delete = self.client.delete(f"/crm/api/contacts/{contact.pk}/")
         self.assertEqual(delete.status_code, 405)
         membership = self.client.post(

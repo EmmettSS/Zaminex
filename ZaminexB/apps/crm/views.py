@@ -425,9 +425,19 @@ class ContactViewSet(CrmBase):
         require_permission(self.request.user, "contact.manage")
         serializer.save(created_by=self.request.user)
 
+    @transaction.atomic
     def perform_update(self, serializer):
+        from .services.foundation import require_version
+
         require_permission(self.request.user, "contact.manage")
-        serializer.save()
+        locked = models.Contact.objects.select_for_update().get(pk=serializer.instance.pk)
+        require_version(locked, self.request.data)
+        serializer.instance = locked
+        serializer.save(version=locked.version + 1)
+
+    @idempotent_action("crm.contact.update")
+    def update(self, request, *args, **kwargs):
+        return super().update(request, *args, **kwargs)
 
     @action(detail=True, methods=["get"])
     def related(self, request, pk=None):
@@ -503,6 +513,10 @@ class ManagementScopeViewSet(CrmBase):
         require_version(locked, self.request.data)
         serializer.instance = locked
         serializer.save(version=locked.version + 1)
+
+    @idempotent_action("crm.scope.update")
+    def update(self, request, *args, **kwargs):
+        return super().update(request, *args, **kwargs)
 
     @action(detail=True, methods=["get"])
     def members(self, request, pk=None):

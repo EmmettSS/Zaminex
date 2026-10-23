@@ -130,6 +130,30 @@ class FoundationApiTests(TestCase):
         self.assertEqual(response.status_code, 403, response.data)
         self.assertEqual(self.agent.role, "")
 
+    def test_contact_update_is_versioned_and_replays_safely(self):
+        contact = Contact.objects.create(full_name="شخص نخست", created_by=self.admin)
+        url = f"/crm/api/contacts/{contact.pk}/"
+        payload = {"full_name": "شخص اصلاح‌شده", "version": 1, "phones": [{"phone": "09123456789", "is_primary": True}]}
+        response = self.client.patch(url, payload, format="json", HTTP_IDEMPOTENCY_KEY="contact-update-once")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["version"], 2)
+        replay = self.client.patch(url, payload, format="json", HTTP_IDEMPOTENCY_KEY="contact-update-once")
+        self.assertEqual(replay.data, response.data)
+        stale = self.client.patch(url, payload, format="json", HTTP_IDEMPOTENCY_KEY="contact-update-stale")
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(ContactPhone.objects.filter(contact=contact).count(), 1)
+        contact.refresh_from_db()
+        self.assertEqual(contact.version, 2)
+
+    def test_contact_update_without_a_version_does_not_modify_nested_phones(self):
+        contact = Contact.objects.create(full_name="شخص محفوظ", created_by=self.admin)
+        phone = ContactPhone.objects.create(contact=contact, phone="09123456789")
+        response = self.client.patch(f"/crm/api/contacts/{contact.pk}/", {"full_name": "تغییر بی‌نسخه", "phones": []}, format="json")
+        self.assertEqual(response.status_code, 400)
+        contact.refresh_from_db()
+        self.assertEqual(contact.full_name, "شخص محفوظ")
+        self.assertTrue(ContactPhone.objects.filter(pk=phone.pk).exists())
+
 
 class DealTypeSchemaTests(TestCase):
     def test_all_six_schemas_have_labels_types_and_required_fields(self):
