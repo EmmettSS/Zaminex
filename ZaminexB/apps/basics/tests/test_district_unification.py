@@ -46,6 +46,21 @@ class DistrictUnificationTests(TestCase):
         self.assertTrue(response.data["needs_location_review"])
         self.assertTrue(district.needs_location_review)
 
+    def test_assigning_an_explicit_city_resolves_review_and_preserves_archive(self):
+        admin = User.objects.create_user(username="district-review-admin", role="ADMIN")
+        province = Province.objects.create(name="review-province", display_name="استان بررسی")
+        city = City.objects.create(province=province, name="review-city", display_name="شهر بررسی")
+        snapshot = {"legacy_common_district": {"id": 55, "name": "محله پیشین"}}
+        district = District.objects.create(name="common-district-55", display_name="محله پیشین", meta_data=snapshot)
+        client = APIClient()
+        client.force_authenticate(admin)
+        response = client.patch(f"/basics/api/districts/{district.pk}/", {"city": city.pk}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertFalse(response.data["needsLocationReview"])
+        district.refresh_from_db()
+        self.assertEqual(district.city_id, city.pk)
+        self.assertEqual(district.meta_data, snapshot)
+
 
 class DistrictMigrationTests(TransactionTestCase):
     def setUp(self):

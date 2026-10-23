@@ -33,6 +33,7 @@ type Row = {
   city?: number;
   cityName?: string;
   fullPath?: string;
+  needsLocationReview?: boolean;
   cityCount?: number;
   districtCount?: number;
   propertyCount?: number;
@@ -60,6 +61,8 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
   const [newName, setNewName] = useState("");
   const [newParent, setNewParent] = useState("");
   const [adding, setAdding] = useState(false);
+  const [locationChoices, setLocationChoices] = useState<Record<number, string>>({});
+  const [resolvingLocation, setResolvingLocation] = useState<number | null>(null);
 
   const fetchParents = useCallback(async () => {
     try {
@@ -151,6 +154,23 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
       toast({ type: "error", message: "خطا در ارتباط با سرور" });
     } finally {
       setAdding(false);
+    }
+  };
+
+  const handleResolveLocation = async (row: Row) => {
+    const city = Number(locationChoices[row.id]);
+    if (!cities.some((item) => item.id === city)) return;
+    setResolvingLocation(row.id);
+    try {
+      const response = await apiFetch(`${ENDPOINT.district}${row.id}/`, { method: "PATCH", body: JSON.stringify({ city }) }, csrfToken);
+      const data = await readJson(response);
+      if (!response.ok) throw new Error(apiErrorMessage(data, "تعیین شهر محله ناموفق بود."));
+      toast({ type: "success", message: "شهر محله تعیین شد؛ سابقه داده پیشین محفوظ است." });
+      await refreshAll();
+    } catch (error) {
+      toast({ type: "error", message: error instanceof Error ? error.message : "تعیین شهر محله ناموفق بود." });
+    } finally {
+      setResolvingLocation(null);
     }
   };
 
@@ -305,6 +325,18 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
                   <div className="min-w-0 flex-1">
                     <p className={cx("text-sm font-semibold truncate", !row.isActive && "text-muted-foreground")}>{row.displayName}</p>
                     <p className="text-xs text-muted-foreground mt-0.5">{subtitleFor(row)}</p>
+                    {level === "district" && row.needsLocationReview ? (
+                      <div className="mt-2 space-y-2">
+                        <p className="text-xs text-warning">نیازمند تعیین شهر؛ شهر از روی نام محله حدس زده نشده است.</p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select aria-label={`شهر محله ${row.displayName}`} value={locationChoices[row.id] || ""} onChange={(event) => setLocationChoices((current) => ({ ...current, [row.id]: event.target.value }))} className="min-w-0 w-full max-w-xs rounded-lg border border-border bg-card p-2 text-xs">
+                            <option value="">انتخاب شهر معتبر</option>
+                            {cities.filter((city) => city.isActive).map((city) => <option key={city.id} value={city.id}>{city.provinceName ? `${city.provinceName} / ` : ""}{city.displayName}</option>)}
+                          </select>
+                          <Btn size="xs" disabled={!locationChoices[row.id] || resolvingLocation !== null} onClick={() => void handleResolveLocation(row)}>{resolvingLocation === row.id ? "در حال ثبت…" : "تعیین شهر"}</Btn>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
