@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-23T13:08:36.400Z",
+  "generatedAt": "2026-10-23T13:10:52.747Z",
   "entry": "src/main.tsx",
   "sources": {
     "src/app/App.tsx": "8205cb8eceeb5eac2cbff7c7d45ace780e1d6dc364367bc7702527a620333259",
@@ -61,7 +61,7 @@
     "src/features/propertyFiles/pages/PublicPropertyFileDetailPage.tsx": "faf2cc3aa132a9fc0d8086cec97587a31f4c9c6c0c763bd4aabb8a03adc3bc33",
     "src/features/propertyFiles/pages/PublicPropertyFilesPage.tsx": "39a5dcee709638f28cfdd88383d027cd8d5c5a81e34f484b74a50011882bb064",
     "src/features/settings/pages/SettingsPage.tsx": "b95b3805bf5a6a92acbbc5e94b5291c843b87865dee98fc3d7022a1e8babddd3",
-    "src/features/staff/pages/StaffPage.tsx": "e92b4cb89fc22700109a68047b673695a15e9cbee7251687c70f5126964a6cc2",
+    "src/features/staff/pages/StaffPage.tsx": "02743c7fccffbc34de3b2589311838b05a5fc2e510b5528a6ed30ae0040f4e93",
     "src/features/tasks/pages/MyTasksPage.tsx": "011139741fb25a5e784f69ff8c2a370ca3c315f350b95db852d7cdb798d4daaa",
     "src/features/tasks/pages/TasksCalendar.tsx": "cd5bea3a7b2fbc3f06bc356382bfc8dd36a4b575eb8921a2d2bdf6d5f29f23a6",
     "src/features/tasks/pages/TasksKanban.tsx": "d812ff82efca80b6b6eac6a35d1544a287c3257a961f7a64b76b68f409410078",

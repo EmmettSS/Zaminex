@@ -1,7 +1,12 @@
+import datetime
+
 from django.contrib.auth.models import Group
+from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 from rest_framework import serializers, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -14,6 +19,9 @@ from apps.accounts.serializers import ConsultantProfileSerializer
 
 from .services.foundation import save_group, save_staff
 from .views import CrmBase, execute_idempotently
+
+
+APPLYABLE_FIELDS = ("full_name", "mobile", "branch", "hired_at", "notes")
 
 
 class StaffSerializer(ConsultantProfileSerializer):
@@ -71,6 +79,60 @@ class StaffViewSet(CrmBase):
             save_staff(request.user, serializer, request.data)
             return Response(serializer.data)
         return execute_idempotently(request, "crm.staff.update", perform)
+
+    @action(detail=True, methods=["post"], url_path="review_legacy")
+    def review_legacy(self, request, pk=None):
+        def perform():
+            with transaction.atomic():
+                profile = StaffProfile.objects.select_for_update().get(pk=self.get_object().pk)
+                metadata = dict(profile.legacy_metadata or {})
+                if not metadata.get("review_required"):
+                    raise ValidationError({"detail": "این پروفایل تعارض بازبینی‌نشده ندارد."})
+                decision = str(request.data.get("decision") or "").strip()
+                if decision not in ("KEEP_CURRENT", "APPLY_ARCHIVE"):
+                    raise ValidationError({"decision": "تصمیم بازبینی معتبر نیست."})
+                notes = str(request.data.get("notes") or "").strip()[:5000]
+                snapshot = metadata.get("admin_profile") or {}
+                conflicting = [field for field in metadata.get("conflicting_fields") or [] if field in APPLYABLE_FIELDS]
+                applied = []
+                updates = {}
+                if decision == "APPLY_ARCHIVE":
+                    requested = request.data.get("fields", conflicting)
+                    if not isinstance(requested, list) or not requested:
+                        raise ValidationError({"fields": "حداقل یک فیلد برای اعمال انتخاب کنید."})
+                    fields = [str(field) for field in requested]
+                    invalid = [field for field in fields if field not in conflicting]
+                    if invalid:
+                        raise ValidationError({"fields": "فیلد انتخاب‌شده تعارض قابل اعمال ندارد."})
+                    for field in fields:
+                        value = snapshot.get(field)
+                        if value in (None, ""):
+                            continue
+                        if field == "hired_at":
+                            try:
+                                value = datetime.date.fromisoformat(str(value))
+                            except ValueError:
+                                raise ValidationError({"fields": "تاریخ استخدام آرشیو معتبر نیست."})
+                        updates[field] = value
+                    mobile = updates.get("mobile")
+                    if mobile and StaffProfile.objects.exclude(pk=profile.pk).filter(mobile=mobile).exists():
+                        raise ValidationError({"mobile": "شماره آرشیو برای پروفایل دیگری ثبت شده است؛ تصمیم هویتی دستی لازم است."})
+                    for field, value in updates.items():
+                        setattr(profile, field, value)
+                        applied.append(field)
+                metadata["review"] = {
+                    "decision": decision,
+                    "fields": applied,
+                    "notes": notes,
+                    "reviewed_by": request.user.username,
+                    "reviewed_at": timezone.now().isoformat(),
+                }
+                metadata["review_required"] = False
+                profile.legacy_metadata = metadata
+                profile.version += 1
+                profile.save(update_fields=["legacy_metadata", "version", *updates.keys()])
+                return Response(self.get_serializer(profile).data)
+        return execute_idempotently(request, "crm.staff.review_legacy", perform)
 
 
 class GroupSerializer(serializers.ModelSerializer):

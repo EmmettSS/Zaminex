@@ -5,7 +5,9 @@ from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from apps.accounts.models import AdminProfile, ConsultantProfile, StaffProfile, User
+from django.contrib.auth.models import Group
+
+from apps.accounts.models import AdminProfile, ConsultantProfile, GROUP_GENERAL_MANAGER, StaffProfile, User
 from apps.accounts.sms import find_user_by_mobile
 
 
@@ -82,3 +84,81 @@ class StaffMigrationTests(TransactionTestCase):
         self.assertTrue(profile.legacy_metadata["review_required"])
         self.assertEqual(profile.legacy_metadata["admin_profile"]["mobile"], "09123456786")
         self.assertIn("mobile", profile.legacy_metadata["conflicting_fields"])
+
+class StaffLegacyReviewTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="staff-reviewer", role="ADMIN")
+        general, _ = Group.objects.get_or_create(name=GROUP_GENERAL_MANAGER)
+        self.user.groups.add(general)
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+        target = User.objects.create_user(username="legacy-target", role="CONSULTANT")
+        self.profile = StaffProfile.objects.create(
+            user=target,
+            full_name="کارمند موجود",
+            branch="مرکز",
+            mobile="09120000001",
+            legacy_metadata={
+                "admin_profile": {"full_name": "مدیر آرشیو", "mobile": "09120000002", "branch": "شعبه آرشیو", "hired_at": "2020-01-02", "notes": "یادداشت آرشیو"},
+                "created_from_admin": False,
+                "review_required": True,
+                "conflicting_fields": ["full_name", "mobile", "branch", "hired_at", "notes"],
+            },
+        )
+
+    def url(self):
+        return reverse("crm-staff-review-legacy", args=[self.profile.pk])
+
+    def test_requires_staff_permission(self):
+        outsider = User.objects.create_user(username="staff-outsider", role="CONSULTANT")
+        client = APIClient()
+        client.force_authenticate(outsider)
+        response = client.post(self.url(), {"decision": "KEEP_CURRENT"}, format="json")
+        self.assertEqual(response.status_code, 403)
+
+    def test_profile_without_open_conflict_is_rejected(self):
+        self.profile.legacy_metadata = {**self.profile.legacy_metadata, "review_required": False}
+        self.profile.save(update_fields=["legacy_metadata"])
+        response = self.client.post(self.url(), {"decision": "KEEP_CURRENT"}, format="json")
+        self.assertEqual(response.status_code, 400, response.data)
+
+    def test_keep_current_records_decision_without_touching_identity(self):
+        response = self.client.post(self.url(), {"decision": "KEEP_CURRENT", "notes": "با سند اصلی مطابق است."}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.full_name, "کارمند موجود")
+        self.assertEqual(self.profile.mobile, "09120000001")
+        self.assertFalse(self.profile.legacy_metadata["review_required"])
+        self.assertEqual(self.profile.legacy_metadata["review"]["decision"], "KEEP_CURRENT")
+        self.assertEqual(self.profile.legacy_metadata["review"]["reviewed_by"], self.user.username)
+        self.assertEqual(self.profile.version, 2)
+
+    def test_apply_archive_updates_selected_conflicting_fields(self):
+        response = self.client.post(self.url(), {"decision": "APPLY_ARCHIVE", "fields": ["full_name", "hired_at"]}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.full_name, "مدیر آرشیو")
+        self.assertEqual(self.profile.hired_at.isoformat(), "2020-01-02")
+        self.assertEqual(self.profile.mobile, "09120000001")
+        self.assertEqual(self.profile.legacy_metadata["review"]["fields"], ["full_name", "hired_at"])
+        self.assertEqual(self.profile.version, 2)
+
+    def test_apply_archive_rejects_unlisted_fields_and_mobile_collision(self):
+        response = self.client.post(self.url(), {"decision": "APPLY_ARCHIVE", "fields": ["is_active"]}, format="json")
+        self.assertEqual(response.status_code, 400, response.data)
+        other = User.objects.create_user(username="mobile-holder", role="CONSULTANT")
+        StaffProfile.objects.create(user=other, full_name="دارنده شماره", branch="مرکز", mobile="09120000002")
+        response = self.client.post(self.url(), {"decision": "APPLY_ARCHIVE", "fields": ["mobile"]}, format="json")
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertIn("mobile", response.data)
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.mobile, "09120000001")
+
+    def test_repeated_command_returns_the_same_receipt(self):
+        headers = {"HTTP_IDEMPOTENCY_KEY": "staff-review-key-1"}
+        first = self.client.post(self.url(), {"decision": "KEEP_CURRENT"}, format="json", **headers)
+        second = self.client.post(self.url(), {"decision": "KEEP_CURRENT"}, format="json", **headers)
+        self.assertEqual(first.status_code, 200, first.data)
+        self.assertEqual(second.status_code, 200, second.data)
+        self.profile.refresh_from_db()
+        self.assertEqual(self.profile.version, 2)
