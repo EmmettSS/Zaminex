@@ -1,8 +1,21 @@
+import datetime
+import decimal
+
 import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
 
 
+def json_safe(value):
+    if isinstance(value, (datetime.datetime, datetime.date, datetime.time)):
+        return value.isoformat()
+    if isinstance(value, decimal.Decimal):
+        return str(value)
+    if isinstance(value, dict):
+        return {key: json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [json_safe(item) for item in value]
+    return value
 
 
 def snapshot_existing(apps, schema_editor):
@@ -14,7 +27,7 @@ def snapshot_existing(apps, schema_editor):
             property_file_id=item.pk,
             version_number=item.version,
             changed_by_id=item.assigned_to_id or item.created_by_id,
-            snapshot={
+            snapshot=json_safe({
                 "deal_type_id": item.deal_type_id,
                 "deal_type_version_id": item.deal_type_version_id,
                 "terms": {},
@@ -30,7 +43,7 @@ def snapshot_existing(apps, schema_editor):
                 "end_date": item.end_date,
                 "assigned_to_id": item.assigned_to_id,
                 "terms_schema_version": item.deal_type_version_id,
-            },
+            }),
         )
 
 

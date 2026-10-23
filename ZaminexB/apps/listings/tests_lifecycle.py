@@ -1,7 +1,13 @@
+import datetime
+import json
 from decimal import Decimal
+from importlib import import_module
+from types import SimpleNamespace
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.serializers.json import DjangoJSONEncoder
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -95,3 +101,48 @@ class ListingLifecycleTests(TestCase):
         other = Property.objects.create(title="ملک دیگر", consultant=self.agent, area=70, address="نشانی", deal_type="SALE", review_status=Property.ReviewStatus.APPROVED)
         with self.assertRaises(ValidationError):
             self.create_listing(property=other, title="شرایط نامعتبر", terms={"unknown": 1}, sale_price=Decimal("12"))
+
+
+class VersionSnapshotMigrationTests(TestCase):
+    def setUp(self):
+        self.module = import_module("apps.listings.migrations.0014_propertyfile_terms_propertyfileversion")
+        self.agent = User.objects.create_user(username="snapshot-agent", password="pw", role="AGENT")
+        self.sale = DealType.objects.create(name="sale", display_name="فروش", family="SALE")
+        self.version = DealTypeVersion.objects.create(deal_type=self.sale, version_number=1, family="SALE", terms_schema=default_terms_schema("SALE"), status="PUBLISHED")
+        self.property = Property.objects.create(title="ملک مهاجرت", consultant=self.agent, area=80, address="نشانی", deal_type="SALE", review_status=Property.ReviewStatus.APPROVED)
+        self.listing = Listing.objects.create(
+            property=self.property,
+            title="فایل مهاجرت",
+            publish_channel="WEBSITE",
+            created_by=self.agent,
+            assigned_to=self.agent,
+            deal_type=self.sale,
+            deal_type_version=self.version,
+            sale_price=Decimal("900"),
+            price_details={"note": "جزئیات"},
+            start_date=datetime.datetime(2026, 1, 5, 8, 30, tzinfo=datetime.timezone.utc),
+            end_date=datetime.datetime(2026, 2, 5, 8, 30, tzinfo=datetime.timezone.utc),
+        )
+        self.listing.versions.all().delete()
+
+    def test_existing_files_get_a_json_serializable_snapshot(self):
+        schema_editor = SimpleNamespace(connection=SimpleNamespace(alias="default"))
+        self.module.snapshot_existing(apps, schema_editor)
+        version = ListingVersion.objects.get(property_file=self.listing, version_number=self.listing.version)
+        self.assertEqual(version.snapshot["start_date"], "2026-01-05T08:30:00+00:00")
+        self.assertEqual(version.snapshot["end_date"], "2026-02-05T08:30:00+00:00")
+        self.assertEqual(version.snapshot["status"], self.listing.status)
+        self.assertEqual(json.loads(json.dumps(version.snapshot, cls=DjangoJSONEncoder)), version.snapshot)
+
+    def test_json_safe_converts_nested_dates_and_decimals(self):
+        payload = self.module.json_safe({
+            "when": datetime.datetime(2026, 3, 1, 10, 0),
+            "day": datetime.date(2026, 3, 1),
+            "amount": Decimal("12.5"),
+            "nested": {"items": [Decimal("1"), datetime.date(2026, 4, 1)]},
+        })
+        self.assertEqual(payload["when"], "2026-03-01T10:00:00")
+        self.assertEqual(payload["day"], "2026-03-01")
+        self.assertEqual(payload["amount"], "12.5")
+        self.assertEqual(payload["nested"]["items"], ["1", "2026-04-01"])
+        self.assertEqual(json.loads(json.dumps(payload)), payload)
