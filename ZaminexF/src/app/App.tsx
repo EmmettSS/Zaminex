@@ -35,7 +35,6 @@ const SettingsPage = React.lazy(() => import("../features/settings/pages/Setting
 const StaffPage = React.lazy(() => import("../features/staff/pages/StaffPage"));
 const GroupsPage = React.lazy(() => import("../features/groups/pages/GroupsPage"));
 const CrmPages = React.lazy(() => import("../features/crm/CrmPages"));
-const GuidePage = React.lazy(() => import("../features/guide/GuidePage"));
 
 import { ToastContainer } from "../shared/components/ui/ToastContainer";
 import { ConfirmModal } from "../shared/components/ConfirmModal";
@@ -1479,11 +1478,37 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       .slice(0, 5);
   }, [followups]);
 
+  const renderAdminDashboard = () => (
+    <AdminDashboard kpis={dashboardKpis} navigate={navigate} onRefresh={refreshDashboard} topConsultants={topConsultants} recentActivities={recentActivities} tasks={tasks} upcomingFollowups={upcomingFollowups} revenueMonthly={revenueMonthly} revenueDealTypes={revenueDealTypes} propertyComposition={propertyComposition} hotProperties={hotProperties} located={locatedProperties} properties={properties} onSaveTask={saveTask} onDeleteTask={deleteTask} />
+  );
+  const renderConsultantDashboard = () => (
+    <ConsultantDashboard
+      navigate={navigate}
+      tasks={tasks}
+      followups={followups}
+      userName={userName}
+      consultantId={currentConsultantId}
+      recentActivities={recentActivities}
+      onSaveTask={saveTask}
+      onDeleteTask={deleteTask}
+      myReport={myReport}
+      propertyComposition={propertyComposition}
+      located={locatedProperties}
+      kpis={{
+        properties: dashboardKpis.totalProperties,
+        propertyFiles: dashboardKpis.activePropertyFiles,
+        openTasks: dashboardKpis.openTasks,
+      }}
+    />
+  );
+
+  const renderCrmPage = () => <CrmPages csrfToken={initialData.csrfToken} page={page} role={role} navigate={navigate} recordId={selectedCrmRecordId} />;
+
   const renderPage = () => {
     const pageRegistry: Partial<Record<Page, () => React.ReactNode>> = {
-      "admin-dashboard": () => {
-        return <AdminDashboard kpis={dashboardKpis} navigate={navigate} onRefresh={refreshDashboard} topConsultants={topConsultants} recentActivities={recentActivities} tasks={tasks} upcomingFollowups={upcomingFollowups} revenueMonthly={revenueMonthly} revenueDealTypes={revenueDealTypes} propertyComposition={propertyComposition} hotProperties={hotProperties} located={locatedProperties} properties={properties} onSaveTask={saveTask} onDeleteTask={deleteTask} />;
-      },
+      "admin-dashboard": renderAdminDashboard,
+      "consultant-dashboard": renderConsultantDashboard,
+      "crm-dashboard": () => (role === "consultant" ? renderConsultantDashboard() : renderAdminDashboard()),
       "properties": () => {
         return (
           <PropertiesPage
@@ -1597,7 +1622,7 @@ return (
         return (
           <PropertyFilesPage
             navigate={navigate}
-            initialTab={page === "property-files-explore" ? "explore" : "mine"}
+            initialTab={page === "property-files-explore" || page === "crm-explore" ? "explore" : "mine"}
             role={role}
             currentConsultantId={currentConsultantId}
             consultants={consultants}
@@ -1805,12 +1830,7 @@ return (
           />
         );
       },
-      "crm-dashboard": () => {
-        return <CrmPages csrfToken={initialData.csrfToken} page={page} role={role} navigate={navigate} recordId={selectedCrmRecordId} />;
-      },
-      "guide": () => {
-        return <GuidePage role={role} navigate={navigate} />;
-      },
+      "crm-inbox": renderCrmPage,
       "activity": () => {
         return <ActivityLogPage csrfToken={initialData.csrfToken} />;
       },
@@ -1830,28 +1850,6 @@ return (
       },
       "settings-workspace": () => {
         return <SettingsPage page={page} navigate={navigate} role={role} csrfToken={initialData.csrfToken} />;
-      },
-      "consultant-dashboard": () => {
-        return (
-          <ConsultantDashboard
-            navigate={navigate}
-            tasks={tasks}
-            followups={followups}
-            userName={userName}
-            consultantId={currentConsultantId}
-              recentActivities={recentActivities}
-              onSaveTask={saveTask}
-              onDeleteTask={deleteTask}
-              myReport={myReport}
-              propertyComposition={propertyComposition}
-              located={locatedProperties}
-              kpis={{
-              properties: dashboardKpis.totalProperties,
-              propertyFiles: dashboardKpis.activePropertyFiles,
-              openTasks: dashboardKpis.openTasks,
-            }}
-          />
-        );
       },
       "my-properties": () => {
         return (
@@ -1901,23 +1899,23 @@ return (
     };
     pageRegistry["my-property-files"] = pageRegistry["property-files"];
     pageRegistry["property-files-explore"] = pageRegistry["property-files"];
+    pageRegistry["crm-explore"] = pageRegistry["property-files"];
+    pageRegistry["guide"] = pageRegistry["settings-workspace"];
     pageRegistry["create-task"] = pageRegistry["tasks-kanban"];
     pageRegistry["my-followups"] = pageRegistry["follow-ups"];
     pageRegistry["tickets-received"] = pageRegistry["tickets-sent"];
     pageRegistry["tickets-all"] = pageRegistry["tickets-sent"];
     pageRegistry["create-ticket"] = pageRegistry["tickets-sent"];
-    pageRegistry["crm-inbox"] = pageRegistry["crm-dashboard"];
-    pageRegistry["crm-property-register"] = pageRegistry["crm-dashboard"];
-    pageRegistry["crm-property-cases"] = pageRegistry["crm-dashboard"];
-    pageRegistry["crm-inquiries"] = pageRegistry["crm-dashboard"];
-    pageRegistry["crm-contacts"] = pageRegistry["crm-dashboard"];
-    pageRegistry["crm-pipelines"] = pageRegistry["crm-dashboard"];
-    pageRegistry["crm-explore"] = pageRegistry["crm-dashboard"];
-    pageRegistry["crm-deals"] = pageRegistry["crm-dashboard"];
-    pageRegistry["crm-contracts"] = pageRegistry["crm-dashboard"];
-    pageRegistry["crm-finance"] = pageRegistry["crm-dashboard"];
-    pageRegistry["crm-scopes"] = pageRegistry["crm-dashboard"];
-    pageRegistry["crm-reports"] = pageRegistry["crm-dashboard"];
+    pageRegistry["crm-property-register"] = pageRegistry["crm-inbox"];
+    pageRegistry["crm-property-cases"] = pageRegistry["crm-inbox"];
+    pageRegistry["crm-inquiries"] = pageRegistry["crm-inbox"];
+    pageRegistry["crm-contacts"] = pageRegistry["crm-inbox"];
+    pageRegistry["crm-pipelines"] = pageRegistry["crm-inbox"];
+    pageRegistry["crm-deals"] = pageRegistry["crm-inbox"];
+    pageRegistry["crm-contracts"] = pageRegistry["crm-inbox"];
+    pageRegistry["crm-finance"] = pageRegistry["crm-inbox"];
+    pageRegistry["crm-scopes"] = pageRegistry["crm-inbox"];
+    pageRegistry["crm-reports"] = pageRegistry["crm-inbox"];
     pageRegistry["settings-ranges"] = pageRegistry["settings-workspace"];
     pageRegistry["settings-login-options"] = pageRegistry["settings-workspace"];
     pageRegistry["crm-settings"] = pageRegistry["settings-workspace"];

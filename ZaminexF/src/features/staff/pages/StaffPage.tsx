@@ -75,7 +75,7 @@ function StaffEditor({ row, csrfToken, onSaved, onClose }: { row: Staff | null; 
 export default function StaffPage({ csrfToken, legacy }: { csrfToken: string; legacy?: React.ReactNode }) {
   const { can } = usePermissions();
   const { query, update, page } = usePageQuery();
-  const tab = query.get("staff_view") || (can("staff.manage") ? "manage" : "reports");
+  const tab = query.get("staff_view") || (legacy ? "reports" : "manage");
   const search = query.get("search") || "";
   const active = query.get("active") || "";
   const resource = useResource<PageResult<Staff>>(tab === "manage" ? `/crm/api/staff/?${new URLSearchParams({ search, page: String(page), page_size: "25", ...(active ? { active } : {}) })}` : null);
@@ -83,8 +83,8 @@ export default function StaffPage({ csrfToken, legacy }: { csrfToken: string; le
   const detail = useResource<Staff>(record && record !== "new" ? `/crm/api/staff/${encodeURIComponent(record)}/` : null);
   const close = () => update({ staff: null });
   const saved = () => { resource.reload(); detail.reload(); close(); };
-  return <section><PageHeader title="کارکنان" subtitle="هویت کاری، گروه‌ها و وضعیت حساب کارکنان" actions={can("staff.manage") ? <Btn onClick={() => update({ staff: "new" })}>افزودن کارمند</Btn> : undefined} />
-    {legacy && <Tabs value={tab} tabs={[{ key: "manage", label: "مدیریت کارکنان" }, { key: "reports", label: "گزارش و تحلیل کارشناسان" }]} onChange={(value) => update({ staff_view: value, staff: null })} />}
+  return <section><PageHeader title="کارشناسان" subtitle="هویت کاری، گروه‌ها و وضعیت حساب کارشناسان" actions={can("staff.manage") ? <Btn onClick={() => update({ staff: "new" })}>افزودن کارمند</Btn> : undefined} />
+    {legacy && <Tabs value={tab} tabs={[{ key: "reports", label: "فهرست کارشناسان" }, { key: "manage", label: "مدیریت کارکنان" }]} onChange={(value) => update({ staff_view: value, staff: null })} />}
     {tab === "reports" ? legacy : <><FilterBar><SearchInput value={search} onChange={(value) => update({ search: value, page: "1" }, true)} /><label className="text-sm text-muted-foreground">وضعیت <select aria-label="وضعیت حساب" value={active} onChange={(event) => update({ active: event.target.value, page: "1" })} className="rounded-xl border border-border bg-card text-foreground p-2"><option value="">همه</option><option value="true">فعال</option><option value="false">غیرفعال</option></select></label></FilterBar>
       {resource.pending ? <Skeleton /> : resource.error ? <ResourceError error={resource.error} forbidden={resource.forbidden} retry={resource.reload} /> : resource.data?.results.length ? <><DataTable caption="کارکنان" rows={resource.data.results} columns={[
         { key: "name", label: "نام", render: (row) => row.full_name }, { key: "code", label: "کد پرسنلی", render: (row) => row.staff_code || "نامشخص" }, { key: "mobile", label: "موبایل", render: (row) => row.mobile || "نامشخص" }, { key: "groups", label: "گروه‌ها", render: (row) => row.groups.map((group) => group.name).join("، ") }, { key: "status", label: "وضعیت", render: (row) => <StatusPill active={row.is_active} label={row.is_active ? "فعال" : "غیرفعال"} /> }, { key: "edit", label: "اقدام", render: (row) => <Btn variant="secondary" size="sm" onClick={() => update({ staff: String(row.id) })}>ویرایش</Btn> },

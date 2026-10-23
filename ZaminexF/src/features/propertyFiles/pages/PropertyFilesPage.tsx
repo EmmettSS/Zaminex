@@ -311,7 +311,7 @@ function PropertyFilesPage({
   return (
     <div className="p-6 max-w-7xl mx-auto">
       <PageHeader
-        title={activeTab === "explore" ? "اکسپلور فایل‌ها" : isStaff ? "همه فایل‌ها" : "فایل‌های من"}
+        title={activeTab === "explore" ? "اکسپلور فایل‌های عرضه" : isStaff ? "همه فایل‌ها" : "فایل‌های من"}
         subtitle={activeTab === "explore" ? "فایل‌های فعال همهٔ کارشناسان" : `${activeCount.toLocaleString("fa-IR")} فعال · ${totalCount.toLocaleString("fa-IR")} یافت شده`}
         actions={
           <div className="flex items-center gap-3">

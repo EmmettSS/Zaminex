@@ -66,7 +66,7 @@ describe("app route mapping", () => {
       expect(parseAppLocation("/app/property-files/", "", fallback)).toEqual({ page: "property-files" });
     }
     expect(parseAppLocation("/app/property-files/explore/1/", "", "admin-dashboard")).toEqual({ page: "property-files" });
-    expect(getPageTitle("property-files-explore")).toBe("اکسپلور فایل‌ها | زمینکس");
+    expect(getPageTitle("property-files-explore")).toBe("اکسپلور فایل‌های عرضه | زمینکس");
   });
 
   it("rejects unsafe identifiers and falls back to the relevant list", () => {

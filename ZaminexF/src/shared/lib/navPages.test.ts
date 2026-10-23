@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Sidebar } from "../../features/auth/Sidebar";
 import { getRoleNavPages } from "./navPages";
-import { NAVIGATION_GROUPS, getNavigationGroups, navigationStorageKey, readExpandedGroups } from "./navigation";
+import { NAVIGATION_GROUPS, getNavigationGroups, getSettingsEntries, navigationStorageKey, readExpandedGroups } from "./navigation";
 import { buildAppPath, parseAppLocation } from "./appRouting";
 import { pageIsAllowed, PermissionProvider } from "./permissions";
 import type { Role } from "./types";
@@ -21,19 +21,34 @@ function renderSidebar(role: Role, permissions: string[] | null = null, collapse
 }
 
 describe("shared navigation registry", () => {
-  it("defines six ordered groups", () => {
+  it("defines the restored ordered groups", () => {
     expect(NAVIGATION_GROUPS.map((group) => group.heading)).toEqual([
-      "فضای کار", "سرنخ و پرونده‌ها", "پیگیری عملیات", "قرارداد و مالی", "مدیریت کاربران و دسترسی", "تنظیمات و راهنما",
+      "فضای کار", "وظایف", "سرنخ و پرونده‌ها", "تیکت‌ها", "پیگیری‌ها", "قرارداد و مالی", "کارشناسان", "اطلاعات پایه",
     ]);
+  });
+
+  it("keeps settings out of the groups and under the sidebar footer", () => {
+    expect(NAVIGATION_GROUPS.some((group) => group.heading === "تنظیمات و راهنما")).toBe(false);
+    expect(NAVIGATION_GROUPS.some((group) => group.heading === "مدیریت کاربران و دسترسی")).toBe(false);
+    expect(NAVIGATION_GROUPS.some((group) => group.heading === "پیگیری عملیات")).toBe(false);
+    for (const role of roles) {
+      const markup = renderSidebar(role);
+      expect(markup).toContain('aria-label="تنظیمات"');
+      for (const entry of getSettingsEntries(role)) expect(getRoleNavPages(role).some((item) => item.page === entry.page)).toBe(true);
+    }
   });
 
   it.each(roles)("uses the same destinations for the %s sidebar and command search", (role) => {
     const groups = getNavigationGroups(role);
     const commands = getRoleNavPages(role);
-    expect(commands.map((item) => item.page)).toEqual(groups.flatMap((group) => group.items.map((item) => item.page)));
+    const sidebarPages = groups.flatMap((group) => group.items.map((item) => item.page));
+    expect(commands.slice(0, sidebarPages.length).map((item) => item.page)).toEqual(sidebarPages);
     expect(new Set(commands.map((item) => item.page)).size).toBe(commands.length);
     const markup = renderSidebar(role);
-    for (const item of commands) expect(markup).toContain(item.label);
+    for (const item of commands) {
+      if (item.section === "تنظیمات" || item.section === "پروفایل") continue;
+      expect(markup).toContain(item.label);
+    }
   });
 
   it.each(roles)("round trips every %s navigation destination", (role) => {
@@ -45,15 +60,34 @@ describe("shared navigation registry", () => {
 
   it("keeps legacy capabilities reachable", () => {
     const pages = getRoleNavPages("admin").map((item) => item.page);
-    for (const page of ["tasks-kanban", "tasks-calendar", "create-task", "add-property", "create-property-file", "tickets-all", "tickets-sent", "tickets-received", "create-ticket", "consultants", "add-consultant", "activity", "manage-districts", "manage-attributes", "settings-login-options", "settings-ranges", "my-profile-security"]) {
+    for (const page of ["tasks-kanban", "tasks-calendar", "create-task", "add-property", "create-property-file", "tickets-all", "tickets-sent", "tickets-received", "create-ticket", "consultants", "add-consultant", "activity", "manage-districts", "manage-attributes", "settings-workspace", "settings-permissions", "settings-login-options", "settings-ranges", "crm-settings", "crm-deal-types", "guide", "crm-scopes", "my-profile-security"]) {
       expect(pages).toContain(page);
     }
+  });
+
+  it("keeps one dashboard destination and restores the task section", () => {
+    const adminGroups = getNavigationGroups("admin");
+    const pages = getRoleNavPages("admin").map((item) => item.page);
+    expect(pages.filter((page) => page === "admin-dashboard")).toHaveLength(1);
+    expect(pages).not.toContain("crm-dashboard");
+    expect(adminGroups.find((group) => group.heading === "فضای کار")?.items.map((item) => item.page)).not.toContain("my-tasks");
+    expect(adminGroups.find((group) => group.heading === "وظایف")?.items.map((item) => item.page)).toEqual([
+      "my-tasks", "tasks-kanban", "tasks-calendar", "create-task",
+    ]);
+    expect(getRoleNavPages("consultant").map((item) => item.page)).toContain("consultant-dashboard");
+  });
+
+  it("merges the file explorer into a single tab named for the offering files", () => {
+    const cases = getNavigationGroups("admin").find((group) => group.heading === "سرنخ و پرونده‌ها");
+    expect(cases?.items.find((item) => item.page === "property-files")?.label).toBe("فایل‌ها");
+    expect(cases?.items.find((item) => item.page === "property-files-explore")?.label).toBe("اکسپلور فایل‌های عرضه");
+    expect(cases?.items.some((item) => item.page === "crm-explore")).toBe(false);
   });
 
   it("uses role-specific property and file labels without parallel lists", () => {
     const items = getRoleNavPages("consultant");
     expect(items.find((item) => item.page === "my-properties")?.label).toBe("املاک من");
-    expect(items.find((item) => item.page === "my-property-files")?.label).toBe("فایل‌های عرضه من");
+    expect(items.find((item) => item.page === "my-property-files")?.label).toBe("فایل‌های من");
     expect(items.some((item) => item.page === "properties")).toBe(false);
     expect(items.some((item) => item.page === "property-files")).toBe(false);
   });
@@ -76,8 +110,9 @@ describe("shared navigation registry", () => {
 
   it("starts every group closed and keeps its content hidden", () => {
     const markup = renderSidebar("admin");
-    expect(markup.match(/aria-expanded="false"/g)?.length).toBe(6);
-    expect(markup.match(/hidden=""/g)?.length).toBe(6);
+    const groupCount = getNavigationGroups("admin").length;
+    expect(markup.match(/aria-expanded="false"/g)?.length).toBe(groupCount);
+    expect(markup.match(/hidden=""/g)?.length).toBe(groupCount);
     expect(markup).toContain('aria-current="page"');
   });
 
@@ -97,7 +132,7 @@ describe("navigation preferences", () => {
   });
 
   it("retains only known groups in registry order", () => {
-    expect(readExpandedGroups(storage('["settings","workspace","unknown","workspace",12]'), "key")).toEqual(["workspace", "settings"]);
+    expect(readExpandedGroups(storage('["tasks","workspace","settings","unknown","workspace",12]'), "key")).toEqual(["workspace", "tasks"]);
   });
 
   it("isolates preferences by user identifier", () => {

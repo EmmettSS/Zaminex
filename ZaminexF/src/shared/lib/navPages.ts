@@ -1,5 +1,6 @@
 import type { Page, Role } from "./types";
-import { getNavigationGroups } from "./navigation";
+import { getNavigationGroups, getSettingsEntries, PROFILE_ENTRIES } from "./navigation";
+import { pageIsAllowed } from "./permissions";
 
 export type NavPageItem = {
   page: Page;
@@ -9,10 +10,25 @@ export type NavPageItem = {
 };
 
 export function getRoleNavPages(role?: Role, permissions?: string[] | null): NavPageItem[] {
-  return getNavigationGroups(role, permissions).flatMap((group) => group.items.map((item) => ({
+  const groups = getNavigationGroups(role, permissions).flatMap((group) => group.items.map((item) => ({
     page: item.page,
     label: item.label,
     section: group.heading,
     keywords: item.keywords,
   })));
+  const settings = getSettingsEntries(role, permissions).map((entry) => ({
+    page: entry.page,
+    label: entry.label,
+    section: "تنظیمات",
+    keywords: entry.keywords,
+  }));
+  const profile = PROFILE_ENTRIES
+    .filter((entry) => pageIsAllowed(entry.page, role || "consultant", permissions))
+    .map((entry) => ({
+      page: entry.page,
+      label: entry.label,
+      section: "پروفایل",
+      keywords: entry.keywords,
+    }));
+  return [...groups, ...settings, ...profile];
 }
