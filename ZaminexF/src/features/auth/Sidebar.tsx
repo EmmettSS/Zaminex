@@ -40,18 +40,11 @@ function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, user
     ] },
     { heading: "مدیریت کاربران و دسترسی", items: [
       { label: "کارشناسان", icon: <Users size={16} />, children: [{ label: "فهرست", page: "consultants" }, { label: "افزودن کارشناس", page: "add-consultant" }] },
-      { label: "مدیریت کاربران", icon: <Users size={16} />, page: "settings-users" },
-      { label: "دسترسی‌ها", icon: <Lock size={16} />, page: "settings-permissions" },
-      { label: "رنج‌ها و عضویت", icon: <Users size={16} />, page: "settings-ranges" },
     ] },
     { heading: "تنظیمات و راهنما", items: [
-      { label: "تنظیمات گردش کار", icon: <Settings size={16} />, page: "crm-settings" },
-      { label: "انواع معامله", icon: <FileText size={16} />, page: "crm-deal-types" },
       { label: "گزارش‌های عملیات", icon: <Activity size={16} />, page: "crm-reports" },
       { label: "گزارش فعالیت", icon: <Activity size={16} />, page: "activity" },
       { label: "اطلاعات پایه", icon: <MapPin size={16} />, children: [{ label: "مدیریت مناطق", page: "manage-districts" }, { label: "مدیریت ویژگی‌ها", page: "manage-attributes" }] },
-      { label: "تنظیمات فضای کاری", icon: <Settings size={16} />, page: "settings-workspace" },
-      { label: "گزینه‌های ورود", icon: <Lock size={16} />, page: "settings-login-options" },
       { label: "پروفایل من", icon: <User size={16} />, children: [{ label: "نمای کلی", page: "my-profile" }, { label: "ویرایش پروفایل", page: "my-profile-edit" }, { label: "امنیت", page: "my-profile-security" }] },
     ] },
   ];
@@ -71,7 +64,6 @@ function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, user
       { label: "تیکت‌ها", icon: <MessageSquare size={16} />, badge: ticketUnreadCount || undefined, children: [{ label: "تیکت‌های ارسالی", page: "tickets-sent" }, { label: "تیکت‌های دریافتی", page: "tickets-received" }, { label: "ثبت تیکت جدید", page: "create-ticket" }] },
     ] },
     { heading: "تنظیمات و راهنما", items: [
-      { label: "تنظیمات فضای کاری", icon: <Settings size={16} />, page: "settings-workspace" },
       { label: "پروفایل من", icon: <User size={16} />, children: [{ label: "نمای کلی", page: "my-profile" }, { label: "ویرایش پروفایل", page: "my-profile-edit" }, { label: "امنیت", page: "my-profile-security" }] },
     ] },
   ];
