@@ -65,7 +65,7 @@ export const ALL_PERMISSION_CODES: PermissionCode[] = [
 
 const PAGE_PERMISSIONS: Partial<Record<Page, PermissionCode[]>> = {
   "admin-dashboard": ["analytics.view"],
-  "add-property": ["property.create"],
+  "add-property": ["property.create", "case.create"],
   "edit-property": ["property.edit"],
   "create-property-file": ["property_file.create"],
   "edit-property-file": ["property_file.edit"],
@@ -82,7 +82,7 @@ const PAGE_PERMISSIONS: Partial<Record<Page, PermissionCode[]>> = {
   "crm-dashboard": ["analytics.view"],
   "crm-inbox": ["case.view", "inquiry.view"],
   "crm-contacts": ["contact.view"],
-  "crm-property-register": ["case.create"],
+  "crm-property-register": ["property.create", "case.create"],
   "crm-property-cases": ["case.view"],
   "crm-reviews": ["property.review_decide", "property.review"],
   "crm-inquiries": ["inquiry.view"],

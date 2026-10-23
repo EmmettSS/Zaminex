@@ -285,9 +285,13 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
 
   useEffect(() => {
     if (page === "add-property") {
-      navigate("crm-property-register");
+      const target = buildAppPath("crm-property-register");
+      if (`${window.location.pathname}${window.location.search}` !== target) {
+        window.history.replaceState({ page: "crm-property-register" }, "", target);
+      }
+      setPage("crm-property-register");
     }
-  }, [page, navigate]);
+  }, [page]);
 
   const refreshSupplyCounters = useCallback(async () => {
     if (!initialData.isAuthenticated) return;

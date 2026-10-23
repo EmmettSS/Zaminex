@@ -29,6 +29,10 @@ function loadExpanded(key: string): NavigationGroupId[] {
   }
 }
 
+function itemMatchesPage(itemPage: Page, activePage: Page): boolean {
+  return itemPage === activePage || (itemPage === "add-property" && activePage === "crm-property-register");
+}
+
 export function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, userId, userImageUrl, onLogout, ticketUnreadCount = 0, pendingReviewCount = 0 }: SidebarProps) {
   const { permissions } = usePermissions();
   const sections = getNavigationGroups(role, permissions);
@@ -56,7 +60,7 @@ export function Sidebar({ role, page, navigate, collapsed, setCollapsed, userNam
       <nav aria-label="منوی اصلی" className="flex-1 overflow-y-auto py-3 px-2 flex flex-col gap-0.5">
         {sections.map((section) => {
           const open = expanded.includes(section.id);
-          const active = section.items.some((item) => item.page === page);
+          const active = section.items.some((item) => itemMatchesPage(item.page, page));
           const Icon = section.icon;
           const panelId = `navigation-${section.id}`;
           return (
@@ -68,14 +72,17 @@ export function Sidebar({ role, page, navigate, collapsed, setCollapsed, userNam
                 {!collapsed && <><span className="flex-1">{section.heading}</span><ChevronDown size={13} className={cx("transition-transform", open && "rotate-180")} /></>}
               </button>
               <div id={panelId} hidden={collapsed || !open} className="flex flex-col gap-0.5 mt-1">
-                {section.items.map((item) => (
-                  <button type="button" key={item.page} aria-current={item.page === page ? "page" : undefined} onClick={() => navigate(item.page)}
-                    className={cx("w-full flex items-center gap-2 px-3 py-2 rounded-lg text-right text-xs transition-colors", item.page === page ? "bg-white/10 text-white" : "text-white/55 hover:bg-white/5 hover:text-white", item.auxiliary && "pr-6")}>
-                    <span className="flex-1">{item.label}</span>
-                    {item.page === "crm-reviews" && pendingReviewCount > 0 && <span aria-label="در انتظار تأیید" className="bg-amber-500/90 text-slate-950 font-bold px-1.5 py-0.5 rounded-full">{pendingReviewCount.toLocaleString("fa-IR")}</span>}
-                    {item.page === "tickets-received" && ticketUnreadCount > 0 && <span aria-label="تیکت خوانده‌نشده" className="bg-primary text-primary-foreground px-1.5 py-0.5 rounded-full">{ticketUnreadCount.toLocaleString("fa-IR")}</span>}
-                  </button>
-                ))}
+                {section.items.map((item) => {
+                  const isCurrent = itemMatchesPage(item.page, page);
+                  return (
+                    <button type="button" key={item.page} aria-current={isCurrent ? "page" : undefined} onClick={() => navigate(item.page)}
+                      className={cx("w-full flex items-center gap-2 px-3 py-2 rounded-lg text-right text-xs transition-colors", isCurrent ? "bg-white/10 text-white" : "text-white/55 hover:bg-white/5 hover:text-white", item.auxiliary && "pr-6")}>
+                      <span className="flex-1">{item.label}</span>
+                      {item.page === "crm-reviews" && pendingReviewCount > 0 && <span aria-label="در انتظار تأیید" className="bg-amber-500/90 text-slate-950 font-bold px-1.5 py-0.5 rounded-full">{pendingReviewCount.toLocaleString("fa-IR")}</span>}
+                      {item.page === "tickets-received" && ticketUnreadCount > 0 && <span aria-label="تیکت خوانده‌نشده" className="bg-primary text-primary-foreground px-1.5 py-0.5 rounded-full">{ticketUnreadCount.toLocaleString("fa-IR")}</span>}
+                    </button>
+                  );
+                })}
               </div>
             </section>
           );

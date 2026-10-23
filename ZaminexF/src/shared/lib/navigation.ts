@@ -43,16 +43,15 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
     ],
   },
   {
-    id: "cases", heading: "سرنخ و پرونده‌ها", icon: Building2, items: [
+    id: "cases", heading: "پرونده‌ها", icon: Building2, items: [
       { page: "crm-contacts", label: "اشخاص", keywords: "مالک متقاضی تماس" },
-      { page: "crm-property-register", label: "ثبت ملک", keywords: "سرنخ کارشناسی" },
       { page: "crm-property-cases", label: "پرونده‌های ثبت ملک", keywords: "بررسی کارشناسی" },
       { page: "crm-reviews", label: "تأیید ملک", roles: ["admin", "range_manager"], keywords: "صف بررسی کارشناسی تایید" },
       { page: "crm-inquiries", label: "درخواست متقاضیان", keywords: "نیاز بودجه تطبیق" },
       { page: "properties", label: "املاک", keywords: "دارایی نقشه" },
       { page: "property-files", label: "فایل‌ها", keywords: "قیمت شرایط عرضه" },
       { page: "property-files-explore", label: "اکسپلور فایل‌های عرضه", keywords: "جست‌وجو معرفی" },
-      { page: "add-property", label: "افزودن ملک", auxiliary: true },
+      { page: "add-property", label: "ثبت پرونده", keywords: "سرنخ کارشناسی ثبت ملک", auxiliary: true },
       { page: "create-property-file", label: "ساخت فایل", auxiliary: true },
     ],
   },
