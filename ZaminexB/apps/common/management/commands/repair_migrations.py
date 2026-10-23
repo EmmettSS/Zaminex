@@ -138,9 +138,9 @@ class Command(BaseCommand):
         self.verbosity = options["verbosity"]
 
         executor = MigrationExecutor(connection, self._progress)
-        executor.loader.check_consistent_history(connection)
-        plan = executor.migration_plan(executor.loader.graph.leaf_nodes())
-        pending = [migration for migration, backwards in plan if not backwards]
+        graph = executor.loader.graph
+        ordered_keys = dict.fromkeys(key for leaf in graph.leaf_nodes() for key in graph.forwards_plan(leaf))
+        pending = [graph.nodes[key] for key in ordered_keys if key not in executor.loader.applied_migrations]
 
         if not pending:
             self.stdout.write(
@@ -158,10 +158,10 @@ class Command(BaseCommand):
             )
         )
 
-        state = executor._create_project_state(with_applied_migrations=True)
         counts = {"recorded": 0, "applied": 0, "partial": 0}
 
         for migration in pending:
+            state = executor.loader.project_state([(migration.app_label, migration.name)], at_end=False)
             snapshot = SchemaSnapshot(connection)
             present = self._detect_applied(migration, state, snapshot)
             label = f"{migration.app_label}.{migration.name}"
