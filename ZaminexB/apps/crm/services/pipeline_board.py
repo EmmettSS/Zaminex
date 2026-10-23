@@ -455,11 +455,27 @@ def _pipeline_allowed(user, kind):
     if kind in ("leads", "inquiries"):
         return has_permission(user, "case.view") or user_is_general_manager(user)
     if kind == "listings":
-        return has_permission(user, "listing.view") or user_is_general_manager(user)
+        return (
+            user_is_general_manager(user)
+            or has_permission(user, "pipeline.view")
+            or has_permission(user, "property_file.view")
+            or has_permission(user, "property_file.create")
+            or has_permission(user, "listing.view")
+        )
     if kind == "deals":
-        return user_is_general_manager(user) or getattr(user, "role", "") in ("AGENT", "RANGE_MANAGER", "FINANCE")
+        return (
+            user_is_general_manager(user)
+            or has_permission(user, "pipeline.view")
+            or has_permission(user, "deal.view")
+            or has_permission(user, "deal.manage")
+        )
     if kind == "contracts":
-        return user_has_company_finance(user) or user_is_general_manager(user) or getattr(user, "role", "") == "RANGE_MANAGER"
+        return (
+            user_is_general_manager(user)
+            or user_has_company_finance(user)
+            or has_permission(user, "contract.view")
+            or has_permission(user, "contract.manage")
+        )
     return True
 
 
@@ -880,10 +896,14 @@ def transitions_for(kind, card, user):
 def pipeline_board(user, kind, filters):
     if kind not in PIPELINE_LABELS:
         raise ValidationError({"kind": "نوع کاریز معتبر نیست."})
+    requested_kind = kind
     if not _pipeline_allowed(user, kind):
-        from django.core.exceptions import PermissionDenied
+        fallback = next((code for code in PIPELINE_LABELS if _pipeline_allowed(user, code)), None)
+        if fallback is None:
+            from django.core.exceptions import PermissionDenied
 
-        raise PermissionDenied("شما به این کاریز دسترسی ندارید.")
+            raise PermissionDenied("شما به این کاریز دسترسی ندارید.")
+        kind = fallback
     threshold = models.WorkflowSettings.load().stall_threshold_days
     stage_codes = pipeline_stages(kind)
     queryset = _filtered_queryset(kind, user, filters)
@@ -909,6 +929,7 @@ def pipeline_board(user, kind, filters):
     ]
     return {
         "kind": kind,
+        "requested_kind": requested_kind,
         "label": PIPELINE_LABELS[kind],
         "stages": columns,
         "total": len(cards),

@@ -72,7 +72,6 @@ export function Pipelines({ csrfToken, navigate }: { csrfToken: string; navigate
   useEffect(() => {
     update(
       {
-        kind: kind === "leads" ? null : kind,
         search: filters.search.trim() || null,
         assignee: filters.assignee || null,
         scope: filters.scope || null,
@@ -85,6 +84,11 @@ export function Pipelines({ csrfToken, navigate }: { csrfToken: string; navigate
       true,
     );
   }, [kind, filters, update]);
+
+  useEffect(() => {
+    if (!board || board.kind === kind) return;
+    update({ kind: board.kind === "leads" ? null : board.kind }, true);
+  }, [board, kind, update]);
 
   async function execute(card: PipelineCard, transition: ReturnType<typeof transitionFor>, reason: string) {
     if (!transition) return;

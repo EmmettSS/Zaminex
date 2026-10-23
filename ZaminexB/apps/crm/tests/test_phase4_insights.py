@@ -131,4 +131,10 @@ class InsightsTests(Phase4FixtureMixin, TestCase):
         kinds = [item["kind"] for item in listing.data["available"]]
         self.assertIn("contracts", kinds)
         self.assertNotIn("leads", kinds)
-        self.assertEqual(self.client.get("/crm/api/pipelines/leads/").status_code, 403)
+        self.assertEqual(self.client.get("/crm/api/pipelines/leads/").data["kind"], "contracts")
+
+    def test_listing_board_is_open_to_the_roles_that_manage_files(self):
+        self.auth(self.agent)
+        board = self.client.get("/crm/api/pipelines/listings/")
+        self.assertEqual(board.status_code, 200, board.content)
+        self.assertEqual(board.data["kind"], "listings")

@@ -36,6 +36,7 @@ export type PipelineColumn = {
 
 export type PipelineBoard = {
   kind: string;
+  requested_kind?: string;
   label: string;
   stages: PipelineColumn[];
   total: number;
