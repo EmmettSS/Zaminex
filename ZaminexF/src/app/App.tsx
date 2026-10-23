@@ -16,8 +16,7 @@ const PropertyFilesPage = React.lazy(() => import("../features/propertyFiles/pag
 const PropertyFileDetailPage = React.lazy(() => import("../features/propertyFiles/pages/PropertyFileDetailPage").then((module) => ({ default: module.PropertyFileDetailPage })));
 const CreatePropertyFileWizard = React.lazy(() => import("../features/propertyFiles/components/CreatePropertyFileWizard").then((module) => ({ default: module.CreatePropertyFileWizard })));
 const StatusChangeModal = React.lazy(() => import("../features/propertyFiles/components/StatusChangeModal").then((module) => ({ default: module.StatusChangeModal })));
-const TasksKanban = React.lazy(() => import("../features/tasks/pages/TasksKanban").then((module) => ({ default: module.TasksKanban })));
-const TasksCalendar = React.lazy(() => import("../features/tasks/pages/TasksCalendar").then((module) => ({ default: module.TasksCalendar })));
+const TasksWorkspacePage = React.lazy(() => import("../features/tasks/pages/TasksWorkspacePage"));
 const ConsultantsPage = React.lazy(() => import("../features/consultants/pages/ConsultantsPage").then((module) => ({ default: module.ConsultantsPage })));
 const ConsultantAnalyticsSection = React.lazy(() => import("../features/consultants/components/ConsultantAnalyticsSection").then((module) => ({ default: module.ConsultantAnalyticsSection })));
 const AddConsultantPage = React.lazy(() => import("../features/consultants/components/AddConsultantPage").then((module) => ({ default: module.AddConsultantPage })));
@@ -27,10 +26,9 @@ const CreateFollowUp = React.lazy(() => import("../features/followups/components
 const TicketsPage = React.lazy(() => import("../features/tickets/pages/TicketsPage").then((module) => ({ default: module.TicketsPage })));
 const MyProfilePage = React.lazy(() => import("../features/profile/pages/MyProfilePage").then((module) => ({ default: module.MyProfilePage })));
 const MyPropertiesPage = React.lazy(() => import("../features/properties/pages/MyPropertiesPage").then((module) => ({ default: module.MyPropertiesPage })));
-const MyTasksPage = React.lazy(() => import("../features/tasks/pages/MyTasksPage").then((module) => ({ default: module.MyTasksPage })));
 const DistrictsPage = React.lazy(() => import("../features/districts/pages/DistrictsPage").then((module) => ({ default: module.DistrictsPage })));
 const AttributesPage = React.lazy(() => import("../features/attributes/pages/AttributesPage").then((module) => ({ default: module.AttributesPage })));
-const ActivityLogPage = React.lazy(() => import("../features/activity/pages/ActivityLogPage").then((module) => ({ default: module.ActivityLogPage })));
+const NotificationsRecordsPage = React.lazy(() => import("../features/activity/pages/NotificationsRecordsPage").then((module) => ({ default: module.NotificationsRecordsPage })));
 const SettingsPage = React.lazy(() => import("../features/settings/pages/SettingsPage").then((module) => ({ default: module.SettingsPage })));
 const CrmPages = React.lazy(() => import("../features/crm/CrmPages"));
 
@@ -1732,29 +1730,6 @@ return (
           />
         );
       },
-      "tasks-kanban": () => {
-        return (
-          <TasksKanban
-            key={page}
-            tasks={tasks} 
-            loading={tasksLoading} 
-            consultants={consultants} 
-            properties={properties} 
-            onCreate={createTask}
-            onStatusChange={updateTaskStatus}
-            onSave={saveTask}
-            onDelete={deleteTask}
-            currentUserId={currentConsultantId}
-            role={role}
-            taskTypesList={taskTypesList}
-            initialCreateOpen={page === "create-task"}
-            onCreateDismiss={page === "create-task" ? () => navigate("tasks-kanban") : undefined}
-          />
-        );
-      },
-      "tasks-calendar": () => {
-        return <TasksCalendar tasks={tasks} />;
-      },
       "consultants": () => {
         return (
           <ConsultantsPage
@@ -1867,7 +1842,7 @@ return (
       },
       "crm-inbox": renderCrmPage,
       "activity": () => {
-        return <ActivityLogPage csrfToken={initialData.csrfToken} />;
+        return <NotificationsRecordsPage csrfToken={initialData.csrfToken} />;
       },
       "manage-attributes": () => {
         return <AttributesPage csrfToken={initialData.csrfToken} />;
@@ -1913,15 +1888,35 @@ return (
       },
       "my-tasks": () => {
         return (
-          <MyTasksPage
-            tasks={tasks}
-            consultantId={currentConsultantId}
-            role={role}
-            onLoad={fetchTasks}
-            refreshKey={myTasksRefreshKey}
-            onSave={saveTask}
-            onStatusChange={updateTaskStatus}
-            onDelete={deleteTask}
+          <TasksWorkspacePage
+            page={page}
+            list={{
+              tasks,
+              consultantId: currentConsultantId,
+              role,
+              onLoad: fetchTasks,
+              refreshKey: myTasksRefreshKey,
+              onSave: saveTask,
+              onStatusChange: updateTaskStatus,
+              onDelete: deleteTask,
+            }}
+            board={{
+              key: page,
+              tasks,
+              loading: tasksLoading,
+              consultants,
+              properties,
+              onCreate: createTask,
+              onStatusChange: updateTaskStatus,
+              onSave: saveTask,
+              onDelete: deleteTask,
+              currentUserId: currentConsultantId,
+              role,
+              taskTypesList,
+              initialCreateOpen: page === "create-task",
+              onCreateDismiss: page === "create-task" ? () => navigate("my-tasks") : undefined,
+            }}
+            calendar={{ tasks }}
           />
         );
       },
@@ -1933,7 +1928,9 @@ return (
     pageRegistry["property-files-explore"] = pageRegistry["property-files"];
     pageRegistry["crm-explore"] = pageRegistry["property-files"];
     pageRegistry["guide"] = pageRegistry["settings-workspace"];
-    pageRegistry["create-task"] = pageRegistry["tasks-kanban"];
+    pageRegistry["tasks-kanban"] = pageRegistry["my-tasks"];
+    pageRegistry["tasks-calendar"] = pageRegistry["my-tasks"];
+    pageRegistry["create-task"] = pageRegistry["my-tasks"];
     pageRegistry["my-followups"] = pageRegistry["follow-ups"];
     pageRegistry["tickets-received"] = pageRegistry["tickets-sent"];
     pageRegistry["tickets-all"] = pageRegistry["tickets-sent"];
