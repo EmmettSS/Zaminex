@@ -18,6 +18,7 @@ type SidebarProps = {
   userImageUrl?: string | null;
   onLogout: () => void;
   ticketUnreadCount?: number;
+  pendingReviewCount?: number;
 };
 
 function loadExpanded(key: string): NavigationGroupId[] {
@@ -28,7 +29,7 @@ function loadExpanded(key: string): NavigationGroupId[] {
   }
 }
 
-export function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, userId, userImageUrl, onLogout, ticketUnreadCount = 0 }: SidebarProps) {
+export function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, userId, userImageUrl, onLogout, ticketUnreadCount = 0, pendingReviewCount = 0 }: SidebarProps) {
   const { permissions } = usePermissions();
   const sections = getNavigationGroups(role, permissions);
   const storageKey = navigationStorageKey(userId || `${role}:${userName}`);
@@ -71,6 +72,7 @@ export function Sidebar({ role, page, navigate, collapsed, setCollapsed, userNam
                   <button type="button" key={item.page} aria-current={item.page === page ? "page" : undefined} onClick={() => navigate(item.page)}
                     className={cx("w-full flex items-center gap-2 px-3 py-2 rounded-lg text-right text-xs transition-colors", item.page === page ? "bg-white/10 text-white" : "text-white/55 hover:bg-white/5 hover:text-white", item.auxiliary && "pr-6")}>
                     <span className="flex-1">{item.label}</span>
+                    {item.page === "crm-reviews" && pendingReviewCount > 0 && <span aria-label="در انتظار تأیید" className="bg-amber-500/90 text-slate-950 font-bold px-1.5 py-0.5 rounded-full">{pendingReviewCount.toLocaleString("fa-IR")}</span>}
                     {item.page === "tickets-received" && ticketUnreadCount > 0 && <span aria-label="تیکت خوانده‌نشده" className="bg-primary text-primary-foreground px-1.5 py-0.5 rounded-full">{ticketUnreadCount.toLocaleString("fa-IR")}</span>}
                   </button>
                 ))}

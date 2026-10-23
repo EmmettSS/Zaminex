@@ -44,6 +44,9 @@ function PropertiesPage({
   const canArchiveProperty = can("property.archive");
   const canDeleteProperty = can("property.delete");
   const isStaff = role === "admin" || role === "range_manager";
+  const [responsibilityScope, setResponsibilityScope] = useState<"mine" | "range" | "all">(
+    role === "admin" ? "all" : role === "range_manager" ? "range" : "mine",
+  );
   const [view, setView] = useState<"card" | "table">("card");
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({
@@ -131,6 +134,7 @@ function PropertiesPage({
       const params = new URLSearchParams();
       params.append("page", String(currentPage));
       params.append("page_size", String(pageSize));
+      params.append("responsibility", responsibilityScope);
       if (search.trim()) params.append("q", search.trim());
       if (filters.consultant) params.append("consultantId", filters.consultant);
       if (filters.city) params.append("city", filters.city);
@@ -159,15 +163,13 @@ function PropertiesPage({
         setServerProperties(results);
         setTotalCount(count);
       }
-    } catch (err) {
-      console.error("Error fetching properties:", err);
-      
+    } catch {
       setServerProperties([]);
       setTotalCount(0);
     } finally {
       setServerLoading(false);
     }
-  }, [currentPage, pageSize, search, filters, propertyTypeRef, attrValues, csrfToken]);
+  }, [currentPage, pageSize, responsibilityScope, search, filters, propertyTypeRef, attrValues, csrfToken]);
 
   useEffect(() => {
     fetchServerProperties();
@@ -239,13 +241,37 @@ function PropertiesPage({
         subtitle={`${totalCount.toLocaleString("fa-IR")} ملک یافت شد`}
         actions={
           canCreateProperty ? (
-            <Btn variant="primary" size="sm" onClick={() => navigate("add-property")}>
+            <Btn variant="primary" size="sm" onClick={() => navigate("crm-property-register")}>
               <Plus size={13} />
-              افزودن ملک
+              ثبت ملک در جریان تأمین
             </Btn>
           ) : undefined
         }
       />
+      <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="دامنه مسئولیت املاک">
+        {([
+          ["mine", "مسئول من"],
+          ...(isStaff ? ([["range", "همهٔ رنج"]] as const) : []),
+          ...(role === "admin" ? ([["all", "همه"]] as const) : []),
+        ] as ReadonlyArray<readonly ["mine" | "range" | "all", string]>).map(([scopeVal, label]) => (
+          <button
+            key={scopeVal}
+            type="button"
+            onClick={() => {
+              setResponsibilityScope(scopeVal);
+              setCurrentPage(1);
+            }}
+            className={cx(
+              "rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors",
+              responsibilityScope === scopeVal
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-card text-foreground hover:bg-secondary",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <div className="relative flex-1 min-w-48 max-w-72">
           <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />

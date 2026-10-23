@@ -74,7 +74,7 @@ function PublicPropertyFilesPage() {
 
     setLoading(true);
     setError(null);
-    fetch(`/property-files/api/explore/?${params.toString()}`, {
+    fetch(`/crm/api/explore/?${params.toString()}`, {
       headers: { Accept: "application/json" },
       credentials: "same-origin",
       signal: controller.signal,
@@ -86,14 +86,36 @@ function PublicPropertyFilesPage() {
       })
       .then((data) => {
         if (controller.signal.aborted) return;
-        setPropertyFiles(Array.isArray(data.results) ? data.results : []);
-        setCount(Number(data.count || 0));
+        const normalized = Array.isArray(data.results)
+          ? data.results.map((raw) => {
+              const row = raw as unknown as Record<string, unknown>;
+              return {
+                id: Number(row.id),
+                title: String(row.title || row.property_title || "فایل عرضه"),
+                description: String(row.description || ""),
+                dealTypeId: typeof row.dealTypeId === "number" ? row.dealTypeId : typeof row.deal_type === "number" ? row.deal_type : null,
+                dealTypeName: (row.dealTypeName ?? row.deal_type_name ?? null) as string | null,
+                dealTypeDisplay: (row.dealTypeDisplay ?? row.deal_type_display ?? null) as string | null,
+                salePrice: (row.salePrice ?? row.sale_price ?? null) as string | null,
+                deposit: (row.deposit ?? null) as string | null,
+                monthlyRent: (row.monthlyRent ?? row.monthly_rent ?? null) as string | null,
+                propertyTitle: String(row.propertyTitle || row.property_title || "نامشخص"),
+                propertyType: String(row.propertyType || row.property_type_display || row.property_type || "نامشخص"),
+                area: Number(row.area ?? 0),
+                district: String(row.district || row.district_name || "نامشخص"),
+                city: String(row.city || row.city_name || "نامشخص"),
+                imageUrl: (row.imageUrl ?? row.image_url ?? null) as string | null,
+              };
+            })
+          : [];
+        setPropertyFiles(normalized);
+        setCount(Number(data.count || normalized.length));
       })
-      .catch((reason: any) => {
+      .catch((reason: unknown) => {
         if (controller.signal.aborted) return;
         setPropertyFiles([]);
         setCount(0);
-        setError(reason?.message || "در ارتباط با سرور خطایی رخ داد.");
+        setError(reason instanceof Error ? reason.message : "در ارتباط با سرور خطایی رخ داد.");
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);

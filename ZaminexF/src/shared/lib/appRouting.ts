@@ -58,6 +58,7 @@ const PAGE_TITLES: Record<Page, string> = {
   "crm-inbox": "کارتابل پذیرش",
   "crm-property-register": "ثبت ملک",
   "crm-property-cases": "پرونده‌های ثبت ملک",
+  "crm-reviews": "تأیید ملک",
   "crm-inquiries": "درخواست‌های متقاضی",
   "crm-contacts": "اشخاص",
   "crm-pipelines": "کاریز عملیات",
@@ -113,7 +114,7 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
     if (third === "reports" && parts.length === 3) return route("property-reports", { propertyId, propertyReportId: propertyId });
     return route("properties");
   }
-  if (first === "property-files" || first === "listings") {
+  if (first === "property-files" || first === "listings" || first === "files") {
     if (parts.length === 1) return route("property-files");
     if (second === "explore" && parts.length === 2) return route("property-files-explore");
     if (second === "new" && parts.length === 2) {
@@ -148,6 +149,18 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
     if (ticketPage && parts.length === 2) return route(ticketPage);
     const ticketId = decodeId(third);
     if (ticketPage && ticketId && parts.length === 3) return route(ticketPage, { ticketId });
+  }
+
+  if (first === "requests") {
+    if (parts.length === 1) return route("crm-property-cases");
+    const crmRecordId = decodeId(second);
+    if (parts.length === 2) return crmRecordId ? route("crm-property-cases", { crmRecordId }) : route("crm-property-cases");
+    return route("crm-property-cases");
+  }
+
+  if (first === "property-register" && parts.length === 1) {
+    const crmRecordId = decodeId(query.get("id") || query.get("case") || query.get("reviewRequest") || undefined);
+    return crmRecordId ? route("crm-property-register", { crmRecordId }) : route("crm-property-register");
   }
 
   if (first === "crm" && ["property-cases", "inquiries", "contacts"].includes(second || "")) {
@@ -187,7 +200,11 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
     "profile/edit": "my-profile-edit",
     "profile/security": "my-profile-security",
     "crm": "crm-dashboard",
+    "inbox": "crm-inbox",
     "crm/inbox": "crm-inbox",
+    "reviews": "crm-reviews",
+    "crm/reviews": "crm-reviews",
+    "explore": "property-files-explore",
     "crm/property-register": "crm-property-register",
     "crm/property-cases": "crm-property-cases",
     "crm/inquiries": "crm-inquiries",
@@ -297,9 +314,11 @@ export function buildAppPath(page: Page, paramId?: string | number): string {
     case "crm-inbox":
       return "/app/crm/inbox/";
     case "crm-property-register":
-      return "/app/crm/property-register/";
+      return id ? `/app/property-register/?id=${encodeURIComponent(id)}` : "/app/property-register/";
     case "crm-property-cases":
       return id ? `/app/crm/property-cases/${id}/` : "/app/crm/property-cases/";
+    case "crm-reviews":
+      return "/app/reviews/";
     case "crm-inquiries":
       return id ? `/app/crm/inquiries/${id}/` : "/app/crm/inquiries/";
     case "crm-contacts":

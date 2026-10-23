@@ -182,12 +182,50 @@ function CreatePropertyFileWizard({
 
   const { catalog } = useBasicsCatalog(csrfToken);
   const { schema, loading: schemaLoading } = useAttributeSchema("propertyFile", form.dealType, csrfToken);
-  const [attributes, setAttributes] = useState<Record<string, any>>(
-    ((editingPropertyFile as any)?.attributes as Record<string, any>) || {}
+  const [attributes, setAttributes] = useState<Record<string, unknown>>(
+    ((editingPropertyFile as unknown as { attributes?: Record<string, unknown> })?.attributes) || {}
   );
-  const setAttribute = (name: string, value: any) => {
+  const [dealSwitchNotice, setDealSwitchNotice] = useState<string | null>(null);
+  const setAttribute = (name: string, value: unknown) => {
     setAttributes((p) => ({ ...p, [name]: value }));
     clearFieldError(name);
+  };
+
+  const handleDealTypeChange = (nextDealId: string) => {
+    const prevDeal = catalog?.dealTypes?.find((d) => String(d.id) === String(form.dealType));
+    const nextDeal = catalog?.dealTypes?.find((d) => String(d.id) === String(nextDealId));
+    const hadPricing = Boolean(
+      form.salePrice || form.deposit || form.monthlyRent || Object.keys(attributes).some((k) => attributes[k] !== "" && attributes[k] != null)
+    );
+    if (form.dealType && form.dealType !== nextDealId && hadPricing) {
+      const nextCode = nextDeal?.name ?? "";
+      const keepRent = nextCode === "mortgage_rent";
+      const keepDeposit = nextCode === "mortgage_rent" || nextCode === "full_mortgage";
+      const keepSale = ["sale", "presale", "exchange", "partnership"].includes(nextCode) || (Boolean(nextCode) && !keepDeposit && !keepRent);
+      const removedLabels: string[] = [];
+      if (form.salePrice && !keepSale) removedLabels.push("قیمت کل");
+      if (form.deposit && !keepDeposit) removedLabels.push("ودیعه");
+      if (form.monthlyRent && !keepRent) removedLabels.push("اجاره ماهانه");
+      const attrCount = Object.keys(attributes).filter((k) => attributes[k] !== "" && attributes[k] != null).length;
+      if (attrCount > 0) removedLabels.push("شرایط اختصاصی نوع معامله قبلی");
+      setForm((p) => ({
+        ...p,
+        dealType: nextDealId,
+        salePrice: keepSale ? p.salePrice : "",
+        deposit: keepDeposit ? p.deposit : "",
+        monthlyRent: keepRent ? p.monthlyRent : "",
+      }));
+      setAttributes({});
+      clearFieldError("dealType");
+      setDealSwitchNotice(
+        removedLabels.length > 0
+          ? `با تغییر نوع معامله از «${prevDeal?.title || "قبلی"}» به «${nextDeal?.title || "جدید"}»، فیلدهای ناسازگار (${removedLabels.join("، ")}) پاک‌سازی شدند تا بدون خطا شرایط جدید ثبت شود.`
+          : null
+      );
+      return;
+    }
+    setDealSwitchNotice(null);
+    set("dealType", nextDealId);
   };
 
   const selectedDeal = useMemo(
@@ -239,12 +277,12 @@ function CreatePropertyFileWizard({
     if (res.ok) {
       const savedAsDraft = String(res.data?.status || "").toUpperCase() === "DRAFT";
       const message = isEditMode
-        ? !canAssign && savedAsDraft
-          ? "تغییرات ذخیره شد و فایل برای بازبینی دوباره در صف تأیید مدیر قرار گرفت."
-          : "فایل با موفقیت ویرایش شد."
-        : !canAssign
-          ? "فایل ثبت شد و برای انتشار در انتظار تأیید مدیر است."
-          : "فایل با موفقیت ثبت شد.";
+        ? savedAsDraft
+          ? "فایل عرضه به صورت پیش‌نویس ذخیره شد."
+          : "فایل عرضه با موفقیت ویرایش شد."
+        : savedAsDraft
+          ? "فایل عرضه به صورت پیش‌نویس ثبت شد."
+          : "فایل عرضه با موفقیت ثبت و فعال شد.";
       toast({ type: "success", message });
       navigate(isConsultant ? "my-property-files" : "property-files");
     }
@@ -307,12 +345,17 @@ function CreatePropertyFileWizard({
             <DealTypeListCombobox
               label="نوع معامله"
               value={form.dealType}
-              onChange={(v) => set("dealType", v)}
+              onChange={handleDealTypeChange}
               options={(catalog?.dealTypes ?? []).map((d) => ({ id: d.id, displayName: d.displayName, name: d.name }))}
               placeholder="انتخاب نوع معامله"
               error={fieldErrors.dealType}
               required
             />
+            {dealSwitchNotice && (
+              <div role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/12 px-3.5 py-2.5 text-xs text-foreground">
+                {dealSwitchNotice}
+              </div>
+            )}
             {(showSalePrice || showDeposit || showRent) && (
               <div className="grid grid-cols-2 gap-4">
                 {showSalePrice && (
