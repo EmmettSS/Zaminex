@@ -108,7 +108,22 @@ export const GUIDE_PAGES: GuidePageRow[] = [
   { page: "crm-deal-types", label: "انواع معامله", owner: "مدیر کل", flow: "نسخه، شرایط و انتشار", acceptance: "نسخه منتشرشده بازنویسی نمی‌شود.", code: "src/features/crm/pages/DealTypesPage.tsx" },
   { page: "manage-districts", label: "اطلاعات پایه", owner: "مدیر کل", flow: "مناطق، ویژگی‌ها و انواع ملک", acceptance: "داده مرجع تکراری ساخته نمی‌شود.", code: "src/features/districts/pages/DistrictsPage.tsx" },
   { page: "settings-workspace", label: "تنظیمات فضای کاری", owner: "مدیر کل", flow: "شرکت، تم، ورود و جریان", acceptance: "تغییر تنظیمات اثر مشخص و اعتبارسنجی دارد.", code: "src/features/settings/pages/SettingsPage.tsx" },
+  { page: "consultant-dashboard", label: "داشبورد مشاور", owner: "مشاور", flow: "کارهای باز، پیگیری و گزارش شخصی", acceptance: "فقط داده مجاز همان مشاور نمایش داده می‌شود.", code: "src/features/dashboard/pages/ConsultantDashboard.tsx" },
+  { page: "create-followup", label: "ثبت پیگیری", owner: "مشاور", flow: "فرم ثبت پیگیری از صفحه رکورد", acceptance: "پیگیری بدون موضوع و موعد ثبت نمی‌شود.", code: "src/features/followups/components/CreateFollowUp.tsx" },
+  { page: "create-ticket", label: "ثبت تیکت", owner: "همه نقش‌ها", flow: "پیوند موضوع، اولویت و متن", acceptance: "تیکت بدون موضوع مرتبط و متن ثبت نمی‌شود.", code: "src/features/tickets/pages/TicketsPage.tsx" },
+  { page: "tasks-kanban", label: "تخته کارها", owner: "همه نقش‌ها", flow: "تغییر وضعیت وظیفه", acceptance: "همان فرمان فهرست وظایف اجرا می‌شود.", code: "src/features/tasks/pages/TasksWorkspacePage.tsx" },
+  { page: "tasks-calendar", label: "تقویم کارها", owner: "همه نقش‌ها", flow: "نمای ماهانه شمسی وظایف", acceptance: "سررسید و وضعیت روی همان وظیفه اعمال می‌شود.", code: "src/features/tasks/pages/TasksWorkspacePage.tsx" },
+  { page: "create-task", label: "افزودن کار", owner: "همه نقش‌ها", flow: "ثبت وظیفه از تخته", acceptance: "وظیفه پس از ثبت در همان تخته دیده می‌شود.", code: "src/features/tasks/pages/TasksWorkspacePage.tsx" },
+  { page: "add-consultant", label: "افزودن کاربر", owner: "مدیر", flow: "ساخت پروفایل، نقش و عضویت", acceptance: "شماره تکراری کاربر تازه نمی‌سازد.", code: "src/features/consultants/components/AddConsultantPage.tsx" },
+  { page: "manage-attributes", label: "ویژگی‌های ملک", owner: "مدیر کل", flow: "تعریف ویژگی و گزینه", acceptance: "ویژگی غیرفعال از فرم ملک حذف می‌شود.", code: "src/features/attributes/pages/AttributesPage.tsx" },
+  { page: "settings-login-options", label: "گزینه‌های ورود", owner: "مدیر کل", flow: "رمز یا پیامک و تنظیمات پیامک", acceptance: "تغییر روش ورود برای کاربران اعمال می‌شود.", code: "src/features/settings/pages/SettingsPage.tsx" },
+  { page: "crm-settings", label: "تنظیمات جریان کار", owner: "مدیر کل", flow: "آستانه توقف و مهلت‌ها", acceptance: "مقدار ذخیره‌شده در گزارش و کاریز همان لحظه اثر می‌گذارد.", code: "src/features/crm/pages/CrmSettingsPage.tsx" },
+  { page: "my-profile", label: "پروفایل من", owner: "همه نقش‌ها", flow: "مشاهده پروفایل", acceptance: "داده هویتی از پروفایل کارمند خوانده می‌شود.", code: "src/features/profile/pages/MyProfilePage.tsx" },
+  { page: "my-profile-edit", label: "ویرایش پروفایل", owner: "همه نقش‌ها", flow: "تغییر مشخصات", acceptance: "تغییر با نسخه و اعتبارسنجی ذخیره می‌شود.", code: "src/features/profile/pages/MyProfilePage.tsx" },
+  { page: "my-profile-security", label: "امنیت حساب", owner: "همه نقش‌ها", flow: "تغییر رمز", acceptance: "تغییر رمز رویداد اعلان ثبت می‌کند.", code: "src/features/profile/pages/MyProfilePage.tsx" },
   { page: "guide", label: "راهنمای ساختار", owner: "همه نقش‌ها", flow: "مرجع مدل‌ها، جریان‌ها و قواعد", acceptance: "محتوا از یک فایل داده تولید می‌شود.", code: "src/features/guide/GuidePage.tsx" },
+  { page: "add-property", label: "افزودن ملک", owner: "مشاور", flow: "میان‌بر ورود به ویزارد ثبت ملک", acceptance: "مسیر قدیمی به ثبت ملک تازه هدایت می‌شود و صفحه جدا ندارد.", code: "src/features/crm/pages/PropertyRegisterPage.tsx" },
+  { page: "create-property-file", label: "ساخت فایل عرضه", owner: "مشاور", flow: "ویزارد فایل روی ملک تأییدشده", acceptance: "فایل فقط روی ملک تأییدشده با مسئول فعال ساخته می‌شود.", code: "src/features/propertyFiles/components/CreatePropertyFileWizard.tsx" },
 ];
 
 export const GUIDE_RULES: GuideRules = [

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-23T22:00:51.090Z",
+  "generatedAt": "2026-10-23T22:08:33.834Z",
   "entry": "src/main.tsx",
   "sources": {
     "src/app/App.tsx": "bae4092125daa2eb7c2ac7c822f629762580dc32768924852ce906897607d0f4",
@@ -48,7 +48,7 @@
     "src/features/districts/pages/DistrictsPage.tsx": "b4d69ddee536604f43e2bcdf248e0453877f5d99322653c1512b05952b48cf5e",
     "src/features/followups/components/CreateFollowUp.tsx": "6eff4be98b9db96a17ca64963f120414381d8c3706b5c1f137035b8be8377112",
     "src/features/followups/pages/FollowUpsPage.tsx": "a6e28711776fc0a7fd95d4edcdfa9a312609a571a230492d2a86e66dd3ae56ab",
-    "src/features/guide/guideContent.ts": "b7b3832391b7eb6bc0a373d2d0fc52897ab64b151c34d370fe84acabfb35bcee",
+    "src/features/guide/guideContent.ts": "9da7929d1aac06bc2ed20f77daf2b859fabfbaa10db41f5250d55c66cd46c181",
     "src/features/guide/GuidePage.tsx": "c649e4f5f5b6257f62c6701133a0eb3f0b5e308c72ea3eb20620fc6651a71bc5",
     "src/features/profile/pages/MyProfilePage.tsx": "0b30320ece291d486369ad65aece80492003693c8a52dc490bdbaf27c451aa0f",
     "src/features/properties/components/AddPropertyWizard.tsx": "ef998ceead23701b6468cc4ad8890d5ac418abbc99bd70b443bf0a652354f82b",
