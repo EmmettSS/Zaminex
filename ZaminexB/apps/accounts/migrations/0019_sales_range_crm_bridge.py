@@ -38,7 +38,10 @@ def keep_legacy_scopes(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("accounts", "0018_seed_crm_permissions")]
+    dependencies = [
+        ("accounts", "0018_seed_crm_permissions"),
+        ("crm", "0003_workflowsettings"),
+    ]
 
     operations = [
         migrations.RenameModel(old_name="ManagementScope", new_name="LegacyManagementScope"),

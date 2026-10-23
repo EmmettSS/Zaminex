@@ -53,6 +53,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("properties", "0012_property_owner_first_name_property_owner_last_name_and_more"),
+        ("accounts", "0002_consultantprofile"),
     ]
 
     operations = [

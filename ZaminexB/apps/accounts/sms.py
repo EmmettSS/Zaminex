@@ -107,6 +107,7 @@ def find_user_by_mobile(mobile: str):
     if consultant is not None and consultant.user.role in (
         UserRole.AGENT,
         UserRole.RANGE_MANAGER,
+        UserRole.FINANCE,
     ):
         candidates.append(
             (consultant.user, consultant.is_active, _inactive_account_message())

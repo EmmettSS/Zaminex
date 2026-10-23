@@ -17,7 +17,7 @@ import { Pagination } from "../../../shared/components/Pagination";
 import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox";
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
 import { toast } from "../../../shared/lib/utils";
-import { usePermissions } from "../../../shared/lib/permissions";
+import { pageIsAllowed, usePermissions } from "../../../shared/lib/permissions";
 import { applyBrandTheme, BRAND_THEMES, normalizeBrandTheme, type BrandThemeId } from "../../../shared/lib/appTheme";
 import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, CheckCircle2, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Circle, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, MessageSquare, Sparkles, GripVertical, MoreVertical, Building, History, Flame, Image, Filter, Smartphone } from "lucide-react";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, ReferenceLine, ScatterChart, Scatter, ZAxis, RadialBarChart, RadialBar } from "recharts";
@@ -40,17 +40,16 @@ const EMPTY_COMPANY: CompanyForm = {
 };
 
 function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigate: (p: Page) => void; role: Role; csrfToken: string }) {
-  const { can } = usePermissions();
+  const { can, permissions } = usePermissions();
   const tabs: { label: string; page: Page; permission?: "login.settings" }[] = [
     { label: "فضای کاری", page: "settings-workspace" },
-    { label: "مدیریت کاربران", page: "settings-users" },
     { label: "دسترسی‌ها", page: "settings-permissions" },
     { label: "رنج‌ها", page: "settings-ranges" },
     { label: "تنظیمات گردش کار", page: "crm-settings" },
     { label: "انواع معامله", page: "crm-deal-types" },
     { label: "گزینه‌های ورود", page: "settings-login-options", permission: "login.settings" },
   ];
-  const visibleTabs = tabs.filter((t) => !t.permission || can(t.permission) || role === "admin");
+  const visibleTabs = tabs.filter((t) => pageIsAllowed(t.page, role, permissions) && (!t.permission || can(t.permission) || role === "admin"));
   const canEditPermissions = role === "admin";
   const canEditCompany = can("company.edit");
   const canManageLogin = can("login.settings");
@@ -100,9 +99,8 @@ function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigat
   const [savingLoginMethod, setSavingLoginMethod] = useState(false);
 
   useEffect(() => {
-    if (page === "settings-users") { /* users tab active */ }
-    else if (page === "settings-login-options" && !canManageLogin) navigate("settings-workspace");
-  }, [page, navigate, canManageLogin]);
+    if (!pageIsAllowed(page, role, permissions)) navigate("settings-workspace");
+  }, [page, role, permissions, navigate]);
 
   useEffect(() => {
     if (page !== "settings-workspace") return;
@@ -356,9 +354,9 @@ function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigat
     }
   };
   return (
-    <div className="p-6 max-w-4xl mx-auto">
+    <div className="p-6 max-w-5xl mx-auto">
       <PageHeader title="تنظیمات" />
-      <div className="flex gap-1 border-b border-border mb-5">{visibleTabs.map((t) => <button key={t.page} onClick={() => navigate(t.page)} className={cx("px-4 py-2.5 text-xs font-semibold border-b-2 -mb-px transition-colors", page === t.page ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>{t.label}</button>)}</div>
+      <div role="tablist" aria-label="بخش‌های تنظیمات" className="flex flex-wrap gap-1 border-b border-border mb-5">{visibleTabs.map((t) => <button role="tab" aria-selected={page === t.page} key={t.page} onClick={() => navigate(t.page)} className={cx("px-4 py-2.5 text-xs font-semibold border-b-2 -mb-px transition-colors", page === t.page ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>{t.label}</button>)}</div>
       {page === "settings-workspace" && (
         <Card className="p-6 space-y-4">
           <h2 className="text-sm font-semibold">اطلاعات شرکت</h2>
@@ -595,9 +593,8 @@ function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigat
           )}
         </Card>
       )}
-      {page === "crm-settings" && <CrmPages csrfToken={csrfToken} page={page} role={role} navigate={navigate} />}
-      {page === "crm-deal-types" && <CrmPages csrfToken={csrfToken} page={page} role={role} navigate={navigate} />}
-      {page === "settings-users" && <Card className="p-6"><h2 className="text-sm font-semibold">مدیریت کاربران</h2><p className="text-xs text-muted-foreground">مدیریت کاربران و دسترسی‌ها از پنل ادمین و اینجا قابل انجام است.</p></Card>}
+      {page === "crm-settings" && <CrmPages csrfToken={csrfToken} page={page} role={role} navigate={navigate} embedded />}
+      {page === "crm-deal-types" && <CrmPages csrfToken={csrfToken} page={page} role={role} navigate={navigate} embedded />}
     </div>
   );
 }

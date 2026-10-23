@@ -430,10 +430,10 @@ const rankPropertyFileMatches = <T extends PropertyFileMatchCandidate>(
     .sort((first, second) => second.score - first.score);
 
 const propertyFilePriceParts = (propertyFile: PropertyFilePriceSource): PropertyFilePricePart[] => {
-  const dealDisplay = String(property_file.dealTypeDisplay || property_file.dealTypeName || "");
-  const salePrice = asAmount(property_file.salePrice);
-  const deposit = asAmount(property_file.deposit);
-  const monthlyRent = asAmount(property_file.monthlyRent);
+  const dealDisplay = String(propertyFile.dealTypeDisplay || propertyFile.dealTypeName || "");
+  const salePrice = asAmount(propertyFile.salePrice);
+  const deposit = asAmount(propertyFile.deposit);
+  const monthlyRent = asAmount(propertyFile.monthlyRent);
   const parts: PropertyFilePricePart[] = [];
 
   if (monthlyRent > 0) parts.push({ label: "اجاره ماهانه", value: monthlyRent });

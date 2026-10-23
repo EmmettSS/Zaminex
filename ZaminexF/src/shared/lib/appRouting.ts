@@ -41,7 +41,6 @@ const PAGE_TITLES: Record<Page, string> = {
   "property-reports": "گزارش ملک",
   activity: "گزارش فعالیت",
   "settings-workspace": "تنظیمات فضای کاری",
-  "settings-users": "کاربران",
   "settings-permissions": "دسترسی‌ها",
   "settings-ranges": "رنج‌ها",
   "settings-login-options": "گزینه‌های ورود",
@@ -176,10 +175,11 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
     "follow-ups/mine": "my-followups",
     activity: "activity",
     "settings/workspace": "settings-workspace",
-    "settings/users": "settings-users",
     "settings/permissions": "settings-permissions",
     "settings/ranges": "settings-ranges",
     "settings/login-options": "settings-login-options",
+    "settings/workflow": "crm-settings",
+    "settings/deal-types": "crm-deal-types",
     districts: "manage-districts",
     "districts/list": "districts",
     attributes: "manage-attributes",
@@ -274,8 +274,6 @@ export function buildAppPath(page: Page, paramId?: string | number): string {
       return "/app/activity/";
     case "settings-workspace":
       return "/app/settings/workspace/";
-    case "settings-users":
-      return "/app/settings/users/";
     case "settings-permissions":
       return "/app/settings/permissions/";
     case "settings-ranges":
