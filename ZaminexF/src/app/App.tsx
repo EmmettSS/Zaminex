@@ -34,6 +34,8 @@ const DistrictsPage = React.lazy(() => import("../features/districts/pages/Distr
 const AttributesPage = React.lazy(() => import("../features/attributes/pages/AttributesPage").then((module) => ({ default: module.AttributesPage })));
 const ActivityLogPage = React.lazy(() => import("../features/activity/pages/ActivityLogPage").then((module) => ({ default: module.ActivityLogPage })));
 const SettingsPage = React.lazy(() => import("../features/settings/pages/SettingsPage").then((module) => ({ default: module.SettingsPage })));
+const StaffPage = React.lazy(() => import("../features/staff/pages/StaffPage"));
+const GroupsPage = React.lazy(() => import("../features/groups/pages/GroupsPage"));
 const CrmPages = React.lazy(() => import("../features/crm/CrmPages"));
 
 import { ToastContainer } from "../shared/components/ui/ToastContainer";
@@ -275,7 +277,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     const refreshPermissions = async () => {
       try {
         const res = await apiFetch(
-          "/accounts/me/permissions/",
+          "/crm/api/me/",
           { method: "GET" },
           initialData.csrfToken,
         );
@@ -1675,7 +1677,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         return <TasksCalendar tasks={tasks} />;
       case "consultants":
         return (
-          <ConsultantsPage
+          <StaffPage csrfToken={initialData.csrfToken} legacy={<ConsultantsPage
             navigate={navigate}
             consultants={consultants}
             loading={consultantsLoading}
@@ -1685,7 +1687,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             onEdit={editConsultant}
             csrfToken={initialData.csrfToken}
             initialConsultantId={selectedConsultantId}
-          />
+          />} />
         );
       case "add-consultant":
         return (
@@ -1790,7 +1792,9 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
           .then(data => setDistrictsList(data))
           .catch(() => {});
       }} />;
-      case "settings-workspace": case "settings-permissions": case "settings-ranges": case "settings-login-options": case "crm-settings": case "crm-deal-types": return <SettingsPage page={page} navigate={navigate} role={role} csrfToken={initialData.csrfToken} />;
+      case "settings-permissions":
+        return <GroupsPage csrfToken={initialData.csrfToken} legacy={<SettingsPage page={page} navigate={navigate} role={role} csrfToken={initialData.csrfToken} />} />;
+      case "settings-workspace": case "settings-ranges": case "settings-login-options": case "crm-settings": case "crm-deal-types": return <SettingsPage page={page} navigate={navigate} role={role} csrfToken={initialData.csrfToken} />;
       case "consultant-dashboard":
         return (
           <ConsultantDashboard

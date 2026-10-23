@@ -69,7 +69,7 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
   {
     id: "people", heading: "مدیریت کاربران و دسترسی", icon: Users, items: [
       { page: "consultants", label: "کارکنان", keywords: "کارشناس مشاور پروفایل" },
-      { page: "settings-permissions", label: "دسترسی‌ها", roles: ["admin", "range_manager", "consultant"], keywords: "نقش مجوز" },
+      { page: "settings-permissions", label: "گروه‌ها و سطح دسترسی", roles: ["admin", "range_manager", "consultant"], keywords: "نقش مجوز" },
       { page: "crm-scopes", label: "رنج‌ها و تیم‌ها", keywords: "اعضا محدوده مسئول" },
       { page: "add-consultant", label: "افزودن کارشناس", auxiliary: true },
       { page: "settings-ranges", label: "عضویت رنج‌های جاری", roles: ["admin", "range_manager"], auxiliary: true },
