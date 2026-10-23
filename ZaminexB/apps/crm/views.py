@@ -23,6 +23,7 @@ from apps.properties.models import Property
 from apps.tasks.models import Task
 
 from . import models, serializers, services
+from .services import inquiry_workflow
 from .files import validate_contract_attachment
 
 
@@ -1321,18 +1322,12 @@ class InquiryViewSet(CaseMixin, CrmBase):
     def get_queryset(self):
         return self.scoped_queryset(super().get_queryset(), "inquiry.view")
 
-    def perform_create(self, serializer):
-        require_permission(self.request.user, "case.create")
-        user = self.request.user
-        sales_range = services.resolve_sales_range(user, self.request.data.get("sales_range", self.request.data.get("scope")))
-        lead_status = models.LeadStatus.ACCEPTED if (user_is_general_manager(user) or services.can_manage_sales_range(user, sales_range.pk if sales_range else None)) else models.LeadStatus.PENDING
-        import uuid
+    def create(self, request, *args, **kwargs):
+        def run():
+            inquiry = inquiry_workflow.create_inquiry(request.user, request.data)
+            return Response(serializers.InquirySerializer(inquiry, context=self.get_serializer_context()).data, status=status.HTTP_201_CREATED)
 
-        inquiry = serializer.save(created_by=user, sales_range=sales_range, code=f"I-{uuid.uuid4().hex[:8].upper()}", lead_status=lead_status, lead_accepted_by=user if lead_status == models.LeadStatus.ACCEPTED else None, lead_accepted_at=timezone.now() if lead_status == models.LeadStatus.ACCEPTED else None)
-        if lead_status == models.LeadStatus.PENDING:
-            for manager in services.sales_range_managers(sales_range):
-                services.make_task(f"پذیرش سرنخ {inquiry.code}", manager, user, timezone.now() + timezone.timedelta(days=2), task_type=Task.TaskType.ADMINISTRATIVE)
-                services.notify(manager, "سرنخ جدید", f"سرنخ {inquiry.code} در انتظار پذیرش است.", "INQUIRY", inquiry.pk)
+        return execute_idempotently(request, "crm.inquiry.create", run)
 
     @action(detail=True, methods=["post"])
     @convert_errors
@@ -1340,50 +1335,14 @@ class InquiryViewSet(CaseMixin, CrmBase):
     @idempotent_action("crm.inquiry.save_needs")
     def save_needs(self, request, pk=None):
         require_permission(request.user, "inquiry.manage")
-        inquiry = models.Inquiry.objects.select_for_update().get(pk=self.get_object().pk)
-        if inquiry.assigned_to_id != request.user.pk and not user_is_general_manager(request.user):
-            raise PermissionDenied("فقط مسئول پذیرفته‌شده می‌تواند نیاز را تکمیل کند.")
-        if inquiry.acceptance_status != models.AcceptanceStatus.ACCEPTED:
-            raise ValidationError({"acceptance_status": "ابتدا ارجاع باید پذیرفته شود."})
-        services.check_version(inquiry, request.data)
-        prefs = request.data.get("preferences", [])
-        if not isinstance(prefs, list) or len(prefs) > 20:
-            raise ValidationError({"preferences": "فهرست نیازها باید آرایه‌ای با حداکثر ۲۰ مورد باشد."})
-        validated_preferences = []
-        seen_deal_types = set()
-        for item in prefs:
-            if not isinstance(item, dict):
-                raise ValidationError({"preferences": "هر نیاز باید یک شیء معتبر باشد."})
-            preference_serializer = serializers.InquiryPreferenceSerializer(data=dict(item))
-            preference_serializer.is_valid(raise_exception=True)
-            values = preference_serializer.validated_data
-            deal_type = values["deal_type"]
-            if deal_type.pk in seen_deal_types:
-                raise ValidationError({"preferences": "برای هر نوع معامله فقط یک نیاز ثبت کنید."})
-            seen_deal_types.add(deal_type.pk)
-            deal_type_version = values.get("deal_type_version")
-            if deal_type_version and (
-                deal_type_version.deal_type_id != deal_type.pk
-                or deal_type_version.status != DealTypeVersion.Status.PUBLISHED
-            ):
-                raise ValidationError({"deal_type_version": "نسخهٔ منتشرشده باید متعلق به همان نوع معامله باشد."})
-            validated_preferences.append(values)
-        inquiry.preferences.all().delete()
-        for item in validated_preferences:
-            districts = item.pop("districts", [])
-            property_types = item.pop("property_types", [])
-            pref = models.InquiryPreference.objects.create(inquiry=inquiry, **item)
-            pref.districts.set(districts)
-            pref.property_types.set(property_types)
-        inquiry.version += 1
-        inquiry.save(update_fields=["version", "updated_at"])
-        return Response(self.get_serializer(inquiry).data)
+        inquiry = inquiry_workflow.save_inquiry_needs(self.get_object().pk, request.user, request.data)
+        return Response(serializers.InquirySerializer(inquiry, context=self.get_serializer_context()).data)
 
     @action(detail=True, methods=["get"])
     def matches(self, request, pk=None):
         inquiry = self.get_object()
         self.check_view(inquiry)
-        return Response(services.match_inquiry(inquiry, user=request.user))
+        return Response(inquiry_workflow.match_listings(inquiry.pk, user=request.user))
 
     @action(detail=True, methods=["post"])
     @convert_errors
@@ -1391,28 +1350,11 @@ class InquiryViewSet(CaseMixin, CrmBase):
     @idempotent_action("crm.inquiry.introduce")
     def introduce(self, request, pk=None):
         require_permission(request.user, "introduction.manage")
-        inquiry = models.Inquiry.objects.select_for_update().get(pk=self.get_object().pk)
-        can_manage_inquiry = user_is_general_manager(request.user) or services.can_manage_sales_range(
-            request.user, inquiry.sales_range_id
+        intro, created = inquiry_workflow.introduce_listing(self.get_object().pk, request.user, request.data)
+        return Response(
+            serializers.IntroductionSerializer(intro).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
-        if inquiry.acceptance_status != models.AcceptanceStatus.ACCEPTED and not user_is_general_manager(request.user):
-            raise ValidationError({"acceptance_status": "معرفی فقط برای مسئول پذیرفته‌شده ممکن است."})
-        if not can_manage_inquiry and inquiry.assigned_to_id != request.user.pk:
-            raise PermissionDenied("فقط مسئول پذیرفته‌شده یا مدیر رنج می‌تواند معرفی را ثبت کند.")
-        property_file = get_object_or_404(
-            active_scope_listings_queryset(request.user).select_related("property"),
-            pk=request.data.get("property_file_id", request.data.get("property_file", request.data.get("listing_id", request.data.get("listing")))),
-        )
-        if property_file.status != PropertyFile.Status.ACTIVE or property_file.property.review_status != Property.ReviewStatus.APPROVED:
-            raise ValidationError({"listing_id": "فایل انتخاب‌شده فعال و قابل عرضه نیست."})
-        existing = inquiry.introductions.filter(property_file=property_file, status=models.Introduction.Status.OPEN).first()
-        if existing:
-            return Response(serializers.IntroductionSerializer(existing).data)
-        intro = models.Introduction.objects.create(inquiry=inquiry, property_file=property_file, introduced_terms_snapshot=services.property_file_snapshot(property_file), introduced_by=request.user, buyer_consultant=inquiry.assigned_to, seller_consultant=property_file.assigned_to or property_file.property.consultant)
-        if intro.buyer_consultant_id and intro.seller_consultant_id and intro.buyer_consultant_id != intro.seller_consultant_id:
-            services.make_task(f"هماهنگی معرفی {inquiry.code}", intro.seller_consultant, request.user, timezone.now() + timezone.timedelta(days=2), property_file.property, Task.TaskType.VIEWING)
-            services.notify(intro.seller_consultant, "معرفی مشترک", f"فایل {property_file.title} به متقاضی معرفی شد.", "INTRODUCTION", intro.pk)
-        return Response(serializers.IntroductionSerializer(intro).data, status=status.HTTP_201_CREATED)
 
 
 class WithdrawalViewSet(CrmBase):
@@ -1502,29 +1444,11 @@ class IntroductionViewSet(CrmBase):
 
     @action(detail=True, methods=["post"])
     @convert_errors
+    @transaction.atomic
     @idempotent_action("crm.introduction.feedback")
     def feedback(self, request, pk=None):
         require_permission(request.user, "introduction.manage")
-        intro = self.get_object()
-        can_manage = user_is_general_manager(request.user) or services.can_manage_sales_range(
-            request.user, intro.inquiry.sales_range_id
-        )
-        if not can_manage and request.user.pk not in {
-            intro.buyer_consultant_id,
-            intro.seller_consultant_id,
-            intro.introduced_by_id,
-        }:
-            raise PermissionDenied("شما اجازه ثبت بازخورد این معرفی را ندارید.")
-        feedback = request.data.get("feedback", "")
-        close = request.data.get("close", False)
-        if not isinstance(feedback, str) or len(feedback) > 10000:
-            raise ValidationError({"feedback": "بازخورد باید متن حداکثر ۱۰ هزار نویسه باشد."})
-        if not isinstance(close, bool):
-            raise ValidationError({"close": "وضعیت بستن باید درست یا نادرست باشد."})
-        intro.feedback = feedback
-        if close:
-            intro.status = models.Introduction.Status.CLOSED
-        intro.save(update_fields=["feedback", "status", "updated_at"])
+        intro = inquiry_workflow.update_introduction(self.get_object().pk, request.user, request.data)
         return Response(serializers.IntroductionSerializer(intro).data)
 
 
@@ -1554,45 +1478,15 @@ class ViewingViewSet(CrmBase):
             scope |= Q(introduction__inquiry__sales_range_id__in=sales_range_ids)
         return qs.filter(scope).distinct()
 
-    @convert_errors
-    @transaction.atomic
-    def perform_create(self, serializer):
-        require_permission(self.request.user, "viewing.manage")
-        intro = serializer.validated_data["introduction"]
-        if not services.can_view_inquiry(self.request.user, intro.inquiry):
-            raise PermissionDenied("شما اجازه ثبت بازدید برای این متقاضی را ندارید.")
-        can_manage_intro = user_is_general_manager(self.request.user) or services.can_manage_sales_range(
-            self.request.user, intro.inquiry.sales_range_id
-        )
-        participants = {
-            intro.buyer_consultant_id,
-            intro.seller_consultant_id,
-            intro.introduced_by_id,
-        } - {None}
-        if not can_manage_intro and self.request.user.pk not in participants:
-            raise PermissionDenied("فقط مدیر رنج یا کارشناس معرفی‌شده می‌تواند بازدید ثبت کند.")
-        if intro.status != models.Introduction.Status.OPEN:
-            raise ValidationError({"introduction": "معرفی بسته است."})
-        if intro.property_file.status != PropertyFile.Status.ACTIVE or intro.property_file.property.review_status != Property.ReviewStatus.APPROVED:
-            raise ValidationError({"introduction": "فایل فعال و قابل عرضه نیست."})
-        requested_assignee = serializer.validated_data.get("assigned_to")
-        participant_ids = {
-            intro.buyer_consultant_id,
-            intro.seller_consultant_id,
-        } - {None}
-        can_manage_intro = user_is_general_manager(self.request.user) or services.can_manage_sales_range(
-            self.request.user, intro.inquiry.sales_range_id
-        )
-        if requested_assignee and not can_manage_intro and requested_assignee.pk not in participant_ids:
-            raise PermissionDenied("مسئول بازدید باید یکی از کارشناسان معرفی‌شده باشد.")
-        assigned = requested_assignee or intro.buyer_consultant or self.request.user
-        if not can_manage_intro and assigned.pk not in participant_ids:
-            raise PermissionDenied("مسئول بازدید باید یکی از کارشناسان معرفی‌شده باشد.")
-        viewing = serializer.save(assigned_to=assigned)
-        task = services.make_task(f"بازدید {intro.inquiry.code}", assigned, self.request.user, viewing.scheduled_at, intro.property_file.property, Task.TaskType.VIEWING)
-        viewing.task = task
-        viewing.save(update_fields=["task"])
-        return viewing
+    def create(self, request, *args, **kwargs):
+        def run():
+            viewing, created = inquiry_workflow.schedule_viewing(request.user, request.data)
+            return Response(
+                serializers.ViewingSerializer(viewing, context=self.get_serializer_context()).data,
+                status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+            )
+
+        return execute_idempotently(request, "crm.viewing.create", run)
 
     @action(detail=True, methods=["post"])
     @convert_errors
@@ -1600,33 +1494,7 @@ class ViewingViewSet(CrmBase):
     @idempotent_action("crm.viewing.complete")
     def complete(self, request, pk=None):
         require_permission(request.user, "viewing.manage")
-        viewing = models.Viewing.objects.select_for_update().select_related(
-            "introduction__inquiry"
-        ).get(pk=self.get_object().pk)
-        can_manage_intro = user_is_general_manager(request.user) or services.can_manage_sales_range(
-            request.user, viewing.introduction.inquiry.sales_range_id
-        )
-        participants = {
-            viewing.assigned_to_id,
-            viewing.introduction.buyer_consultant_id,
-            viewing.introduction.seller_consultant_id,
-            viewing.introduction.introduced_by_id,
-        } - {None}
-        if not can_manage_intro and request.user.pk not in participants:
-            raise PermissionDenied("فقط مدیر رنج یا کارشناس معرفی‌شده می‌تواند نتیجه بازدید را ثبت کند.")
-        if viewing.completed_at:
-            raise ValidationError({"result": "نتیجه این بازدید قبلاً ثبت شده است."})
-        result = request.data.get("result")
-        if result not in (models.Viewing.Result.INTERESTED, models.Viewing.Result.NOT_INTERESTED):
-            raise ValidationError({"result": "نتیجه بازدید نامعتبر است."})
-        viewing.result = result
-        viewing.notes = request.data.get("notes", "")
-        viewing.completed_at = timezone.now()
-        viewing.save(update_fields=["result", "notes", "completed_at", "updated_at"])
-        if viewing.task_id:
-            viewing.task.status = Task.Status.COMPLETED
-            viewing.task.completed_at = timezone.now()
-            viewing.task.save(update_fields=["status", "completed_at", "updated_at"])
+        viewing, _ = inquiry_workflow.complete_viewing(self.get_object().pk, request.user, request.data)
         return Response(serializers.ViewingSerializer(viewing).data)
 
     @action(detail=True, methods=["post"])
@@ -1635,71 +1503,21 @@ class ViewingViewSet(CrmBase):
     @idempotent_action("crm.viewing.start_deal")
     def start_deal(self, request, pk=None):
         require_permission(request.user, "deal.manage")
-        visible_viewing = self.get_object()
-        viewing = models.Viewing.objects.select_for_update().select_related(
-            "introduction__inquiry"
-        ).get(pk=visible_viewing.pk)
-        intro = models.Introduction.objects.select_for_update().get(
-            pk=viewing.introduction_id
+        payload = request.data.copy()
+        payload["viewing"] = self.get_object().pk
+        deal, created = inquiry_workflow.create_deal(request.user, payload)
+        return Response(
+            serializers.DealSerializer(deal, context=self.get_serializer_context()).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
-        can_manage_intro = user_is_general_manager(request.user) or services.can_manage_sales_range(
-            request.user, intro.inquiry.sales_range_id
-        )
-        participants = {
-            viewing.assigned_to_id,
-            intro.buyer_consultant_id,
-            intro.seller_consultant_id,
-            intro.introduced_by_id,
-        } - {None}
-        if not can_manage_intro and request.user.pk not in participants:
-            raise PermissionDenied("فقط مدیر رنج یا کارشناس معرفی‌شده می‌تواند مذاکره را شروع کند.")
-        if viewing.result != models.Viewing.Result.INTERESTED:
-            raise ValidationError({"result": "مذاکره فقط از بازدید با نتیجه مثبت شروع می‌شود."})
-        existing = models.Deal.objects.filter(introduction=intro, stage__in=[models.Deal.Stage.NEGOTIATION, models.Deal.Stage.AGREED]).first()
-        if existing:
-            return Response(serializers.DealSerializer(existing).data)
-        participant_payloads = request.data.get("participants", [])
-        if participant_payloads in (None, []):
-            primary_owner = models.PropertyContact.objects.filter(
-                property_id=intro.property_file.property_id, is_primary=True
-            ).order_by("id").first()
-            if primary_owner is None:
-                raise ValidationError({"participants": "پیش از شروع مذاکره، شخص اصلیِ مالک را به ملک پیوند دهید."})
-            family = intro.property_file.deal_type.family if intro.property_file.deal_type_id else DealTypeFamily.SALE
-            buyer_role = (
-                models.DealParticipant.Role.TENANT
-                if family in (DealTypeFamily.RENT, DealTypeFamily.FULL_MORTGAGE)
-                else models.DealParticipant.Role.BUYER
-            )
-            seller_role = (
-                models.DealParticipant.Role.LANDLORD
-                if family in (DealTypeFamily.RENT, DealTypeFamily.FULL_MORTGAGE)
-                else models.DealParticipant.Role.SELLER
-            )
-            participant_payloads = [
-                {"contact": intro.inquiry.contact_id, "participant_role": buyer_role, "is_primary": True},
-                {"contact": primary_owner.contact_id, "participant_role": seller_role, "is_primary": True},
-            ]
-        if not isinstance(participant_payloads, list) or not participant_payloads or len(participant_payloads) > 50:
-            raise ValidationError({"participants": "فهرست طرف‌های مذاکره باید آرایه‌ای با ۱ تا ۵۰ مورد باشد."})
-        deal = models.Deal.objects.create(
-            introduction=intro,
-            viewing=viewing,
-            property_file=intro.property_file,
-            inquiry=intro.inquiry,
-            assigned_to=intro.buyer_consultant or request.user,
-            deal_type_version=intro.property_file.deal_type_version,
-        )
-        for participant in participant_payloads:
-            add_deal_participant(deal, participant, request.user)
-        return Response(serializers.DealSerializer(deal).data, status=status.HTTP_201_CREATED)
 
 
 class DealViewSet(CrmBase):
+    allow_create = True
     search_fields = ("inquiry__code", "inquiry__contact__full_name", "property_file__title", "assigned_to__username", "stage")
-    list_filter_fields = {"stage": "stage", "assigned_to": "assigned_to_id"}
+    list_filter_fields = {"stage": "stage", "assigned_to": "assigned_to_id", "inquiry": "inquiry_id"}
     serializer_class = serializers.DealSerializer
-    queryset = models.Deal.objects.all().select_related("introduction", "property_file", "inquiry")
+    queryset = models.Deal.objects.all().select_related("introduction", "property_file", "inquiry").prefetch_related("participants__contact")
 
     def get_queryset(self):
         user = self.request.user
@@ -1713,24 +1531,23 @@ class DealViewSet(CrmBase):
             return qs
         return qs.filter(Q(assigned_to_id__in=ids) | Q(introduction__buyer_consultant_id__in=ids) | Q(introduction__seller_consultant_id__in=ids)).distinct()
 
+    def create(self, request, *args, **kwargs):
+        def run():
+            deal, created = inquiry_workflow.create_deal(request.user, request.data)
+            return Response(
+                serializers.DealSerializer(deal, context=self.get_serializer_context()).data,
+                status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+            )
+
+        return execute_idempotently(request, "crm.deal.create", run)
+
     @action(detail=True, methods=["post"])
     @convert_errors
     @transaction.atomic
     @idempotent_action("crm.deal.succeed")
     def succeed(self, request, pk=None):
         require_permission(request.user, "deal.manage")
-        deal = models.Deal.objects.select_for_update().get(pk=self.get_object().pk)
-        if deal.stage != models.Deal.Stage.NEGOTIATION:
-            raise ValidationError({"stage": "این مذاکره در مرحله مذاکره نیست."})
-        deal.stage = models.Deal.Stage.AGREED
-        deal.result_notes = request.data.get("result_notes", "")
-        deal.version += 1
-        deal.save(update_fields=["stage", "result_notes", "version"])
-        managers = User.objects.filter(groups__name="GENERAL_MANAGER", is_active=True)
-        for manager in managers:
-            services.make_task(f"تنظیم قرارداد مذاکره {deal.pk}", manager, request.user, timezone.now() + timezone.timedelta(days=3), deal.property_file.property, Task.TaskType.CONTRACT)
-            services.notify(manager, "مذاکره موفق", "کار تنظیم قرارداد ایجاد شد.", "DEAL", deal.pk)
-        services.record_transition("DEAL", deal.pk, "NEGOTIATION", "AGREED", request.user)
+        deal, _ = inquiry_workflow.succeed_deal(self.get_object().pk, request.user, request.data)
         return Response(serializers.DealSerializer(deal).data)
 
     @action(detail=True, methods=["post"])
@@ -1739,18 +1556,7 @@ class DealViewSet(CrmBase):
     @idempotent_action("crm.deal.close")
     def close(self, request, pk=None):
         require_permission(request.user, "deal.manage")
-        deal = models.Deal.objects.select_for_update().get(pk=self.get_object().pk)
-        reason = str(request.data.get("closure_reason") or request.data.get("reason") or "").strip()
-        if not reason:
-            raise ValidationError({"closure_reason": "دلیل عدم توافق الزامی است."})
-        if deal.stage != models.Deal.Stage.NEGOTIATION:
-            raise ValidationError({"stage": "این مذاکره قابل بستن نیست."})
-        deal.stage = models.Deal.Stage.LOST
-        deal.closure_reason = reason
-        deal.closed_at = timezone.now()
-        deal.version += 1
-        deal.save(update_fields=["stage", "closure_reason", "closed_at", "version"])
-        services.record_transition("DEAL", deal.pk, "NEGOTIATION", "LOST", request.user, reason)
+        deal, _ = inquiry_workflow.close_deal(self.get_object().pk, request.user, request.data)
         return Response(serializers.DealSerializer(deal).data)
 
     @action(detail=True, methods=["get", "post"])
@@ -1774,12 +1580,12 @@ def require_general_manager(user):
 class ContractViewSet(CrmBase):
     allow_create = True
     search_fields = ("contract_number", "deal__inquiry__code", "deal__inquiry__contact__full_name", "status")
-    list_filter_fields = {"status": "status"}
+    list_filter_fields = {"status": "status", "deal": "deal_id"}
     serializer_class = serializers.ContractSerializer
     queryset = (
         models.Contract.objects.all()
-        .select_related("deal")
-        .prefetch_related("parties__signature", "attachments")
+        .select_related("deal__inquiry__contact", "deal__property_file__property", "deal_type_version__deal_type")
+        .prefetch_related("parties__signature", "parties__contact", "attachments", "amendments")
     )
 
     def get_serializer_class(self):
@@ -1787,23 +1593,13 @@ class ContractViewSet(CrmBase):
             return serializers.FinanceContractSerializer
         return super().get_serializer_class()
 
-    def create(self, request, *args, **kwargs):
-        require_general_manager(request.user)
-        return super().create(request, *args, **kwargs)
-
     def list(self, request, *args, **kwargs):
-        if not (
-            user_is_general_manager(request.user)
-            or has_permission(request.user, "finance.view")
-        ):
+        if not (user_is_general_manager(request.user) or has_permission(request.user, "finance.view")):
             raise PermissionDenied("شما اجازه مشاهده قراردادها را ندارید.")
         return super().list(request, *args, **kwargs)
 
     def retrieve(self, request, *args, **kwargs):
-        if not (
-            user_is_general_manager(request.user)
-            or has_permission(request.user, "finance.view")
-        ):
+        if not (user_is_general_manager(request.user) or has_permission(request.user, "finance.view")):
             raise PermissionDenied("شما اجازه مشاهده قراردادها را ندارید.")
         return super().retrieve(request, *args, **kwargs)
 
@@ -1811,25 +1607,72 @@ class ContractViewSet(CrmBase):
         if user_is_general_manager(self.request.user):
             return super().get_queryset()
         if has_permission(self.request.user, "finance.view"):
-            return super().get_queryset().filter(
-                pk__in=scoped_contract_queryset(self.request.user).values("pk")
-            )
+            return super().get_queryset().filter(pk__in=scoped_contract_queryset(self.request.user).values("pk"))
         return super().get_queryset().none()
 
+    def create(self, request, *args, **kwargs):
+        require_general_manager(request.user)
+        deal_id = request.data.get("deal") or request.data.get("deal_id")
+
+        def run():
+            contract, created = inquiry_workflow.create_contract(deal_id, request.user, request.data)
+            return Response(
+                serializers.ContractSerializer(contract, context=self.get_serializer_context()).data,
+                status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+            )
+
+        return execute_idempotently(request, "crm.contract.create", run)
+
+    @action(detail=True, methods=["get", "post"])
     @convert_errors
     @transaction.atomic
-    def perform_create(self, serializer):
-        require_general_manager(self.request.user)
-        deal = serializer.validated_data["deal"]
-        if deal.stage != models.Deal.Stage.AGREED:
-            raise ValidationError({"deal": "قرارداد فقط از مذاکره موفق ساخته می‌شود."})
-        import uuid
+    @idempotent_action("crm.contract.parties")
+    def parties(self, request, pk=None):
+        contract = self.get_object()
+        if request.method == "GET":
+            require_general_manager(request.user)
+            return Response(serializers.ContractPartySerializer(contract.parties.select_related("contact"), many=True).data)
+        require_general_manager(request.user)
+        if contract.status == models.Contract.Status.FINALIZED:
+            raise ValidationError({"status": "پس از قطعی‌شدن قرارداد، طرف جدید افزوده نمی‌شود."})
+        contact = get_object_or_404(models.Contact, pk=request.data.get("contact"))
+        party_role = str(request.data.get("party_role") or "").strip()
+        if party_role not in models.DealParticipant.Role.values:
+            raise ValidationError({"party_role": "نقش طرف قرارداد معتبر نیست."})
+        party, _ = models.ContractParty.objects.get_or_create(
+            contract=contract,
+            contact=contact,
+            party_role=party_role,
+            defaults={"identity_snapshot": {"full_name": contact.full_name, "national_code": contact.national_code}},
+        )
+        models.ContractSignature.objects.get_or_create(contract_party=party)
+        contract.version += 1
+        contract.save(update_fields=["version", "updated_at"])
+        return Response(serializers.ContractPartySerializer(party).data, status=status.HTTP_201_CREATED)
 
-        contract = serializer.save(created_by=self.request.user, contract_number=f"C-{uuid.uuid4().hex[:10].upper()}", deal_type_version=deal.deal_type_version)
-        for participant in deal.participants.all():
-            party = models.ContractParty.objects.create(contract=contract, contact=participant.contact, party_role=participant.participant_role, identity_snapshot={"full_name": participant.contact.full_name, "national_code": participant.contact.national_code})
-            models.ContractSignature.objects.create(contract_party=party)
-        return contract
+    @action(detail=True, methods=["get", "post"], url_path="signatures")
+    @convert_errors
+    @transaction.atomic
+    @idempotent_action("crm.contract.signatures")
+    def signatures(self, request, pk=None):
+        contract = self.get_object()
+        require_general_manager(request.user)
+        if request.method == "GET":
+            rows = [
+                {
+                    "id": signature.pk,
+                    "contract_party": signature.contract_party_id,
+                    "contact_name": signature.contract_party.contact.full_name,
+                    "party_role": signature.contract_party.party_role,
+                    "status": signature.status,
+                    "signed_at": signature.signed_at,
+                    "recorded_by": signature.recorded_by_id,
+                }
+                for signature in models.ContractSignature.objects.filter(contract_party__contract=contract).select_related("contract_party__contact")
+            ]
+            return Response(rows)
+        contract = inquiry_workflow.sign_contract(contract.pk, request.user, request.data)
+        return Response(serializers.ContractSerializer(contract).data)
 
     @action(detail=True, methods=["post"])
     @convert_errors
@@ -1837,71 +1680,8 @@ class ContractViewSet(CrmBase):
     @idempotent_action("crm.contract.save_terms")
     def save_terms(self, request, pk=None):
         require_general_manager(request.user)
-        contract = models.Contract.objects.select_for_update().get(pk=self.get_object().pk)
-        if contract.parties.filter(signature__status=models.ContractSignature.Status.SIGNED).exists():
-            raise ValidationError({"terms_snapshot": "پس از شروع امضا، شرایط قابل بازنویسی نیست."})
-        if contract.status == models.Contract.Status.FINALIZED:
-            raise ValidationError({"status": "قرارداد قطعی قابل ویرایش نیست."})
-        update_fields = set()
-        if "terms_snapshot" in request.data:
-            terms_snapshot = request.data.get("terms_snapshot")
-            if not isinstance(terms_snapshot, dict):
-                raise ValidationError({"terms_snapshot": "شرایط قرارداد باید یک شیء معتبر باشد."})
-            contract.terms_snapshot = terms_snapshot
-            update_fields.add("terms_snapshot")
-        for field in ("sale_price", "deposit", "monthly_rent"):
-            if field not in request.data:
-                continue
-            raw_amount = request.data.get(field)
-            if raw_amount in (None, ""):
-                setattr(contract, field, None)
-            else:
-                amount = _finite_decimal(raw_amount, field)
-                if amount < 0 or amount != amount.to_integral_value():
-                    raise ValidationError({field: "مبلغ باید عدد صحیحِ نامنفی باشد."})
-                setattr(contract, field, amount)
-            update_fields.add(field)
-        if "effective_at" in request.data:
-            from django.utils.dateparse import parse_datetime
-
-            raw_effective_at = request.data.get("effective_at")
-            if raw_effective_at in (None, ""):
-                contract.effective_at = None
-            elif hasattr(raw_effective_at, "tzinfo"):
-                contract.effective_at = raw_effective_at
-            elif isinstance(raw_effective_at, str):
-                parsed = parse_datetime(raw_effective_at)
-                if parsed is None:
-                    raise ValidationError({"effective_at": "تاریخ و ساعت اثر معتبر نیست."})
-                contract.effective_at = (
-                    timezone.make_aware(parsed, timezone.get_current_timezone())
-                    if timezone.is_naive(parsed)
-                    else parsed
-                )
-            else:
-                raise ValidationError({"effective_at": "تاریخ و ساعت اثر معتبر نیست."})
-            update_fields.add("effective_at")
-        contract.version += 1
-        update_fields.update({"version", "updated_at"})
-        contract.save(update_fields=sorted(update_fields))
+        contract = inquiry_workflow.save_contract_terms(self.get_object().pk, request.user, request.data)
         return Response(serializers.ContractSerializer(contract).data)
-
-    @action(detail=True, methods=["post"])
-    @convert_errors
-    @transaction.atomic
-    @idempotent_action("crm.contract.add_party")
-    def add_party(self, request, pk=None):
-        require_general_manager(request.user)
-        contract = models.Contract.objects.select_for_update().get(pk=self.get_object().pk)
-        if contract.status == models.Contract.Status.FINALIZED:
-            raise ValidationError({"status": "پس از قطعی‌شدن قرارداد، طرف جدید افزوده نمی‌شود."})
-        contact = get_object_or_404(models.Contact, pk=request.data.get("contact"))
-        party_role = request.data.get("party_role", "BUYER")
-        if party_role not in models.DealParticipant.Role.values:
-            raise ValidationError({"party_role": "نقش طرف قرارداد معتبر نیست."})
-        party, _ = models.ContractParty.objects.get_or_create(contract=contract, contact=contact, party_role=party_role, defaults={"identity_snapshot": {"full_name": contact.full_name, "national_code": contact.national_code}})
-        models.ContractSignature.objects.get_or_create(contract_party=party)
-        return Response(serializers.ContractPartySerializer(party).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"])
     @convert_errors
@@ -1909,21 +1689,7 @@ class ContractViewSet(CrmBase):
     @idempotent_action("crm.contract.manual_sign")
     def sign(self, request, pk=None):
         require_general_manager(request.user)
-        contract = models.Contract.objects.select_for_update().get(pk=self.get_object().pk)
-        party = get_object_or_404(models.ContractParty, pk=request.data.get("contract_party"), contract=contract)
-        signature, _ = models.ContractSignature.objects.get_or_create(contract_party=party)
-        if signature.status == models.ContractSignature.Status.SIGNED:
-            return Response(serializers.ContractSerializer(contract).data)
-        signature.status = models.ContractSignature.Status.SIGNED
-        signature.signed_at = timezone.now()
-        signature.recorded_by = request.user
-        signature.save(update_fields=["status", "signed_at", "recorded_by"])
-        if contract.status == models.Contract.Status.DRAFT:
-            contract.status = models.Contract.Status.SIGNING
-            contract.save(update_fields=["status", "updated_at"])
-        if not contract.parties.filter(signature__status=models.ContractSignature.Status.PENDING).exists() and contract.parties.exists():
-            contract.signed_at = timezone.now()
-            contract.save(update_fields=["signed_at", "updated_at"])
+        contract = inquiry_workflow.sign_contract(self.get_object().pk, request.user, request.data)
         return Response(serializers.ContractSerializer(contract).data)
 
     @action(detail=True, methods=["post"])
@@ -1946,37 +1712,25 @@ class ContractViewSet(CrmBase):
         )
         return Response(serializers.ContractAttachmentSerializer(attachment).data, status=status.HTTP_201_CREATED)
 
+    @action(detail=True, methods=["get", "post"], url_path="amendments")
+    @convert_errors
+    @transaction.atomic
+    @idempotent_action("crm.contract.amendments")
+    def amendments(self, request, pk=None):
+        contract = self.get_object()
+        require_general_manager(request.user)
+        if request.method == "GET":
+            return Response(serializers.ContractAmendmentSerializer(contract.amendments.all(), many=True).data)
+        amendment = inquiry_workflow.create_amendment(contract.pk, request.user, request.data)
+        return Response(serializers.ContractAmendmentSerializer(amendment).data, status=status.HTTP_201_CREATED)
+
     @action(detail=True, methods=["post"])
     @convert_errors
     @transaction.atomic
     @idempotent_action("crm.contract.add_amendment")
     def add_amendment(self, request, pk=None):
         require_general_manager(request.user)
-        contract = models.Contract.objects.select_for_update().get(pk=self.get_object().pk)
-        if contract.status != models.Contract.Status.FINALIZED:
-            raise ValidationError({"status": "اصلاحیه فقط برای قرارداد قطعی است."})
-        reason = str(request.data.get("reason") or "").strip()
-        new_terms = request.data.get("new_terms_snapshot", {})
-        if not reason:
-            raise ValidationError({"reason": "دلیل اصلاحیه الزامی است."})
-        if not isinstance(new_terms, dict):
-            raise ValidationError({"new_terms_snapshot": "شرایط جدید باید یک شیء معتبر باشد."})
-        effective_at = request.data.get("effective_at")
-        if isinstance(effective_at, str):
-            from django.utils.dateparse import parse_datetime
-
-            effective_at = parse_datetime(effective_at)
-            if effective_at is None:
-                raise ValidationError({"effective_at": "تاریخ و ساعت اثر معتبر نیست."})
-            if timezone.is_naive(effective_at):
-                effective_at = timezone.make_aware(effective_at, timezone.get_current_timezone())
-        elif effective_at is not None and not hasattr(effective_at, "tzinfo"):
-            raise ValidationError({"effective_at": "تاریخ و ساعت اثر معتبر نیست."})
-        number = (contract.amendments.order_by("-amendment_number").values_list("amendment_number", flat=True).first() or 0) + 1
-        amendment = models.ContractAmendment.objects.create(contract=contract, amendment_number=number, reason=reason, previous_terms_snapshot=contract.terms_snapshot, new_terms_snapshot=new_terms, effective_at=effective_at, status=models.ContractAmendment.Status.APPROVED, approved_by=request.user)
-        contract.terms_snapshot = amendment.new_terms_snapshot
-        contract.version += 1
-        contract.save(update_fields=["terms_snapshot", "version", "updated_at"])
+        amendment = inquiry_workflow.create_amendment(self.get_object().pk, request.user, request.data)
         return Response(serializers.ContractAmendmentSerializer(amendment).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"])
@@ -1985,40 +1739,7 @@ class ContractViewSet(CrmBase):
     @idempotent_action("crm.contract.finalize")
     def finalize(self, request, pk=None):
         require_general_manager(request.user)
-        contract = models.Contract.objects.select_for_update(of=("self",)).select_related("deal__property_file__property").get(pk=self.get_object().pk)
-        if contract.status == models.Contract.Status.FINALIZED:
-            return Response(serializers.ContractSerializer(contract).data)
-        if contract.status != models.Contract.Status.SIGNING:
-            raise ValidationError({"status": "قرارداد فقط پس از ورود به مرحلهٔ ثبت امضا قطعی می‌شود."})
-        if not contract.parties.exists() or contract.parties.filter(signature__status=models.ContractSignature.Status.PENDING).exists():
-            raise ValidationError({"parties": "امضای همه طرف‌ها کامل نیست."})
-        prop = Property.objects.select_for_update().get(
-            pk=contract.deal.property_file.property_id
-        )
-        family = contract.deal.property_file.deal_type.family if contract.deal.property_file.deal_type_id else None
-        conflict = models.Contract.objects.filter(deal__property_file__property=prop, status=models.Contract.Status.FINALIZED).exclude(pk=contract.pk)
-        if family:
-            conflict = conflict.filter(deal__property_file__deal_type__family=family)
-        if conflict.exists():
-            raise ValidationError({"detail": "برای این ملک قرارداد قطعی ناسازگار وجود دارد."})
-        contract.status = models.Contract.Status.FINALIZED
-        contract.finalized_at = timezone.now()
-        contract.finalized_by = request.user
-        contract.save(update_fields=["status", "finalized_at", "finalized_by", "updated_at"])
-        deal = contract.deal
-        deal.stage = models.Deal.Stage.FINALIZED
-        deal.closed_at = timezone.now()
-        deal.save(update_fields=["stage", "closed_at"])
-        property_file = deal.property_file
-        property_file.status = PropertyFile.Status.SOLD
-        property_file.save(update_fields=["status", "updated_at"])
-        if family:
-            PropertyFile.objects.filter(property=prop, deal_type__family=family, status=PropertyFile.Status.ACTIVE).exclude(pk=property_file.pk).update(status=PropertyFile.Status.ARCHIVED)
-            models.Deal.objects.filter(property_file__property=prop, property_file__deal_type__family=family, stage=models.Deal.Stage.NEGOTIATION).exclude(pk=deal.pk).update(stage=models.Deal.Stage.LOST, closed_at=timezone.now(), closure_reason="قرارداد قطعی هم‌خانواده")
-        inquiry = deal.inquiry
-        inquiry.status = models.CaseStatus.COMPLETED
-        inquiry.save(update_fields=["status", "updated_at"])
-        services.record_transition("CONTRACT", contract.pk, "SIGNING", "FINALIZED", request.user)
+        contract, _ = inquiry_workflow.finalize_contract(self.get_object().pk, request.user)
         return Response(serializers.ContractSerializer(contract).data)
 
 

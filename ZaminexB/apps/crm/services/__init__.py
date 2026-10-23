@@ -119,7 +119,7 @@ def history(subject, action, actor, from_user=None, to_user=None, reason="", old
     return models.AssignmentHistory.objects.create(**values)
 
 
-def make_task(title, assigned_to, created_by, due_at, property_obj=None, task_type=Task.TaskType.FOLLOW_UP, description="", property_case=None):
+def make_task(title, assigned_to, created_by, due_at, property_obj=None, task_type=Task.TaskType.FOLLOW_UP, description="", property_case=None, inquiry=None):
     if assigned_to is None:
         return None
     due_date = due_at.date() if due_at else timezone.localdate()
@@ -130,6 +130,7 @@ def make_task(title, assigned_to, created_by, due_at, property_obj=None, task_ty
         created_by=created_by,
         property=property_obj,
         property_case=property_case,
+        inquiry=inquiry,
         due_date=due_date,
         task_type=task_type,
     )

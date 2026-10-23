@@ -309,6 +309,7 @@ class Inquiry(ScopeAlias, models.Model):
     assigned_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان ارجاع")
     accepted_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان پذیرش مسئول")
     due_at = models.DateTimeField(null=True, blank=True, verbose_name="موعد انجام")
+    needs_confirmed_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان تأیید نیاز")
     status = models.CharField(max_length=20, choices=CaseStatus.choices, default=CaseStatus.ACTIVE, verbose_name="وضعیت درخواست")
     duplicate_of = models.ForeignKey("self", on_delete=models.SET_NULL, null=True, blank=True, related_name="duplicates", verbose_name="درخواست اصلی")
     closure_reason = models.TextField(blank=True, verbose_name="دلیل بستن")
@@ -351,6 +352,11 @@ class Introduction(models.Model):
         OPEN = "OPEN", "باز"
         CLOSED = "CLOSED", "بسته"
 
+    class Interest(models.TextChoices):
+        UNKNOWN = "UNKNOWN", "بی‌پاسخ"
+        INTERESTED = "INTERESTED", "علاقه‌مند"
+        NOT_INTERESTED = "NOT_INTERESTED", "بدون علاقه"
+
     inquiry = models.ForeignKey(Inquiry, on_delete=models.CASCADE, related_name="introductions", verbose_name="درخواست متقاضی")
     property_file = models.ForeignKey("listings.PropertyFile", on_delete=models.PROTECT, db_column="listing_id", related_name="introductions", verbose_name="فایل")
     introduced_terms_snapshot = models.JSONField(default=dict, blank=True, verbose_name="تصویر شرایط هنگام معرفی")
@@ -358,7 +364,10 @@ class Introduction(models.Model):
     buyer_consultant = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="buyer_introductions", verbose_name="مشاور متقاضی")
     seller_consultant = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="seller_introductions", verbose_name="مشاور ملک")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN, verbose_name="وضعیت")
+    customer_interest = models.CharField(max_length=20, choices=Interest.choices, default=Interest.UNKNOWN, verbose_name="علاقه متقاضی")
     feedback = models.TextField(blank=True, verbose_name="بازخورد")
+    rejection_reason = models.TextField(blank=True, verbose_name="دلیل رد")
+    version = models.PositiveIntegerField(default=1, verbose_name="نسخه")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="تاریخ بروزرسانی")
 
@@ -379,6 +388,7 @@ class Introduction(models.Model):
         verbose_name = "معرفی فایل"
         verbose_name_plural = "معرفی‌های فایل"
         ordering = ["-created_at"]
+        constraints = [models.UniqueConstraint(fields=["inquiry", "property_file"], condition=models.Q(status="OPEN"), name="uq_open_introduction_pair")]
 
 
 class Viewing(models.Model):
@@ -395,6 +405,7 @@ class Viewing(models.Model):
     notes = models.TextField(blank=True, verbose_name="یادداشت نتیجه")
     task = models.ForeignKey("tasks.Task", on_delete=models.SET_NULL, null=True, blank=True, related_name="viewings", verbose_name="وظیفه مرتبط")
     completed_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان ثبت نتیجه")
+    version = models.PositiveIntegerField(default=1, verbose_name="نسخه")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="تاریخ بروزرسانی")
 
@@ -408,11 +419,12 @@ class Deal(models.Model):
     class Stage(models.TextChoices):
         NEGOTIATION = "NEGOTIATION", "مذاکره"
         AGREED = "AGREED", "توافق‌شده"
+        CONTRACT = "CONTRACT", "تنظیم قرارداد"
         LOST = "LOST", "ناموفق"
         FINALIZED = "FINALIZED", "نهایی‌شده"
 
     introduction = models.ForeignKey(Introduction, on_delete=models.PROTECT, related_name="deals", verbose_name="معرفی")
-    viewing = models.ForeignKey(Viewing, on_delete=models.PROTECT, related_name="deals", verbose_name="بازدید مبنا")
+    viewing = models.ForeignKey(Viewing, on_delete=models.PROTECT, null=True, blank=True, related_name="deals", verbose_name="بازدید مبنا")
     property_file = models.ForeignKey("listings.PropertyFile", on_delete=models.PROTECT, db_column="listing_id", related_name="deals", verbose_name="فایل")
     inquiry = models.ForeignKey(Inquiry, on_delete=models.PROTECT, related_name="deals", verbose_name="درخواست متقاضی")
     assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="assigned_deals", verbose_name="مسئول مذاکره")
@@ -472,6 +484,7 @@ class Contract(models.Model):
     contract_number = models.CharField(max_length=60, unique=True, db_index=True, verbose_name="شماره قرارداد")
     deal_type_version = models.ForeignKey("basics.DealTypeVersion", on_delete=models.PROTECT, null=True, blank=True, related_name="contracts", verbose_name="نسخه نوع معامله")
     terms_snapshot = models.JSONField(default=dict, blank=True, verbose_name="تصویر شرایط قرارداد")
+    terms_history = models.JSONField(default=list, blank=True, verbose_name="تاریخچه شرایط قرارداد")
     sale_price = models.DecimalField(max_digits=18, decimal_places=0, null=True, blank=True, verbose_name="مبلغ فروش")
     deposit = models.DecimalField(max_digits=18, decimal_places=0, null=True, blank=True, verbose_name="مبلغ ودیعه")
     monthly_rent = models.DecimalField(max_digits=18, decimal_places=0, null=True, blank=True, verbose_name="اجاره ماهانه")

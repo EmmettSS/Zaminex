@@ -85,6 +85,11 @@ class FollowUp(models.Model):
     )
     notes = models.TextField(blank=True, null=True, verbose_name="یادداشت‌ها")
     outcome = models.TextField(blank=True, null=True, verbose_name="نتیجه")
+    next_action = models.CharField(max_length=255, blank=True, verbose_name="اقدام بعدی")
+    next_action_at = models.DateTimeField(blank=True, null=True, verbose_name="موعد اقدام بعدی")
+    completed_at = models.DateTimeField(blank=True, null=True, verbose_name="زمان تکمیل")
+    reschedule_history = models.JSONField(default=list, blank=True, verbose_name="تاریخچه تعویق")
+    version = models.PositiveIntegerField(default=1, verbose_name="نسخه")
     status = models.CharField(
         max_length=20,
         choices=FollowUpStatus.choices,

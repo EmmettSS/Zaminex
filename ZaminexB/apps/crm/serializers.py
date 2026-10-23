@@ -585,7 +585,11 @@ class InquiryPreferenceSerializer(serializers.ModelSerializer):
 
 class InquirySerializer(serializers.ModelSerializer):
     contact_name = serializers.CharField(source="contact.full_name", read_only=True)
+    contact_phone = serializers.SerializerMethodField()
     assigned_to_name = serializers.CharField(source="assigned_to.username", read_only=True, default=None)
+    stage = serializers.SerializerMethodField()
+    stage_label = serializers.SerializerMethodField()
+    stage_responsible = serializers.SerializerMethodField()
     sales_range = serializers.PrimaryKeyRelatedField(queryset=SalesRange.objects.all(), required=False, allow_null=True)
     scope = serializers.PrimaryKeyRelatedField(source="sales_range", queryset=SalesRange.objects.all(), required=False, allow_null=True)
     sales_range_name = serializers.CharField(source="sales_range.name", read_only=True, default=None)
@@ -595,8 +599,27 @@ class InquirySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = models.Inquiry
-        fields = ["id", "code", "contact", "contact_name", "description", "sales_range", "sales_range_name", "scope", "scope_name", "legacy_scope_id", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_to", "assigned_to_name", "assigned_at", "accepted_at", "due_at", "status", "duplicate_of", "closure_reason", "version", "preferences", "created_at", "updated_at"]
-        read_only_fields = ["code", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_at", "accepted_at", "version", "created_at", "updated_at"]
+        fields = ["id", "code", "contact", "contact_name", "contact_phone", "description", "sales_range", "sales_range_name", "scope", "scope_name", "legacy_scope_id", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_to", "assigned_to_name", "assigned_at", "accepted_at", "due_at", "needs_confirmed_at", "status", "duplicate_of", "closure_reason", "stage", "stage_label", "stage_responsible", "version", "preferences", "created_at", "updated_at"]
+        read_only_fields = ["code", "created_by", "lead_status", "lead_accepted_by", "lead_accepted_at", "acceptance_status", "assigned_at", "accepted_at", "needs_confirmed_at", "version", "created_at", "updated_at"]
+
+    def get_contact_phone(self, obj):
+        phone = obj.contact.phones.filter(is_primary=True).first() or obj.contact.phones.first()
+        return phone.phone if phone else ""
+
+    def get_stage(self, obj):
+        from .services.inquiry_workflow import inquiry_stage
+
+        return inquiry_stage(obj)
+
+    def get_stage_label(self, obj):
+        from .services.inquiry_workflow import INQUIRY_STAGE_LABELS, inquiry_stage
+
+        return INQUIRY_STAGE_LABELS.get(inquiry_stage(obj), "")
+
+    def get_stage_responsible(self, obj):
+        from .services.inquiry_workflow import inquiry_stage_responsible
+
+        return inquiry_stage_responsible(obj)
 
     def create(self, validated_data):
         preferences = validated_data.pop("preferences", [])
@@ -635,14 +658,32 @@ class InquirySerializer(serializers.ModelSerializer):
 
 class IntroductionSerializer(serializers.ModelSerializer):
     inquiry_code = serializers.CharField(source="inquiry.code", read_only=True)
+    contact_name = serializers.CharField(source="inquiry.contact.full_name", read_only=True)
     property_file_title = serializers.CharField(source="property_file.title", read_only=True)
     listing = serializers.IntegerField(source="property_file_id", read_only=True)
     listing_title = serializers.CharField(source="property_file.title", read_only=True)
+    introduced_by_name = serializers.SerializerMethodField()
+    buyer_consultant_name = serializers.SerializerMethodField()
+    seller_consultant_name = serializers.SerializerMethodField()
 
     class Meta:
         model = models.Introduction
-        fields = ["id", "inquiry", "inquiry_code", "property_file", "property_file_title", "listing", "listing_title", "introduced_terms_snapshot", "introduced_by", "buyer_consultant", "seller_consultant", "status", "feedback", "created_at", "updated_at"]
-        read_only_fields = ["introduced_terms_snapshot", "introduced_by", "buyer_consultant", "seller_consultant", "created_at", "updated_at"]
+        fields = ["id", "inquiry", "inquiry_code", "contact_name", "property_file", "property_file_title", "listing", "listing_title", "introduced_terms_snapshot", "introduced_by", "introduced_by_name", "buyer_consultant", "buyer_consultant_name", "seller_consultant", "seller_consultant_name", "status", "customer_interest", "feedback", "rejection_reason", "version", "created_at", "updated_at"]
+        read_only_fields = ["introduced_terms_snapshot", "introduced_by", "buyer_consultant", "seller_consultant", "version", "created_at", "updated_at"]
+
+    def _name(self, user):
+        if not user:
+            return ""
+        return user.get_full_name() or user.username
+
+    def get_introduced_by_name(self, obj):
+        return self._name(obj.introduced_by)
+
+    def get_buyer_consultant_name(self, obj):
+        return self._name(obj.buyer_consultant)
+
+    def get_seller_consultant_name(self, obj):
+        return self._name(obj.seller_consultant)
 
     def to_internal_value(self, data):
         normalized = data.copy()
@@ -654,20 +695,67 @@ class IntroductionSerializer(serializers.ModelSerializer):
 
 
 class ViewingSerializer(serializers.ModelSerializer):
+    assigned_to_name = serializers.SerializerMethodField()
+    companion_name = serializers.SerializerMethodField()
+    inquiry_id = serializers.IntegerField(source="introduction.inquiry_id", read_only=True)
+    inquiry_code = serializers.CharField(source="introduction.inquiry.code", read_only=True)
+    introduction_code = serializers.CharField(source="introduction.inquiry.code", read_only=True)
+    property_file_title = serializers.CharField(source="introduction.property_file.title", read_only=True)
+    contact_name = serializers.CharField(source="introduction.inquiry.contact.full_name", read_only=True)
+
     class Meta:
         model = models.Viewing
-        fields = ["id", "introduction", "scheduled_at", "assigned_to", "result", "notes", "task", "completed_at", "created_at", "updated_at"]
-        read_only_fields = ["task", "completed_at", "created_at", "updated_at"]
+        fields = ["id", "introduction", "introduction_code", "inquiry_id", "inquiry_code", "contact_name", "property_file_title", "scheduled_at", "assigned_to", "assigned_to_name", "companion_id", "companion_name", "result", "notes", "task", "completed_at", "version", "created_at", "updated_at"]
+        read_only_fields = ["task", "companion_id", "completed_at", "version", "created_at", "updated_at"]
+
+    def _name(self, user):
+        if not user:
+            return ""
+        return user.get_full_name() or user.username
+
+    def get_assigned_to_name(self, obj):
+        return self._name(obj.assigned_to)
+
+    def get_companion_name(self, obj):
+        if not obj.companion_id:
+            return ""
+        from apps.accounts.models import User
+
+        user = User.objects.filter(pk=obj.companion_id).first()
+        return self._name(user)
 
 
 class DealSerializer(serializers.ModelSerializer):
     property_file = serializers.PrimaryKeyRelatedField(read_only=True)
     listing = serializers.IntegerField(source="property_file_id", read_only=True)
+    stage_label = serializers.CharField(source="get_stage_display", read_only=True)
+    inquiry_code = serializers.CharField(source="inquiry.code", read_only=True)
+    contact_name = serializers.CharField(source="inquiry.contact.full_name", read_only=True)
+    property_file_title = serializers.CharField(source="property_file.title", read_only=True)
+    assigned_to_name = serializers.SerializerMethodField()
+    participants = serializers.SerializerMethodField()
 
     class Meta:
         model = models.Deal
-        fields = ["id", "introduction", "viewing", "property_file", "listing", "inquiry", "assigned_to", "deal_type_version", "stage", "result_notes", "closure_reason", "started_at", "closed_at", "version"]
+        fields = ["id", "introduction", "viewing", "property_file", "listing", "property_file_title", "inquiry", "inquiry_code", "contact_name", "assigned_to", "assigned_to_name", "deal_type_version", "stage", "stage_label", "result_notes", "closure_reason", "participants", "started_at", "closed_at", "version"]
         read_only_fields = ["property_file", "listing", "inquiry", "stage", "closed_at", "version", "started_at"]
+
+    def get_assigned_to_name(self, obj):
+        if not obj.assigned_to_id:
+            return ""
+        return obj.assigned_to.get_full_name() or obj.assigned_to.username
+
+    def get_participants(self, obj):
+        return [
+            {
+                "id": participant.pk,
+                "contact": participant.contact_id,
+                "contact_name": participant.contact.full_name,
+                "participant_role": participant.participant_role,
+                "is_primary": participant.is_primary,
+            }
+            for participant in obj.participants.select_related("contact")
+        ]
 
 
 class DealParticipantSerializer(serializers.ModelSerializer):
@@ -692,15 +780,42 @@ class ContractPartySerializer(serializers.ModelSerializer):
 class ContractSerializer(serializers.ModelSerializer):
     parties = ContractPartySerializer(many=True, read_only=True)
     attachments = serializers.SerializerMethodField()
+    amendments = serializers.SerializerMethodField()
+    deal_type = serializers.SerializerMethodField()
+    deal_type_name = serializers.SerializerMethodField()
+    inquiry_code = serializers.CharField(source="deal.inquiry.code", read_only=True)
+    contact_name = serializers.CharField(source="deal.inquiry.contact.full_name", read_only=True)
+    property_title = serializers.CharField(source="deal.property_file.property.title", read_only=True)
 
     class Meta:
         model = models.Contract
-        fields = ["id", "deal", "contract_number", "deal_type_version", "terms_snapshot", "sale_price", "deposit", "monthly_rent", "status", "signed_at", "effective_at", "finalized_at", "created_by", "finalized_by", "version", "parties", "attachments", "created_at", "updated_at"]
+        fields = ["id", "deal", "contract_number", "deal_type", "deal_type_name", "inquiry_code", "contact_name", "property_title", "deal_type_version", "terms_snapshot", "terms_history", "sale_price", "deposit", "monthly_rent", "status", "signed_at", "effective_at", "finalized_at", "created_by", "finalized_by", "version", "parties", "attachments", "amendments", "created_at", "updated_at"]
         read_only_fields = ["contract_number", "status", "signed_at", "finalized_at", "finalized_by", "version", "created_at", "updated_at"]
 
     def get_attachments(self, obj):
         attachments = obj.attachments.all()
         return ContractAttachmentSerializer(attachments, many=True, context=self.context).data
+
+    def get_amendments(self, obj):
+        return [
+            {
+                "id": item.pk,
+                "amendment_number": item.amendment_number,
+                "reason": item.reason,
+                "previous_terms_snapshot": item.previous_terms_snapshot,
+                "new_terms_snapshot": item.new_terms_snapshot,
+                "effective_at": item.effective_at,
+                "status": item.status,
+                "created_at": item.created_at,
+            }
+            for item in obj.amendments.all()
+        ]
+
+    def get_deal_type(self, obj):
+        return obj.deal_type_version.deal_type_id if obj.deal_type_version_id else None
+
+    def get_deal_type_name(self, obj):
+        return obj.deal_type_version.deal_type.display_name if obj.deal_type_version_id else ""
 
 
 class FinanceContractSerializer(serializers.ModelSerializer):
