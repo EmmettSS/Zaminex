@@ -15,10 +15,22 @@ def flush_user_sessions(user, *, keep_session_key=None) -> int:
     uid = str(user.pk)
     deleted = 0
     store = _session_store()
-    
+
     iterator = getattr(store, "iter_sessions", None)
     if iterator is None:
-        return 0
+        # DB/cached-DB stores have no iter_sessions. Delete via the store so
+        # cached copies cannot keep a deactivated/demoted account signed in.
+        from django.contrib.sessions.models import Session
+        from django.utils import timezone
+
+        for session in Session.objects.filter(expire_date__gt=timezone.now()).iterator():
+            if str(session.get_decoded().get("_auth_user_id") or "") != uid:
+                continue
+            if keep_session_key and session.session_key == keep_session_key:
+                continue
+            store(session_key=session.session_key).delete()
+            deleted += 1
+        return deleted
 
     for session in iterator():
         try:

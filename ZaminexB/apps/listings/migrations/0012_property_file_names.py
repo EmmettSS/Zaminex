@@ -7,6 +7,8 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("listings", "0011_listingpricehistory_listing_deal_type_version_and_more"),
+        ("tickets", "0004_ticketparticipant_visible_reply_count"),
+        ("crm", "0004_sales_ranges_and_legacy_review"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

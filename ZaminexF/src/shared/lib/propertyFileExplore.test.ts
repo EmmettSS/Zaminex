@@ -84,6 +84,26 @@ describe("buildPropertyFileMatchParams", () => {
 });
 
 describe("propertyFilePriceParts", () => {
+  it("ignores invalid amounts without changing the input file", () => {
+    const propertyFile = Object.freeze({ salePrice: "invalid", deposit: -100, monthlyRent: Infinity });
+    expect(propertyFilePriceParts(propertyFile)).toEqual([]);
+    expect(propertyFilePriceLabel(propertyFile)).toBe("قیمت توافقی");
+    expect(propertyFile).toEqual({ salePrice: "invalid", deposit: -100, monthlyRent: Infinity });
+  });
+
+  it("formats each file independently when rendering a populated result list", () => {
+    const propertyFiles = [
+      Object.freeze({ salePrice: "9000000000", dealTypeDisplay: "فروش" }),
+      Object.freeze({ deposit: "2000000000", dealTypeName: "رهن کامل" }),
+      Object.freeze({}),
+    ];
+    expect(propertyFiles.map(propertyFilePriceLabel)).toEqual([
+      "قیمت فروش ۹ میلیارد تومان",
+      "برای رهن ۲ میلیارد تومان",
+      "قیمت توافقی",
+    ]);
+  });
+
   it("returns an empty list for a negotiable propertyFile", () => {
     expect(propertyFilePriceParts({})).toEqual([]);
     expect(propertyFilePriceLabel({})).toBe("قیمت توافقی");
@@ -405,6 +425,6 @@ describe("rankPropertyFileMatches", () => {
       ],
       criteria
     );
-    expect(ranked.map((entry) => entry.property_file.id)).toEqual([2, 3, 1]);
+    expect(ranked.map((entry) => entry.propertyFile.id)).toEqual([2, 3, 1]);
   });
 });

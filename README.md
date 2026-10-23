@@ -147,7 +147,19 @@ npm ci
 npm run build
 ```
 
+`npm run build` first runs `npm run lint` to reject undefined identifiers in all frontend source files (Vite transpilation alone does not catch these runtime errors). It then regenerates the hashed assets, manifest, and source fingerprint together under `ZaminexB/static/frontend`; deploy this directory as a unit, not individual JavaScript files. If your deployment serves collected static files, run its usual `collectstatic` step as well.
+
 Then restart Django with `python manage.py runserver 127.0.0.1:8000` from `ZaminexB`.
+
+To verify the property-file rename/blank-page regression, including populated explorer cards and loaded read-only details:
+
+```bash
+cd ZaminexF
+npm run lint
+npx vitest run src/shared/lib/propertyFileExplore.test.ts src/shared/lib/propertyFileCardTarget.test.ts src/features/propertyFiles
+```
+
+These tests exercise sale, rent, mortgage, negotiable prices, and ownership-aware navigation. Run the complete frontend suite with `npm test`.
 
 ## Tests
 
@@ -162,7 +174,7 @@ python manage.py test
 - **PostgreSQL connection refused:** confirm the local PostgreSQL server is reachable with `psql -h localhost -U zaminex -d zaminex -c "SELECT 1"`; check the defaults in `config/settings.py` or optional `DATABASE_*`/`DATABASE_URL` overrides.
 - **Duplicate-key/sequence error after restoring data:** run `python manage.py resync_sequences`.
 - **A relation already exists during `migrate`:** back up the database, inspect with `python manage.py repair_migrations --dry-run`, and only then run `python manage.py repair_migrations` if its report confirms the existing schema matches.
-- **Blank page or missing frontend assets:** rebuild the frontend as described above.
+- **Blank page or missing frontend assets:** check the first application error in the browser console, run the frontend lint/regression tests, and rebuild as described above. HTTP `304 Not Modified` is a normal cache-validation response, not a JavaScript error. After deploying the complete new build, hard-refresh once if an old page still references old chunk names. A `property_file is not defined` error is a source-code bug, not something to fix by changing database records or disabling caching.
 
 ## AI API setup guide (Persian)
 

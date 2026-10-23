@@ -1780,7 +1780,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             onUnreadChanged={fetchTicketUnreadCount}
           />
         );
-      case "crm-dashboard": case "crm-inbox": case "crm-property-register": case "crm-property-cases": case "crm-inquiries": case "crm-contacts": case "crm-pipelines": case "crm-explore": case "crm-deals": case "crm-contracts": case "crm-finance": case "crm-scopes": case "crm-deal-types": case "crm-reports": case "crm-settings":
+      case "crm-dashboard": case "crm-inbox": case "crm-property-register": case "crm-property-cases": case "crm-inquiries": case "crm-contacts": case "crm-pipelines": case "crm-explore": case "crm-deals": case "crm-contracts": case "crm-finance": case "crm-scopes": case "crm-reports":
         return <CrmPages csrfToken={initialData.csrfToken} page={page} role={role} navigate={navigate} recordId={selectedCrmRecordId} />;
       case "activity": return <ActivityLogPage csrfToken={initialData.csrfToken} />;
       case "manage-attributes": return <AttributesPage csrfToken={initialData.csrfToken} />;
@@ -1790,7 +1790,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
           .then(data => setDistrictsList(data))
           .catch(() => {});
       }} />;
-      case "settings-workspace": case "settings-users": case "settings-permissions": case "settings-ranges": case "settings-login-options": return <SettingsPage page={page} navigate={navigate} role={role} csrfToken={initialData.csrfToken} />;
+      case "settings-workspace": case "settings-permissions": case "settings-ranges": case "settings-login-options": case "crm-settings": case "crm-deal-types": return <SettingsPage page={page} navigate={navigate} role={role} csrfToken={initialData.csrfToken} />;
       case "consultant-dashboard":
         return (
           <ConsultantDashboard

@@ -9,6 +9,7 @@ type Props = {
   page: Page;
   role: string;
   recordId?: string | null;
+  embedded?: boolean;
   navigate: (page: Page, id?: string | number) => void;
 };
 
@@ -197,15 +198,19 @@ async function postForm(csrfToken: string, url: string, formData: FormData) {
   }
 }
 
-function Shell({ title, subtitle, children, error, loading, onReload }: { title: string; subtitle?: string; children: React.ReactNode; error?: string; loading?: boolean; onReload?: () => void }) {
+function Shell({ title, subtitle, children, error, loading, onReload, embedded = false }: { title: string; subtitle?: string; children: React.ReactNode; error?: string; loading?: boolean; onReload?: () => void; embedded?: boolean }) {
   return (
-    <div className="mx-auto w-full max-w-7xl p-4 md:p-6" dir="rtl">
+    <div className={embedded ? "w-full space-y-4" : "mx-auto w-full max-w-7xl p-4 md:p-6"} dir="rtl">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{title}</h1>
-          {subtitle ? <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p> : null}
+          {embedded ? (
+            <h2 className="text-base font-semibold text-foreground">{title}</h2>
+          ) : (
+            <h1 className="text-2xl font-bold text-foreground">{title}</h1>
+          )}
+          {subtitle ? <p className="mt-1 text-xs md:text-sm text-muted-foreground">{subtitle}</p> : null}
         </div>
-        {onReload ? <button type="button" onClick={onReload} className="rounded-xl border px-4 py-2 text-sm">تازه‌سازی</button> : null}
+        {onReload ? <button type="button" onClick={onReload} className="rounded-xl border px-3.5 py-1.5 text-xs md:text-sm hover:bg-secondary transition-colors">تازه‌سازی</button> : null}
       </div>
       {error ? <div className="mb-4 rounded-xl bg-red-50 dark:bg-red-500/12 px-4 py-3 text-sm text-red-700 dark:text-red-300">{error}</div> : null}
       {loading ? <div className="rounded-2xl border bg-card p-8 text-center text-muted-foreground">در حال دریافت اطلاعات…</div> : children}
@@ -409,7 +414,7 @@ function CaseManagementActions({ csrfToken, subject, subjectType, scopes, candid
   );
 }
 
-export default function CrmPages({ csrfToken, page, role, navigate, recordId }: Props) {
+export default function CrmPages({ csrfToken, page, role, navigate, recordId, embedded = false }: Props) {
   const { can } = usePermissions();
   const canManageCases = role === "admin" || (role === "range_manager" && can("scope.manage"));
   if (page === "crm-contacts") return <Contacts csrfToken={csrfToken} navigate={navigate} initialRecordId={recordId} />;
@@ -422,9 +427,9 @@ export default function CrmPages({ csrfToken, page, role, navigate, recordId }: 
   if (page === "crm-contracts") return <Contracts csrfToken={csrfToken} role={role} />;
   if (page === "crm-finance") return <Finance csrfToken={csrfToken} />;
   if (page === "crm-scopes") return <Scopes csrfToken={csrfToken} />;
-  if (page === "crm-deal-types") return <DealTypes csrfToken={csrfToken} />;
+  if (page === "crm-deal-types") return <DealTypes csrfToken={csrfToken} embedded={embedded} />;
   if (page === "crm-reports") return <Reports csrfToken={csrfToken} />;
-  if (page === "crm-settings") return <CrmSettings csrfToken={csrfToken} navigate={navigate} />;
+  if (page === "crm-settings") return <CrmSettings csrfToken={csrfToken} navigate={navigate} embedded={embedded} />;
   return <CrmDashboard csrfToken={csrfToken} navigate={navigate} />;
 }
 
@@ -1064,7 +1069,7 @@ function Contracts({ csrfToken, role }: { csrfToken: string; role: string }) {
 }
 
 
-function CrmSettings({ csrfToken, navigate }: { csrfToken: string; navigate: Props["navigate"] }) {
+function CrmSettings({ csrfToken, navigate, embedded = false }: { csrfToken: string; navigate: Props["navigate"]; embedded?: boolean }) {
   const { data, error, loading, reload } = useLoad(["/crm/api/workflow-settings/current/"], csrfToken);
   const [msg, setMsg] = useState("");
   const settings: Row = data["/crm/api/workflow-settings/current/"] || {};
@@ -1078,7 +1083,7 @@ function CrmSettings({ csrfToken, navigate }: { csrfToken: string; navigate: Pro
     }
   }
   return (
-    <Shell title="تنظیمات CRM" subtitle="این تنظیمات فقط برای مدیر کل قابل مشاهده و تغییر است و هم‌زمان از پنل ادمین جنگو نیز قابل مدیریت است." error={error} loading={loading} onReload={reload}>
+    <Shell title={embedded ? "تنظیمات گردش کار" : "تنظیمات CRM"} subtitle="این تنظیمات فقط برای مدیر کل قابل مشاهده و تغییر است و هم‌زمان از پنل ادمین جنگو نیز قابل مدیریت است." error={error} loading={loading} onReload={reload} embedded={embedded}>
       {msg ? <div className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
       <div className="grid gap-4 xl:grid-cols-3">
         <Card>
@@ -1227,7 +1232,7 @@ function Scopes({ csrfToken }: { csrfToken: string }) {
   );
 }
 
-function DealTypes({ csrfToken }: { csrfToken: string }) {
+function DealTypes({ csrfToken, embedded = false }: { csrfToken: string; embedded?: boolean }) {
   const [search, setSearch] = useState("");
   const url = useMemo(() => `/crm/api/deal-type-versions/?search=${encodeURIComponent(search.trim())}`, [search]);
   const { data, error, loading, reload } = useLoad([url, "/basics/api/deal-types/"], csrfToken);
@@ -1236,7 +1241,7 @@ function DealTypes({ csrfToken }: { csrfToken: string }) {
   const versions: Row[] = data[url] || [];
   const types: Row[] = data["/basics/api/deal-types/"] || [];
   return (
-    <Shell title="انواع معامله" subtitle="نسخه منتشرشده تغییر نمی‌کند؛ نوع جدید فقط روی شش خانواده رفتاری موجود ساخته می‌شود." error={error} loading={loading} onReload={reload}>
+    <Shell title="انواع معامله" subtitle="نسخه منتشرشده تغییر نمی‌کند؛ نوع جدید فقط روی شش خانواده رفتاری موجود ساخته می‌شود." error={error} loading={loading} onReload={reload} embedded={embedded}>
       {msg ? <div className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
       <SearchBar value={search} onChange={setSearch} placeholder="جست‌وجو بر اساس نوع معامله، وضعیت یا خانواده…" />
       <div className="grid gap-4 lg:grid-cols-3">
