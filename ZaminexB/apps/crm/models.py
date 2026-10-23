@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.db import models
 
+from apps.accounts.models import ScopeAlias
+
 
 class LegacyReviewStatus(models.TextChoices):
     NOT_REQUIRED = "NOT_REQUIRED", "نیازی به بازبینی ندارد"
@@ -99,12 +101,12 @@ class AcceptanceStatus(models.TextChoices):
     WITHDRAWAL_PENDING = "WITHDRAWAL_PENDING", "در انتظار تصمیم انصراف"
 
 
-class PropertyRegistrationRequest(models.Model):
+class PropertyRegistrationRequest(ScopeAlias, models.Model):
     code = models.CharField(max_length=40, unique=True, db_index=True, verbose_name="کد پرونده")
     contact = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name="property_cases", verbose_name="شخص مرتبط")
     description = models.TextField(blank=True, verbose_name="شرح اولیه")
     property_title = models.CharField(max_length=255, blank=True, verbose_name="عنوان ملک")
-    scope = models.ForeignKey("accounts.LegacyManagementScope", on_delete=models.PROTECT, null=True, blank=True, related_name="property_cases", verbose_name="رنج تاریخی")
+    legacy_scope_id = models.PositiveIntegerField(null=True, blank=True, editable=False)
     sales_range = models.ForeignKey("accounts.SalesRange", on_delete=models.PROTECT, null=True, blank=True, related_name="property_cases", verbose_name="رنج مسئول")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_property_cases", verbose_name="ثبت‌کننده")
     lead_status = models.CharField(max_length=20, choices=LeadStatus.choices, default=LeadStatus.PENDING, verbose_name="وضعیت پذیرش مدیر")
@@ -132,7 +134,7 @@ class PropertyRegistrationRequest(models.Model):
         verbose_name = "پرونده ثبت ملک"
         verbose_name_plural = "پرونده‌های ثبت ملک"
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["scope", "lead_status", "acceptance_status"]), models.Index(fields=["assigned_to", "acceptance_status"])]
+        indexes = [models.Index(fields=["sales_range", "lead_status", "acceptance_status"]), models.Index(fields=["assigned_to", "acceptance_status"])]
 
     def __str__(self):
         return self.code
@@ -271,11 +273,11 @@ class ConsultantWithdrawalRequest(models.Model):
         ordering = ["-requested_at"]
 
 
-class Inquiry(models.Model):
+class Inquiry(ScopeAlias, models.Model):
     code = models.CharField(max_length=40, unique=True, db_index=True, verbose_name="کد درخواست")
     contact = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name="inquiries", verbose_name="متقاضی")
     description = models.TextField(blank=True, verbose_name="شرح اولیه")
-    scope = models.ForeignKey("accounts.LegacyManagementScope", on_delete=models.PROTECT, null=True, blank=True, related_name="inquiries", verbose_name="رنج تاریخی")
+    legacy_scope_id = models.PositiveIntegerField(null=True, blank=True, editable=False)
     sales_range = models.ForeignKey("accounts.SalesRange", on_delete=models.PROTECT, null=True, blank=True, related_name="inquiries", verbose_name="رنج مسئول")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_inquiries", verbose_name="ثبت‌کننده")
     lead_status = models.CharField(max_length=20, choices=LeadStatus.choices, default=LeadStatus.PENDING, verbose_name="وضعیت پذیرش مدیر")
@@ -297,7 +299,7 @@ class Inquiry(models.Model):
         verbose_name = "درخواست متقاضی"
         verbose_name_plural = "درخواست‌های متقاضی"
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["scope", "lead_status", "acceptance_status"]), models.Index(fields=["assigned_to", "acceptance_status"])]
+        indexes = [models.Index(fields=["sales_range", "lead_status", "acceptance_status"]), models.Index(fields=["assigned_to", "acceptance_status"])]
 
     def __str__(self):
         return self.code

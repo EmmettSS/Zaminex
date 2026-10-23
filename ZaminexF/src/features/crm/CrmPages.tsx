@@ -1218,8 +1218,8 @@ function Scopes({ csrfToken }: { csrfToken: string }) {
         {scopes.map((s) => (
           <Card key={s.id}>
             <strong>{s.name}</strong>
-            <div className="mt-3 space-y-2">{members.filter((m) => m.scope === s.id).map((m) => <div key={m.id} className="flex justify-between rounded-xl border p-2 text-sm"><span>{m.user_name} · {m.membership_role} {m.ended_at ? "· پایان‌یافته" : "· فعال"}</span>{!m.ended_at ? <Btn color="light" onClick={() => run(`/crm/api/scopes/${s.id}/change_membership/`, { user: m.user, membership_role: m.membership_role, end: true })}>پایان عضویت</Btn> : null}</div>)}</div>
-            <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run(`/crm/api/scopes/${s.id}/change_membership/`, { user: Number(fd.get("user")), membership_role: fd.get("membership_role") }); }} className="mt-3 grid grid-cols-3 gap-2">
+            <div className="mt-3 space-y-2">{members.filter((m) => m.scope === s.id).map((m) => <div key={m.id} className="flex justify-between rounded-xl border p-2 text-sm"><span>{m.user_name} · {m.membership_role} {m.ended_at ? "· پایان‌یافته" : "· فعال"}</span>{!m.ended_at ? <Btn color="light" onClick={() => run(`/crm/api/scopes/${s.id}/change_membership/`, { user: m.user, membership_role: m.membership_role, end: true, version: s.version })}>پایان عضویت</Btn> : null}</div>)}</div>
+            <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run(`/crm/api/scopes/${s.id}/change_membership/`, { user: Number(fd.get("user")), membership_role: fd.get("membership_role"), version: s.version }); }} className="mt-3 grid grid-cols-3 gap-2">
               <input name="user" type="number" placeholder="شناسه کاربر" required className={inputCls} />
               <select name="membership_role" className={inputCls}><option value="MEMBER">عضو</option><option value="MANAGER">مدیر رنج</option></select>
               <Btn type="submit" color="light">افزودن عضویت</Btn>

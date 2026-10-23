@@ -74,8 +74,8 @@ class ContactSerializer(serializers.ModelSerializer):
 class SalesRangeSerializer(serializers.ModelSerializer):
     class Meta:
         model = SalesRange
-        fields = ["id", "name", "is_active", "created_at", "managers", "members"]
-        read_only_fields = ["id", "created_at", "managers", "members"]
+        fields = ["id", "name", "is_active", "created_at", "managers", "members", "version"]
+        read_only_fields = ["id", "created_at", "managers", "members", "version"]
 
 
 ManagementScopeSerializer = SalesRangeSerializer
@@ -84,7 +84,8 @@ ManagementScopeSerializer = SalesRangeSerializer
 class ScopeMembershipSerializer(serializers.ModelSerializer):
     user_name = serializers.CharField(source="user.username", read_only=True)
     sales_range_name = serializers.CharField(source="sales_range.name", read_only=True, default=None)
-    scope_name = serializers.CharField(source="scope.name", read_only=True, default=None)
+    scope = serializers.PrimaryKeyRelatedField(source="sales_range", read_only=True)
+    scope_name = serializers.CharField(source="sales_range.name", read_only=True, default=None)
 
     class Meta:
         model = ScopeMembership
@@ -162,7 +163,7 @@ class PropertyCaseSerializer(serializers.ModelSerializer):
     scope = serializers.PrimaryKeyRelatedField(source="sales_range", queryset=SalesRange.objects.all(), required=False, allow_null=True)
     sales_range_name = serializers.CharField(source="sales_range.name", read_only=True, default=None)
     scope_name = serializers.CharField(source="sales_range.name", read_only=True, default=None)
-    legacy_scope_id = serializers.IntegerField(source="scope_id", read_only=True)
+    legacy_scope_id = serializers.IntegerField(read_only=True)
     submitted_review_version = serializers.SerializerMethodField()
     resulting_property_detail = serializers.SerializerMethodField()
     appraisal = PropertyAppraisalSerializer(read_only=True)
@@ -239,7 +240,7 @@ class InquirySerializer(serializers.ModelSerializer):
     scope = serializers.PrimaryKeyRelatedField(source="sales_range", queryset=SalesRange.objects.all(), required=False, allow_null=True)
     sales_range_name = serializers.CharField(source="sales_range.name", read_only=True, default=None)
     scope_name = serializers.CharField(source="sales_range.name", read_only=True, default=None)
-    legacy_scope_id = serializers.IntegerField(source="scope_id", read_only=True)
+    legacy_scope_id = serializers.IntegerField(read_only=True)
     preferences = InquiryPreferenceSerializer(many=True, required=False)
 
     class Meta:

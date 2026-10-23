@@ -452,6 +452,8 @@ class City(ReferenceDataModel):
 class District(ReferenceDataModel):
     city = models.ForeignKey(
         City,
+        null=True,
+        blank=True,
         on_delete=models.PROTECT,
         related_name="districts",
         verbose_name="شهر",
@@ -480,8 +482,19 @@ class District(ReferenceDataModel):
         ordering = ["sort_order", "display_name"]
         indexes = [models.Index(fields=["city", "sort_order"])]
 
+    def save(self, *args, **kwargs):
+        if not self.display_name:
+            self.display_name = self.name
+        return super().save(*args, **kwargs)
+
+    @property
+    def needs_location_review(self):
+        return self.city_id is None
+
     @property
     def full_path(self) -> str:
+        if self.city_id is None:
+            return f"{self.display_name} (شهر تعیین نشده)"
         return f"{self.city.province.display_name} / {self.city.display_name} / {self.display_name}"
 
 

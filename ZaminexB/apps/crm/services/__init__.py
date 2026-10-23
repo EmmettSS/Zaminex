@@ -24,12 +24,10 @@ def workflow_settings():
 def active_sales_range_for_user(user):
     if user_is_general_manager(user):
         return None
-    return (
-        SalesRange.objects.filter(is_active=True)
-        .filter(Q(members=user) | Q(managers=user))
-        .order_by("name", "pk")
-        .first()
-    )
+    from apps.accounts.scope_memberships import active_memberships
+
+    identifiers = active_memberships().filter(user=user).values_list("sales_range_id", flat=True)
+    return SalesRange.objects.filter(pk__in=identifiers).order_by("name", "pk").first()
 
 
 def active_scope_for_user(user):
@@ -39,19 +37,17 @@ def active_scope_for_user(user):
 def managed_sales_range_ids(user):
     if user_is_general_manager(user):
         return None
-    return set(
-        SalesRange.objects.filter(managers=user, is_active=True).values_list("pk", flat=True)
-    )
+    from apps.accounts.scope_memberships import active_memberships
+
+    return set(active_memberships().filter(user=user, membership_role="MANAGER").values_list("sales_range_id", flat=True))
 
 
 def user_sales_range_ids(user):
     if user_is_general_manager(user):
         return None
-    return set(
-        SalesRange.objects.filter(is_active=True)
-        .filter(Q(members=user) | Q(managers=user))
-        .values_list("pk", flat=True)
-    )
+    from apps.accounts.scope_memberships import active_memberships
+
+    return set(active_memberships().filter(user=user).values_list("sales_range_id", flat=True))
 
 
 def can_manage_sales_range(user, scope_id):
@@ -430,9 +426,8 @@ def change_case_status(subject, user, status_value, reason="", duplicate_of=None
 
 
 def case_visibility_filter(user, relation):
-    """Return a Q filter matching the access rules used by can_view_case."""
     if user_is_general_manager(user):
-        return Q()
+        return Q(**{f"{relation}__isnull": True}) | Q(**{f"{relation}__isnull": False})
     if not has_permission(user, "case.view"):
         return Q(**{f"{relation}__isnull": True})
 

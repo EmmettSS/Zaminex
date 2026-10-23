@@ -468,6 +468,8 @@ class ContactViewSet(CrmBase):
 
 class ManagementScopeViewSet(CrmBase):
     allow_create = True
+    allow_update = True
+    ordering_fields = ("id", "name", "created_at")
     search_fields = ("name",)
     list_filter_fields = {"active": "is_active"}
     serializer_class = serializers.ManagementScopeSerializer
@@ -492,14 +494,20 @@ class ManagementScopeViewSet(CrmBase):
                 defaults={"started_at": timezone.now()},
             )
 
+    @transaction.atomic
     def perform_update(self, serializer):
+        from .services.foundation import require_version
+
         require_permission(self.request.user, "scope.manage")
-        serializer.save()
+        locked = SalesRange.objects.select_for_update().get(pk=serializer.instance.pk)
+        require_version(locked, self.request.data)
+        serializer.instance = locked
+        serializer.save(version=locked.version + 1)
 
     @action(detail=True, methods=["get"])
     def members(self, request, pk=None):
         sales_range = self.get_object()
-        qs = ScopeMembership.objects.filter(sales_range=sales_range).select_related("user", "sales_range", "scope")
+        qs = ScopeMembership.objects.filter(sales_range=sales_range).select_related("user", "sales_range")
         return Response(serializers.ScopeMembershipSerializer(qs, many=True).data)
 
     @action(detail=True, methods=["post"])
@@ -508,8 +516,12 @@ class ManagementScopeViewSet(CrmBase):
     @idempotent_action("crm.scopes.change_membership")
     def change_membership(self, request, pk=None):
         require_permission(request.user, "scope.manage")
-        sales_range = self.get_object()
-        user_id = request.data.get("user")
+        from apps.accounts.scope_memberships import active_memberships
+        from .services.foundation import require_version
+
+        sales_range = SalesRange.objects.select_for_update().get(pk=self.get_object().pk)
+        require_version(sales_range, request.data)
+        user_id = _integer(request.data.get("user"), "user", minimum=1)
         role = request.data.get("membership_role", ScopeMembership.MembershipRole.MEMBER)
         if role not in ScopeMembership.MembershipRole.values:
             raise ValidationError({"membership_role": "نقش عضویت معتبر نیست."})
@@ -517,41 +529,38 @@ class ManagementScopeViewSet(CrmBase):
         if not target.is_active:
             raise ValidationError({"user": "کاربر غیرفعال عضو رنج نمی‌شود."})
         expected_role = UserRole.RANGE_MANAGER if role == ScopeMembership.MembershipRole.MANAGER else UserRole.AGENT
-        if target.role != expected_role:
+        if not target.groups.filter(name=expected_role).exists():
             raise ValidationError({"user": "نقش کاربر با نوع عضویت انتخاب‌شده سازگار نیست."})
         end_membership = request.data.get("end", False)
         if not isinstance(end_membership, bool):
             raise ValidationError({"end": "مقدار پایان عضویت باید درست یا نادرست باشد."})
         now = timezone.now()
-        relation = sales_range.managers if role == ScopeMembership.MembershipRole.MANAGER else sales_range.members
+        current = active_memberships(at=now).filter(sales_range=sales_range, user=target, membership_role=role)
         if end_membership:
-            ScopeMembership.objects.filter(
-                sales_range=sales_range,
-                user=target,
-                membership_role=role,
-                ended_at__isnull=True,
-            ).update(ended_at=now)
-            relation.remove(target)
-            membership = ScopeMembership.objects.filter(
-                sales_range=sales_range, user=target, membership_role=role
-            ).order_by("-started_at").first()
-            return Response(serializers.ScopeMembershipSerializer(membership).data if membership else {})
-        relation.add(target)
-        membership, _ = ScopeMembership.objects.get_or_create(
-            sales_range=sales_range,
-            user=target,
-            membership_role=role,
-            ended_at=None,
-            defaults={"started_at": now},
-        )
-        return Response(serializers.ScopeMembershipSerializer(membership).data, status=status.HTTP_201_CREATED)
+            membership = current.order_by("-started_at").first()
+            if membership is None:
+                raise ValidationError({"user": "عضویت فعالی برای پایان‌دادن وجود ندارد."})
+            current.update(ended_at=now)
+            membership.refresh_from_db()
+            from apps.accounts.scope_memberships import synchronize_projection
+
+            synchronize_projection(membership)
+        else:
+            if not sales_range.is_active:
+                raise ValidationError({"sales_range": "رنج غیرفعال عضو جدید نمی‌پذیرد."})
+            membership = current.order_by("-started_at").first()
+            if membership is None:
+                membership = ScopeMembership.objects.create(sales_range=sales_range, user=target, membership_role=role, started_at=now)
+        sales_range.version += 1
+        sales_range.save(update_fields=["version"])
+        return Response(serializers.ScopeMembershipSerializer(membership).data, status=status.HTTP_200_OK if end_membership else status.HTTP_201_CREATED)
 
 
 class ScopeMembershipViewSet(CrmBase):
     search_fields = ("sales_range__name", "user__username", "user__first_name", "user__last_name")
     list_filter_fields = {"sales_range": "sales_range_id", "role": "membership_role"}
     serializer_class = serializers.ScopeMembershipSerializer
-    queryset = ScopeMembership.objects.all().select_related("user", "sales_range", "scope")
+    queryset = ScopeMembership.objects.all().select_related("user", "sales_range")
 
     def get_queryset(self):
         ids = services.user_sales_range_ids(self.request.user)
@@ -994,7 +1003,7 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
     list_filter_fields = {"status": "status", "lead_status": "lead_status", "acceptance_status": "acceptance_status", "sales_range": "sales_range_id", "assigned_to": "assigned_to_id"}
     serializer_class = serializers.PropertyCaseSerializer
     queryset = models.PropertyRegistrationRequest.objects.all().select_related(
-        "contact", "scope", "sales_range", "assigned_to", "resulting_property"
+        "contact", "sales_range", "assigned_to", "resulting_property"
     ).prefetch_related("appraisal")
 
     def get_queryset(self):
@@ -1255,7 +1264,7 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
         appraisal = getattr(obj, "appraisal", None)
         if appraisal is None or not appraisal.is_complete or not (appraisal.report_text or appraisal.findings):
             raise ValidationError({"appraisal": "گزارش کارشناسی کامل نیست."})
-        if not prop.address or not prop.district_id or not prop.area or prop.area <= 0:
+        if not prop.address or not prop.district_id or prop.district.needs_location_review or not prop.area or prop.area <= 0:
             raise ValidationError({"property": "نشانی، منطقه و متراژ مثبت الزامی است."})
         prop.review_version += 1
         prop.submitted_review_version = prop.review_version
@@ -1358,7 +1367,7 @@ class InquiryViewSet(CaseMixin, CrmBase):
     search_fields = ("code", "contact__full_name", "contact__national_code", "contact__phones__phone", "description", "assigned_to__username")
     list_filter_fields = {"status": "status", "lead_status": "lead_status", "acceptance_status": "acceptance_status", "sales_range": "sales_range_id", "assigned_to": "assigned_to_id"}
     serializer_class = serializers.InquirySerializer
-    queryset = models.Inquiry.objects.all().select_related("contact", "scope", "sales_range", "assigned_to").prefetch_related("preferences")
+    queryset = models.Inquiry.objects.all().select_related("contact", "sales_range", "assigned_to").prefetch_related("preferences")
 
     def get_queryset(self):
         return self.scoped_queryset(super().get_queryset(), "inquiry.view")

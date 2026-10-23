@@ -2,20 +2,7 @@ from django.conf import settings
 from django.db import models
 
 
-class District(models.Model):
-    """Geographical district/neighborhood for properties."""
-    name = models.CharField(max_length=255, unique=True, verbose_name="نام منطقه / محله")
-    is_active = models.BooleanField(default=True, verbose_name="فعال")
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
-    updated_at = models.DateTimeField(auto_now=True, verbose_name="تاریخ بروزرسانی")
-
-    class Meta:
-        verbose_name = "منطقه / محله"
-        verbose_name_plural = "مناطق و محله‌ها"
-        ordering = ["name"]
-
-    def __str__(self):
-        return self.name
+from apps.basics.models import District
 
 
 class CompanySettings(models.Model):

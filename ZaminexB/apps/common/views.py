@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 from rest_framework import status, permissions
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -20,16 +22,7 @@ class DistrictListView(APIView):
             .order_by("city__province__sort_order", "city__sort_order", "sort_order")
             .values_list("display_name", flat=True)
         )
-        if names:
-            seen, unique = set(), []
-            for name in names:
-                if name not in seen:
-                    seen.add(name)
-                    unique.append(name)
-            return Response(unique)
-
-        legacy = CompanySettings.DistrictModel.objects.filter(is_active=True).order_by("name")
-        return Response([d.name for d in legacy])
+        return Response(list(dict.fromkeys(names)))
 
 
 class DistrictManageView(APIView):
@@ -48,14 +41,15 @@ class DistrictManageView(APIView):
             return Response({"detail": "شما اجازه مدیریت مناطق را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         
         from .serializers import DistrictSerializer
-        name = request.data.get("name", "").strip()
-        if not name:
+        raw_name = request.data.get("name", "")
+        name = raw_name.strip() if isinstance(raw_name, str) else ""
+        if not name or len(name) > 255:
             return Response({"detail": "نام محله الزامی است."}, status=status.HTTP_400_BAD_REQUEST)
         
-        if CompanySettings.DistrictModel.objects.filter(name=name).exists():
+        if CompanySettings.DistrictModel.objects.filter(display_name=name).exists():
             return Response({"detail": "این محله قبلاً ثبت شده است."}, status=status.HTTP_400_BAD_REQUEST)
         
-        district = CompanySettings.DistrictModel.objects.create(name=name)
+        district = CompanySettings.DistrictModel.objects.create(name=f"district-{uuid4().hex}", display_name=name)
         return Response(DistrictSerializer(district).data, status=status.HTTP_201_CREATED)
 
     def delete(self, request, pk=None):
