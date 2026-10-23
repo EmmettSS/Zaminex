@@ -82,6 +82,7 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
       { page: "manage-attributes", label: "ویژگی‌ها", keywords: "اطلاعات پایه نوع ملک" },
       { page: "settings-workspace", label: "تنظیمات فضای کاری", keywords: "تم ظاهر" },
       { page: "crm-settings", label: "تنظیمات جریان", keywords: "مهلت ارجاع کمیسیون" },
+      { page: "guide", label: "راهنمای ساختار", keywords: "روابط موجودیت مسیر راهنما" },
       { page: "settings-login-options", label: "گزینه‌های ورود", roles: ["admin", "range_manager"], auxiliary: true },
       { page: "my-profile", label: "پروفایل من", auxiliary: true },
       { page: "my-profile-edit", label: "ویرایش پروفایل", auxiliary: true },

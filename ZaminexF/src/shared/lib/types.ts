@@ -14,7 +14,7 @@ type Page =
   | "settings-workspace" | "settings-permissions" | "settings-ranges" | "settings-login-options" | "manage-districts" | "districts" | "manage-attributes"
   | "consultant-dashboard" | "my-properties" | "all-properties" | "my-property-files" | "my-tasks" | "my-followups"
   | "my-profile" | "my-profile-edit" | "my-profile-security"
-  | "crm-dashboard" | "crm-inbox" | "crm-property-register" | "crm-property-cases" | "crm-inquiries" | "crm-contacts" | "crm-pipelines" | "crm-explore" | "crm-deals" | "crm-contracts" | "crm-finance" | "crm-scopes" | "crm-deal-types" | "crm-reports" | "crm-settings";
+  | "crm-dashboard" | "crm-inbox" | "crm-property-register" | "crm-property-cases" | "crm-inquiries" | "crm-contacts" | "crm-pipelines" | "crm-explore" | "crm-deals" | "crm-contracts" | "crm-finance" | "crm-scopes" | "crm-deal-types" | "crm-reports" | "crm-settings" | "guide";
 
 interface TaskHistoryEntry { id: string; action: string; from?: string; to?: string; note?: string; user: string; time: string; }
 

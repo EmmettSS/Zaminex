@@ -49,6 +49,7 @@ describe("app route mapping", () => {
       ["my-profile-security", "/app/profile/security/"],
       ["crm-dashboard", "/app/crm/"],
       ["crm-settings", "/app/crm/settings/"],
+      ["guide", "/app/guide/"],
     ] as const;
 
     cases.forEach(([page, expectedPath]) => {

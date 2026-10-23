@@ -35,6 +35,7 @@ const SettingsPage = React.lazy(() => import("../features/settings/pages/Setting
 const StaffPage = React.lazy(() => import("../features/staff/pages/StaffPage"));
 const GroupsPage = React.lazy(() => import("../features/groups/pages/GroupsPage"));
 const CrmPages = React.lazy(() => import("../features/crm/CrmPages"));
+const GuidePage = React.lazy(() => import("../features/guide/GuidePage"));
 
 import { ToastContainer } from "../shared/components/ui/ToastContainer";
 import { ConfirmModal } from "../shared/components/ConfirmModal";
@@ -1806,6 +1807,9 @@ return (
       },
       "crm-dashboard": () => {
         return <CrmPages csrfToken={initialData.csrfToken} page={page} role={role} navigate={navigate} recordId={selectedCrmRecordId} />;
+      },
+      "guide": () => {
+        return <GuidePage role={role} navigate={navigate} />;
       },
       "activity": () => {
         return <ActivityLogPage csrfToken={initialData.csrfToken} />;
