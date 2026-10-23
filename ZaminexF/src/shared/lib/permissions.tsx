@@ -125,6 +125,7 @@ export function pageIsAllowed(
   permissions?: string[] | null,
 ): boolean {
   if (page === "crm-settings") return role === "admin";
+  if (role === "finance" && (page === "crm-contracts" || page === "activity" || page === "crm-pipelines")) return true;
   if (page === "crm-reviews") {
     if (role !== "admin" && role !== "range_manager") return false;
     if (role === "admin" || !permissions) return true;

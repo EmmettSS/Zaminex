@@ -16,12 +16,15 @@ export function getRoleNavPages(role?: Role, permissions?: string[] | null): Nav
     section: group.heading,
     keywords: item.keywords,
   })));
-  const settings = getSettingsEntries(role, permissions).map((entry) => ({
-    page: entry.page,
-    label: entry.label,
-    section: "تنظیمات",
-    keywords: entry.keywords,
-  }));
+  const grouped = new Set(groups.map((entry) => entry.page));
+  const settings = getSettingsEntries(role, permissions)
+    .filter((entry) => !grouped.has(entry.page))
+    .map((entry) => ({
+      page: entry.page,
+      label: entry.label,
+      section: "تنظیمات",
+      keywords: entry.keywords,
+    }));
   const profile = PROFILE_ENTRIES
     .filter((entry) => pageIsAllowed(entry.page, role || "consultant", permissions))
     .map((entry) => ({

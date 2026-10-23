@@ -1,9 +1,9 @@
-import { Activity, BellRing, Building2, CheckSquare, LayoutDashboard, MapPin, MessageSquare, Users } from "lucide-react";
+import { Activity, BellRing, Building2, CheckSquare, LayoutDashboard, Settings, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { Page, Role } from "./types";
 import { pageIsAllowed } from "./permissions";
 
-export type NavigationGroupId = "workspace" | "tasks" | "cases" | "tickets" | "followups" | "finance" | "people" | "basics";
+export type NavigationGroupId = "workspace" | "cases" | "operations" | "finance" | "people" | "settings";
 export type NavigationEntry = {
   page: Page;
   label: string;
@@ -27,69 +27,67 @@ export type SettingsEntry = {
 export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
   {
     id: "workspace", heading: "فضای کار", icon: LayoutDashboard, items: [
-      { page: "admin-dashboard", label: "داشبورد", roles: ["admin", "range_manager"], keywords: "نمای کلی خلاصه تحلیلی آمار" },
-      { page: "consultant-dashboard", label: "داشبورد", roles: ["consultant"], keywords: "نمای کلی عملکرد" },
-      { page: "crm-inbox", label: "کارتابل پذیرش", keywords: "ارجاع پذیرش تمدید" },
-      { page: "crm-pipelines", label: "کاریز عملیات", keywords: "مرحله مسئول پرونده" },
-      { page: "activity", label: "گزارش فعالیت", keywords: "سوابق" },
+      { page: "admin-dashboard", label: "نمای کلی", roles: ["admin", "range_manager", "finance"], keywords: "داشبورد خلاصه شاخص" },
+      { page: "consultant-dashboard", label: "نمای کلی", roles: ["consultant"], keywords: "داشبورد عملکرد" },
+      { page: "my-tasks", label: "کارهای من", keywords: "وظیفه موعد پیگیری" },
+      { page: "crm-inbox", label: "کارتابل پذیرش", keywords: "ارجاع پذیرش تمدید انصراف" },
+      { page: "activity", label: "اعلان‌ها و سوابق", keywords: "اعلان سوابق تاریخچه" },
     ],
   },
   {
-    id: "tasks", heading: "وظایف", icon: CheckSquare, items: [
-      { page: "my-tasks", label: "وظایف من", keywords: "کار موعد" },
-      { page: "tasks-kanban", label: "تخته کانبان", keywords: "وظایف ستون" },
-      { page: "tasks-calendar", label: "تقویم", keywords: "وظایف زمان‌بندی" },
-      { page: "create-task", label: "افزودن وظیفه", auxiliary: true },
-    ],
-  },
-  {
-    id: "cases", heading: "پرونده‌ها", icon: Building2, items: [
+    id: "cases", heading: "سرنخ و پرونده‌ها", icon: Building2, items: [
       { page: "crm-contacts", label: "اشخاص", keywords: "مالک متقاضی تماس" },
-      { page: "crm-property-cases", label: "پرونده‌های ثبت ملک", keywords: "بررسی کارشناسی" },
-      { page: "crm-reviews", label: "تأیید ملک", roles: ["admin", "range_manager"], keywords: "صف بررسی کارشناسی تایید" },
-      { page: "crm-inquiries", label: "درخواست متقاضیان", keywords: "نیاز بودجه تطبیق" },
-      { page: "crm-inquiry-register", label: "ثبت درخواست متقاضی", keywords: "متقاضی نیاز بودجه پذیرش", auxiliary: true },
+      { page: "crm-property-register", label: "ثبت ملک", keywords: "ثبت پرونده سرنخ کارشناسی" },
+      { page: "crm-inquiry-register", label: "ثبت درخواست متقاضی", keywords: "نیاز بودجه" },
+      { page: "crm-property-cases", label: "پرونده‌های ثبت ملک", keywords: "کارشناسی بررسی" },
+      { page: "crm-inquiries", label: "درخواست متقاضیان", keywords: "نیاز تطبیق معرفی" },
       { page: "properties", label: "املاک", keywords: "دارایی نقشه" },
-      { page: "property-files", label: "فایل‌ها", keywords: "قیمت شرایط عرضه" },
+      { page: "property-files", label: "فایل‌های عرضه", keywords: "قیمت شرایط فعال" },
+      { page: "crm-reviews", label: "صف بررسی", roles: ["admin", "range_manager"], keywords: "تأیید برگشت کارشناسی" },
       { page: "property-files-explore", label: "اکسپلور فایل‌های عرضه", keywords: "جست‌وجو معرفی" },
-      { page: "add-property", label: "ثبت پرونده", keywords: "سرنخ کارشناسی ثبت ملک", auxiliary: true },
+      { page: "add-property", label: "ثبت پرونده", auxiliary: true },
       { page: "create-property-file", label: "ساخت فایل", auxiliary: true },
     ],
   },
   {
-    id: "tickets", heading: "تیکت‌ها", icon: MessageSquare, items: [
-      { page: "tickets-received", label: "تیکت‌های دریافتی", keywords: "پشتیبانی پیام" },
-      { page: "tickets-sent", label: "تیکت‌های ارسالی", keywords: "پشتیبانی پیگیری" },
-      { page: "tickets-all", label: "همه تیکت‌ها", roles: ["admin", "range_manager"], keywords: "نظارت مدیریت" },
-      { page: "create-ticket", label: "ثبت تیکت جدید", auxiliary: true },
-    ],
-  },
-  {
-    id: "followups", heading: "پیگیری‌ها", icon: BellRing, items: [
-      { page: "follow-ups", label: "فهرست پیگیری‌ها", keywords: "تماس نتیجه اقدام بعدی" },
+    id: "operations", heading: "پیگیری عملیات", icon: CheckSquare, items: [
+      { page: "crm-pipelines", label: "کاریز عملیات", keywords: "مرحله کاریز ستون" },
+      { page: "crm-introductions", label: "معرفی‌ها", keywords: "معرفی فایل شرایط بازخورد" },
+      { page: "crm-viewings", label: "بازدیدها و تقویم", keywords: "بازدید تقویم نتیجه" },
+      { page: "follow-ups", label: "پیگیری‌ها", keywords: "تماس نتیجه اقدام بعدی" },
+      { page: "tickets-received", label: "تیکت‌ها", keywords: "پشتیبانی پیام" },
       { page: "create-followup", label: "ایجاد پیگیری", auxiliary: true },
+      { page: "create-ticket", label: "ثبت تیکت", auxiliary: true },
+      { page: "tasks-kanban", label: "تخته کارها", auxiliary: true },
+      { page: "tasks-calendar", label: "تقویم کارها", auxiliary: true },
+      { page: "create-task", label: "افزودن کار", auxiliary: true },
     ],
   },
   {
     id: "finance", heading: "قرارداد و مالی", icon: Activity, items: [
-      { page: "crm-introductions", label: "معرفی‌ها", keywords: "معرفی فایل شرایط بازخورد" },
-      { page: "crm-viewings", label: "بازدیدها و تقویم", keywords: "بازدید تقویم زمان نتیجه وظیفه" },
-      { page: "crm-deals", label: "مذاکره‌ها", keywords: "مذاکره توافق عدم توافق طرفین" },
-      { page: "crm-contracts", label: "قراردادها", keywords: "امضا اصلاحیه" },
+      { page: "crm-deals", label: "مذاکرات", keywords: "مذاکره توافق" },
+      { page: "crm-contracts", label: "قراردادها", keywords: "امضا اصلاحیه قطعی" },
       { page: "crm-finance", label: "کمیسیون و وجوه", keywords: "مالی وصول سهم پرداخت" },
-      { page: "crm-reports", label: "گزارش‌های عملیات", keywords: "گزارش عملکرد" },
+      { page: "crm-reports", label: "گزارش‌ها", keywords: "گزارش عملکرد تبدیل مالی" },
     ],
   },
   {
-    id: "people", heading: "کارشناسان", icon: Users, items: [
-      { page: "consultants", label: "فهرست کارشناسان", roles: ["admin", "range_manager"], keywords: "کارشناس مشاور پروفایل" },
-      { page: "add-consultant", label: "افزودن کارشناس", roles: ["admin", "range_manager"], auxiliary: true },
+    id: "people", heading: "مدیریت کاربران و دسترسی", icon: Users, items: [
+      { page: "consultants", label: "کارکنان", roles: ["admin", "range_manager"], keywords: "کارشناس مشاور پروفایل" },
+      { page: "settings-permissions", label: "گروه‌ها و سطح دسترسی", roles: ["admin"], keywords: "گروه مجوز نقش" },
+      { page: "settings-ranges", label: "رنج‌ها و تیم‌ها", roles: ["admin", "range_manager"], keywords: "محدوده عضویت تیم" },
+      { page: "add-consultant", label: "افزودن کارمند", roles: ["admin", "range_manager"], auxiliary: true },
     ],
   },
   {
-    id: "basics", heading: "اطلاعات پایه", icon: MapPin, items: [
-      { page: "manage-districts", label: "مدیریت مناطق", keywords: "محله شهر استان" },
-      { page: "manage-attributes", label: "مدیریت ویژگی‌ها", keywords: "نوع ملک ویژگی" },
+    id: "settings", heading: "تنظیمات و راهنما", icon: Settings, items: [
+      { page: "crm-deal-types", label: "انواع معامله", keywords: "شرایط نسخه انتشار" },
+      { page: "manage-districts", label: "اطلاعات پایه", keywords: "مناطق ویژگی نوع ملک" },
+      { page: "settings-workspace", label: "تنظیمات فضای کاری", keywords: "شرکت رنگ تم" },
+      { page: "guide", label: "راهنمای ساختار", keywords: "روابط موجودیت جریان راهنما" },
+      { page: "manage-attributes", label: "ویژگی‌ها", auxiliary: true },
+      { page: "settings-login-options", label: "گزینه‌های ورود", auxiliary: true },
+      { page: "crm-settings", label: "تنظیمات جریان", auxiliary: true },
     ],
   },
 ];
@@ -110,14 +108,31 @@ export const PROFILE_ENTRIES: readonly SettingsEntry[] = [
   { page: "my-profile-security", label: "امنیت حساب", keywords: "رمز عبور" },
 ];
 
-const SETTINGS_PAGES: ReadonlySet<Page> = new Set(SETTINGS_ENTRIES.map((entry) => entry.page));
+const SETTINGS_PAGES: ReadonlySet<Page> = new Set([
+  "settings-workspace",
+  "settings-permissions",
+  "settings-ranges",
+  "settings-login-options",
+  "crm-settings",
+  "crm-deal-types",
+  "manage-districts",
+  "manage-attributes",
+  "guide",
+]);
 
-const FINANCE_PAGES: ReadonlySet<Page> = new Set(["my-tasks", "crm-finance", "crm-reports"]);
+const FINANCE_PAGES: ReadonlySet<Page> = new Set([
+  "my-tasks",
+  "activity",
+  "crm-contracts",
+  "crm-finance",
+  "crm-reports",
+  "crm-pipelines",
+]);
 
 function resolveEntry(item: NavigationEntry, role: Role): NavigationEntry {
   if (role !== "consultant") return item;
   if (item.page === "properties") return { ...item, page: "my-properties", label: "املاک من" };
-  if (item.page === "property-files") return { ...item, page: "my-property-files", label: "فایل‌های من" };
+  if (item.page === "property-files") return { ...item, page: "my-property-files", label: "فایل‌های عرضه من" };
   if (item.page === "follow-ups") return { ...item, page: "my-followups", label: "پیگیری‌های من" };
   return item;
 }
@@ -128,7 +143,8 @@ export function getNavigationGroups(role: Role = "consultant", permissions?: str
     items: group.items
       .filter((item) => !item.roles || item.roles.includes(role))
       .map((item) => resolveEntry(item, role))
-      .filter((item) => (role !== "finance" || FINANCE_PAGES.has(item.page)) && pageIsAllowed(item.page, role, permissions)),
+      .filter((item) => role !== "finance" || FINANCE_PAGES.has(item.page))
+      .filter((item) => pageIsAllowed(item.page, role, permissions)),
   })).filter((group) => group.items.length > 0);
 }
 
