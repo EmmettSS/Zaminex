@@ -5,7 +5,7 @@ from rest_framework import serializers
 
 from apps.analytics.metrics import consultant_performance_metrics
 
-from .models import AdminProfile, ConsultantProfile, SalesRange, UserRole
+from .models import AdminProfile, ConsultantProfile, ROLE_GROUP_MAP, Role, SalesRange, UserRole, group_name_for_role
 
 User = get_user_model()
 
@@ -29,6 +29,11 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
         write_only=True,
         required=False,
     )
+    extra_roles = serializers.ListField(
+        child=serializers.CharField(max_length=40),
+        write_only=True,
+        required=False,
+    )
 
     class Meta:
         model = ConsultantProfile
@@ -40,6 +45,7 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
             "email",
             "password",
             "role",
+            "extra_roles",
             "full_name",
             "mobile",
             "branch",
@@ -56,6 +62,17 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
         if value and len(value) != 11:
             raise serializers.ValidationError("شماره موبایل باید ۱۱ رقم باشد.")
         return value
+
+    def _extra_role_groups(self, codes):
+        from django.contrib.auth.models import Group
+
+        if not isinstance(codes, list):
+            raise serializers.ValidationError({"extra_roles": "فهرست نقش‌های تکمیلی معتبر نیست."})
+        requested = [str(code).strip() for code in codes if str(code).strip()]
+        roles = list(Role.objects.filter(code__in=requested))
+        if len(roles) != len(set(requested)) or any(role.code in ROLE_GROUP_MAP for role in roles):
+            raise serializers.ValidationError({"extra_roles": "نقش تکمیلی انتخاب‌شده معتبر نیست."})
+        return [Group.objects.get_or_create(name=group_name_for_role(role.code))[0] for role in roles]
 
     def validate(self, attrs):
         if attrs.get("mobile") == "":
@@ -86,6 +103,10 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
         email = validated_data.pop("email", "")
         password = validated_data.pop("password", None)
         role = validated_data.pop("role", UserRole.AGENT)
+        extra_roles = validated_data.pop("extra_roles", None)
+        if extra_roles is not None and not self.context.get("is_admin_request"):
+            raise serializers.ValidationError({"extra_roles": "فقط مدیر می‌تواند نقش تکمیلی تعیین کند."})
+        extra_groups = self._extra_role_groups(extra_roles) if extra_roles is not None else []
 
         if not password:
             raise serializers.ValidationError({"password": "وارد کردن رمز عبور برای ایجاد کارشناس الزامی است."})
@@ -100,6 +121,9 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
             last_name=last_name,
             role=role,
         )
+
+        if extra_groups:
+            user.groups.add(*extra_groups)
 
         consultant_profile = ConsultantProfile.objects.create(
             user=user,
@@ -124,14 +148,18 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
         username = validated_data.pop("username", None)
         email = validated_data.pop("email", None)
         role = validated_data.pop("role", None)
+        extra_roles = validated_data.pop("extra_roles", None)
         validated_data.pop("password", None)
 
         user = instance.user
-        if role and self.context.get("is_admin_request"):
+        if self.context.get("is_admin_request") and (role or extra_roles is not None):
             from django.contrib.auth.models import Group
-            from .models import ROLE_GROUP_MAP
 
-            user.groups.set([Group.objects.get_or_create(name=ROLE_GROUP_MAP[role])[0]])
+            base_group = Group.objects.get_or_create(name=ROLE_GROUP_MAP[role or user.role or UserRole.AGENT])[0]
+            if extra_roles is not None:
+                user.groups.set([base_group, *self._extra_role_groups(extra_roles)])
+            else:
+                user.groups.set([base_group, *user.groups.exclude(name__in=set(ROLE_GROUP_MAP.values()))])
         if first_name is not None:
             user.first_name = first_name
         if last_name is not None:
@@ -160,6 +188,9 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
             "email": user.email,
             "role": user.role,
         }
+        data["extra_roles"] = sorted(
+            group.name for group in user.groups.all() if group.name not in set(ROLE_GROUP_MAP.values())
+        )
         perf = consultant_performance_metrics(instance)
         data["agentId"] = perf["agentId"]
         data["tenureDays"] = perf["tenureDays"]

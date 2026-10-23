@@ -480,8 +480,6 @@ class ContactViewSet(CrmBase):
 
 
 class ManagementScopeViewSet(CrmBase):
-    allow_create = True
-    allow_update = True
     ordering_fields = ("id", "name", "created_at")
     search_fields = ("name",)
     list_filter_fields = {"active": "is_active"}
@@ -493,84 +491,6 @@ class ManagementScopeViewSet(CrmBase):
         if ids is None:
             return super().get_queryset()
         return super().get_queryset().filter(pk__in=ids)
-
-    def perform_create(self, serializer):
-        require_permission(self.request.user, "scope.manage")
-        sales_range = serializer.save()
-        if not user_is_general_manager(self.request.user):
-            sales_range.managers.add(self.request.user)
-            ScopeMembership.objects.get_or_create(
-                sales_range=sales_range,
-                user=self.request.user,
-                membership_role=ScopeMembership.MembershipRole.MANAGER,
-                ended_at=None,
-                defaults={"started_at": timezone.now()},
-            )
-
-    @transaction.atomic
-    def perform_update(self, serializer):
-        from .services.foundation import require_version
-
-        require_permission(self.request.user, "scope.manage")
-        locked = SalesRange.objects.select_for_update().get(pk=serializer.instance.pk)
-        require_version(locked, self.request.data)
-        serializer.instance = locked
-        serializer.save(version=locked.version + 1)
-
-    @idempotent_action("crm.scope.update")
-    def update(self, request, *args, **kwargs):
-        return super().update(request, *args, **kwargs)
-
-    @action(detail=True, methods=["get"])
-    def members(self, request, pk=None):
-        sales_range = self.get_object()
-        qs = ScopeMembership.objects.filter(sales_range=sales_range).select_related("user", "sales_range")
-        return Response(serializers.ScopeMembershipSerializer(qs, many=True).data)
-
-    @action(detail=True, methods=["post"])
-    @convert_errors
-    @transaction.atomic
-    @idempotent_action("crm.scopes.change_membership")
-    def change_membership(self, request, pk=None):
-        require_permission(request.user, "scope.manage")
-        from apps.accounts.scope_memberships import active_memberships
-        from .services.foundation import require_version
-
-        sales_range = SalesRange.objects.select_for_update().get(pk=self.get_object().pk)
-        require_version(sales_range, request.data)
-        user_id = _integer(request.data.get("user"), "user", minimum=1)
-        role = request.data.get("membership_role", ScopeMembership.MembershipRole.MEMBER)
-        if role not in ScopeMembership.MembershipRole.values:
-            raise ValidationError({"membership_role": "نقش عضویت معتبر نیست."})
-        target = get_object_or_404(User, pk=user_id)
-        if not target.is_active:
-            raise ValidationError({"user": "کاربر غیرفعال عضو رنج نمی‌شود."})
-        expected_role = UserRole.RANGE_MANAGER if role == ScopeMembership.MembershipRole.MANAGER else UserRole.AGENT
-        if not target.groups.filter(name=expected_role).exists():
-            raise ValidationError({"user": "نقش کاربر با نوع عضویت انتخاب‌شده سازگار نیست."})
-        end_membership = request.data.get("end", False)
-        if not isinstance(end_membership, bool):
-            raise ValidationError({"end": "مقدار پایان عضویت باید درست یا نادرست باشد."})
-        now = timezone.now()
-        current = active_memberships(at=now).filter(sales_range=sales_range, user=target, membership_role=role)
-        if end_membership:
-            membership = current.order_by("-started_at").first()
-            if membership is None:
-                raise ValidationError({"user": "عضویت فعالی برای پایان‌دادن وجود ندارد."})
-            current.update(ended_at=now)
-            membership.refresh_from_db()
-            from apps.accounts.scope_memberships import synchronize_projection
-
-            synchronize_projection(membership)
-        else:
-            if not sales_range.is_active:
-                raise ValidationError({"sales_range": "رنج غیرفعال عضو جدید نمی‌پذیرد."})
-            membership = current.order_by("-started_at").first()
-            if membership is None:
-                membership = ScopeMembership.objects.create(sales_range=sales_range, user=target, membership_role=role, started_at=now)
-        sales_range.version += 1
-        sales_range.save(update_fields=["version"])
-        return Response(serializers.ScopeMembershipSerializer(membership).data, status=status.HTTP_200_OK if end_membership else status.HTTP_201_CREATED)
 
 
 class ScopeMembershipViewSet(CrmBase):

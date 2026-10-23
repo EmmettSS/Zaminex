@@ -23,6 +23,7 @@ from .models import (
     RolePermission,
     ROLE_GROUP_MAP,
     SalesRange,
+    group_name_for_role,
     ScopeMembership,
     UserRole,
 )
@@ -467,20 +468,21 @@ class RolePermissionMatrixView(APIView):
     permission_classes = [IsAuthenticated]
 
     def _payload(self, user):
+        from django.contrib.auth.models import Group
+
         roles = Role.objects.prefetch_related("permissions").order_by("sort_order", "code")
         role_rows = []
         for role in roles:
             if role.is_locked or role.code == UserRole.ADMIN:
                 codes = list(PERMISSION_CODES)
             else:
-                from django.contrib.auth.models import Group
-
-                codes = sorted(set(Group.objects.filter(name=ROLE_GROUP_MAP.get(role.code)).values_list("permissions__codename", flat=True)) & set(PERMISSION_CODES))
+                codes = sorted(set(Group.objects.filter(name=group_name_for_role(role.code)).values_list("permissions__codename", flat=True)) & set(PERMISSION_CODES))
             role_rows.append(
                 {
                     "code": role.code,
                     "name": role.name,
                     "isLocked": bool(role.is_locked or role.code == UserRole.ADMIN),
+                    "isCustom": role.code not in ROLE_GROUP_MAP,
                     "permissions": codes,
                 }
             )
@@ -502,6 +504,38 @@ class RolePermissionMatrixView(APIView):
 
     def get(self, request):
         return Response(self._payload(request.user))
+
+    def post(self, request):
+        if not user_is_admin(request.user):
+            return Response(
+                {"detail": "فقط مدیر می‌تواند نقش تازه بسازد."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        from django.contrib.auth.models import Group
+
+        name = (request.data.get("name") or "").strip()
+        if not name or len(name) > 80:
+            return Response(
+                {"detail": "نام نقش باید بین ۱ تا ۸۰ نویسه باشد."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if Role.objects.filter(name=name).exists():
+            return Response(
+                {"detail": "نقشی با این نام قبلاً ثبت شده است."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        with transaction.atomic():
+            sequence = 1
+            while Role.objects.filter(code=f"CUSTOM_{sequence}").exists():
+                sequence += 1
+            role = Role.objects.create(
+                code=f"CUSTOM_{sequence}",
+                name=name,
+                sort_order=(Role.objects.order_by("-sort_order").values_list("sort_order", flat=True).first() or 0) + 10,
+                permissions_provisioned=True,
+            )
+            Group.objects.get_or_create(name=group_name_for_role(role.code))
+        return Response(self._payload(request.user), status=status.HTTP_201_CREATED)
 
     def patch(self, request):
         if not user_is_admin(request.user):
@@ -535,9 +569,6 @@ class RolePermissionMatrixView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         role.permissions.set(RolePermission.objects.filter(code__in=normalized))
-        from .signals import synchronize_role_group_permissions
-
-        synchronize_role_group_permissions(Role.permissions.through, role, "post_add", False)
         return Response(self._payload(request.user))
 
 

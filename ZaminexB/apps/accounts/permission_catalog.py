@@ -123,7 +123,6 @@ ROLE_DEFINITIONS = ROLE_DEFINITIONS + (("FINANCE", "مالی", 40, False),)
 
 FOUNDATION_PERMISSION_DEFINITIONS = (
     ("staff.manage", "مدیریت کارکنان", "کارکنان", 50, 30),
-    ("group.manage", "مدیریت گروه‌ها و مجوزها", "گروه‌ها", 55, 10),
     ("property.view", "مشاهده املاک مجاز", "املاک", 10, 5),
     ("listing.view", "مشاهده فایل‌های عرضه", "فایل‌ها", 20, 5),
     ("listing.create", "ایجاد فایل عرضه", "فایل‌ها", 20, 60),
