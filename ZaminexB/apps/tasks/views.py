@@ -60,7 +60,7 @@ class TaskViewSet(viewsets.ModelViewSet):
             "inquiry__contact",
         ).prefetch_related(
             Prefetch(
-                "property__listings",
+                "property__property_files",
                 queryset=PropertyFile.objects.select_related("deal_type"),
             )
         )
