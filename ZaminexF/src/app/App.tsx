@@ -1912,7 +1912,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   return (
     <PermissionProvider permissions={permissions}>
     <div className="flex h-screen overflow-hidden bg-background">
-      <Sidebar role={role} page={page} navigate={navigate} collapsed={collapsed} setCollapsed={setCollapsed} userName={userName} userImageUrl={currentUserImageUrl} ticketUnreadCount={ticketUnreadCount} onLogout={() => setLogoutConfirm(true)} />
+      <Sidebar userId={initialData.currentConsultantId || undefined} role={role} page={page} navigate={navigate} collapsed={collapsed} setCollapsed={setCollapsed} userName={userName} userImageUrl={currentUserImageUrl} ticketUnreadCount={ticketUnreadCount} onLogout={() => setLogoutConfirm(true)} />
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
         <TopBar userName={userName} userImageUrl={currentUserImageUrl} role={role} onCmd={() => setCmdOpen(true)} onNotif={() => setNotifOpen((p) => !p)} notifOpen={notifOpen} unreadCount={unreadCount} />
         <main className="flex-1 overflow-y-auto" style={{ scrollbarWidth: "none" }}>
