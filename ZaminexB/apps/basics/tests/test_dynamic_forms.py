@@ -167,6 +167,7 @@ class ListingPricingTests(TestCase):
             area=120,
             address="تهران",
             neighborhood="مرکزی",
+            review_status=Property.ReviewStatus.APPROVED,
         )
 
     def setUp(self):
@@ -372,16 +373,16 @@ class NullPriceRobustnessTests(TestCase):
             address="آدرس",
             neighborhood="مشترک",
         )
-        Property.objects.create(
+        priced = Property.objects.create(
             title="با قیمت",
             internal_code="NULL-2",
             consultant=cls.agent,
             property_type="APARTMENT",
-            price=1_000_000_000,
             area=100,
             address="آدرس",
             neighborhood="مشترک",
         )
+        Listing.objects.create(property=priced, title="آگهی با قیمت", publish_channel="WEBSITE", created_by=cls.agent, sale_price=1_000_000_000)
 
     def test_the_neighbourhood_average_ignores_properties_without_a_price(self):
         from apps.analytics.metrics import build_neighborhood_price_per_sqm_map

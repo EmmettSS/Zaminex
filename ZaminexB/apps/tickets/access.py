@@ -42,7 +42,7 @@ def active_recipient_queryset(current_user=None):
     qs = User.objects.filter(is_active=True, groups__name__in=["GENERAL_MANAGER", "AGENT", "RANGE_MANAGER"])
     if current_user and getattr(current_user, "is_authenticated", False):
         qs = qs.exclude(pk=current_user.pk)
-        
+
     return qs.filter(Q(consultant_profile__isnull=True) | Q(consultant_profile__is_active=True)).select_related("consultant_profile").distinct().order_by("first_name", "last_name", "username")
 
 
@@ -125,7 +125,7 @@ def subject_queryset_for_user(user, subject_type: str):
             qs = qs.filter(consultant_id__in=ids)
         return qs
 
-    if subject_type == TicketSubject.PROPERTY_FILE:
+    if subject_type in (TicketSubject.LISTING, TicketSubject.PROPERTY_FILE):
         qs = PropertyFile.objects.select_related("property", "created_by", "assigned_to")
         if ids is not None:
             qs = qs.filter(assigned_to_id__in=ids)
@@ -172,7 +172,7 @@ def subject_is_accessible(user, subject_type: str, subject) -> bool:
 
     if subject_type == TicketSubject.PROPERTY:
         return can_access_property(user, subject)
-    if subject_type == TicketSubject.PROPERTY_FILE:
+    if subject_type in (TicketSubject.LISTING, TicketSubject.PROPERTY_FILE):
         return user_in_scope(user, subject.assigned_to_id)
     if subject_type == TicketSubject.FOLLOWUP:
         return user_in_scope(user, subject.consultant_id)

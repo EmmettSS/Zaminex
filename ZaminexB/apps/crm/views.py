@@ -4,7 +4,7 @@ from decimal import Decimal, InvalidOperation
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status, viewsets
@@ -1452,9 +1452,7 @@ class InquiryViewSet(CaseMixin, CrmBase):
     def matches(self, request, pk=None):
         inquiry = self.get_object()
         self.check_view(inquiry)
-        results = services.match_inquiry(inquiry, user=request.user)
-        page = self.paginate_queryset(results)
-        return self.get_paginated_response(page) if page is not None else Response(results)
+        return Response(services.match_inquiry(inquiry, user=request.user))
 
     @action(detail=True, methods=["post"])
     @convert_errors
@@ -2398,7 +2396,7 @@ class PaymentViewSet(CrmBase):
                 received = commission.allocations.filter(
                     payment__status__in=(models.Payment.Status.CONFIRMED, models.Payment.Status.REVERSED),
                     payment__direction=models.Payment.Direction.IN,
-                ).aggregate(total=models.Sum("amount"))["total"] or Decimal("0")
+                ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
                 if received + amount > commission.final_amount:
                     raise ValidationError({"allocations": "تخصیص از مانده مطالبه بیشتر است."})
                 commission_ids.add(commission.pk)
@@ -2426,7 +2424,7 @@ class PaymentViewSet(CrmBase):
                 paid = share.allocations.filter(
                     payment__status__in=(models.Payment.Status.CONFIRMED, models.Payment.Status.REVERSED),
                     payment__direction=models.Payment.Direction.OUT,
-                ).aggregate(total=models.Sum("amount"))["total"] or Decimal("0")
+                ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
                 if paid + amount > share.amount:
                     raise ValidationError({"allocations": "پرداخت از مبلغ سهم بیشتر است."})
                 share_ids.add(share.pk)
@@ -2559,6 +2557,13 @@ class PropertyFileCrmViewSet(CrmBase):
 
     @action(detail=False, methods=["post"], url_path="save-listing")
     def save_listing(self, request):
+        return self._save_listing(request)
+
+    @action(detail=False, methods=["post"], url_path="save_listing")
+    def save_listing_alias(self, request):
+        return self._save_listing(request)
+
+    def _save_listing(self, request):
         return self.save_property_file(request)
 
     @action(detail=False, methods=["get"])

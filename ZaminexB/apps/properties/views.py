@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Prefetch, Q
-from django.http import FileResponse
+from django.http import FileResponse, Http404
 from django.middleware.csrf import get_token
 from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -279,7 +279,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
 
         keep = []
         for row in queryset.values("id", "price"):
-            price = prices.get(row["id"], row["price"])
+            price = prices.get(row["id"])
             if price is None:
                 continue
             if price_min and price < Decimal(str(price_min)):
@@ -518,19 +518,18 @@ class PropertyViewSet(viewsets.ModelViewSet):
                 "area",
                 "latitude",
                 "longitude",
-                "price",
                 "consultant_id",
                 "consultant__first_name",
                 "consultant__last_name",
                 "consultant__username",
             )
         )
-        
+
         prices = annotate_effective_prices([row["id"] for row in rows])
 
         options = []
         for row in rows:
-            price = prices.get(row["id"], row["price"])
+            price = prices.get(row["id"])
             full_name = " ".join(
                 part
                 for part in (
@@ -754,7 +753,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
                 {"detail": "گزارش کارشناسی برای این ملک ثبت نشده است."},
                 status=404,
             )
-        
+
         report.delete()
         return Response(status=204)
 
@@ -821,7 +820,7 @@ def property_list(request):
         )
 
     search_query = request.GET.get("q")
-    
+
     fuzzy_search_active = bool(search_query and search_query.strip())
     if search_query:
         properties_qs = apply_fuzzy_search(
@@ -845,7 +844,7 @@ def property_list(request):
         )
 
     properties_qs = properties_qs.prefetch_related("property_files__deal_type")
-    
+
     if fuzzy_search_active:
         paginator = Paginator(properties_qs, 12)
     else:
@@ -856,7 +855,7 @@ def property_list(request):
     properties_list = []
     for p in page_obj.object_list:
         is_archived = (p.status == Property.Status.INACTIVE)
-        
+
         properties_list.append({
             "id": str(p.id),
             "internalCode": p.internal_code or "",
@@ -943,19 +942,19 @@ def get_common_initial_data(request, page_name):
 @permission_required("property.create")
 def property_create_view(request):
     data = get_common_initial_data(request, "add-property")
-    
+
     return render(request, "dashboard.html", {"initial_data": data})
 
 @ensure_csrf_cookie
 @login_required
 def property_edit_view(request, pk):
     property_obj = get_object_or_404(Property, pk=pk)
-    
+
     if not can_manage_property(request.user, property_obj):
         return redirect("dashboard")
 
     data = get_common_initial_data(request, "edit-property")
-    
+
     data["pageProps"] = {
         "propertyData": {
             "id": str(property_obj.id),
@@ -966,7 +965,7 @@ def property_edit_view(request, pk):
             "description": property_obj.description,
         }
     }
-    
+
     return render(request, "dashboard.html", {"initial_data": data})
 
 @ensure_csrf_cookie
@@ -976,7 +975,7 @@ def property_detail(request, pk):
 
     property_obj = Property.objects.prefetch_related("images").filter(pk=pk).first()
     if property_obj is None or not can_access_property(user, property_obj):
-        return get_object_or_404(Property, pk=pk)
+        raise Http404
 
     appraisal = (
         PropertyAppraisalReport.objects.select_related("uploaded_by")

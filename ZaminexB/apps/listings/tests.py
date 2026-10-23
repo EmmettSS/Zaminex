@@ -34,6 +34,7 @@ class ListingSoldAndRevenueTests(TestCase):
             consultant=self.agent,
             area=120,
             address="تهران نیاوران",
+            review_status=Property.ReviewStatus.APPROVED,
         )
 
         self.listing_sale = Listing.objects.create(
@@ -387,7 +388,7 @@ class ListingSoldAndRevenueTests(TestCase):
         self.assertEqual(resp.status_code, 200)
 
         after = _get_monthly_revenue()["months"]
-        
+
         self.assertEqual(sum(m["count"] for m in after), 1)
 
 
@@ -527,7 +528,7 @@ class ListingSoldAndRevenueTests(TestCase):
         self.assertEqual(resp.status_code, 200)
 
         after = _get_monthly_revenue()["months"]
-        
+
         self.assertEqual(sum(m["count"] for m in after), 1)
 
 
@@ -664,7 +665,7 @@ class MonthlyRevenueJalaliTests(TestCase):
         bundle = _get_monthly_revenue()
         data = bundle["months"]
         cur = data[-1]
-        
+
         self.assertEqual(cur["count"], 3)
         self.assertEqual(cur["total"], 5800000000)
 
@@ -783,14 +784,13 @@ class ListingListSerializerShapeTests(TestCase):
         prices = {r["property_detail"]["price"] for r in rows}
         self.assertIn("7000000000", prices)
 
-    def test_property_detail_price_falls_back_to_legacy_column(self):
+    def test_property_detail_price_is_empty_without_a_sale_supply(self):
         prop = Property.objects.create(
             title="ملک بدون آگهی فروش",
             internal_code="ZF_4002",
             consultant=self.agent,
             area=80,
             address="تهران",
-            price=Decimal("1234567890"),
         )
         Listing.objects.create(
             property=prop,
@@ -806,7 +806,7 @@ class ListingListSerializerShapeTests(TestCase):
             {"property": prop.id, "include_sold": "true", "page_size": 10},
         )
         rows = res.json()["results"]
-        self.assertEqual(rows[0]["property_detail"]["price"], "1234567890")
+        self.assertIsNone(rows[0]["property_detail"]["price"])
 
     def test_assigned_to_detail_keeps_name_and_mobile(self):
         res = self.client.get("/listings/api/listings/", {"page_size": 10})
@@ -921,6 +921,7 @@ class ListingExploreAndRecommendationTests(TestCase):
             area=95,
             address="تهران",
             neighborhood="مرکز شهر",
+            review_status=Property.ReviewStatus.APPROVED,
         )
         self.sale = DealType.objects.create(name="sale", display_name="فروش")
         self.rent = DealType.objects.create(name="rent", display_name="اجاره")
@@ -1055,7 +1056,7 @@ class ListingExploreAndRecommendationTests(TestCase):
         self.sale_listing.save(update_fields=["price_details"])
         page = self.client.get(f"/listings/{self.sale_listing.id}/")
         self.assertEqual(page.status_code, 200)
-        self.assertContains(page, "public-listing-detail-root")
+        self.assertContains(page, "public-property-file-detail-root")
         self.assertContains(page, self.sale_listing.title)
 
         response = self.client.get(f"/listings/api/public/{self.sale_listing.id}/")
@@ -1279,6 +1280,7 @@ class ListingDraftReviewWorkflowTests(TestCase):
             property_type="APARTMENT",
             deal_type="SALE",
             status=Property.Status.AVAILABLE,
+            review_status=Property.ReviewStatus.APPROVED,
         )
         self.client = APIClient()
 

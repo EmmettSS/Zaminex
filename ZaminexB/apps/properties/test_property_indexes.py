@@ -12,10 +12,8 @@ migration = importlib.import_module(
 DECLARED = {
     "idx_property_created_at": ["-created_at"],
     "idx_property_status_created": ["status", "-created_at"],
-    "idx_property_deal_created": ["deal_type", "-created_at"],
     "idx_property_type": ["property_type"],
     "idx_property_area": ["area"],
-    "idx_property_price": ["price"],
 }
 
 
@@ -24,15 +22,13 @@ class IndexDeclarationTests(TestCase):
         declared = {index.name: index.fields for index in Property._meta.indexes}
         self.assertEqual(declared, DECLARED)
 
-    def test_migration_declares_the_same_indexes_as_the_model(self):
+    def test_surviving_indexes_are_still_declared_by_their_original_migration(self):
         in_migration = {
             operation.index.name: operation.index.fields
             for operation in migration.Migration.operations
         }
-        self.assertEqual(
-            in_migration,
-            {index.name: index.fields for index in Property._meta.indexes},
-        )
+        for name, fields in DECLARED.items():
+            self.assertEqual(in_migration[name], fields)
 
     def test_migration_runs_outside_a_transaction(self):
         self.assertFalse(migration.Migration.atomic)
@@ -75,15 +71,16 @@ class IndexDefinitionTests(TestCase):
         definition = self._indexdef("idx_property_status_created")
         self.assertIn("(status, created_at DESC)", definition)
 
-    def test_deal_type_index_covers_deal_type_then_created_at(self):
-        definition = self._indexdef("idx_property_deal_created")
-        self.assertIn("(deal_type, created_at DESC)", definition)
+    def test_supply_price_indexes_back_the_effective_price_lookup(self):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT indexdef FROM pg_indexes WHERE tablename = 'listings_listing'")
+            definitions = " ".join(row[0] for row in cursor.fetchall())
+        self.assertIn("(sale_price)", definitions)
 
     def test_the_single_column_indexes_cover_their_filter(self):
         for name, column in (
             ("idx_property_type", "property_type"),
             ("idx_property_area", "area"),
-            ("idx_property_price", "price"),
         ):
             self.assertIn(f"({column})", self._indexdef(name))
 

@@ -54,6 +54,7 @@ class StaffListingExploreTests(TestCase):
             address="تهران",
             neighborhood="مرکز شهر",
             status=Property.Status.AVAILABLE,
+            review_status=Property.ReviewStatus.APPROVED,
         )
         self.own_listing = self._listing(
             "آگهی خودم", self.agent, self.sale, Listing.PublishChannel.WEBSITE

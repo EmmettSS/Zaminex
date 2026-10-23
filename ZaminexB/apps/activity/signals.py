@@ -136,7 +136,7 @@ def log_listing_save(sender, instance, created, **kwargs):
         log_activity(
             user=instance.created_by,
             action="create",
-            target_type="property_file",
+            target_type="listing",
             target_id=instance.pk,
             description=f"فایل «{instance.title}» ایجاد شد",
             metadata={"title": instance.title, "channel": instance.publish_channel},
@@ -156,7 +156,7 @@ def log_listing_save(sender, instance, created, **kwargs):
             log_activity(
                 user=instance.created_by,
                 action=action,
-                target_type="property_file",
+                target_type="listing",
                 target_id=instance.pk,
                 description=(
                     f"وضعیت فایل «{instance.title}» به "
@@ -168,7 +168,7 @@ def log_listing_save(sender, instance, created, **kwargs):
             log_activity(
                 user=instance.created_by,
                 action="update",
-                target_type="property_file",
+                target_type="listing",
                 target_id=instance.pk,
                 description=f"فایل «{instance.title}» ویرایش شد",
                 metadata={"title": instance.title},
@@ -181,7 +181,7 @@ def log_listing_delete(sender, instance, **kwargs):
     log_activity(
         user=instance.created_by,
         action="delete",
-        target_type="property_file",
+        target_type="listing",
         target_id=instance.pk,
         description=f"فایل «{instance.title}» حذف شد",
     )

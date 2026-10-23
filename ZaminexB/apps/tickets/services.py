@@ -86,6 +86,7 @@ def _create_attachments(message: TicketMessage, files):
 def _subject_field(subject_type: str) -> str:
     return {
         TicketSubject.PROPERTY: "property",
+        TicketSubject.LISTING: "property_file",
         TicketSubject.PROPERTY_FILE: "property_file",
         TicketSubject.FOLLOWUP: "followup",
         TicketSubject.TASK: "task",
@@ -96,7 +97,7 @@ def _subject_field(subject_type: str) -> str:
 def _subject_title(subject_type: str, subject) -> str:
     if subject_type == TicketSubject.PROPERTY:
         return f"{subject.title} · {subject.internal_code}"
-    if subject_type == TicketSubject.PROPERTY_FILE:
+    if subject_type in (TicketSubject.LISTING, TicketSubject.PROPERTY_FILE):
         return subject.title
     if subject_type == TicketSubject.FOLLOWUP:
         return subject.title

@@ -47,24 +47,24 @@ class MetricsUnitTests(TestCase):
             consultant=agent,
             property_type=Property.PropertyType.APARTMENT,
             deal_type=Property.DealType.SALE,
-            price=120_000_000,
             area=100,
             rooms=2,
             address="addr",
             neighborhood="N1",
         )
-        Property.objects.create(
+        Listing.objects.create(property=p1, title="آگهی یک", publish_channel="WEBSITE", created_by=agent, sale_price=120_000_000)
+        p2 = Property.objects.create(
             title="P2",
             internal_code="IC2",
             consultant=agent,
             property_type=Property.PropertyType.APARTMENT,
             deal_type=Property.DealType.SALE,
-            price=80_000_000,
             area=100,
             rooms=2,
             address="addr",
             neighborhood="N1",
         )
+        Listing.objects.create(property=p2, title="آگهی دو", publish_channel="WEBSITE", created_by=agent, sale_price=80_000_000)
         idx = price_deviation_index(p1)
         self.assertIsNotNone(idx)
         self.assertGreater(idx, 0)
@@ -78,7 +78,6 @@ class MetricsUnitTests(TestCase):
             consultant=agent,
             property_type=Property.PropertyType.APARTMENT,
             deal_type=Property.DealType.SALE,
-            price=1,
             area=100,
             address="a",
             neighborhood="N",
@@ -137,7 +136,6 @@ class MetricsUnitTests(TestCase):
             consultant=agent,
             property_type=Property.PropertyType.APARTMENT,
             deal_type=Property.DealType.SALE,
-            price=100_000_000,
             area=50,
             rooms=2,
             address="a",
@@ -145,6 +143,7 @@ class MetricsUnitTests(TestCase):
             latitude=Decimal("36.5"),
             longitude=Decimal("52.5"),
         )
+        Listing.objects.create(property=prop, title="آگهی", publish_channel="WEBSITE", created_by=agent, sale_price=100_000_000)
         FollowUp.objects.create(
             title="f",
             consultant=agent,

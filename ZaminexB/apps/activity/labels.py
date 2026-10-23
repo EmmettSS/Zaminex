@@ -118,6 +118,7 @@ _LEGACY_EN: dict[str, dict[str, str]] = {
 
 _TARGET_TOKENS: dict[str, dict[str, str]] = {
     "property": _choice_tokens(Property.Status, _PROPERTY_STATUS_FA, _LEGACY_EN["property"]),
+    "listing": _choice_tokens(PropertyFile.Status, _PROPERTY_FILE_STATUS_FA, _LEGACY_EN["listing"]),
     "property_file": _choice_tokens(PropertyFile.Status, _PROPERTY_FILE_STATUS_FA, _LEGACY_EN["listing"]),
     "listing": _choice_tokens(PropertyFile.Status, _PROPERTY_FILE_STATUS_FA, _LEGACY_EN["listing"]),
     "task": {

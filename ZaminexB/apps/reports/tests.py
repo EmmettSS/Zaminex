@@ -23,6 +23,17 @@ from .services import compute_property_report, get_property_for_user_or_403
 
 User = get_user_model()
 
+def _priced_property(price, **kwargs):
+    prop = Property.objects.create(**kwargs)
+    Listing.objects.create(
+        property=prop,
+        title=f"آگهی {prop.pk}",
+        publish_channel=Listing.PublishChannel.WEBSITE,
+        created_by=prop.consultant,
+        sale_price=Decimal(str(price)),
+    )
+    return prop
+
 
 class ReportsServiceTests(TestCase):
     def setUp(self):
@@ -47,7 +58,6 @@ class ReportsServiceTests(TestCase):
             consultant=self.agent,
             property_type=Property.PropertyType.APARTMENT,
             deal_type=Property.DealType.SALE,
-            price=Decimal("1000000000"),
             area=100,
             rooms=2,
             address="addr",
@@ -55,26 +65,26 @@ class ReportsServiceTests(TestCase):
             latitude=Decimal("35.7"),
             longitude=Decimal("51.4"),
         )
-        
-        Property.objects.create(
+
+        _priced_property(
+            Decimal("800000000"),
             title="Apt 2",
             internal_code="R2",
             consultant=self.agent,
             property_type=Property.PropertyType.APARTMENT,
             deal_type=Property.DealType.SALE,
-            price=Decimal("800000000"),
             area=100,
             rooms=2,
             address="addr",
             neighborhood="N1",
         )
-        Property.objects.create(
+        _priced_property(
+            Decimal("900000000"),
             title="Apt 3",
             internal_code="R3",
             consultant=self.agent,
             property_type=Property.PropertyType.APARTMENT,
             deal_type=Property.DealType.SALE,
-            price=Decimal("900000000"),
             area=100,
             rooms=2,
             address="addr",
@@ -115,6 +125,7 @@ class ReportsServiceTests(TestCase):
             created_by=self.agent,
             assigned_to=self.agent,
             start_date=timezone.now() - datetime.timedelta(days=5),
+            sale_price=Decimal("1000000000"),
         )
 
     def test_property_kpis_and_scoping(self):
@@ -134,10 +145,10 @@ class ReportsServiceTests(TestCase):
     def test_agent_cannot_access_other_agents_property(self):
         with self.assertRaises(Exception):
             get_property_for_user_or_403(self.agent2, self.prop.pk)
-        
+
         p = get_property_for_user_or_403(self.agent, self.prop.pk)
         self.assertEqual(p.pk, self.prop.pk)
-        
+
         p2 = get_property_for_user_or_403(self.admin, self.prop.pk)
         self.assertEqual(p2.pk, self.prop.pk)
 
@@ -148,7 +159,6 @@ class ReportsServiceTests(TestCase):
             consultant=self.agent,
             property_type=Property.PropertyType.APARTMENT,
             deal_type=Property.DealType.RENT,
-            price=Decimal("0"),
             area=0,
             rooms=0,
             address="addr",
@@ -176,13 +186,13 @@ class ReportsAPITests(TestCase):
         ConsultantProfile.objects.create(
             user=self.agent, full_name="A", branch="B"
         )
-        self.prop = Property.objects.create(
+        self.prop = _priced_property(
+            Decimal("500000000"),
             title="P",
             internal_code="M-1",
             consultant=self.agent,
             property_type=Property.PropertyType.APARTMENT,
             deal_type=Property.DealType.SALE,
-            price=Decimal("500000000"),
             area=50,
             rooms=1,
             address="addr",
@@ -390,7 +400,7 @@ class PropertyReportPrintTests(TestCase):
 SECTION_HEADERS = [
     "۱. اطلاعات ملک",
     "۲. شاخص‌های کلیدی",
-    "۳. آگهی‌های ملک",
+    "۳. فایل‌های ملک",
     "۴. وظایف ملک",
     "۵. پیگیری‌های ملک",
     "۶. نمودارها",
@@ -415,7 +425,6 @@ class PropertyPrintContentTests(TestCase):
             consultant=self.agent,
             property_type=Property.PropertyType.APARTMENT,
             deal_type=Property.DealType.SALE,
-            price=Decimal("2000000000"),
             area=120,
             rooms=3,
             address="addr",
@@ -537,9 +546,9 @@ class PropertyPrintEmptyHistoryTests(TestCase):
         self.client.force_login(self.admin)
         html = self.client.get(f"/reports/properties/{self.prop.pk}/print/").content.decode("utf-8")
         for placeholder in (
-            "برای این ملک آگهی‌ای ثبت نشده است.",
+            "برای این ملک فایلی ثبت نشده است.",
             "برای این ملک وظیفه‌ای ثبت نشده است.",
-            "برای این ملک پیگیری‌ای ثبت نشده است.",
+            "برای این ملک پیگیری ثبت نشده است.",
         ):
             self.assertIn(placeholder, html)
 
@@ -720,13 +729,15 @@ class PropertyReportAccessMatrixTests(TestCase):
             ConsultantProfile.objects.create(user=user, full_name=user.first_name, branch="x")
 
         def mk(title, code, owner, shared=False):
-            return Property.objects.create(
+            prop = Property.objects.create(
                 title=title, internal_code=code, consultant=owner,
                 property_type=Property.PropertyType.APARTMENT,
                 deal_type=Property.DealType.SALE,
-                price=Decimal("1000000000"), area=100, rooms=2,
+                area=100, rooms=2,
                 address="addr", neighborhood="n", is_shared=shared,
             )
+            Listing.objects.create(property=prop, title=f"آگهی {code}", publish_channel=Listing.PublishChannel.WEBSITE, created_by=owner, sale_price=Decimal("1000000000"))
+            return prop
 
         cls.p1 = mk("P1", "P1", cls.a, shared=False)
         cls.p2 = mk("P2", "P2", cls.a, shared=True)

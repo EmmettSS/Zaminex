@@ -23,10 +23,7 @@ def read_price(prop):
 
 
 def write_price(prop, value):
-    if prop._state.adding:
-        prop.__dict__["_initial_supply_price"] = value
-    else:
-        prop.__dict__["_computed_sale_price"] = value
+    prop.__dict__["_initial_supply_price"] = value
 
 
 def read_deal_type(prop):
@@ -47,10 +44,12 @@ def save_initial_supply(prop):
     if raw is None:
         return
     from decimal import Decimal
+
+    from django.core.exceptions import ValidationError
+
     amount = Decimal(str(raw))
     if not amount.is_finite() or amount < 0 or amount != amount.to_integral_value() or amount >= Decimal("1e18"):
-        from django.core.exceptions import ValidationError
-
         raise ValidationError({"price": "مبلغ باید تومان صحیح نامنفی و در بازه مجاز باشد."})
     prop.legacy_data = {**prop.legacy_data, "pricing": {"price": str(amount), "deal_type": prop.__dict__.get("_initial_deal_type", "")}, "pricing_review_required": True}
     type(prop).objects.filter(pk=prop.pk).update(legacy_data=prop.legacy_data)
+    prop.__dict__.pop("_computed_sale_price", None)

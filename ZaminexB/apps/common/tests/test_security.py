@@ -377,7 +377,7 @@ class ProtectedMediaTests(TestCase):
             branch="B",
             profile_image=ContentFile(b"avatar-bytes", name="consultants/profile/owner.png"),
         )
-        self.prop = _property("MEDIA-1", self.owner)
+        self.prop = _property("MEDIA-1", self.owner, review_status=Property.ReviewStatus.APPROVED)
         self.image = PropertyImage.objects.create(
             property=self.prop,
             image=ContentFile(b"png-bytes", name="properties/images/secret.png"),

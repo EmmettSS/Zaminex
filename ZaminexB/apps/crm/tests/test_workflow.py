@@ -165,12 +165,16 @@ class CrmWorkflowTests(TestCase):
             self.assertEqual(self.client.get(media_path).status_code, 403)
             self.client.force_authenticate(user=None)
             self.assertEqual(self.client.get(media_path).status_code, 403)
-            self.auth(self.admin)
-            downloaded = self.client.get(media_path)
+            from django.test import Client
+
+            browser = Client()
+            browser.force_login(self.admin)
+            downloaded = browser.get(media_path)
             self.assertEqual(downloaded.status_code, 200)
             self.assertEqual(downloaded["Content-Disposition"], "attachment")
             self.assertIn("no-store", downloaded["Cache-Control"])
-            self.assertEqual(downloaded.content, b"%PDF-1.7\\ncontract document\\n%%EOF")
+            self.assertEqual(b"".join(downloaded.streaming_content), b"%PDF-1.7\\ncontract document\\n%%EOF")
+            self.auth(self.admin)
             invalid_upload = self.client.post(
                 upload_url,
                 {

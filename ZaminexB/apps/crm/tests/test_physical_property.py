@@ -4,6 +4,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
 
 from apps.accounts.models import User
+from apps.basics.models import DealType
 from apps.crm.models import PropertyParty
 from apps.listings.models import PropertyFile
 from apps.properties.models import Property
@@ -12,6 +13,7 @@ from apps.properties.models import Property
 class PhysicalPropertyTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="physical-property-agent", role="AGENT")
+        DealType.objects.get_or_create(name="sale", defaults={"display_name": "فروش", "family": "SALE"})
 
     def create_property(self, **kwargs):
         return Property.objects.create(title="دارایی مستقل", consultant=self.user, area=90, address="نشانی", **kwargs)

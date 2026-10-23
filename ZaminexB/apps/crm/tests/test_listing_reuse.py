@@ -31,6 +31,7 @@ class CrmListingReuseTests(TestCase):
             area=90,
             address="تهران",
             status=Property.Status.AVAILABLE,
+            review_status=Property.ReviewStatus.APPROVED,
         )
         self.active_listing = Listing.objects.create(
             property=self.property,

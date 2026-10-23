@@ -28,6 +28,7 @@ class ListingUniquenessTests(TestCase):
             consultant=self.agent,
             area=100,
             address="تهران",
+            review_status=Property.ReviewStatus.APPROVED,
         )
         self.sale = DealType.objects.create(name="uq-sale", display_name="فروش")
         self.rent = DealType.objects.create(

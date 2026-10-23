@@ -148,7 +148,7 @@ class PublicPropertyFileInquiryView(APIView):
             data={
                 "ticket_type": TicketType.REQUEST,
                 "priority": TicketPriority.NORMAL,
-                "subject_type": TicketSubject.PROPERTY_FILE,
+                "subject_type": TicketSubject.LISTING,
                 "subject_id": property_file.pk,
                 "recipient_ids": [recipient.pk],
                 "message": "\n".join(message_lines),
@@ -369,7 +369,7 @@ class TicketViewSet(viewsets.ModelViewSet):
                         property__consultant_id=user.pk,
                     )
                     | Q(
-                        subject_type=TicketSubject.PROPERTY_FILE,
+                        subject_type=TicketSubject.LISTING,
                         property_file__assigned_to_id=user.pk,
                     )
                     | Q(
@@ -806,7 +806,7 @@ class TicketSubjectOptionsView(APIView):
                     | Q(internal_code__icontains=q)
                     | Q(neighborhood__icontains=q)
                 )
-            elif subject_type == TicketSubject.PROPERTY_FILE:
+            elif subject_type in (TicketSubject.LISTING, TicketSubject.PROPERTY_FILE):
                 queryset = queryset.filter(
                     Q(title__icontains=q) | Q(property__title__icontains=q)
                 )
@@ -844,7 +844,7 @@ class TicketSubjectOptionsView(APIView):
         for subject in rows:
             if subject_type == TicketSubject.PROPERTY:
                 label = f"{subject.title} · {subject.internal_code}"
-            elif subject_type == TicketSubject.PROPERTY_FILE:
+            elif subject_type in (TicketSubject.LISTING, TicketSubject.PROPERTY_FILE):
                 label = subject.title
                 if getattr(subject, "property", None):
                     label += f" · {subject.property.title}"
@@ -857,7 +857,7 @@ class TicketSubjectOptionsView(APIView):
             result = {"id": subject.pk, "label": label}
             if subject_type == TicketSubject.PROPERTY:
                 result.update({"title": subject.title, "code": subject.internal_code})
-            elif subject_type == TicketSubject.PROPERTY_FILE:
+            elif subject_type in (TicketSubject.LISTING, TicketSubject.PROPERTY_FILE):
                 result.update(
                     {"title": subject.title, "propertyId": subject.property_id}
                 )

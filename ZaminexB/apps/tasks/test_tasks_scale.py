@@ -79,8 +79,8 @@ class SerializerSemanticsTests(_TaskScaleMixin, TestCase):
                 sale_price=amount,
                 start_date=timezone.now() - timedelta(days=10),
             )
-            
-        self.unpriced = self._make_property("بدون آگهی", "TS_2", price=1_750_000_000)
+
+        self.unpriced = self._make_property("بدون آگهی", "TS_2")
 
         self._make_task("T-priced", prop=self.priced)
         self._make_task("T-unpriced", prop=self.unpriced)
@@ -96,9 +96,9 @@ class SerializerSemanticsTests(_TaskScaleMixin, TestCase):
         rows = {row["title"]: row for row in self._rows()}
         self.assertEqual(rows["T-priced"]["property_detail"]["price"], "2900000000")
 
-    def test_effective_price_falls_back_to_property_price(self):
+    def test_effective_price_is_empty_without_a_sale_supply(self):
         rows = {row["title"]: row for row in self._rows()}
-        self.assertEqual(rows["T-unpriced"]["property_detail"]["price"], "1750000000")
+        self.assertIsNone(rows["T-unpriced"]["property_detail"]["price"])
 
     def test_task_without_property_has_null_property_detail(self):
         rows = {row["title"]: row for row in self._rows()}
@@ -118,7 +118,7 @@ class SerializerSemanticsTests(_TaskScaleMixin, TestCase):
     def test_property_mini_fields_intact(self):
         rows = {row["title"]: row for row in self._rows()}
         detail = rows["T-priced"]["property_detail"]
-        
+
         self.assertEqual(detail["internal_code"], self.priced.internal_code)
         self.assertEqual(detail["district"], "سعادت آباد")
         self.assertEqual(detail["area"], 100)
@@ -306,7 +306,7 @@ class TaskQueryScaleTests(_TaskScaleMixin, TestCase):
         self.client.get("/tasks/api/tasks/?page_size=200")
         with CaptureQueriesContext(connection) as ctx:
             self.client.get("/tasks/api/tasks/?page_size=200")
-            
+
         hits = self._standalone_selects(ctx, "basics_deal_type")
         self.assertEqual(
             len(hits), 0, f"{len(hits)} deal-type queries leaked; prefetch is short"
