@@ -116,9 +116,9 @@ function PublicPropertyFilesPage() {
   };
 
   const propertyFilePrice = (propertyFile: PublicPropertyFile) => {
-    const salePrice = formatAmount(property_file.salePrice);
-    const deposit = formatAmount(property_file.deposit);
-    const monthlyRent = formatAmount(property_file.monthlyRent);
+    const salePrice = formatAmount(propertyFile.salePrice);
+    const deposit = formatAmount(propertyFile.deposit);
+    const monthlyRent = formatAmount(propertyFile.monthlyRent);
     if (salePrice) return { primary: salePrice, secondary: null };
     if (deposit || monthlyRent) {
       return {
@@ -230,33 +230,33 @@ function PublicPropertyFilesPage() {
             {propertyFiles.map((propertyFile) => {
               const price = propertyFilePrice(propertyFile);
               return (
-                <article key={property_file.id} className="group overflow-hidden rounded-3xl border border-border-strong bg-card shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
+                <article key={propertyFile.id} className="group overflow-hidden rounded-3xl border border-border-strong bg-card shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
                   <div className="relative h-52 overflow-hidden bg-surface-muted">
-                    {property_file.imageUrl ? (
-                      <img src={property_file.imageUrl} alt={property_file.title} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                    {propertyFile.imageUrl ? (
+                      <img src={propertyFile.imageUrl} alt={propertyFile.title} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
                     ) : (
                       <div className="flex h-full items-center justify-center text-muted-foreground/70"><Building2 size={48} strokeWidth={1.25} /></div>
                     )}
                     <span className="absolute right-4 top-4 rounded-full bg-card/95 px-3 py-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300 shadow-sm">
-                      {property_file.dealTypeDisplay || property_file.dealTypeName || "فایل"}
+                      {propertyFile.dealTypeDisplay || propertyFile.dealTypeName || "فایل"}
                     </span>
                   </div>
                   <div className="p-5">
-                    <h3 className="line-clamp-1 text-base font-bold text-foreground">{property_file.title}</h3>
-                    {property_file.propertyTitle && <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{property_file.propertyTitle}</p>}
+                    <h3 className="line-clamp-1 text-base font-bold text-foreground">{propertyFile.title}</h3>
+                    {propertyFile.propertyTitle && <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{propertyFile.propertyTitle}</p>}
                     <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-                      {(property_file.city || property_file.district) && (
-                        <span className="inline-flex items-center gap-1"><MapPin size={13} />{[property_file.city, property_file.district].filter(Boolean).join("، ")}</span>
+                      {(propertyFile.city || propertyFile.district) && (
+                        <span className="inline-flex items-center gap-1"><MapPin size={13} />{[propertyFile.city, propertyFile.district].filter(Boolean).join("، ")}</span>
                       )}
-                      {property_file.area > 0 && <span>{property_file.area.toLocaleString("fa-IR")} متر مربع</span>}
-                      {property_file.propertyType && <span>{property_file.propertyType}</span>}
+                      {propertyFile.area > 0 && <span>{propertyFile.area.toLocaleString("fa-IR")} متر مربع</span>}
+                      {propertyFile.propertyType && <span>{propertyFile.propertyType}</span>}
                     </div>
-                    {property_file.description && <p className="mt-3 line-clamp-2 min-h-10 text-sm leading-6 text-foreground-soft">{property_file.description}</p>}
+                    {propertyFile.description && <p className="mt-3 line-clamp-2 min-h-10 text-sm leading-6 text-foreground-soft">{propertyFile.description}</p>}
                     <div className="mt-5 border-t border-border-strong pt-4">
                       <p className="text-sm font-extrabold text-emerald-800 dark:text-emerald-300">{price.primary}</p>
                       {price.secondary && <p className="mt-1 text-xs font-medium text-muted-foreground">{price.secondary}</p>}
                     </div>
-                    <a href={`/property-files/${property_file.id}/`} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/12 px-3.5 py-2 text-sm font-bold text-emerald-800 dark:text-emerald-300 transition hover:bg-emerald-100 dark:hover:bg-emerald-500/18">
+                    <a href={`/property-files/${propertyFile.id}/`} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/12 px-3.5 py-2 text-sm font-bold text-emerald-800 dark:text-emerald-300 transition hover:bg-emerald-100 dark:hover:bg-emerald-500/18">
                       مشاهده جزئیات
                       <ArrowUpRight size={15} />
                     </a>

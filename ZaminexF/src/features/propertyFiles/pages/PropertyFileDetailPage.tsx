@@ -42,11 +42,11 @@ function PropertyFileDetailPage({
   }
 
   const { can } = usePermissions();
-  const canEditPropertyFile = can("property_file.edit");
-  const canReviewPropertyFile = can("property_file.review");
-  const canChangeStatus = can("property_file.status");
+  const canEditPropertyFile = can("propertyFile.edit");
+  const canReviewPropertyFile = can("propertyFile.review");
+  const canChangeStatus = can("propertyFile.status");
   const [statusModal, setStatusModal] = useState(false);
-  const consultantName = property_file.assigned_to_detail?.name || "واگذار نشده";
+  const consultantName = propertyFile.assigned_to_detail?.name || "واگذار نشده";
 
   const statusBadge = (st: string) => {
     const map: Record<string, string> = {
@@ -67,48 +67,48 @@ function PropertyFileDetailPage({
           <div>
             <div className="flex items-center gap-1.5 mb-2 text-xs text-muted-foreground">
               <button onClick={() => navigate("property-files")} className="hover:text-foreground">فایل‌ها</button>
-              <ChevronRight size={12} /><span className="text-foreground font-medium">{property_file.id}</span>
+              <ChevronRight size={12} /><span className="text-foreground font-medium">{propertyFile.id}</span>
             </div>
-            <h1 className="text-lg font-bold">{property_file.title}</h1>
+            <h1 className="text-lg font-bold">{propertyFile.title}</h1>
             <div className="flex items-center gap-2 mt-1">
-              {statusBadge(property_file.status)}
-              <span className="text-xs text-muted-foreground">کانال: {toPersianChannel(property_file.publishChannel)}</span>
+              {statusBadge(propertyFile.status)}
+              <span className="text-xs text-muted-foreground">کانال: {toPersianChannel(propertyFile.publishChannel)}</span>
             </div>
           </div>
           <div className="flex gap-2 flex-shrink-0">
-            {canEditPropertyFile && <Btn variant="secondary" size="sm" onClick={() => navigate("edit-property-file", property_file.id)}><Edit2 size={13} />ویرایش</Btn>}
-            {canChangeStatus && <Btn variant="outline" size="sm" onClick={() => setStatusModal(true)} disabled={property_file.status === "DRAFT" && !canReviewPropertyFile}><RefreshCw size={13} />تغییر وضعیت</Btn>}
-            {canEditPropertyFile && <Btn variant="danger" size="sm" onClick={() => onAction("delete", property_file.id)}><Trash2 size={13} />حذف</Btn>}
+            {canEditPropertyFile && <Btn variant="secondary" size="sm" onClick={() => navigate("edit-property-file", propertyFile.id)}><Edit2 size={13} />ویرایش</Btn>}
+            {canChangeStatus && <Btn variant="outline" size="sm" onClick={() => setStatusModal(true)} disabled={propertyFile.status === "DRAFT" && !canReviewPropertyFile}><RefreshCw size={13} />تغییر وضعیت</Btn>}
+            {canEditPropertyFile && <Btn variant="danger" size="sm" onClick={() => onAction("delete", propertyFile.id)}><Trash2 size={13} />حذف</Btn>}
           </div>
         </div>
       </div>
 
-      {property_file.status === "DRAFT" && property_file.rejectionReason && !canReviewPropertyFile && (
+      {propertyFile.status === "DRAFT" && propertyFile.rejectionReason && !canReviewPropertyFile && (
         <div className="border-b border-amber-200 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-500/12 px-6 py-3 text-sm text-amber-900 dark:text-amber-300" role="status">
-          <span className="font-semibold">برای اصلاح بازگردانده شده:</span> {property_file.rejectionReason}
+          <span className="font-semibold">برای اصلاح بازگردانده شده:</span> {propertyFile.rejectionReason}
         </div>
       )}
       <div className="flex-1 overflow-y-auto p-6 bg-background">
         <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-5">
           <div className="lg:col-span-2 space-y-5">
-            {property_file.property_detail && (
+            {propertyFile.property_detail && (
               <Card className="p-5 overflow-hidden">
                 <h3 className="text-sm font-semibold mb-3">ملک مرتبط</h3>
                 <div className="flex gap-4 items-start">
-                  {property_file.property_detail.image_url ? (
+                  {propertyFile.property_detail.image_url ? (
                     <div className="w-28 h-20 flex-shrink-0 rounded-xl overflow-hidden bg-secondary">
-                      <img src={property_file.property_detail.image_url} alt={property_file.property_detail.title || 'ملک'} className="w-full h-full object-cover" />
+                      <img src={propertyFile.property_detail.image_url} alt={propertyFile.property_detail.title || 'ملک'} className="w-full h-full object-cover" />
                     </div>
                   ) : null}
                   <div className="flex-1 min-w-0">
-                    <h4 className="text-base font-bold truncate">{property_file.property_detail.title || 'عنوان نامشخص'}</h4>
+                    <h4 className="text-base font-bold truncate">{propertyFile.property_detail.title || 'عنوان نامشخص'}</h4>
                     <div className="flex flex-wrap gap-2 mt-2 text-xs text-muted-foreground">
-                      {property_file.property_detail.internal_code && <span>کد: {property_file.property_detail.internal_code}</span>}
-                      {property_file.property_detail.district && <span>· {property_file.property_detail.district}</span>}
-                      {property_file.property_detail.area != null && <span>· مساحت: {(property_file.property_detail.area as number).toLocaleString("fa-IR")} متر</span>}
-                      {property_file.property_detail.floor != null && <span>· طبقه: {property_file.property_detail.floor}</span>}
+                      {propertyFile.property_detail.internal_code && <span>کد: {propertyFile.property_detail.internal_code}</span>}
+                      {propertyFile.property_detail.district && <span>· {propertyFile.property_detail.district}</span>}
+                      {propertyFile.property_detail.area != null && <span>· مساحت: {(propertyFile.property_detail.area as number).toLocaleString("fa-IR")} متر</span>}
+                      {propertyFile.property_detail.floor != null && <span>· طبقه: {propertyFile.property_detail.floor}</span>}
                     </div>
-                    <Btn variant="secondary" size="xs" className="mt-3" onClick={() => navigate("property-detail", property_file.property_detail.id)}>
+                    <Btn variant="secondary" size="xs" className="mt-3" onClick={() => navigate("property-detail", propertyFile.property_detail.id)}>
                       مشاهده جزئیات ملک
                     </Btn>
                   </div>
@@ -120,12 +120,12 @@ function PropertyFileDetailPage({
               <h3 className="text-sm font-semibold mb-3">اطلاعات پایه فایل</h3>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {[
-                  ["شناسه فایل", property_file.id != null ? String(property_file.id) : null],
-                  ["نوع معامله", (property_file.deal_type || property_file.transactionType) ? toPersianDeal(property_file.deal_type || property_file.transactionType) : null],
-                  ["اولویت", property_file.priority != null ? toPersianPriority(String(property_file.priority)) : null],
-                  ["فایل ویژه", property_file.is_featured === true ? "بله" : null],
-                  ["وضعیت", property_file.status ? toPersianPropertyFileStatus(property_file.status) : null],
-                  ["کانال انتشار", property_file.publishChannel ? toPersianChannel(property_file.publishChannel) : null],
+                  ["شناسه فایل", propertyFile.id != null ? String(propertyFile.id) : null],
+                  ["نوع معامله", (propertyFile.deal_type || propertyFile.transactionType) ? toPersianDeal(propertyFile.deal_type || propertyFile.transactionType) : null],
+                  ["اولویت", propertyFile.priority != null ? toPersianPriority(String(propertyFile.priority)) : null],
+                  ["فایل ویژه", propertyFile.is_featured === true ? "بله" : null],
+                  ["وضعیت", propertyFile.status ? toPersianPropertyFileStatus(propertyFile.status) : null],
+                  ["کانال انتشار", propertyFile.publishChannel ? toPersianChannel(propertyFile.publishChannel) : null],
                   ["کارشناس", consultantName || null],
                 ].filter(([, v]) => v !== null && v !== '').map(([k, v]) => (
                   <div key={k} className="p-3 bg-secondary rounded-xl"><p className="text-xs text-muted-foreground mb-1">{k}</p><p className="text-sm font-semibold">{v}</p></div>
@@ -133,10 +133,10 @@ function PropertyFileDetailPage({
               </div>
             </Card>
 
-            {property_file.description && (
+            {propertyFile.description && (
               <Card className="p-5">
                 <h3 className="text-sm font-semibold mb-3">توضیحات</h3>
-                <p className="text-sm text-foreground whitespace-pre-line leading-relaxed">{property_file.description}</p>
+                <p className="text-sm text-foreground whitespace-pre-line leading-relaxed">{propertyFile.description}</p>
               </Card>
             )}
 
@@ -217,11 +217,11 @@ function PropertyFileDetailPage({
               );
             })()}
 
-            {(property_file.attributes && Object.values(property_file.attributes).some((v) => v !== null && v !== undefined && v !== '')) && (
+            {(propertyFile.attributes && Object.values(propertyFile.attributes).some((v) => v !== null && v !== undefined && v !== '')) && (
               <Card className="p-5">
                 <h3 className="text-sm font-semibold mb-3">ویژگی‌های تکمیلی فایل</h3>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {Object.entries(property_file.attributes || {})
+                  {Object.entries(propertyFile.attributes || {})
                     .map(([k, v]) => {
                       if (v === null || v === undefined || v === '') return null;
                       const display = v === true || v === 'true' ? 'بله' : v === false || v === 'false' ? 'خیر' : String(v);
@@ -239,29 +239,29 @@ function PropertyFileDetailPage({
               <h3 className="text-sm font-semibold mb-3">جزئیات انتشار</h3>
               <div className="grid grid-cols-2 gap-4">
                 {[
-                  ["تاریخ شروع", property_file.start_date ? new Date(property_file.start_date).toLocaleDateString("fa-IR", { year: 'numeric', month: 'long', day: 'numeric' }) : null],
-                  ["تاریخ پایان", property_file.end_date ? new Date(property_file.end_date).toLocaleDateString("fa-IR", { year: 'numeric', month: 'long', day: 'numeric' }) : null],
-                  ["کانال", property_file.publishChannel ? toPersianChannel(property_file.publishChannel) : null],
+                  ["تاریخ شروع", propertyFile.start_date ? new Date(propertyFile.start_date).toLocaleDateString("fa-IR", { year: 'numeric', month: 'long', day: 'numeric' }) : null],
+                  ["تاریخ پایان", propertyFile.end_date ? new Date(propertyFile.end_date).toLocaleDateString("fa-IR", { year: 'numeric', month: 'long', day: 'numeric' }) : null],
+                  ["کانال", propertyFile.publishChannel ? toPersianChannel(propertyFile.publishChannel) : null],
                   ["کارشناس", consultantName || null],
-                  ["تاریخ ایجاد فایل", property_file.created_at ? new Date(property_file.created_at).toLocaleDateString("fa-IR", { year: 'numeric', month: 'long', day: 'numeric' }) : null],
+                  ["تاریخ ایجاد فایل", propertyFile.created_at ? new Date(propertyFile.created_at).toLocaleDateString("fa-IR", { year: 'numeric', month: 'long', day: 'numeric' }) : null],
                 ].filter(([, v]) => v !== null && v !== '').map(([k, v]) => (
                   <div key={k} className="p-3 bg-secondary rounded-xl"><p className="text-xs text-muted-foreground mb-1">{k}</p><p className="text-sm font-semibold">{v}</p></div>
                 ))}
               </div>
             </Card>
 
-            {((property_file.effectiveExposureDays != null && property_file.effectiveExposureDays > 0) || (property_file.delegationIndicator != null && property_file.delegationIndicator !== '') || (property_file.generatedHighProbLeads != null && property_file.generatedHighProbLeads > 0) || (property_file.contentRichnessScore != null && property_file.contentRichnessScore > 0) || property_file.isBurnedPropertyFile === true) && (
+            {((propertyFile.effectiveExposureDays != null && propertyFile.effectiveExposureDays > 0) || (propertyFile.delegationIndicator != null && propertyFile.delegationIndicator !== '') || (propertyFile.generatedHighProbLeads != null && propertyFile.generatedHighProbLeads > 0) || (propertyFile.contentRichnessScore != null && propertyFile.contentRichnessScore > 0) || propertyFile.isBurnedPropertyFile === true) && (
               <Card className="p-5">
                 <h3 className="text-sm font-semibold mb-3">گزارش تحلیلی فایل</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                   {[
-                    ["امتیاز کیفیت", property_file.score != null ? `${property_file.score}/۱۰۰` : null],
-                    ["امتیاز تقاضا (حرارت تعامل)", property_file.views != null ? (property_file.views ?? 0).toLocaleString("fa-IR") : null],
-                    ["روزهای نمایش مؤثر", property_file.effectiveExposureDays != null ? `${property_file.effectiveExposureDays.toLocaleString("fa-IR")} روز` : null],
-                    ["شاخص تفویض", property_file.delegationIndicator ? delegationLabel(property_file.delegationIndicator) : null],
-                    ["سرنخ‌های باکیفیت (≥۷۰٪)", (property_file.generatedHighProbLeads ?? 0) > 0 ? (property_file.generatedHighProbLeads ?? 0).toLocaleString("fa-IR") : null],
-                    ["غنای محتوا", (property_file.contentRichnessScore ?? 0) > 0 ? `${property_file.contentRichnessScore}/۵` : null],
-                    ["وضعیت اتلاف", property_file.isBurnedPropertyFile === true ? "بله" : null],
+                    ["امتیاز کیفیت", propertyFile.score != null ? `${propertyFile.score}/۱۰۰` : null],
+                    ["امتیاز تقاضا (حرارت تعامل)", propertyFile.views != null ? (propertyFile.views ?? 0).toLocaleString("fa-IR") : null],
+                    ["روزهای نمایش مؤثر", propertyFile.effectiveExposureDays != null ? `${propertyFile.effectiveExposureDays.toLocaleString("fa-IR")} روز` : null],
+                    ["شاخص تفویض", propertyFile.delegationIndicator ? delegationLabel(propertyFile.delegationIndicator) : null],
+                    ["سرنخ‌های باکیفیت (≥۷۰٪)", (propertyFile.generatedHighProbLeads ?? 0) > 0 ? (propertyFile.generatedHighProbLeads ?? 0).toLocaleString("fa-IR") : null],
+                    ["غنای محتوا", (propertyFile.contentRichnessScore ?? 0) > 0 ? `${propertyFile.contentRichnessScore}/۵` : null],
+                    ["وضعیت اتلاف", propertyFile.isBurnedPropertyFile === true ? "بله" : null],
                   ].filter(([, v]) => v !== null && v !== '').map(([k, v]) => (
                     <div key={k} className="flex justify-between gap-3 p-3 bg-secondary rounded-xl">
                       <span className="text-xs text-muted-foreground">{k}</span>
@@ -277,10 +277,10 @@ function PropertyFileDetailPage({
             <Card className="p-4">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">عملیات سریع</h3>
               <div className="space-y-2">
-                {canReviewPropertyFile && property_file.status === "DRAFT" && <Btn variant="primary" size="sm" fullWidth onClick={() => onAction("approve", property_file.id)}><Check size={13} />تایید و انتشار</Btn>}
-                {property_file.status === "ARCHIVED"
-                  ? <Btn variant="secondary" size="sm" fullWidth onClick={() => onAction("unarchive", property_file.id)}><CheckCircle2 size={13} />فعال کردن فایل</Btn>
-                  : <Btn variant="secondary" size="sm" fullWidth disabled={property_file.status === "DRAFT"} onClick={() => onAction("archive", property_file.id)}><Archive size={13} />بایگانی فایل</Btn>}
+                {canReviewPropertyFile && propertyFile.status === "DRAFT" && <Btn variant="primary" size="sm" fullWidth onClick={() => onAction("approve", propertyFile.id)}><Check size={13} />تایید و انتشار</Btn>}
+                {propertyFile.status === "ARCHIVED"
+                  ? <Btn variant="secondary" size="sm" fullWidth onClick={() => onAction("unarchive", propertyFile.id)}><CheckCircle2 size={13} />فعال کردن فایل</Btn>
+                  : <Btn variant="secondary" size="sm" fullWidth disabled={propertyFile.status === "DRAFT"} onClick={() => onAction("archive", propertyFile.id)}><Archive size={13} />بایگانی فایل</Btn>}
               </div>
             </Card>
           </div>
@@ -293,13 +293,13 @@ function PropertyFileDetailPage({
           canReject={canReviewPropertyFile}
           onClose={() => setStatusModal(false)}
           onApply={(newSt, reason) => {
-            if (newSt === "DRAFT" && canReviewPropertyFile) onAction("reject", property_file.id, undefined, reason);
-            else if (newSt === "ACTIVE" && property_file.status === "DRAFT" && canReviewPropertyFile) onAction("approve", property_file.id);
-            else if (newSt === "PAUSED" && property_file.status === "ACTIVE") onAction("pause", property_file.id);
-            else if (newSt === "ACTIVE" && property_file.status === "PAUSED") onAction("set_status", property_file.id, newSt);
-            else if (newSt === "ACTIVE" && property_file.status === "ARCHIVED") onAction("unarchive", property_file.id);
-            else if (newSt === "ARCHIVED") onAction("archive", property_file.id);
-            else if (newSt === "SOLD") onAction("sold", property_file.id);
+            if (newSt === "DRAFT" && canReviewPropertyFile) onAction("reject", propertyFile.id, undefined, reason);
+            else if (newSt === "ACTIVE" && propertyFile.status === "DRAFT" && canReviewPropertyFile) onAction("approve", propertyFile.id);
+            else if (newSt === "PAUSED" && propertyFile.status === "ACTIVE") onAction("pause", propertyFile.id);
+            else if (newSt === "ACTIVE" && propertyFile.status === "PAUSED") onAction("set_status", propertyFile.id, newSt);
+            else if (newSt === "ACTIVE" && propertyFile.status === "ARCHIVED") onAction("unarchive", propertyFile.id);
+            else if (newSt === "ARCHIVED") onAction("archive", propertyFile.id);
+            else if (newSt === "SOLD") onAction("sold", propertyFile.id);
           }}
         />
       )}
