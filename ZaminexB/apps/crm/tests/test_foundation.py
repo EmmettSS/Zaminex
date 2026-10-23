@@ -154,6 +154,22 @@ class FoundationApiTests(TestCase):
         self.assertEqual(contact.full_name, "شخص محفوظ")
         self.assertTrue(ContactPhone.objects.filter(pk=phone.pk).exists())
 
+    def test_related_contacts_expose_owned_properties_within_scope(self):
+        from apps.crm.models import PropertyParty
+        from apps.properties.models import Property
+
+        contact = Contact.objects.create(full_name="مالک مرتبط", created_by=self.admin)
+        prop = Property.objects.create(title="ملک مرتبط", consultant=self.admin, area=80, address="نشانی", owner_first_name="مالک", owner_last_name="مرتبط")
+        party = PropertyParty.objects.get(property=prop)
+        response = self.client.get(f"/crm/api/contacts/{party.contact_id}/related/")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["properties"][0]["id"], prop.pk)
+        self.assertEqual(response.data["properties"][0]["role"], "OWNER")
+        self.client.force_authenticate(self.agent)
+        hidden = self.client.get(f"/crm/api/contacts/{party.contact_id}/related/")
+        self.assertEqual(hidden.status_code, 404)
+        self.assertFalse(Contact.objects.filter(pk=contact.pk, property_links__isnull=False).count() > 1)
+
 
 class DealTypeSchemaTests(TestCase):
     def test_all_six_schemas_have_labels_types_and_required_fields(self):

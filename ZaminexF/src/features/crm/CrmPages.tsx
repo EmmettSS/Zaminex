@@ -102,7 +102,7 @@ function useLoad(urls: string[], csrfToken: string, deps: unknown[] = []) {
   return { data, error, loading, reload: load };
 }
 
-async function patch(csrfToken: string, url: string, body: Row = {}) {
+async function patchRecord(csrfToken: string, url: string, body: Row = {}) {
   const res = await apiFetch(url, { method: "PATCH", body: JSON.stringify(body) }, csrfToken);
   const data = await readJson(res);
   if (!res.ok) throw new Error(apiErrorMessage(data, "عملیات ناموفق بود"));
@@ -152,6 +152,17 @@ async function post(csrfToken: string, url: string, body: Row = {}) {
   } finally {
     if (inFlightPosts.get(signature) === request) inFlightPosts.delete(signature);
   }
+}
+
+async function patch(csrfToken: string, url: string, body: Row = {}) {
+  const res = await apiFetch(url, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+    headers: { "Idempotency-Key": newIdempotencyKey() },
+  }, csrfToken);
+  const data = await readJson(res);
+  if (!res.ok) throw new Error(apiErrorMessage(data, "ذخیره تغییرات ناموفق بود"));
+  return data;
 }
 
 const inFlightUploads = new Map<string, Promise<any>>();
@@ -465,6 +476,7 @@ function Contacts({ csrfToken, navigate, initialRecordId }: { csrfToken: string;
   const { data, error, loading, reload } = useLoad([contactsUrl], csrfToken);
   const [msg, setMsg] = useState("");
   const [selected, setSelected] = useState<Row | null>(null);
+  const [editing, setEditing] = useState(false);
   const rows: Row[] = data[contactsUrl] || [];
   const relatedUrl = selected ? `/crm/api/contacts/${selected.id}/related/` : "";
   const relatedLoad = useLoad([relatedUrl], csrfToken);
@@ -478,6 +490,26 @@ function Contacts({ csrfToken, navigate, initialRecordId }: { csrfToken: string;
   useEffect(() => {
     if (!initialRecordId) setSelected(null);
   }, [initialRecordId]);
+
+  async function saveContact(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!selected) return;
+    const fd = new FormData(e.currentTarget);
+    try {
+      await patchRecord(csrfToken, `/crm/api/contacts/${selected.id}/`, {
+        version: selected.version,
+        full_name: fd.get("full_name"),
+        national_code: fd.get("national_code") || "",
+        email: fd.get("email") || "",
+        notes: fd.get("notes") || "",
+        phones: fd.get("phone") ? [{ phone: fd.get("phone"), label: "موبایل", is_primary: true }] : [],
+      });
+      setMsg("تغییرات شخص ذخیره شد.");
+      setEditing(false);
+      setSelected(null);
+      reload();
+    } catch (err) { setMsg(err instanceof Error ? err.message : "خطا"); }
+  }
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -521,6 +553,22 @@ function Contacts({ csrfToken, navigate, initialRecordId }: { csrfToken: string;
                   <div className="text-sm">ایمیل: {selected.email || "—"}</div>
                   <div className="text-sm">تلفن‌ها: {(selected.phones || []).map((phone: Row) => `${phone.phone}${phone.label ? ` (${phone.label})` : ""}`).join("، ") || "—"}</div>
                   {selected.notes ? <p className="whitespace-pre-wrap text-sm text-muted-foreground">{selected.notes}</p> : null}
+                  {editing ? (
+                    <form onSubmit={saveContact} className="space-y-2 rounded-xl border p-3">
+                      <Field label="نام و نام خانوادگی"><input name="full_name" defaultValue={selected.full_name} required className={inputCls} /></Field>
+                      <Field label="شماره تماس"><input name="phone" defaultValue={(selected.phones || [])[0]?.phone || ""} className={inputCls} /></Field>
+                      <Field label="کد ملی"><input name="national_code" defaultValue={selected.national_code} className={inputCls} /></Field>
+                      <Field label="ایمیل"><input name="email" defaultValue={selected.email} className={inputCls} /></Field>
+                      <Field label="یادداشت"><textarea name="notes" defaultValue={selected.notes} className={inputCls} /></Field>
+                      <div className="flex gap-2"><Btn type="submit">ذخیره</Btn><Btn type="button" color="light" onClick={() => setEditing(false)}>انصراف</Btn></div>
+                    </form>
+                  ) : <Btn type="button" color="light" onClick={() => setEditing(true)}>ویرایش شخص</Btn>}
+                  <div className="border-t pt-3"><h3 className="mb-2 font-semibold">املاک مرتبط</h3>
+                    {(related.properties || []).map((item: Row) => (
+                      <div key={`property-${item.id}`} className="mb-2 flex items-center justify-between rounded-xl border p-3 text-sm"><span>{item.title} · {item.internal_code}</span><span className="text-xs text-muted-foreground">{item.role === "OWNER" ? "مالک" : "طرف ملک"}{item.ended_at ? " · پایان‌یافته" : ""}</span></div>
+                    ))}
+                    {!(related.properties || []).length ? <p className="text-xs text-muted-foreground">ملکی به این شخص متصل نیست.</p> : null}
+                  </div>
                   <div className="border-t pt-3"><h3 className="mb-2 font-semibold">پرونده‌های مرتبط</h3>
                     {relatedLoad.loading ? <p className="text-xs text-muted-foreground">در حال دریافت…</p> : null}
                     {[...(related.property_cases || []).map((item: Row) => ({ ...item, page: "crm-property-cases" as Page, label: "پروندهٔ ملک" })), ...(related.inquiries || []).map((item: Row) => ({ ...item, page: "crm-inquiries" as Page, label: "درخواست متقاضی" }))].map((item: Row) => (
