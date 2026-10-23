@@ -1943,6 +1943,9 @@ return (
     pageRegistry["crm-property-cases"] = pageRegistry["crm-inbox"];
     pageRegistry["crm-reviews"] = pageRegistry["crm-inbox"];
     pageRegistry["crm-inquiries"] = pageRegistry["crm-inbox"];
+    pageRegistry["crm-inquiry-register"] = pageRegistry["crm-inbox"];
+    pageRegistry["crm-introductions"] = pageRegistry["crm-inbox"];
+    pageRegistry["crm-viewings"] = pageRegistry["crm-inbox"];
     pageRegistry["crm-contacts"] = pageRegistry["crm-inbox"];
     pageRegistry["crm-pipelines"] = pageRegistry["crm-inbox"];
     pageRegistry["crm-deals"] = pageRegistry["crm-inbox"];

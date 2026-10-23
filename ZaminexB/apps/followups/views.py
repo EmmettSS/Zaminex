@@ -1,5 +1,7 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import filters, permissions, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from apps.accounts.permissions import require_permission
@@ -11,12 +13,25 @@ from apps.common.date_filters import (
 )
 from apps.common.pagination import LargeListPagination
 
+from apps.crm.services.followup_workflow import complete_follow_up, create_follow_up, reschedule_follow_up
+
 from .models import FollowUp, FollowUpStatus
 from .serializers import (
     FollowUpArchiveSerializer,
     FollowUpListSerializer,
     FollowUpWriteSerializer,
 )
+
+
+def convert_command_errors(func):
+    def wrapped(*args, **kwargs):
+        try:
+            return func(*args, **kwargs)
+        except DjangoValidationError as exc:
+            raise ValidationError(getattr(exc, "message_dict", {"detail": exc.messages}))
+
+    wrapped.__name__ = func.__name__
+    return wrapped
 
 
 class FollowUpViewSet(viewsets.ModelViewSet):
@@ -114,13 +129,16 @@ class FollowUpViewSet(viewsets.ModelViewSet):
             return FollowUpArchiveSerializer
         return FollowUpWriteSerializer
 
+    @convert_command_errors
     def create(self, request, *args, **kwargs):
         require_permission(
             request.user, "followup.manage", "شما اجازه ثبت پیگیری را ندارید."
         )
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        instance = serializer.save()
+        payload = dict(serializer.validated_data)
+        payload.pop("status", None)
+        instance, _ = create_follow_up(request.user, payload)
         output = FollowUpListSerializer(instance, context=self.get_serializer_context())
         return Response(output.data, status=status.HTTP_201_CREATED)
 
@@ -135,6 +153,20 @@ class FollowUpViewSet(viewsets.ModelViewSet):
         instance = serializer.save()
         output = FollowUpListSerializer(instance, context=self.get_serializer_context())
         return Response(output.data)
+
+    @action(detail=True, methods=["post"])
+    @convert_command_errors
+    def reschedule(self, request, pk=None):
+        followup, _ = reschedule_follow_up(self.get_object().pk, request.user, request.data)
+        return Response(FollowUpListSerializer(followup, context=self.get_serializer_context()).data)
+
+    @action(detail=True, methods=["post"])
+    @convert_command_errors
+    def complete(self, request, pk=None):
+        followup, _, created = complete_follow_up(self.get_object().pk, request.user, request.data)
+        payload = FollowUpListSerializer(followup, context=self.get_serializer_context()).data
+        payload["next_follow_up"] = FollowUpListSerializer(created, context=self.get_serializer_context()).data if created else None
+        return Response(payload)
 
     def partial_update(self, request, *args, **kwargs):
         kwargs["partial"] = True

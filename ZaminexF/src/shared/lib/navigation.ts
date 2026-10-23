@@ -48,6 +48,7 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
       { page: "crm-property-cases", label: "پرونده‌های ثبت ملک", keywords: "بررسی کارشناسی" },
       { page: "crm-reviews", label: "تأیید ملک", roles: ["admin", "range_manager"], keywords: "صف بررسی کارشناسی تایید" },
       { page: "crm-inquiries", label: "درخواست متقاضیان", keywords: "نیاز بودجه تطبیق" },
+      { page: "crm-inquiry-register", label: "ثبت درخواست متقاضی", keywords: "متقاضی نیاز بودجه پذیرش", auxiliary: true },
       { page: "properties", label: "املاک", keywords: "دارایی نقشه" },
       { page: "property-files", label: "فایل‌ها", keywords: "قیمت شرایط عرضه" },
       { page: "property-files-explore", label: "اکسپلور فایل‌های عرضه", keywords: "جست‌وجو معرفی" },
@@ -71,7 +72,9 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
   },
   {
     id: "finance", heading: "قرارداد و مالی", icon: Activity, items: [
-      { page: "crm-deals", label: "معرفی، بازدید و مذاکره", keywords: "معرفی بازدید توافق" },
+      { page: "crm-introductions", label: "معرفی‌ها", keywords: "معرفی فایل شرایط بازخورد" },
+      { page: "crm-viewings", label: "بازدیدها و تقویم", keywords: "بازدید تقویم زمان نتیجه وظیفه" },
+      { page: "crm-deals", label: "مذاکره‌ها", keywords: "مذاکره توافق عدم توافق طرفین" },
       { page: "crm-contracts", label: "قراردادها", keywords: "امضا اصلاحیه" },
       { page: "crm-finance", label: "کمیسیون و وجوه", keywords: "مالی وصول سهم پرداخت" },
       { page: "crm-reports", label: "گزارش‌های عملیات", keywords: "گزارش عملکرد" },
