@@ -28,6 +28,10 @@ router.register("commission-policies", views.CommissionPolicyViewSet, basename="
 router.register("commissions", views.CommissionViewSet, basename="commissions")
 router.register("payments", views.PaymentViewSet, basename="payments")
 router.register("crm-dashboard", views.DashboardViewSet, basename="crm-dashboard")
+router.register("dashboard", views.DashboardViewSet, basename="crm-dashboard-summary")
+router.register("reports", views.ReportsViewSet, basename="crm-reports")
+router.register("pipelines", views.PipelinesViewSet, basename="crm-pipelines")
+router.register("finance", views.FinanceViewSet, basename="crm-finance")
 router.register("workflow-settings", views.WorkflowSettingsViewSet, basename="workflow-settings")
 
 urlpatterns = router.urls

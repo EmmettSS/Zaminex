@@ -9,7 +9,7 @@ from apps.analytics.views import (
     PropertyFileAnalyticsView,
     PropertyAnalyticsView,
 )
-from apps.notifications.views import NotificationListView, NotificationMarkReadView
+from apps.notifications.views import NotificationListView, NotificationMarkAllReadView, NotificationMarkReadView
 from .views import (
     CompanySettingsView,
     DistrictListView,
@@ -35,6 +35,7 @@ urlpatterns = [
     path("activity-log/users/", ActivityLogUserListView.as_view(), name="activity-log-users"),
     path("activity-log/", ActivityLogListView.as_view(), name="activity-log"),
     path("notifications/", NotificationListView.as_view(), name="notifications-list"),
+    path("notifications/read-all/", NotificationMarkAllReadView.as_view(), name="notification-mark-all-read"),
     path("notifications/<int:pk>/read/", NotificationMarkReadView.as_view(), name="notification-mark-read"),
     path("login-stats/", LoginStatsView.as_view(), name="login-stats"),
     path("password-reset-request/", PasswordResetRequestView.as_view(), name="password-reset-request"),

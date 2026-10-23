@@ -921,7 +921,7 @@ class WorkflowSettingsSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = models.WorkflowSettings
-        fields = ["id", "assignment_waiting_hours", "default_assignment_due_days", "withdrawal_decision_note_required", "extension_decision_note_required", "updated_by", "updated_by_name", "updated_at"]
+        fields = ["id", "assignment_waiting_hours", "default_assignment_due_days", "withdrawal_decision_note_required", "extension_decision_note_required", "stall_threshold_days", "updated_by", "updated_by_name", "updated_at"]
         read_only_fields = ["id", "updated_by", "updated_at"]
 
     def get_updated_by_name(self, obj):

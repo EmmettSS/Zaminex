@@ -22,6 +22,8 @@ __all__ = [
     "backend_reports_delivery",
     "note_cache_delivered",
     "cache_backend_available",
+    "data_version",
+    "bump_data_version",
 ]
 
 CACHE_VERSION = "v1"
@@ -66,6 +68,29 @@ def _cache():
     from django.core.cache import cache
 
     return cache
+
+
+DATA_VERSION_KEY = f"{CACHE_VERSION}:data-version"
+
+
+def data_version() -> int:
+    try:
+        return int(_cache().get(DATA_VERSION_KEY) or 0)
+    except Exception:
+        logger.debug("data version read failed", exc_info=True)
+        return 0
+
+
+def bump_data_version() -> None:
+    cache = _cache()
+    try:
+        if cache.add(DATA_VERSION_KEY, 1, None):
+            return
+        cache.incr(DATA_VERSION_KEY)
+    except ValueError:
+        cache.set(DATA_VERSION_KEY, 1, None)
+    except Exception:
+        logger.debug("data version bump failed", exc_info=True)
 
 
 BACKEND_REPROBE_SECONDS = 5.0
