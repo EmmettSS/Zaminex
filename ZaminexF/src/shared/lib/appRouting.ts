@@ -65,7 +65,6 @@ const PAGE_TITLES: Record<Page, string> = {
   "crm-deals": "معرفی، بازدید و مذاکره",
   "crm-contracts": "قراردادها",
   "crm-finance": "کمیسیون و وجوه",
-  "crm-scopes": "رنج‌ها و عضویت",
   "crm-deal-types": "انواع معامله",
   "crm-reports": "گزارش‌های عملیات",
   "crm-settings": "تنظیمات CRM",
@@ -198,7 +197,6 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
     "crm/deals": "crm-deals",
     "crm/contracts": "crm-contracts",
     "crm/finance": "crm-finance",
-    "crm/scopes": "crm-scopes",
     "crm/deal-types": "crm-deal-types",
     "crm/reports": "crm-reports",
     "crm/settings": "crm-settings",
@@ -316,8 +314,6 @@ export function buildAppPath(page: Page, paramId?: string | number): string {
       return "/app/crm/contracts/";
     case "crm-finance":
       return "/app/crm/finance/";
-    case "crm-scopes":
-      return "/app/crm/scopes/";
     case "crm-deal-types":
       return "/app/crm/deal-types/";
     case "crm-reports":

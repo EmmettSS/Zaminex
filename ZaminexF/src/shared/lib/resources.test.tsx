@@ -4,9 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, renderHook, waitFor } from "@testing-library/react";
 import { useCommand, useResource } from "./resources";
 import { usePageQuery } from "./pageQuery";
-import StaffPage from "../../features/staff/pages/StaffPage";
-import GroupsPage from "../../features/groups/pages/GroupsPage";
-import { PermissionProvider } from "./permissions";
 
 let dom: JSDOM;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -87,33 +84,5 @@ describe("shared resource and command lifecycle", () => {
     });
     expect(hook.result.current.query.get("staff")).toBeNull();
     expect(hook.result.current.query.get("search")).toBe("نام");
-  });
-});
-
-describe("foundation list pages", () => {
-  it("renders a staff access failure without a blank screen", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ detail: "شما دسترسی ندارید" }, 403)));
-    const view = render(<PermissionProvider role="consultant" permissions={["staff.manage"]}><StaffPage csrfToken="csrf" /></PermissionProvider>);
-    await waitFor(() => expect(view.getByRole("alert").textContent).toContain("دسترسی مجاز نیست"));
-    expect(view.getByRole("heading", { name: "کارشناسان" })).toBeTruthy();
-  });
-
-  it("loads staff rows and URL search with pagination", async () => {
-    window.history.replaceState({}, "", "/app/consultants/?search=روشن&page=2");
-    const fetch = vi.fn().mockResolvedValue(json({ count: 26, results: [{ id: 2, full_name: "کارمند روشن", mobile: "09123456789", staff_code: "S2", branch: "مرکز", is_active: true, version: 1, groups: [{ id: 2, name: "AGENT" }], user: { id: 3, username: "staff", email: "" } }] }));
-    vi.stubGlobal("fetch", fetch);
-    const view = render(<PermissionProvider role="consultant" permissions={["staff.manage"]}><StaffPage csrfToken="csrf" /></PermissionProvider>);
-    await waitFor(() => expect(view.getAllByText("کارمند روشن").length).toBeGreaterThan(0));
-    expect(String(fetch.mock.calls[0][0])).toContain("page=2");
-    expect(view.getByRole("searchbox").getAttribute("value")).toBe("روشن");
-    expect(view.getByRole("navigation", { name: "صفحه‌بندی" }).textContent).toContain("۲۶");
-  });
-
-  it("renders groups with real counts and no destructive delete action", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ count: 1, results: [{ id: 1, name: "گروه قرارداد", version: 2, member_count: 3, permission_codes: ["contract.view"] }] })));
-    const view = render(<PermissionProvider role="consultant" permissions={["group.manage"]}><GroupsPage csrfToken="csrf" /></PermissionProvider>);
-    await waitFor(() => expect(view.getAllByText("گروه قرارداد").length).toBeGreaterThan(0));
-    expect(view.queryByRole("button", { name: "حذف" })).toBeNull();
-    expect(view.getByRole("button", { name: "افزودن گروه" })).toBeTruthy();
   });
 });

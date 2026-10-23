@@ -9,7 +9,6 @@ import { Pipelines } from "./pages/PipelinesPage";
 import { Deals } from "./pages/DealsPage";
 import { Contracts } from "./pages/ContractsPage";
 import { Finance } from "./pages/FinancePage";
-import { Scopes } from "./pages/ScopesPage";
 import { DealTypes } from "./pages/DealTypesPage";
 import { Reports } from "./pages/ReportsPage";
 import { CrmSettings } from "./pages/CrmSettingsPage";
@@ -26,7 +25,6 @@ export default function CrmPages({ csrfToken, page, role, navigate, recordId, em
   if (page === "crm-deals") return <Deals csrfToken={csrfToken} />;
   if (page === "crm-contracts") return <Contracts csrfToken={csrfToken} role={role} />;
   if (page === "crm-finance") return <Finance csrfToken={csrfToken} />;
-  if (page === "crm-scopes") return <Scopes csrfToken={csrfToken} />;
   if (page === "crm-deal-types") return <DealTypes csrfToken={csrfToken} embedded={embedded} />;
   if (page === "crm-reports") return <Reports csrfToken={csrfToken} />;
   if (page === "crm-settings") return <CrmSettings csrfToken={csrfToken} navigate={navigate} embedded={embedded} />;

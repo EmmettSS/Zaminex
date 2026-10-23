@@ -81,7 +81,6 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
     id: "people", heading: "کارشناسان", icon: Users, items: [
       { page: "consultants", label: "فهرست کارشناسان", roles: ["admin", "range_manager"], keywords: "کارشناس مشاور پروفایل" },
       { page: "add-consultant", label: "افزودن کارشناس", roles: ["admin", "range_manager"], auxiliary: true },
-      { page: "crm-scopes", label: "رنج‌ها و تیم‌ها", roles: ["admin", "range_manager"], keywords: "اعضا محدوده مسئول" },
     ],
   },
   {
@@ -94,7 +93,7 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
 
 export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   { page: "settings-workspace", label: "فضای کاری", keywords: "اطلاعات شرکت رنگ سازمانی تم" },
-  { page: "settings-permissions", label: "دسترسی‌ها", keywords: "نقش مجوز گروه" },
+  { page: "settings-permissions", label: "دسترسی‌ها", keywords: "نقش مجوز دسترسی" },
   { page: "settings-ranges", label: "رنج‌ها", keywords: "محدوده عضویت" },
   { page: "crm-settings", label: "تنظیمات گردش کار", keywords: "مهلت ارجاع کمیسیون" },
   { page: "crm-deal-types", label: "انواع معامله", keywords: "شرایط نسخه انتشار" },
