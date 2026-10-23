@@ -188,6 +188,20 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   const [cmdOpen, setCmdOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [logoutConfirm, setLogoutConfirm] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileNavOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [mobileNavOpen]);
+  useEffect(() => {
+    if (mobileNavOpen) return;
+    document.querySelector<HTMLButtonElement>('button[aria-label="منوی اصلی"]')?.focus();
+  }, [mobileNavOpen]);
+  const mobileNavButton = useRef<HTMLButtonElement | null>(null);
 
   const navigate = useCallback(
     (p: Page, paramId?: string | number) => {
@@ -576,13 +590,15 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     async (actionName: "approve" | "reject" | "pause" | "archive" | "unarchive" | "delete" | "sold" | "set_status", propertyFileId: string | number, status?: string, reason?: string) => {
       try {
         const isDelete = actionName === "delete";
-        const url = `/property-files/api/property-files/${propertyFileId}/${isDelete ? "" : actionName + "/"}`;
+        const isTransition = actionName === "approve" || actionName === "reject" || actionName === "set_status";
+        const url = isTransition
+          ? `/listings/api/listings/${propertyFileId}/transition/`
+          : `/property-files/api/property-files/${propertyFileId}/${isDelete ? "" : actionName + "/"}`;
         const method = isDelete ? "DELETE" : "POST";
-        const payload = actionName === "set_status" && status
-          ? { status }
-          : actionName === "reject" && reason
-            ? { reason }
-            : undefined;
+        const targetStatus = actionName === "approve" ? "ACTIVE" : actionName === "reject" ? "DRAFT" : status;
+        const payload = isTransition
+          ? { status: targetStatus, reason: reason || "" }
+          : undefined;
         const body = payload ? JSON.stringify(payload) : undefined;
 
         const res = await apiFetch(url, { method, ...(body ? { body } : {}) }, initialData.csrfToken);
@@ -1963,9 +1979,19 @@ return (
   return (
     <PermissionProvider permissions={permissions}>
     <div className="flex h-screen overflow-hidden bg-background">
-      <Sidebar userId={initialData.currentConsultantId || undefined} role={role} page={page} navigate={navigate} collapsed={collapsed} setCollapsed={setCollapsed} userName={userName} userImageUrl={currentUserImageUrl} ticketUnreadCount={ticketUnreadCount} onLogout={() => setLogoutConfirm(true)} />
+      <div className="hidden md:flex h-full">
+        <Sidebar userId={initialData.currentConsultantId || undefined} role={role} page={page} navigate={navigate} collapsed={collapsed} setCollapsed={setCollapsed} userName={userName} userImageUrl={currentUserImageUrl} ticketUnreadCount={ticketUnreadCount} onLogout={() => setLogoutConfirm(true)} />
+      </div>
+      {mobileNavOpen ? (
+        <div className="fixed inset-0 z-50 flex md:hidden">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setMobileNavOpen(false)} />
+          <div className="relative z-10 flex h-full shadow-xl" role="dialog" aria-modal="true" aria-label="منوی اصلی">
+            <Sidebar userId={initialData.currentConsultantId || undefined} role={role} page={page} navigate={(target, id) => { setMobileNavOpen(false); navigate(target, id); }} collapsed={false} setCollapsed={() => undefined} userName={userName} userImageUrl={currentUserImageUrl} ticketUnreadCount={ticketUnreadCount} onLogout={() => { setMobileNavOpen(false); setLogoutConfirm(true); }} />
+          </div>
+        </div>
+      ) : null}
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-        <TopBar userName={userName} userImageUrl={currentUserImageUrl} role={role} onCmd={() => setCmdOpen(true)} onNotif={() => setNotifOpen((p) => !p)} notifOpen={notifOpen} unreadCount={unreadCount} />
+        <TopBar userName={userName} userImageUrl={currentUserImageUrl} role={role} onCmd={() => setCmdOpen(true)} onNotif={() => setNotifOpen((p) => !p)} onMenu={() => setMobileNavOpen(true)} notifOpen={notifOpen} unreadCount={unreadCount} />
         <main className="flex-1 overflow-y-auto" style={{ scrollbarWidth: "none" }}>
           <React.Suspense fallback={<div className="p-6 text-sm text-muted-foreground">در حال بارگذاری بخش…</div>}>
             {renderPage()}

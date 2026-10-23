@@ -181,7 +181,7 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
     "settings/workflow": "crm-settings",
     "settings/deal-types": "crm-deal-types",
     districts: "manage-districts",
-    "districts/list": "districts",
+    "districts/list": "manage-districts",
     attributes: "manage-attributes",
     "profile": "my-profile",
     "profile/edit": "my-profile-edit",
@@ -283,7 +283,7 @@ export function buildAppPath(page: Page, paramId?: string | number): string {
     case "manage-districts":
       return "/app/districts/";
     case "districts":
-      return "/app/districts/list/";
+      return "/app/districts/";
     case "manage-attributes":
       return "/app/attributes/";
     case "my-profile":

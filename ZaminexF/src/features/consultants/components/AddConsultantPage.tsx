@@ -130,7 +130,7 @@ function AddConsultantPage({
 
       <Card className="space-y-5 p-6">
         <div>
-          <h2 className="text-base font-semibold">ساخت حساب کاربری جدید</h2>
+          <h1 className="text-base font-semibold">ساخت حساب کاربری جدید</h1>
           <p className="mt-1 text-xs text-muted-foreground">
             یک حساب کاربری جدید برای همکار خود ایجاد کرده و نقش، شعبه و دسترسی‌ها را تعیین کنید.
           </p>

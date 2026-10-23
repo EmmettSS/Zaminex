@@ -266,6 +266,10 @@ type PropertyFile = {
   salePrice?: string | number | null;
   deposit?: string | number | null;
   monthlyRent?: string | number | null;
+  terms?: Record<string, unknown>;
+  version?: number;
+  dealTypeVersion?: number | null;
+  termsSchema?: { fields: { key: string; label: string; type: string; unit?: string; required?: boolean }[] };
 };
 
 interface NavSection {

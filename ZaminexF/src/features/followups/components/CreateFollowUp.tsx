@@ -132,7 +132,7 @@ function CreateFollowUp({
         <ChevronRight size={12} /><span className="text-foreground font-medium">{isEdit ? "ویرایش پیگیری" : "ایجاد پیگیری"}</span>
       </div>
       <Card className="p-6 space-y-4">
-        <h2 className="text-base font-semibold">{isEdit ? "ویرایش پیگیری" : "پیگیری جدید"}</h2>
+        <h1 className="text-base font-semibold">{isEdit ? "ویرایش پیگیری" : "پیگیری جدید"}</h1>
         <Input label="عنوان" placeholder="مثال: تماس پیگیری پس از بازدید ملک" value={form.title} onChange={(v) => set("title", v)} required />
         <div className="grid grid-cols-2 gap-4">
           <SelectField label="نوع" value={form.type} onChange={(v) => set("type", v)} options={["Call", "Meeting", "Email", "Site Visit"].map((t) => ({ label: toPersianFollowupType(t), value: t }))} required />

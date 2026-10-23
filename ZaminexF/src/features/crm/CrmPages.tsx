@@ -477,6 +477,7 @@ function Contacts({ csrfToken, navigate, initialRecordId }: { csrfToken: string;
   const [msg, setMsg] = useState("");
   const [selected, setSelected] = useState<Row | null>(null);
   const [editing, setEditing] = useState(false);
+  const [legacyNotes, setLegacyNotes] = useState("");
   const rows: Row[] = data[contactsUrl] || [];
   const relatedUrl = selected ? `/crm/api/contacts/${selected.id}/related/` : "";
   const relatedLoad = useLoad([relatedUrl], csrfToken);
@@ -506,6 +507,17 @@ function Contacts({ csrfToken, navigate, initialRecordId }: { csrfToken: string;
       });
       setMsg("تغییرات شخص ذخیره شد.");
       setEditing(false);
+      setSelected(null);
+      reload();
+    } catch (err) { setMsg(err instanceof Error ? err.message : "خطا"); }
+  }
+
+  async function reviewLegacy() {
+    if (!selected) return;
+    try {
+      await post(csrfToken, `/crm/api/contacts/${selected.id}/review_legacy/`, { legacy_review_status: "REVIEWED", notes: legacyNotes });
+      setMsg("بازبینی هویت ثبت شد.");
+      setLegacyNotes("");
       setSelected(null);
       reload();
     } catch (err) { setMsg(err instanceof Error ? err.message : "خطا"); }
@@ -563,6 +575,13 @@ function Contacts({ csrfToken, navigate, initialRecordId }: { csrfToken: string;
                       <div className="flex gap-2"><Btn type="submit">ذخیره</Btn><Btn type="button" color="light" onClick={() => setEditing(false)}>انصراف</Btn></div>
                     </form>
                   ) : <Btn type="button" color="light" onClick={() => setEditing(true)}>ویرایش شخص</Btn>}
+                  {selected.is_legacy_placeholder || selected.legacy_review_status === "NEEDS_REVIEW" ? (
+                    <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50/70 p-3 dark:border-amber-500/40 dark:bg-amber-500/10">
+                      <p className="text-xs text-amber-900 dark:text-amber-200">این شخص از داده‌های قدیمی منتقل شده و هنوز بازبینی نشده است. پیش از استفاده در پرونده، هویت و شماره تماس را بررسی کنید.</p>
+                      <Field label="یادداشت بازبینی"><input value={legacyNotes} onChange={(event) => setLegacyNotes(event.target.value)} className={inputCls} /></Field>
+                      <Btn type="button" onClick={reviewLegacy}>ثبت بازبینی هویت</Btn>
+                    </div>
+                  ) : null}
                   <div className="border-t pt-3"><h3 className="mb-2 font-semibold">املاک مرتبط</h3>
                     {(related.properties || []).map((item: Row) => (
                       <div key={`property-${item.id}`} className="mb-2 flex items-center justify-between rounded-xl border p-3 text-sm"><span>{item.title} · {item.internal_code}</span><span className="text-xs text-muted-foreground">{item.role === "OWNER" ? "مالک" : "طرف ملک"}{item.ended_at ? " · پایان‌یافته" : ""}</span></div>
