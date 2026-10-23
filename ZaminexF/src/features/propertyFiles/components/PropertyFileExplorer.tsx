@@ -284,13 +284,13 @@ function PropertyFileExplorer({
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {rows.map((propertyFile) => (
-              <Card key={property_file.id} className="flex flex-col overflow-hidden">
+              <Card key={propertyFile.id} className="flex flex-col overflow-hidden">
                 <div
                   className="relative flex h-36 items-end bg-gradient-to-br from-slate-700 to-slate-900 p-3"
                   style={
-                    property_file.imageUrl
+                    propertyFile.imageUrl
                       ? {
-                          backgroundImage: `url(${property_file.imageUrl})`,
+                          backgroundImage: `url(${propertyFile.imageUrl})`,
                           backgroundSize: "cover",
                           backgroundPosition: "center",
                         }
@@ -303,49 +303,49 @@ function PropertyFileExplorer({
                       فعال
                     </span>
                     <span className="rounded-full bg-black/45 px-2 py-0.5 text-[10px] font-semibold text-white/90">
-                      {toPersianChannel(property_file.channel)}
+                      {toPersianChannel(propertyFile.channel)}
                     </span>
                     <span className="rounded-full bg-card/90 px-2 py-0.5 text-[10px] font-bold text-foreground">
-                      {property_file.isMine ? "فایل من" : "فقط‌خواندنی"}
+                      {propertyFile.isMine ? "فایل من" : "فقط‌خواندنی"}
                     </span>
                   </div>
                 </div>
                 <div className="flex flex-1 flex-col p-4">
-                  <h3 className="truncate text-sm font-semibold">{property_file.title}</h3>
-                  <p className="mt-1 truncate text-xs text-muted-foreground">{property_file.propertyTitle}</p>
+                  <h3 className="truncate text-sm font-semibold">{propertyFile.title}</h3>
+                  <p className="mt-1 truncate text-xs text-muted-foreground">{propertyFile.propertyTitle}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                    {(property_file.city || property_file.district) && (
+                    {(propertyFile.city || propertyFile.district) && (
                       <span className="inline-flex items-center gap-1">
                         <MapPin size={11} />
-                        {[property_file.city, property_file.district].filter(Boolean).join("، ")}
+                        {[propertyFile.city, propertyFile.district].filter(Boolean).join("، ")}
                       </span>
                     )}
-                    {property_file.area > 0 && (
+                    {propertyFile.area > 0 && (
                       <span className="inline-flex items-center gap-1">
                         <Ruler size={11} />
-                        {property_file.area.toLocaleString("fa-IR")} متر
+                        {propertyFile.area.toLocaleString("fa-IR")} متر
                       </span>
                     )}
-                    {property_file.propertyType && <span>{property_file.propertyType}</span>}
+                    {propertyFile.propertyType && <span>{propertyFile.propertyType}</span>}
                   </div>
                   <p className="mt-2 text-xs font-bold text-primary">{propertyFilePriceLabel(propertyFile)}</p>
                   <div className="mt-3 flex items-center gap-2 border-t border-border pt-3">
                     <ProfileAvatar
-                      imageUrl={property_file.consultantAvatar}
-                      initials={consultantInitials(property_file.consultantName)}
+                      imageUrl={propertyFile.consultantAvatar}
+                      initials={consultantInitials(propertyFile.consultantName)}
                       size="xs"
                     />
                     <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                      {property_file.consultantName || "کارشناس ثبت نشده"}
+                      {propertyFile.consultantName || "کارشناس ثبت نشده"}
                     </span>
-                    <Badge label={property_file.dealTypeDisplay || toPersianDeal(property_file.dealTypeName) || "—"} variant="muted" />
+                    <Badge label={propertyFile.dealTypeDisplay || toPersianDeal(propertyFile.dealTypeName) || "—"} variant="muted" />
                   </div>
                   <div className="mt-3 flex items-center gap-2">
                     <Btn variant="secondary" size="sm" onClick={() => openPropertyFile(propertyFile)}>
                       <FileText size={13} />
                       جزئیات
                     </Btn>
-                    <Btn variant="primary" size="sm" onClick={() => openDetail(property_file.id)}>
+                    <Btn variant="primary" size="sm" onClick={() => openDetail(propertyFile.id)}>
                       <Send size={13} />
                       معرفی به مشتری
                     </Btn>
