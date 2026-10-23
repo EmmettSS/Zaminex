@@ -259,3 +259,28 @@ class IntegerTomanMigrationTests(TestCase):
         apps = MagicMock()
         apps.get_model.return_value.objects.using.return_value.values_list.return_value.iterator.return_value = [(1, None), (2, Decimal("1200.00"))]
         guard.check_prices(apps, MagicMock())
+
+
+class PropertyPartyShareTests(TestCase):
+    def setUp(self):
+        from apps.properties.models import Property
+
+        self.user = User.objects.create_user(username="party-share-agent", role="AGENT")
+        self.property = Property.objects.create(title="ملک سهم", consultant=self.user, property_type="APARTMENT", area=100, address="نشانی")
+        self.contact = Contact.objects.create(full_name="مالک سهم")
+
+    def test_database_rejects_negative_and_excessive_shares(self):
+        from apps.crm.models import PropertyParty
+
+        for share in (-1, 101):
+            with self.subTest(share=share), self.assertRaises(IntegrityError), transaction.atomic():
+                PropertyParty.objects.create(property=self.property, contact=self.contact, share_percent=share)
+
+    def test_zero_full_and_unknown_shares_are_valid(self):
+        from apps.crm.models import PropertyParty
+
+        for share in (0, 100, None):
+            contact = Contact.objects.create(full_name="ذی‌نفع")
+            party = PropertyParty.objects.create(property=self.property, contact=contact, share_percent=share)
+            party.refresh_from_db()
+            self.assertEqual(party.share_percent, share)

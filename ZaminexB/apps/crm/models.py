@@ -1,4 +1,7 @@
+from decimal import Decimal
+
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from apps.accounts.models import ScopeAlias
@@ -70,7 +73,7 @@ class PropertyParty(models.Model):
 
     property = models.ForeignKey("properties.Property", on_delete=models.CASCADE, related_name="contact_links", verbose_name="ملک")
     contact = models.ForeignKey(Contact, on_delete=models.CASCADE, related_name="property_links", verbose_name="شخص")
-    share_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, verbose_name="سهم درصدی")
+    share_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))], verbose_name="سهم درصدی")
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.OWNER, verbose_name="نقش")
     is_primary = models.BooleanField(default=False, verbose_name="شخص اصلی")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
@@ -79,7 +82,7 @@ class PropertyParty(models.Model):
         db_table = "crm_propertycontact"
         verbose_name = "شخص مرتبط با ملک"
         verbose_name_plural = "اشخاص مرتبط با ملک"
-        constraints = [models.UniqueConstraint(fields=["property", "contact", "role"], name="uq_property_contact_role")]
+        constraints = [models.UniqueConstraint(fields=["property", "contact", "role"], name="uq_property_contact_role"), models.CheckConstraint(condition=models.Q(share_percent__isnull=True) | models.Q(share_percent__gte=0, share_percent__lte=100), name="ck_property_party_share_percent")]
 
 
 class CaseStatus(models.TextChoices):
