@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
@@ -1322,6 +1322,25 @@ class InquiryViewSet(CaseMixin, CrmBase):
     def get_queryset(self):
         return self.scoped_queryset(super().get_queryset(), "inquiry.view")
 
+    def apply_list_query(self, queryset):
+        queryset = super().apply_list_query(queryset)
+        params = self.request.query_params
+        deal_type = str(params.get("deal_type", "")).strip()
+        if deal_type:
+            if not deal_type.isdigit():
+                raise ValidationError({"deal_type": "نوع معامله انتخاب‌شده معتبر نیست."})
+            queryset = queryset.filter(preferences__deal_type_id=int(deal_type)).distinct()
+        for parameter, lookup in (("created_after", "created_at__date__gte"), ("created_before", "created_at__date__lte")):
+            raw = str(params.get(parameter, "")).strip()
+            if not raw:
+                continue
+            try:
+                date.fromisoformat(raw)
+            except ValueError:
+                raise ValidationError({parameter: "تاریخ فیلتر معتبر نیست."})
+            queryset = queryset.filter(**{lookup: raw})
+        return queryset
+
     def create(self, request, *args, **kwargs):
         def run():
             inquiry = inquiry_workflow.create_inquiry(request.user, request.data)
@@ -1419,7 +1438,7 @@ class RescheduleViewSet(CrmBase):
 
 class IntroductionViewSet(CrmBase):
     search_fields = ("property_file__title", "inquiry__code", "inquiry__contact__full_name", "feedback", "status")
-    list_filter_fields = {"status": "status"}
+    list_filter_fields = {"status": "status", "inquiry": "inquiry_id", "property_file": "property_file_id"}
     serializer_class = serializers.IntroductionSerializer
     queryset = models.Introduction.objects.all().select_related("inquiry", "property_file")
 
@@ -1455,7 +1474,7 @@ class IntroductionViewSet(CrmBase):
 class ViewingViewSet(CrmBase):
     allow_create = True
     search_fields = ("introduction__inquiry__code", "introduction__property_file__title", "notes", "result")
-    list_filter_fields = {"result": "result", "assigned_to": "assigned_to_id"}
+    list_filter_fields = {"result": "result", "assigned_to": "assigned_to_id", "inquiry": "introduction__inquiry_id"}
     serializer_class = serializers.ViewingSerializer
     queryset = models.Viewing.objects.all().select_related("introduction")
 
@@ -1580,7 +1599,7 @@ def require_general_manager(user):
 class ContractViewSet(CrmBase):
     allow_create = True
     search_fields = ("contract_number", "deal__inquiry__code", "deal__inquiry__contact__full_name", "status")
-    list_filter_fields = {"status": "status", "deal": "deal_id"}
+    list_filter_fields = {"status": "status", "deal": "deal_id", "inquiry": "deal__inquiry_id"}
     serializer_class = serializers.ContractSerializer
     queryset = (
         models.Contract.objects.all()

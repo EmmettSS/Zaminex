@@ -452,12 +452,20 @@ def match_listings(inquiry_id, user=None):
                 "reasons": reasons,
                 "blockers": blockers,
                 "already_introduced": already_introduced,
+                "buyer_consultant_name": _user_name(inquiry.assigned_to),
+                "seller_consultant_name": _user_name(property_file.assigned_to or property_obj.consultant),
                 "snapshot": property_file_snapshot(property_file),
             }
         )
     results.sort(key=lambda item: (-item["match_percent"], item["property_file_id"]))
     return results
 
+
+
+def _user_name(user):
+    if not user:
+        return ""
+    return user.get_full_name().strip() or user.username
 
 
 def _budget_result(pref, property_file):

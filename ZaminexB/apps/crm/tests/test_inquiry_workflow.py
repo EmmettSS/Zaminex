@@ -446,3 +446,59 @@ class FollowUpCommandTests(InquiryFlowBase):
         self.assertIsNotNone(followup.completed_at)
         self.assertIsNotNone(res.data["next_follow_up"])
         self.assertEqual(FollowUp.objects.filter(inquiry=inquiry, status="scheduled").count(), 1)
+
+
+class IdempotencyAndGuardTests(InquiryFlowBase):
+    def test_viewing_creation_is_idempotent_for_the_same_time(self):
+        inquiry = self.create_accepted_inquiry()
+        self.save_needs(inquiry)
+        intro = self.introduced(inquiry)
+        self.auth(self.agent2)
+        payload = {"introduction": intro.pk, "scheduled_at": (timezone.now() + timedelta(days=1)).isoformat()}
+        first = self.client.post("/crm/api/viewings/", payload, format="json")
+        second = self.client.post("/crm/api/viewings/", payload, format="json")
+        self.assertEqual(first.status_code, 201, first.content)
+        self.assertEqual(second.status_code, 200, second.content)
+        self.assertEqual(first.data["id"], second.data["id"])
+        self.assertEqual(models.Viewing.objects.filter(introduction=intro).count(), 1)
+        self.assertEqual(Task.objects.filter(inquiry=inquiry, task_type=Task.TaskType.VIEWING).count(), 1)
+
+    def test_finalize_is_idempotent_and_keeps_a_single_commission(self):
+        inquiry = self.create_accepted_inquiry()
+        self.save_needs(inquiry)
+        intro = self.introduced(inquiry)
+        viewing = self.completed_viewing(intro)
+        deal = self.agreed_deal(inquiry, intro, viewing)
+        models.CommissionPolicyVersion.objects.create(name="سیاست فروش", deal_type=self.deal_type, version_number=1, calculation_method="PERCENT", parameters={"percent": "2"}, status="PUBLISHED")
+        contract = self.contract_with_terms(deal)
+        for party in contract.parties.all():
+            self.client.post(f"/crm/api/contracts/{contract.pk}/sign/", {"contract_party": party.pk}, format="json")
+        first = self.client.post(f"/crm/api/contracts/{contract.pk}/finalize/", {}, format="json")
+        second = self.client.post(f"/crm/api/contracts/{contract.pk}/finalize/", {}, format="json")
+        self.assertEqual(first.status_code, 200, first.content)
+        self.assertEqual(second.status_code, 200, second.content)
+        self.assertEqual(models.Commission.objects.filter(contract=contract).count(), 1)
+
+    def test_finance_cannot_change_inquiry_stage_or_assignment(self):
+        inquiry = self.create_accepted_inquiry()
+        self.auth(self.finance)
+        close = self.client.post(f"/crm/api/inquiries/{inquiry.pk}/change_status/", {"status": "CLOSED", "reason": "تلاش مالی"}, format="json")
+        assign = self.client.post(f"/crm/api/inquiries/{inquiry.pk}/assign/", {"assigned_to": self.agent.pk, "due_at": (timezone.now() + timedelta(days=2)).isoformat()}, format="json")
+        self.assertIn(close.status_code, (403, 404), close.content)
+        self.assertIn(assign.status_code, (403, 404), assign.content)
+        inquiry.refresh_from_db()
+        self.assertEqual(inquiry.status, models.CaseStatus.ACTIVE)
+        self.assertEqual(inquiry.assigned_to_id, self.agent2.pk)
+
+    def test_closed_inquiry_blocks_needs_and_introduction(self):
+        inquiry = self.create_accepted_inquiry()
+        self.auth(self.manager)
+        closed = self.client.post(f"/crm/api/inquiries/{inquiry.pk}/change_status/", {"status": "CLOSED", "reason": "انصراف متقاضی"}, format="json")
+        self.assertEqual(closed.status_code, 200, closed.content)
+        inquiry.refresh_from_db()
+        needs = self.save_needs(inquiry)
+        self.assertEqual(needs.status_code, 400, needs.content)
+        self.auth(self.agent2)
+        intro = self.client.post(f"/crm/api/inquiries/{inquiry.pk}/introduce/", {"listing_id": self.listing.pk}, format="json")
+        self.assertEqual(intro.status_code, 400, intro.content)
+        self.assertFalse(models.Introduction.objects.filter(inquiry=inquiry).exists())
