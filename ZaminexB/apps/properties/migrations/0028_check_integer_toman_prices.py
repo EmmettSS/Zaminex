@@ -15,6 +15,5 @@ def check_prices(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("properties", "0025_property_review_status_property_review_version_and_more")]
-    run_before = [("properties", "0026_alter_property_price")]
+    dependencies = [("properties", "0026_alter_property_price")]
     operations = [migrations.RunPython(check_prices, migrations.RunPython.noop)]
