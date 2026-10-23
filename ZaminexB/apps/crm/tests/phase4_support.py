@@ -51,6 +51,30 @@ class Phase4FixtureMixin:
     def auth(self, user):
         self.client.force_authenticate(user=user)
 
+    def create_finance_commission(self, contract, *, shares=None, base_amount="1000000", percent="10"):
+        policy = models.CommissionPolicyVersion.objects.create(
+            name="سیاست فروش آزمون",
+            deal_type=self.deal_type,
+            version_number=models.CommissionPolicyVersion.objects.filter(deal_type=self.deal_type).count() + 1,
+            calculation_method="PERCENT",
+            parameters={"percent": percent},
+            status=models.CommissionPolicyVersion.Status.PUBLISHED,
+            effective_from=timezone.now(),
+        )
+        self.auth(self.finance)
+        response = self.client.post(
+            "/crm/api/commissions/create_from_contract/",
+            {
+                "contract": contract.pk,
+                "debtor_contact": self.buyer.pk,
+                "policy_version": policy.pk,
+                "base_amount": base_amount,
+                "shares": shares or [],
+            },
+            format="json",
+        )
+        return policy, response
+
     def make_approved_case(self):
         self.auth(self.agent)
         res = self.client.post(

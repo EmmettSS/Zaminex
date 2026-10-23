@@ -44,6 +44,10 @@ const NOTIFICATION_FILTERS = [
   { value: "property_file_pending_review", label: "بررسی فایل" },
   { value: "ticket_created", label: "تیکت" },
   { value: "ticket_reply", label: "پاسخ تیکت" },
+  { value: "commission_pending", label: "مطالبه کمیسیون" },
+  { value: "commission_approved", label: "تأیید مطالبه" },
+  { value: "payment_recorded", label: "ثبت وجه" },
+  { value: "payment_reversed", label: "برگشت وجه" },
 ];
 
 const ACTIVITY_FILTERS = [

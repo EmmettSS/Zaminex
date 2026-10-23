@@ -4,6 +4,8 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q, Sum
 
 from apps.accounts.permissions import has_permission, user_is_general_manager
+from apps.notifications.models import Notification
+from apps.notifications.services import admin_recipients, notify_users, permission_recipients
 
 from .. import models
 from . import commission_amount, refresh_commission_status, refresh_share_status
@@ -12,6 +14,24 @@ SETTLED_PAYMENT_STATUSES = (
     models.Payment.Status.CONFIRMED,
     models.Payment.Status.REVERSED,
 )
+
+
+def _fa_amount(value):
+    try:
+        return f"{int(Decimal(value)):,}".replace(",", "٬")
+    except (InvalidOperation, TypeError, ValueError):
+        return "۰"
+
+
+def _notify_finance(recipients, *, notification_type, title, message, event_key, metadata):
+    notify_users(
+        recipients,
+        notification_type=notification_type,
+        title=title,
+        message=message,
+        metadata=metadata,
+        event_key_prefix=event_key,
+    )
 
 
 def settled_allocations():
@@ -233,6 +253,14 @@ def create_commission(contract, debtor_contact, user, payload):
     )
     for share in _normalize_shares(payload, amount, user):
         models.CommissionShare.objects.create(commission=commission, **share)
+    _notify_finance(
+        [*permission_recipients("finance.manage", user), *admin_recipients(user)],
+        notification_type=Notification.NotificationType.COMMISSION_PENDING,
+        title="مطالبه کمیسیون در انتظار تأیید",
+        message=f"برای قرارداد {contract.contract_number} مطالبه‌ای به مبلغ {_fa_amount(amount)} تومان ثبت شد.",
+        event_key=f"commission-created:{commission.pk}",
+        metadata={"subject_type": "COMMISSION", "subject_id": commission.pk, "contract_id": contract.pk},
+    )
     return commission
 
 
@@ -259,6 +287,14 @@ def approve_commission(commission, user, payload):
     commission.save()
     commission.shares.filter(status=models.CommissionShare.Status.PENDING).update(
         status=models.CommissionShare.Status.APPROVED
+    )
+    _notify_finance(
+        [*permission_recipients("finance.view", user), *admin_recipients(user)],
+        notification_type=Notification.NotificationType.COMMISSION_APPROVED,
+        title="تأیید مطالبه کمیسیون",
+        message=f"مطالبه قرارداد {commission.contract.contract_number} به مبلغ {_fa_amount(commission.final_amount)} تومان تأیید شد.",
+        event_key=f"commission-approved:{commission.pk}",
+        metadata={"subject_type": "COMMISSION", "subject_id": commission.pk, "contract_id": commission.contract_id},
     )
     return commission
 
@@ -339,6 +375,15 @@ def record_payment(user, validated_data):
         refresh_commission_status(models.Commission.objects.get(pk=commission_id))
     for share_id in shares:
         refresh_share_status(models.CommissionShare.objects.get(pk=share_id))
+    direction_label = "دریافت" if payment.direction == models.Payment.Direction.IN else "پرداخت"
+    _notify_finance(
+        [*permission_recipients("finance.view", user), *admin_recipients(user)],
+        notification_type=Notification.NotificationType.PAYMENT_RECORDED,
+        title=f"ثبت وجه {direction_label}",
+        message=f"وجه {direction_label} به مبلغ {_fa_amount(payment.amount)} تومان ثبت و تخصیص داده شد.",
+        event_key=f"payment-recorded:{payment.pk}",
+        metadata={"subject_type": "PAYMENT", "subject_id": payment.pk},
+    )
     return payment
 
 
@@ -388,6 +433,14 @@ def reverse_payment(payment, user):
         refresh_commission_status(models.Commission.objects.get(pk=commission_id))
     for share_id in set(payment.allocations.values_list("commission_share_id", flat=True)) - {None}:
         refresh_share_status(models.CommissionShare.objects.get(pk=share_id))
+    _notify_finance(
+        [*permission_recipients("finance.view", user), *admin_recipients(user)],
+        notification_type=Notification.NotificationType.PAYMENT_REVERSED,
+        title="برگشت وجه",
+        message=f"وجه شماره {payment.pk} به مبلغ {_fa_amount(payment.amount)} تومان با سند برگشت شماره {reversal.pk} برگشت خورد.",
+        event_key=f"payment-reversed:{reversal.pk}",
+        metadata={"subject_type": "PAYMENT", "subject_id": reversal.pk, "reversal_of": payment.pk},
+    )
     return reversal
 
 

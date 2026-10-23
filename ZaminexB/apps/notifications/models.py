@@ -22,6 +22,10 @@ class Notification(models.Model):
         TICKET_CREATED = 'ticket_created', 'تیکت جدید'
         TICKET_REPLY = 'ticket_reply', 'پاسخ جدید تیکت'
         TICKET_STATUS_CHANGED = 'ticket_status_changed', 'تغییر وضعیت تیکت'
+        COMMISSION_PENDING = 'commission_pending', 'مطالبه کمیسیون در انتظار تأیید'
+        COMMISSION_APPROVED = 'commission_approved', 'تأیید مطالبه کمیسیون'
+        PAYMENT_RECORDED = 'payment_recorded', 'ثبت وجه'
+        PAYMENT_REVERSED = 'payment_reversed', 'برگشت وجه'
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,

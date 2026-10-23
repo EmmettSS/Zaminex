@@ -4,37 +4,14 @@ from django.test import TestCase
 from django.utils import timezone
 
 from apps.crm import models
+from apps.notifications.models import Notification
 from apps.crm.tests.phase4_support import Phase4FixtureMixin
 
 
 class FinanceWorkflowTests(Phase4FixtureMixin, TestCase):
-    def create_commission(self, contract, *, shares=None, base_amount="1000000", percent="10"):
-        policy = models.CommissionPolicyVersion.objects.create(
-            name="سیاست فروش",
-            deal_type=self.deal_type,
-            version_number=1,
-            calculation_method="PERCENT",
-            parameters={"percent": percent},
-            status=models.CommissionPolicyVersion.Status.PUBLISHED,
-            effective_from=timezone.now(),
-        )
-        self.auth(self.finance)
-        res = self.client.post(
-            "/crm/api/commissions/create_from_contract/",
-            {
-                "contract": contract.pk,
-                "debtor_contact": self.buyer.pk,
-                "policy_version": policy.pk,
-                "base_amount": base_amount,
-                "shares": shares or [],
-            },
-            format="json",
-        )
-        return policy, res
-
     def test_commission_uses_published_policy_snapshot_and_keeps_history(self):
         contract, *_ = self.build_finalized_contract()
-        policy, res = self.create_commission(
+        policy, res = self.create_finance_commission(
             contract, shares=[{"beneficiary_user": self.agent2.pk, "share_percent": "40"}]
         )
         self.assertEqual(res.status_code, 201, res.content)
@@ -78,7 +55,7 @@ class FinanceWorkflowTests(Phase4FixtureMixin, TestCase):
 
     def test_partial_receipt_allocation_and_reversal_document(self):
         contract, *_ = self.build_finalized_contract()
-        policy, res = self.create_commission(contract)
+        policy, res = self.create_finance_commission(contract)
         commission = models.Commission.objects.get(pk=res.data["id"])
         self.auth(self.finance)
         approve = self.client.post(f"/crm/api/commissions/{commission.pk}/approve/", {}, format="json")
@@ -130,7 +107,7 @@ class FinanceWorkflowTests(Phase4FixtureMixin, TestCase):
 
     def test_adjustment_requires_reason_and_cannot_drop_below_received(self):
         contract, *_ = self.build_finalized_contract()
-        policy, res = self.create_commission(contract)
+        policy, res = self.create_finance_commission(contract)
         commission = models.Commission.objects.get(pk=res.data["id"])
         self.auth(self.finance)
         rejected = self.client.post(
@@ -150,7 +127,7 @@ class FinanceWorkflowTests(Phase4FixtureMixin, TestCase):
 
     def test_finance_overview_is_scoped_and_lists_claim_states(self):
         contract, *_ = self.build_finalized_contract()
-        policy, res = self.create_commission(contract)
+        policy, res = self.create_finance_commission(contract)
         commission = models.Commission.objects.get(pk=res.data["id"])
         self.auth(self.finance)
         self.client.post(f"/crm/api/commissions/{commission.pk}/approve/", {}, format="json")
@@ -186,3 +163,42 @@ def commission_received(commission):
     from apps.crm.services import finance_workflow
 
     return finance_workflow.commission_received(commission)
+
+
+class FinanceNotificationTests(Phase4FixtureMixin, TestCase):
+    def test_commission_creation_and_approval_notify_once_per_event(self):
+        contract, *_ = self.build_finalized_contract()
+        policy, res = self.create_finance_commission(contract)
+        self.assertEqual(res.status_code, 201, res.content)
+        commission = models.Commission.objects.get(pk=res.data["id"])
+        created = Notification.objects.filter(type="commission_pending").exclude(user=self.finance)
+        self.assertEqual(created.count(), 1)
+        self.assertEqual(created.first().metadata["subject_id"], commission.pk)
+        self.auth(self.finance)
+        self.client.post(f"/crm/api/commissions/{commission.pk}/approve/", {"adjustment_amount": "0"}, format="json")
+        approved = Notification.objects.filter(type="commission_approved").exclude(user=self.finance)
+        self.assertEqual(approved.count(), 1)
+
+    def test_reversal_notifies_the_reversing_document(self):
+        contract, *_ = self.build_finalized_contract()
+        policy, res = self.create_finance_commission(contract)
+        commission = models.Commission.objects.get(pk=res.data["id"])
+        self.auth(self.finance)
+        self.client.post(f"/crm/api/commissions/{commission.pk}/approve/", {}, format="json")
+        payment = self.client.post(
+            "/crm/api/payments/",
+            {
+                "direction": "IN",
+                "contact": self.buyer.pk,
+                "amount": "30000",
+                "paid_at": timezone.now().isoformat(),
+                "allocations": [{"commission": commission.pk, "amount": "30000"}],
+            },
+            format="json",
+        )
+        self.assertEqual(payment.status_code, 201, payment.content)
+        reversal = self.client.post(f"/crm/api/payments/{payment.data['id']}/reverse/", {}, format="json")
+        self.assertEqual(reversal.status_code, 201, reversal.content)
+        note = Notification.objects.filter(type="payment_reversed").exclude(user=self.finance).first()
+        self.assertIsNotNone(note)
+        self.assertEqual(note.metadata["subject_id"], reversal.data["id"])
