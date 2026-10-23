@@ -399,11 +399,14 @@ const scorePropertyFileMatch = (
   candidate: PropertyFileMatchCandidate,
   criteria: PropertyFileMatchCriteria
 ): PropertyFileMatchScore => {
-  const components = [
+  const rawComponents: Array<{ weight: number; result: MatchComponent | null }> = [
     { weight: MATCH_COMPONENT_WEIGHTS.budget, result: scorePropertyFileBudget(candidate, criteria) },
     { weight: MATCH_COMPONENT_WEIGHTS.area, result: scorePropertyFileArea(candidate, criteria) },
     { weight: MATCH_COMPONENT_WEIGHTS.location, result: scorePropertyFileLocation(candidate, criteria) },
-  ].filter((component): component is { weight: number; result: MatchComponent } => !!component.result);
+  ];
+  const components = rawComponents.filter(
+    (component): component is { weight: number; result: MatchComponent } => component.result !== null
+  );
 
   if (!components.length) {
     return { score: 72, reasons: ["نزدیک‌ترین گزینه به درخواست"] };

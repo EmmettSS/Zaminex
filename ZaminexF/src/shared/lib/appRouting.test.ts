@@ -39,7 +39,7 @@ describe("app route mapping", () => {
       ["admin-dashboard", "/app/admin/dashboard/"],
       ["consultant-dashboard", "/app/consultant/dashboard/"],
       ["my-properties", "/app/my-properties/"],
-      ["my-property-files", "/app/my-propertyFiles/"],
+      ["my-property-files", "/app/my-property-files/"],
       ["property-files-explore", "/app/property-files/explore/"],
       ["tasks-kanban", "/app/tasks/board/"],
       ["tasks-calendar", "/app/tasks/calendar/"],

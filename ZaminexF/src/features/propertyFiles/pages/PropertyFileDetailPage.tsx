@@ -42,11 +42,12 @@ function PropertyFileDetailPage({
   }
 
   const { can } = usePermissions();
-  const canEditPropertyFile = can("propertyFile.edit");
-  const canReviewPropertyFile = can("propertyFile.review");
-  const canChangeStatus = can("propertyFile.status");
+  const canEditPropertyFile = can("property_file.edit");
+  const canReviewPropertyFile = can("property_file.review");
+  const canChangeStatus = can("property_file.status");
   const [statusModal, setStatusModal] = useState(false);
   const consultantName = propertyFile.assigned_to_detail?.name || "واگذار نشده";
+  const propertyDetail = propertyFile.property_detail;
 
   const statusBadge = (st: string) => {
     const map: Record<string, string> = {
@@ -91,24 +92,24 @@ function PropertyFileDetailPage({
       <div className="flex-1 overflow-y-auto p-6 bg-background">
         <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-5">
           <div className="lg:col-span-2 space-y-5">
-            {propertyFile.property_detail && (
+            {propertyDetail && (
               <Card className="p-5 overflow-hidden">
                 <h3 className="text-sm font-semibold mb-3">ملک مرتبط</h3>
                 <div className="flex gap-4 items-start">
-                  {propertyFile.property_detail.image_url ? (
+                  {propertyDetail.image_url ? (
                     <div className="w-28 h-20 flex-shrink-0 rounded-xl overflow-hidden bg-secondary">
-                      <img src={propertyFile.property_detail.image_url} alt={propertyFile.property_detail.title || 'ملک'} className="w-full h-full object-cover" />
+                      <img src={propertyDetail.image_url} alt={propertyDetail.title || 'ملک'} className="w-full h-full object-cover" />
                     </div>
                   ) : null}
                   <div className="flex-1 min-w-0">
-                    <h4 className="text-base font-bold truncate">{propertyFile.property_detail.title || 'عنوان نامشخص'}</h4>
+                    <h4 className="text-base font-bold truncate">{propertyDetail.title || 'عنوان نامشخص'}</h4>
                     <div className="flex flex-wrap gap-2 mt-2 text-xs text-muted-foreground">
-                      {propertyFile.property_detail.internal_code && <span>کد: {propertyFile.property_detail.internal_code}</span>}
-                      {propertyFile.property_detail.district && <span>· {propertyFile.property_detail.district}</span>}
-                      {propertyFile.property_detail.area != null && <span>· مساحت: {(propertyFile.property_detail.area as number).toLocaleString("fa-IR")} متر</span>}
-                      {propertyFile.property_detail.floor != null && <span>· طبقه: {propertyFile.property_detail.floor}</span>}
+                      {propertyDetail.internal_code && <span>کد: {propertyDetail.internal_code}</span>}
+                      {propertyDetail.district && <span>· {propertyDetail.district}</span>}
+                      {propertyDetail.area != null && <span>· مساحت: {(propertyDetail.area as number).toLocaleString("fa-IR")} متر</span>}
+                      {propertyDetail.floor != null && <span>· طبقه: {propertyDetail.floor}</span>}
                     </div>
-                    <Btn variant="secondary" size="xs" className="mt-3" onClick={() => navigate("property-detail", propertyFile.property_detail.id)}>
+                    <Btn variant="secondary" size="xs" className="mt-3" onClick={() => navigate("property-detail", propertyDetail.id)}>
                       مشاهده جزئیات ملک
                     </Btn>
                   </div>
