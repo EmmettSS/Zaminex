@@ -1,8 +1,13 @@
 from rest_framework.routers import DefaultRouter
 
-from . import views
+from . import views, foundation_api
 
 router = DefaultRouter()
+router.register("deal-types", foundation_api.DealTypeViewSet, basename="crm-deal-types")
+router.register("me", foundation_api.MeViewSet, basename="crm-me")
+router.register("staff", foundation_api.StaffViewSet, basename="crm-staff")
+router.register("groups", foundation_api.GroupViewSet, basename="crm-groups")
+router.register("permissions", foundation_api.PermissionViewSet, basename="crm-permissions")
 router.register("contacts", views.ContactViewSet, basename="contacts")
 router.register("scopes", views.ManagementScopeViewSet, basename="scopes")
 router.register("scope-memberships", views.ScopeMembershipViewSet, basename="scope-memberships")

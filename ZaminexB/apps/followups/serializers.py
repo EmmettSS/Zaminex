@@ -72,7 +72,7 @@ class FollowUpWriteSerializer(serializers.ModelSerializer):
     )
     
     consultantId = serializers.PrimaryKeyRelatedField(
-        queryset=User.objects.filter(role__in=["AGENT", "RANGE_MANAGER"]),
+        queryset=User.objects.filter(groups__name__in=["AGENT", "RANGE_MANAGER"]),
         source="consultant",
         required=True,
     )

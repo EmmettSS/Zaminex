@@ -168,12 +168,13 @@ class PropertyViewSet(viewsets.ModelViewSet):
             "district__city__province",
         )
         if self.action == "list":
-            qs = qs.prefetch_related("images", "property_files__deal_type")
+            qs = qs.prefetch_related("consultant__groups", "images", "property_files__deal_type")
         else:
             qs = qs.select_related(
                 "appraisal_report",
                 "appraisal_report__uploaded_by",
             ).prefetch_related(
+                "consultant__groups",
                 "images",
                 "followups",
                 "tasks",

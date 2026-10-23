@@ -50,7 +50,7 @@ class Property(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="properties",
-        limit_choices_to={"role__in": ["AGENT", "RANGE_MANAGER"]},
+        limit_choices_to={"groups__name__in": ["AGENT", "RANGE_MANAGER"]},
         verbose_name="کارشناس مسئول",
     )
 

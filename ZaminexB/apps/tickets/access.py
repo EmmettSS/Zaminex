@@ -39,20 +39,20 @@ def is_active_recipient(user) -> bool:
 
 
 def active_recipient_queryset(current_user=None):
-    qs = User.objects.filter(is_active=True, role__in=["ADMIN", "AGENT", "RANGE_MANAGER"])
+    qs = User.objects.filter(is_active=True, groups__name__in=["GENERAL_MANAGER", "AGENT", "RANGE_MANAGER"])
     if current_user and getattr(current_user, "is_authenticated", False):
         qs = qs.exclude(pk=current_user.pk)
         
     qs = qs.filter(
         (
-            Q(role__in=["AGENT", "RANGE_MANAGER"])
+            Q(groups__name__in=["AGENT", "RANGE_MANAGER"])
             & (
                 Q(consultant_profile__isnull=True)
                 | Q(consultant_profile__is_active=True)
             )
         )
         | (
-            Q(role="ADMIN")
+            Q(groups__name="GENERAL_MANAGER")
             & (Q(admin_profile__isnull=True) | Q(admin_profile__is_active=True))
         )
     )

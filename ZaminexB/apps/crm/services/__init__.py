@@ -14,7 +14,7 @@ from apps.accounts.scoping import team_user_ids
 from apps.notifications.services import notify_users
 from apps.tasks.models import Task
 
-from . import models
+from .. import models
 
 
 def workflow_settings():

@@ -129,7 +129,7 @@ class PasswordResetRequestView(APIView):
         except User.DoesNotExist:
             return Response({"success": True, "message": "درخواست شما ثبت شد"})
         
-        admins = User.objects.filter(role="ADMIN")
+        admins = User.objects.filter(groups__name="GENERAL_MANAGER")
         for admin in admins:
             Notification.objects.create(
                 user=admin,
@@ -154,7 +154,7 @@ class LoginStatsView(APIView):
             "totalProperties": Property.active_objects.count(),
             "activeConsultants": ConsultantProfile.objects.filter(
                 is_active=True,
-                user__role__in=[UserRole.AGENT, UserRole.RANGE_MANAGER],
+                user__groups__name__in=["AGENT", "RANGE_MANAGER"],
             ).count(),
             "soldProperties": Property.objects.filter(
                 status=Property.Status.SOLD
@@ -210,7 +210,7 @@ class AdminPasswordChangeView(APIView):
         target_user.set_password(new_password)
         target_user.save()
         
-        admins = User.objects.filter(role="ADMIN")
+        admins = User.objects.filter(groups__name="GENERAL_MANAGER")
         admin_name = request.user.get_full_name() or request.user.username
         target_name = target_user.get_full_name() or target_user.username
         

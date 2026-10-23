@@ -68,7 +68,7 @@ class PropertyFileSerializer(AttributeValuesMixin, serializers.ModelSerializer):
     attributes = serializers.SerializerMethodField()
     attributeDetails = serializers.SerializerMethodField()
     assigned_to = serializers.PrimaryKeyRelatedField(
-        queryset=User.objects.filter(role__in=["AGENT", "RANGE_MANAGER"]),
+        queryset=User.objects.filter(groups__name__in=["AGENT", "RANGE_MANAGER"]),
         required=False,
         allow_null=True,
     )

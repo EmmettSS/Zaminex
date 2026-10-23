@@ -42,7 +42,6 @@ class Command(BaseCommand):
         user.first_name = options["first_name"].strip() or user.first_name
         user.last_name = options["last_name"].strip() or user.last_name
         user.email = options["email"].strip() or user.email
-        user.role = UserRole.ADMIN
         user.is_staff = True
         user.is_superuser = True
         user.is_active = True

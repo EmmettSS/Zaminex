@@ -494,6 +494,7 @@ class DealTypeVersion(models.Model):
     deal_type = models.ForeignKey(DealType, on_delete=models.CASCADE, related_name="versions", verbose_name="نوع معامله")
     version_number = models.PositiveIntegerField(verbose_name="شماره نسخه")
     family = models.CharField(max_length=20, choices=DealTypeFamily.choices, default=DealTypeFamily.SALE, verbose_name="خانواده رفتاری")
+    terms_schema = models.JSONField(default=dict, blank=True, verbose_name="تعریف شرایط معامله")
     financial_fields = models.JSONField(default=list, blank=True, verbose_name="فیلدهای مالی")
     required_roles = models.JSONField(default=list, blank=True, verbose_name="نقش‌های طرفین")
     rules = models.JSONField(default=dict, blank=True, verbose_name="قواعد")
@@ -508,6 +509,23 @@ class DealTypeVersion(models.Model):
         verbose_name_plural = "نسخه‌های نوع معامله"
         ordering = ["deal_type", "version_number"]
         constraints = [models.UniqueConstraint(fields=["deal_type", "version_number"], name="uq_deal_type_version")]
+
+    def clean(self):
+        from .terms import default_terms_schema, validate_terms_schema
+
+        if not self.terms_schema:
+            self.terms_schema = default_terms_schema(self.family)
+        validate_terms_schema(self.terms_schema)
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        if self.pk:
+            previous = type(self).objects.filter(pk=self.pk, status=self.Status.PUBLISHED).first()
+            if previous:
+                names = [field.attname for field in self._meta.concrete_fields if field.name not in {"updated_at"}]
+                if any(getattr(previous, name) != getattr(self, name) for name in names):
+                    raise ValidationError({"status": "نسخه منتشرشده قابل بازنویسی نیست؛ نسخه تازه ایجاد کنید."})
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.deal_type} - {self.version_number}"

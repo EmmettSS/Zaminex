@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 def _admin_ids() -> list[int]:
     from apps.accounts.models import User
 
-    return list(User.objects.filter(role="ADMIN").values_list("id", flat=True))
+    return list(User.objects.filter(groups__name="GENERAL_MANAGER").values_list("id", flat=True))
 
 
 def _invalidate_property(prop_id) -> None:

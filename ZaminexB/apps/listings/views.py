@@ -244,7 +244,7 @@ def _active_property_file_queryset(user=None, params=None):
         "assigned_to",
         "assigned_to__consultant_profile",
         "assigned_to__admin_profile",
-    ).prefetch_related("property__images")
+    ).prefetch_related("property__images", "property__consultant__groups", "assigned_to__groups")
 
 
 class PublicPropertyFileExploreView(generics.ListAPIView):
@@ -358,6 +358,7 @@ class PropertyFileViewSet(viewsets.ModelViewSet):
                 'property', 'created_by', 'assigned_to', 'deal_type'
             )
 
+        qs = qs.prefetch_related("created_by__groups", "assigned_to__groups")
         if self.action == "list":
             qs = qs.select_related(
                 'assigned_to__consultant_profile',

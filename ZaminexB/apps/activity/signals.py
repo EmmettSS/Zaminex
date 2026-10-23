@@ -339,7 +339,7 @@ def log_followup_delete(sender, instance, **kwargs):
     )
 
 
-@receiver(pre_save, sender="accounts.ConsultantProfile")
+@receiver(pre_save, sender="accounts.StaffProfile")
 @skip_on_raw
 def cache_old_consultant_active(sender, instance, **kwargs):
     if instance.pk:
@@ -350,7 +350,7 @@ def cache_old_consultant_active(sender, instance, **kwargs):
             instance._old_cp_active = None
 
 
-@receiver(post_save, sender="accounts.ConsultantProfile")
+@receiver(post_save, sender="accounts.StaffProfile")
 @skip_on_raw
 def log_consultant_save(sender, instance, created, **kwargs):
     if created:

@@ -11,24 +11,7 @@ from .permission_catalog import DEFAULT_ROLE_PERMISSIONS, PERMISSION_CODES
 def user_group_names(user) -> set[str]:
     if not user or not getattr(user, "is_authenticated", False):
         return set()
-    cached = getattr(user, "_zaminex_group_names", None)
-    if cached is not None:
-        return cached
-    try:
-        names = set(user.groups.values_list("name", flat=True))
-    except Exception:
-        names = set()
-    if not names:
-        legacy = {
-            UserRole.ADMIN: "GENERAL_MANAGER",
-            UserRole.RANGE_MANAGER: "RANGE_MANAGER",
-            UserRole.AGENT: "AGENT",
-            UserRole.FINANCE: "FINANCE",
-        }.get(getattr(user, "role", ""))
-        if legacy:
-            names = {legacy}
-    user._zaminex_group_names = names
-    return names
+    return {group.name for group in user.groups.all()}
 
 
 def user_role_codes(user) -> set[str]:
@@ -37,13 +20,11 @@ def user_role_codes(user) -> set[str]:
         role_code = GROUP_ROLE_MAP.get(name)
         if role_code:
             codes.add(role_code)
-    if not codes and getattr(user, "role", ""):
-        codes.add(user.role)
     return codes
 
 
 def user_is_general_manager(user) -> bool:
-    return GROUP_GENERAL_MANAGER in user_group_names(user) or getattr(user, "role", "") == UserRole.ADMIN
+    return GROUP_GENERAL_MANAGER in user_group_names(user)
 
 
 def permission_codes_for_user(user) -> set[str]:
@@ -53,31 +34,19 @@ def permission_codes_for_user(user) -> set[str]:
     if user_is_general_manager(user):
         return set(PERMISSION_CODES)
 
-    cached = getattr(user, "_zaminex_permission_codes", None)
-    if cached is not None:
-        return cached
+    return set(user.groups.values_list("permissions__codename", flat=True)) & set(PERMISSION_CODES)
 
-    role_codes = user_role_codes(user)
-    configured_roles = {
-        role.code: set(role.permissions.values_list("code", flat=True))
-        for role in Role.objects.filter(code__in=role_codes).prefetch_related("permissions")
-    }
-    codes = set()
-    for role_code in role_codes:
-        if role_code in configured_roles:
-            codes |= configured_roles[role_code]
-        else:
-            codes |= set(DEFAULT_ROLE_PERMISSIONS.get(role_code, frozenset()))
-    user._zaminex_permission_codes = codes
-    return codes
 
 
 def has_permission(user, code: str) -> bool:
     if user_is_general_manager(user):
         return True
+    codes = permission_codes_for_user(user)
+    if code in codes:
+        return True
     if code.startswith("listing."):
         code = f"property_file.{code.split('.', 1)[1]}"
-    return code in permission_codes_for_user(user)
+    return code in codes
 
 
 def require_permission(user, code: str, message: str = "شما به این بخش دسترسی ندارید."):

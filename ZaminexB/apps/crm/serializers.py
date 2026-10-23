@@ -1,4 +1,7 @@
 from rest_framework import serializers
+from django.db import transaction
+
+from .phones import normalize_phone
 
 from apps.accounts.models import SalesRange, ScopeMembership, ScopeTransferHistory
 from apps.basics.models import DealTypeVersion
@@ -7,6 +10,11 @@ from . import models
 
 
 class ContactPhoneSerializer(serializers.ModelSerializer):
+    def validate_phone(self, value):
+        if not normalize_phone(value):
+            raise serializers.ValidationError("شماره تماس باید شامل رقم باشد.")
+        return value
+
     class Meta:
         model = models.ContactPhone
         fields = ["id", "phone", "normalized_phone", "label", "is_primary"]
@@ -19,20 +27,29 @@ class ContactSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = models.Contact
-        fields = ["id", "full_name", "national_code", "email", "notes", "phones", "duplicate_phone_ids", "is_legacy_placeholder", "legacy_review_status", "legacy_review_notes", "legacy_reviewed_by", "legacy_reviewed_at", "created_at", "updated_at"]
-        read_only_fields = ["is_legacy_placeholder", "legacy_review_status", "legacy_review_notes", "legacy_reviewed_by", "legacy_reviewed_at", "created_at", "updated_at"]
+        fields = ["id", "version", "full_name", "national_code", "email", "notes", "phones", "duplicate_phone_ids", "is_legacy_placeholder", "legacy_review_status", "legacy_review_notes", "legacy_reviewed_by", "legacy_reviewed_at", "created_at", "updated_at"]
+        read_only_fields = ["version", "is_legacy_placeholder", "legacy_review_status", "legacy_review_notes", "legacy_reviewed_by", "legacy_reviewed_at", "created_at", "updated_at"]
+
+    def validate_phones(self, value):
+        numbers = [normalize_phone(item.get("phone", "")) for item in value]
+        if len(numbers) != len(set(numbers)):
+            raise serializers.ValidationError("یک شماره تماس بیش از یک بار برای این شخص وارد شده است.")
+        if sum(bool(item.get("is_primary")) for item in value) > 1:
+            raise serializers.ValidationError("فقط یک شماره تماس می‌تواند اصلی باشد.")
+        return value
 
     def get_duplicate_phone_ids(self, obj):
         numbers = list(obj.phones.values_list("normalized_phone", flat=True))
         if not numbers:
             return []
         return list(
-            models.Contact.objects.filter(phones__normalized_phone__in=numbers)
+            models.Contact.objects.filter(pk__in=self.context.get("visible_contact_ids", []), phones__normalized_phone__in=numbers)
             .exclude(pk=obj.pk)
             .distinct()
             .values_list("id", flat=True)
         )
 
+    @transaction.atomic
     def create(self, validated_data):
         phones = validated_data.pop("phones", [])
         contact = models.Contact.objects.create(**validated_data)
@@ -40,6 +57,7 @@ class ContactSerializer(serializers.ModelSerializer):
             models.ContactPhone.objects.create(contact=contact, normalized_phone=normalize_phone(item.get("phone", "")), **{k: v for k, v in item.items() if k != "normalized_phone"})
         return contact
 
+    @transaction.atomic
     def update(self, instance, validated_data):
         phones = validated_data.pop("phones", None)
         for key, value in validated_data.items():
@@ -51,12 +69,6 @@ class ContactSerializer(serializers.ModelSerializer):
                 models.ContactPhone.objects.create(contact=instance, normalized_phone=normalize_phone(item.get("phone", "")), **{k: v for k, v in item.items() if k != "normalized_phone"})
         return instance
 
-
-def normalize_phone(value):
-    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
-    if digits.startswith("98") and len(digits) > 10:
-        digits = "0" + digits[2:]
-    return digits
 
 
 class SalesRangeSerializer(serializers.ModelSerializer):
@@ -87,11 +99,25 @@ class ScopeTransferHistorySerializer(serializers.ModelSerializer):
 
 
 class DealTypeVersionSerializer(serializers.ModelSerializer):
+    def validate(self, attrs):
+        if self.initial_data.get("status", "DRAFT") != "DRAFT":
+            raise serializers.ValidationError({"status": "برای انتشار نسخه از فرمان انتشار استفاده کنید."})
+        return attrs
+
+    def validate_terms_schema(self, value):
+        from django.core.exceptions import ValidationError
+        from apps.basics.terms import validate_terms_schema
+
+        try:
+            return validate_terms_schema(value)
+        except ValidationError as exc:
+            raise serializers.ValidationError(exc.message_dict["terms_schema"])
+
     deal_type_name = serializers.CharField(source="deal_type.display_name", read_only=True)
 
     class Meta:
         model = DealTypeVersion
-        fields = ["id", "deal_type", "deal_type_name", "version_number", "family", "financial_fields", "required_roles", "rules", "status", "published_at", "created_by", "created_at", "updated_at"]
+        fields = ["id", "deal_type", "deal_type_name", "version_number", "family", "terms_schema", "financial_fields", "required_roles", "rules", "status", "published_at", "created_by", "created_at", "updated_at"]
         read_only_fields = ["published_at", "created_by", "created_at", "updated_at"]
 
 

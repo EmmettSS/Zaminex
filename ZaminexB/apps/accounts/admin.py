@@ -38,20 +38,18 @@ admin.site.has_permission = types.MethodType(_admin_has_permission, admin.site)
 
 @admin.register(User)
 class UserAdmin(DjangoUserAdmin):
-    fieldsets = DjangoUserAdmin.fieldsets + (
-        ("نقش کاربری", {"fields": ("role",)}),
-    )
+    fieldsets = DjangoUserAdmin.fieldsets
     add_fieldsets = (
         (
             None,
             {
                 "classes": ("wide",),
-                "fields": ("username", "password1", "password2", "role", "is_staff"),
+                "fields": ("username", "password1", "password2", "is_staff", "groups"),
             },
         ),
     )
     list_display = ("username", "email", "first_name", "last_name", "role", "is_staff", "is_active")
-    list_filter = ("role", "is_staff", "is_active", "groups")
+    list_filter = ("is_staff", "is_active", "groups")
 
 
 

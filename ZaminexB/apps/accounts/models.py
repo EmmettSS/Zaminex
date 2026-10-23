@@ -1,4 +1,4 @@
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, Group
 from django.conf import settings
 from django.core.validators import RegexValidator
 from django.db import models
@@ -28,13 +28,31 @@ ROLE_GROUP_MAP = {value: key for key, value in GROUP_ROLE_MAP.items()}
 
 
 class User(AbstractUser):
-    role = models.CharField(
-        max_length=20,
-        choices=UserRole.choices,
-        default=UserRole.AGENT,
-        db_index=True,
-        verbose_name="نقش کاربری",
-    )
+    def __init__(self, *args, **kwargs):
+        self._initial_role = kwargs.pop("role", None)
+        super().__init__(*args, **kwargs)
+
+    @property
+    def role(self):
+        if not self.pk:
+            return ""
+        from .permissions import user_group_names
+
+        names = user_group_names(self)
+        for group_name, role_code in GROUP_ROLE_MAP.items():
+            if group_name in names:
+                return role_code
+        return ""
+
+    def save(self, *args, **kwargs):
+        adding = self._state.adding
+        super().save(*args, **kwargs)
+        if adding:
+            role_code = self._initial_role or (UserRole.ADMIN if self.is_superuser else UserRole.AGENT)
+            group_name = ROLE_GROUP_MAP.get(role_code)
+            if group_name:
+                self.groups.add(Group.objects.get_or_create(name=group_name)[0])
+            self._initial_role = None
 
     class Meta:
         verbose_name = "کاربر"
@@ -105,14 +123,14 @@ class SalesRange(models.Model):
         settings.AUTH_USER_MODEL,
         blank=True,
         related_name="managed_ranges",
-        limit_choices_to={"role": UserRole.RANGE_MANAGER},
+        limit_choices_to={"groups__name": GROUP_RANGE_MANAGER},
         verbose_name="مدیران رنج",
     )
     members = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
         blank=True,
         related_name="sales_ranges",
-        limit_choices_to={"role": UserRole.AGENT},
+        limit_choices_to={"groups__name": GROUP_AGENT},
         verbose_name="کارشناسان رنج",
     )
     is_active = models.BooleanField(default=True, verbose_name="فعال")
@@ -145,7 +163,7 @@ class LoginAttempt(models.Model):
         return self.username
 
 
-class ConsultantProfile(models.Model):
+class StaffProfile(models.Model):
     mobile_validator = RegexValidator(
         regex=r"^09\d{9}$",
         message="شماره موبایل معتبر نیست. شماره باید با ۰۹ شروع شود و ۱۱ رقم باشد.",
@@ -160,15 +178,18 @@ class ConsultantProfile(models.Model):
     full_name = models.CharField(max_length=255, verbose_name="نام و نام خانوادگی")
     mobile = models.CharField(max_length=11, validators=[mobile_validator], unique=True, null=True, blank=True, verbose_name="شماره موبایل")
     branch = models.CharField(max_length=255, verbose_name="شعبه")
-    profile_image = models.ImageField(upload_to="consultants/profile/", blank=True, null=True, verbose_name="تصویر پروفایل", # apps.common.media looks this column up on every avatar request.
+    profile_image = models.ImageField(upload_to="consultants/profile/", blank=True, null=True, verbose_name="تصویر پروفایل",
         db_index=True)
     hired_at = models.DateField(default=datetime.date.today, verbose_name="تاریخ استخدام")
+    staff_code = models.CharField(max_length=40, unique=True, null=True, blank=True, verbose_name="کد پرسنلی")
+    version = models.PositiveIntegerField(default=1, verbose_name="نسخه")
     notes = models.TextField(blank=True, verbose_name="یادداشت‌ها")
     is_active = models.BooleanField(default=True, verbose_name="فعال")
 
     class Meta:
-        verbose_name = "پروفایل کارشناس"
-        verbose_name_plural = "پروفایل‌های کارشناسان"
+        db_table = "accounts_consultantprofile"
+        verbose_name = "پروفایل کارمند"
+        verbose_name_plural = "پروفایل‌های کارکنان"
         ordering = ["full_name"]
 
     def __str__(self):
@@ -316,7 +337,7 @@ class AdminProfile(models.Model):
     full_name = models.CharField(max_length=255, blank=True, verbose_name="نام و نام خانوادگی")
     mobile = models.CharField(max_length=11, validators=[mobile_validator], null=True, blank=True, verbose_name="شماره موبایل")
     branch = models.CharField(max_length=255, blank=True, default="شعبه مرکزی", verbose_name="شعبه")
-    profile_image = models.ImageField(upload_to="admins/profile/", blank=True, null=True, verbose_name="تصویر پروفایل", # apps.common.media looks this column up on every avatar request.
+    profile_image = models.ImageField(upload_to="admins/profile/", blank=True, null=True, verbose_name="تصویر پروفایل",
         db_index=True)
     hired_at = models.DateField(default=datetime.date.today, verbose_name="تاریخ استخدام")
     notes = models.TextField(blank=True, verbose_name="یادداشت‌ها")
@@ -394,3 +415,18 @@ class ScopeTransferHistory(models.Model):
 
 
 ManagementScope = LegacyManagementScope
+
+
+ConsultantProfile = StaffProfile
+
+
+class GroupSettings(models.Model):
+    group = models.OneToOneField(Group, on_delete=models.CASCADE, related_name="crm_settings", verbose_name="گروه")
+    version = models.PositiveIntegerField(default=1, verbose_name="نسخه")
+
+    class Meta:
+        verbose_name = "تنظیمات گروه"
+        verbose_name_plural = "تنظیمات گروه‌ها"
+
+
+UserGroupMembership = User.groups.through

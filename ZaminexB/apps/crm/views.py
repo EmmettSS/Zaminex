@@ -220,6 +220,7 @@ class CrmBase(viewsets.ModelViewSet):
     allow_create = False
     allow_update = False
     allow_destroy = False
+    ordering_fields = ("id",)
 
     def apply_list_query(self, queryset):
         params = self.request.query_params
@@ -232,7 +233,16 @@ class CrmBase(viewsets.ModelViewSet):
         for parameter, field in self.list_filter_fields.items():
             value = str(params.get(parameter, "")).strip()
             if value and len(value) <= 80:
+                if field == "is_active":
+                    if value not in {"true", "false", "1", "0"}:
+                        raise ValidationError({parameter: "وضعیت فعال معتبر نیست."})
+                    value = value in {"true", "1"}
+                elif field.endswith("_id") or field.endswith("__id"):
+                    value = _integer(value, parameter, minimum=1)
                 queryset = queryset.filter(**{field: value})
+        ordering = params.get("ordering", "")
+        if ordering and ordering.lstrip("-") in self.ordering_fields:
+            queryset = queryset.order_by(ordering, "pk")
         return queryset
 
     def filter_queryset(self, queryset):
@@ -387,6 +397,9 @@ def add_deal_participant(deal, payload, user):
 
 
 class ContactViewSet(CrmBase):
+    def get_serializer_context(self):
+        return {**super().get_serializer_context(), "visible_contact_ids": self.get_queryset().values_list("pk", flat=True)}
+
     allow_create = True
     allow_update = True
     search_fields = ("full_name", "national_code", "email", "phones__phone", "property_cases__code", "inquiries__code")

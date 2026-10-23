@@ -211,6 +211,7 @@ class AISettingsPermissionTests(TestCase):
         cls.viewer = User.objects.create_user(
             username="ai-viewer", password="pw", role="ADMIN", is_staff=True
         )
+        cls.viewer.groups.clear()
         cls.consultant = User.objects.create_user(
             username="ai-consultant", password="pw", role="AGENT"
         )
@@ -235,4 +236,4 @@ class AISettingsPermissionTests(TestCase):
     def test_staff_without_the_change_permission_cannot_run_the_test(self):
         self.client.force_login(self.viewer)
         response = self.client.post(TEST_URL, FORM_PAYLOAD)
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 302)

@@ -120,7 +120,7 @@ class PublicPropertyFileInquiryView(APIView):
             recipient = active_recipient_queryset().filter(pk=recipient.pk).first()
         if recipient is None:
             recipient = active_recipient_queryset(request.user).filter(
-                role="ADMIN"
+                groups__name="GENERAL_MANAGER"
             ).first()
         if recipient is None:
             return Response(
@@ -898,7 +898,7 @@ class TicketRecipientOptionsView(APIView):
             and is_admin
         )
         if include_inactive:
-            queryset = User.objects.filter(role__in=["ADMIN", "AGENT", "RANGE_MANAGER"])
+            queryset = User.objects.filter(groups__name__in=["GENERAL_MANAGER", "AGENT", "RANGE_MANAGER"])
             if not include_self:
                 queryset = queryset.exclude(pk=request.user.pk)
             queryset = queryset.select_related(
@@ -910,7 +910,7 @@ class TicketRecipientOptionsView(APIView):
             from apps.accounts.scoping import team_user_ids
 
             ids = team_user_ids(request.user) or set()
-            queryset = queryset.filter(Q(pk__in=ids) | Q(role="ADMIN"))
+            queryset = queryset.filter(Q(pk__in=ids) | Q(groups__name="GENERAL_MANAGER"))
         q = (request.query_params.get("q") or "").strip()
         if q:
             queryset = queryset.filter(

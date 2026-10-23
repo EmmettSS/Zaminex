@@ -49,7 +49,7 @@ def notify_users(users, *, notification_type, title, message, metadata=None):
 def admin_recipients(actor=None):
     from apps.accounts.models import User, UserRole
 
-    queryset = User.objects.filter(role=UserRole.ADMIN, is_active=True)
+    queryset = User.objects.filter(groups__name="GENERAL_MANAGER", is_active=True)
     actor_id = getattr(actor, "pk", None)
     if actor_id and getattr(actor, "role", "") == UserRole.ADMIN:
         queryset = queryset.exclude(pk=actor_id)
@@ -67,7 +67,7 @@ def permission_recipients(permission_code, actor=None):
     )
     if not role_codes:
         return []
-    users = User.objects.filter(role__in=role_codes, is_active=True).distinct()
+    users = User.objects.filter(groups__name__in=["GENERAL_MANAGER" if code == "ADMIN" else code for code in role_codes], is_active=True).distinct()
     actor_id = getattr(actor, "pk", None)
     recipients = []
     for user in users:

@@ -411,7 +411,7 @@ class Command(BaseCommand):
                 self.stderr.write("error: no properties in the database; "
                                    "drop --skip-seed to seed benchmark data.")
                 return
-            admin = User.objects.filter(role="ADMIN", is_active=True).first()
+            admin = User.objects.filter(groups__name="GENERAL_MANAGER", is_active=True).first()
             if admin is None:
                 self.stderr.write("error: --skip-seed needs an active ADMIN user "
                                    "to measure the admin-scoped endpoints.")

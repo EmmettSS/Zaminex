@@ -69,7 +69,7 @@ class Task(models.Model):
         null=True,
         blank=True,
         related_name="assigned_tasks",
-        limit_choices_to={"role": "AGENT"},
+        limit_choices_to={"groups__name": "AGENT"},
         help_text="Consultant assigned to this task",
         verbose_name="مسئول انجام",
     )

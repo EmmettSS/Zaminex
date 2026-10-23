@@ -9,6 +9,7 @@ class LegacyReviewStatus(models.TextChoices):
 
 
 class Contact(models.Model):
+    version = models.PositiveIntegerField(default=1, verbose_name="نسخه")
     full_name = models.CharField(max_length=255, verbose_name="نام و نام خانوادگی")
     national_code = models.CharField(max_length=20, blank=True, db_index=True, verbose_name="کد ملی")
     email = models.EmailField(blank=True, verbose_name="ایمیل")
@@ -32,6 +33,17 @@ class Contact(models.Model):
 
 
 class ContactPhone(models.Model):
+    def save(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+        from .phones import normalize_phone
+
+        self.normalized_phone = normalize_phone(self.phone)
+        if not self.normalized_phone:
+            raise ValidationError({"phone": "شماره تماس باید شامل رقم باشد."})
+        if kwargs.get("update_fields") is not None:
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"normalized_phone"}
+        super().save(*args, **kwargs)
+
     contact = models.ForeignKey(Contact, on_delete=models.CASCADE, related_name="phones", verbose_name="شخص")
     phone = models.CharField(max_length=32, verbose_name="شماره تماس")
     normalized_phone = models.CharField(max_length=32, db_index=True, verbose_name="شماره نرمال‌شده")
@@ -47,7 +59,7 @@ class ContactPhone(models.Model):
         return self.phone
 
 
-class PropertyContact(models.Model):
+class PropertyParty(models.Model):
     class Role(models.TextChoices):
         OWNER = "OWNER", "مالک"
         REPRESENTATIVE = "REPRESENTATIVE", "نماینده"
@@ -56,11 +68,13 @@ class PropertyContact(models.Model):
 
     property = models.ForeignKey("properties.Property", on_delete=models.CASCADE, related_name="contact_links", verbose_name="ملک")
     contact = models.ForeignKey(Contact, on_delete=models.CASCADE, related_name="property_links", verbose_name="شخص")
+    share_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, verbose_name="سهم درصدی")
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.OWNER, verbose_name="نقش")
     is_primary = models.BooleanField(default=False, verbose_name="شخص اصلی")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
 
     class Meta:
+        db_table = "crm_propertycontact"
         verbose_name = "شخص مرتبط با ملک"
         verbose_name_plural = "اشخاص مرتبط با ملک"
         constraints = [models.UniqueConstraint(fields=["property", "contact", "role"], name="uq_property_contact_role")]
@@ -688,3 +702,6 @@ class WorkflowSettings(models.Model):
     def load(cls):
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
+
+
+PropertyContact = PropertyParty
