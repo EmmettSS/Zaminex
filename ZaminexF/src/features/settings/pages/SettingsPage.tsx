@@ -11,6 +11,7 @@ import { ProfileAvatar } from "../../../shared/components/ui/ProfileAvatar";
 import { KpiCard } from "../../../shared/components/ui/KpiCard";
 import { EmptyState } from "../../../shared/components/ui/EmptyState";
 import { PageHeader } from "../../../shared/components/ui/PageHeader";
+import { CrmPages } from "../../crm/CrmPages";
 import { ConfirmModal } from "../../../shared/components/ConfirmModal";
 import { Pagination } from "../../../shared/components/Pagination";
 import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox";
@@ -99,7 +100,7 @@ function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigat
   const [savingLoginMethod, setSavingLoginMethod] = useState(false);
 
   useEffect(() => {
-    if (page === "settings-users") navigate("settings-workspace");
+    if (page === "settings-users") { /* users tab active */ }
     else if (page === "settings-login-options" && !canManageLogin) navigate("settings-workspace");
   }, [page, navigate, canManageLogin]);
 
@@ -594,6 +595,9 @@ function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigat
           )}
         </Card>
       )}
+      {page === "crm-settings" && <CrmPages csrfToken={csrfToken} page={page} role={role} navigate={navigate} />}
+      {page === "crm-deal-types" && <CrmPages csrfToken={csrfToken} page={page} role={role} navigate={navigate} />}
+      {page === "settings-users" && <Card className="p-6"><h2 className="text-sm font-semibold">مدیریت کاربران</h2><p className="text-xs text-muted-foreground">مدیریت کاربران و دسترسی‌ها از پنل ادمین و اینجا قابل انجام است.</p></Card>}
     </div>
   );
 }
