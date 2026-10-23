@@ -201,7 +201,114 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
             "attributes", "attributeDetails",
             "isShared",
             "ownerFirstName", "ownerLastName", "ownerPhone",
+            "reviewStatus", "propertyCaseId", "propertyCaseCode",
+            "parties", "structuredAppraisal", "changeHistory",
         ]
+
+    reviewStatus = serializers.CharField(source="review_status", read_only=True)
+    propertyCaseId = serializers.SerializerMethodField()
+    propertyCaseCode = serializers.SerializerMethodField()
+    parties = serializers.SerializerMethodField()
+    structuredAppraisal = serializers.SerializerMethodField()
+    changeHistory = serializers.SerializerMethodField()
+
+    def get_propertyCaseId(self, obj):
+        case = getattr(obj, "registration_case", None)
+        return case.pk if case else None
+
+    def get_propertyCaseCode(self, obj):
+        case = getattr(obj, "registration_case", None)
+        return case.code if case else None
+
+    def get_parties(self, obj):
+        result = []
+        for link in obj.contact_links.all():
+            if link.ended_at is not None:
+                continue
+            phones = sorted(link.contact.phones.all(), key=lambda p: (not p.is_primary, p.pk))
+            result.append(
+                {
+                    "id": link.pk,
+                    "contact": link.contact_id,
+                    "fullName": link.contact.full_name,
+                    "phone": phones[0].phone if phones else "",
+                    "email": link.contact.email,
+                    "role": link.role,
+                    "roleDisplay": link.get_role_display(),
+                    "sharePercent": str(link.share_percent) if link.share_percent is not None else None,
+                    "isPrimary": link.is_primary,
+                }
+            )
+        return result
+
+    def get_structuredAppraisal(self, obj):
+        case = getattr(obj, "registration_case", None)
+        appraisal = getattr(case, "appraisal", None) if case else None
+        if appraisal is None:
+            return None
+        return {
+            "id": appraisal.pk,
+            "version": appraisal.version,
+            "reportText": appraisal.report_text,
+            "visitNotes": appraisal.visit_notes,
+            "findings": appraisal.findings or {},
+            "isComplete": appraisal.is_complete,
+            "archivedReports": appraisal.archived_reports or [],
+            "updatedAt": appraisal.updated_at,
+        }
+
+    def get_changeHistory(self, obj):
+        from apps.crm import models as crm_models
+
+        events = []
+        case = getattr(obj, "registration_case", None)
+        if case is not None:
+            for item in crm_models.StageTransitionHistory.objects.select_related("changed_by").filter(
+                subject_type="PROPERTY_CASE", subject_id=case.pk
+            )[:40]:
+                actor = (item.changed_by.get_full_name() or item.changed_by.username) if item.changed_by else "سامانه"
+                events.append(
+                    {
+                        "id": f"stage-{item.pk}",
+                        "kind": "transition",
+                        "fromValue": item.from_stage,
+                        "toValue": item.to_stage,
+                        "reason": item.reason,
+                        "actor": actor,
+                        "createdAt": item.changed_at,
+                    }
+                )
+        for item in crm_models.StageTransitionHistory.objects.select_related("changed_by").filter(
+            subject_type="PROPERTY", subject_id=obj.pk
+        )[:30]:
+            actor = (item.changed_by.get_full_name() or item.changed_by.username) if item.changed_by else "سامانه"
+            events.append(
+                {
+                    "id": f"prop-{item.pk}",
+                    "kind": "property",
+                    "fromValue": item.from_stage,
+                    "toValue": item.to_stage,
+                    "reason": item.reason,
+                    "actor": actor,
+                    "createdAt": item.changed_at,
+                }
+            )
+        for rev in obj.reviews.select_related("submitted_by", "reviewed_by").all()[:20]:
+            actor_user = rev.reviewed_by or rev.submitted_by
+            actor = (actor_user.get_full_name() or actor_user.username) if actor_user else "سامانه"
+            events.append(
+                {
+                    "id": f"review-{rev.pk}",
+                    "kind": "review",
+                    "fromValue": f"v{rev.version}",
+                    "toValue": rev.decision,
+                    "reason": rev.reason,
+                    "actor": actor,
+                    "createdAt": rev.reviewed_at or rev.submitted_at,
+                }
+            )
+        events.sort(key=lambda entry: entry["createdAt"], reverse=True)
+        return events
 
     def get_isShared(self, obj):
         return False
@@ -391,6 +498,9 @@ _PROPERTY_LIST_EXCLUDED = {
     "appraisalReport",
     "attributes",
     "attributeDetails",
+    "parties",
+    "structuredAppraisal",
+    "changeHistory",
     "pricePerSqm",
     "daysOnMarket",
     "spatialDensityRatio",

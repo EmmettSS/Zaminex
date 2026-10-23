@@ -68,6 +68,7 @@ class PropertyParty(models.Model):
     class Role(models.TextChoices):
         OWNER = "OWNER", "مالک"
         REPRESENTATIVE = "REPRESENTATIVE", "نماینده"
+        OWNER_REPRESENTATIVE = "OWNER_REPRESENTATIVE", "نماینده مالک"
         TENANT = "TENANT", "مستأجر"
         OTHER = "OTHER", "سایر"
 
@@ -75,7 +76,7 @@ class PropertyParty(models.Model):
     contact = models.ForeignKey(Contact, on_delete=models.CASCADE, related_name="property_links", verbose_name="شخص")
     ended_at = models.DateTimeField(null=True, blank=True, verbose_name="پایان ارتباط")
     share_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))], verbose_name="سهم درصدی")
-    role = models.CharField(max_length=20, choices=Role.choices, default=Role.OWNER, verbose_name="نقش")
+    role = models.CharField(max_length=30, choices=Role.choices, default=Role.OWNER, verbose_name="نقش")
     is_primary = models.BooleanField(default=False, verbose_name="شخص اصلی")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
 
@@ -86,10 +87,20 @@ class PropertyParty(models.Model):
         constraints = [models.UniqueConstraint(fields=["property", "contact", "role"], name="uq_property_contact_role"), models.CheckConstraint(condition=models.Q(share_percent__isnull=True) | models.Q(share_percent__gte=0, share_percent__lte=100), name="ck_property_party_share_percent")]
 
 
+class LeadSource(models.TextChoices):
+    OWNER_REFERRAL = "OWNER_REFERRAL", "مراجعه یا تماس مالک"
+    ADVISOR_NETWORK = "ADVISOR_NETWORK", "شبکه ارتباطی مشاور"
+    PORTAL = "PORTAL", "پرتال و آگهی"
+    REFERRAL = "REFERRAL", "معرفی"
+    WALK_IN = "WALK_IN", "حضوری"
+    OTHER = "OTHER", "سایر"
+
+
 class CaseStatus(models.TextChoices):
     ACTIVE = "ACTIVE", "فعال"
     COMPLETED = "COMPLETED", "تکمیل‌شده"
     CLOSED = "CLOSED", "بسته"
+    CANCELLED = "CANCELLED", "لغوشده"
     DUPLICATE = "DUPLICATE", "تکراری"
 
 
@@ -102,6 +113,7 @@ class AcceptanceStatus(models.TextChoices):
     UNASSIGNED = "UNASSIGNED", "ارجاع‌نشده"
     PENDING = "PENDING", "در انتظار پذیرش مسئول"
     ACCEPTED = "ACCEPTED", "پذیرفته‌شده توسط مسئول"
+    REJECTED = "REJECTED", "رد شده"
     WITHDRAWAL_PENDING = "WITHDRAWAL_PENDING", "در انتظار تصمیم انصراف"
 
 
@@ -109,6 +121,7 @@ class PropertyRegistrationRequest(ScopeAlias, models.Model):
     code = models.CharField(max_length=40, unique=True, db_index=True, verbose_name="کد پرونده")
     contact = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name="property_cases", verbose_name="شخص مرتبط")
     description = models.TextField(blank=True, verbose_name="شرح اولیه")
+    lead_source = models.CharField(max_length=30, choices=LeadSource.choices, default=LeadSource.OWNER_REFERRAL, blank=True, verbose_name="منبع سرنخ")
     property_title = models.CharField(max_length=255, blank=True, verbose_name="عنوان ملک")
     legacy_scope_id = models.PositiveIntegerField(null=True, blank=True, editable=False)
     sales_range = models.ForeignKey("accounts.SalesRange", on_delete=models.PROTECT, null=True, blank=True, related_name="property_cases", verbose_name="رنج مسئول")
@@ -123,6 +136,7 @@ class PropertyRegistrationRequest(ScopeAlias, models.Model):
     due_at = models.DateTimeField(null=True, blank=True, verbose_name="موعد انجام")
     resulting_property = models.OneToOneField("properties.Property", on_delete=models.SET_NULL, null=True, blank=True, related_name="registration_case", verbose_name="ملک حاصل")
     status = models.CharField(max_length=20, choices=CaseStatus.choices, default=CaseStatus.ACTIVE, verbose_name="وضعیت پرونده")
+    status_snapshot = models.JSONField(default=dict, blank=True, verbose_name="تصویر وضعیت پیش از بستن")
     is_legacy = models.BooleanField(default=False, db_index=True, verbose_name="پرونده انتقال‌یافته از داده‌های قدیمی")
     legacy_review_status = models.CharField(max_length=20, choices=LegacyReviewStatus.choices, default=LegacyReviewStatus.NOT_REQUIRED, db_index=True, verbose_name="وضعیت بازبینی داده قدیمی")
     legacy_review_notes = models.TextField(blank=True, verbose_name="یادداشت بازبینی داده قدیمی")
@@ -161,6 +175,7 @@ class PropertyAppraisal(models.Model):
     report_text = models.TextField(blank=True, verbose_name="گزارش کارشناسی")
     visit_notes = models.TextField(blank=True, verbose_name="توضیحات بازدید")
     is_complete = models.BooleanField(default=False, verbose_name="کارشناسی کامل است")
+    archived_reports = models.JSONField(default=list, blank=True, verbose_name="گزارش‌های بایگانی‌شده قبلی")
     version = models.PositiveIntegerField(default=1, verbose_name="نسخه")
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="updated_appraisals", verbose_name="آخرین ویرایش‌کننده")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
@@ -204,6 +219,8 @@ class AssignmentHistory(models.Model):
     class Action(models.TextChoices):
         ASSIGNED = "ASSIGNED", "ارجاع"
         ACCEPTED = "ACCEPTED", "پذیرش"
+        REJECTED = "REJECTED", "رد ارجاع"
+        REASSIGNED = "REASSIGNED", "تغییر مسئول"
         WITHDRAWAL_REQUESTED = "WITHDRAWAL_REQUESTED", "درخواست انصراف"
         WITHDRAWAL_APPROVED = "WITHDRAWAL_APPROVED", "تأیید انصراف"
         WITHDRAWAL_REJECTED = "WITHDRAWAL_REJECTED", "رد انصراف"

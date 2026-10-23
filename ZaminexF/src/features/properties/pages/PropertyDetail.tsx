@@ -34,15 +34,18 @@ import { PropertyAISummary } from "../components/PropertyAISummary";
 import { formatJalali, formatJalaliDT } from "../../../shared/lib/jdate";
 import { PropertyTicketForm } from "../../tickets/components/PropertyTicketModal";
 import { ReviewReasonModal } from "../../../shared/components/ReviewReasonModal";
+import { supplyStatusBadgeMeta, formatFaInt } from "../../crm/lib/supplyDomain";
 
 const PROPERTY_DETAIL_SECTIONS: Record<string, string> = {
   "نمای کلی": "property-overview",
+  "مالکان و نمایندگان": "property-parties",
   "گالری": "property-gallery",
   "فایل‌ها": "property-propertyFiles",
   "وظایف": "property-tasks",
   "پیگیری‌ها": "property-followups",
   "گزارش": "property-report",
   "گزارش کارشناسی": "property-appraisal",
+  "تاریخچه تغییرات": "property-history",
   "تیکت": "property-tickets",
 };
 
@@ -140,8 +143,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
         if (cancelled) return;
         setPropertyPropertyFiles(collected);
         loadedTabsRef.current.propertyFiles = propertyKey;
-      } catch (err) {
-        console.error("Error fetching property propertyFiles:", err);
+      } catch {
       } finally {
         if (!cancelled) setPropertyFilesLoading(false);
       }
@@ -166,8 +168,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
           setPropertyTasks(items);
           loadedTabsRef.current.tasks = propertyKey;
         }
-      } catch (err) {
-        console.error("Error fetching property tasks:", err);
+      } catch {
       } finally {
         if (!cancelled) setTasksLoading(false);
       }
@@ -192,8 +193,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
           setPropertyFollowups(items);
           loadedTabsRef.current.followups = propertyKey;
         }
-      } catch (err) {
-        console.error("Error fetching property followups:", err);
+      } catch {
       } finally {
         if (!cancelled) setFollowupsLoading(false);
       }
@@ -219,8 +219,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
         const items = Array.isArray(data) ? data : (data.results ?? []);
         setPropertyTickets(items);
       }
-    } catch (err) {
-      console.error("Error fetching property tickets:", err);
+    } catch {
     } finally {
       setTicketsLoading(false);
     }
@@ -313,7 +312,11 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
               <span className="text-foreground font-medium">{property.internalCode || '—'}</span>
             </div>
             <h1 className="text-lg font-bold">{property.title}</h1>
-            <div className="flex items-center gap-2 mt-1">
+            <div className="flex flex-wrap items-center gap-2 mt-1">
+              {(() => {
+                const reviewMeta = supplyStatusBadgeMeta("property_review", (property as Record<string, unknown>).reviewStatus as string | undefined);
+                return <Badge label={`وضعیت بررسی: ${reviewMeta.label}`} variant={reviewMeta.variant} dot />;
+              })()}
               {statusBadge(propStatus)}
               <Badge label={toPersianDeal(property.transactionType || 'sale')} variant="muted" />
               <span className="text-xs text-muted-foreground flex items-center gap-1">
@@ -326,6 +329,11 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
             </div>
           </div>
           <div className="flex flex-wrap gap-2 flex-shrink-0">
+            {(property as Record<string, unknown>).propertyCaseId ? (
+              <Btn variant="secondary" size="sm" onClick={() => navigate("crm-property-cases", Number((property as Record<string, unknown>).propertyCaseId))}>
+                <FileText size={13} />پروندهٔ تأمین ({String((property as Record<string, unknown>).propertyCaseCode || (property as Record<string, unknown>).propertyCaseId)})
+              </Btn>
+            ) : null}
             {canReviewProperty && propStatus === "Draft" && (
               <>
                 <Btn variant="primary" size="sm" disabled={reviewSaving || !onApprove} onClick={async () => {
@@ -333,7 +341,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                   setReviewSaving(true);
                   try { await onApprove(String(property.id)); } finally { setReviewSaving(false); }
                 }}>
-                  <Check size={13} />{reviewSaving ? "در حال بررسی…" : "تأیید و انتشار"}
+                  <Check size={13} />{reviewSaving ? "در حال بررسی…" : "تأیید ملک"}
                 </Btn>
                 <Btn variant="outline" size="sm" disabled={reviewSaving || !onReject} onClick={() => setShowRejectModal(true)}>
                   <X size={13} />بازگرداندن برای اصلاح
@@ -1003,6 +1011,109 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                 )}
               </Card>
             </div>
+          </section>
+        )}
+
+        {tab === "مالکان و نمایندگان" && (
+          <section id={PROPERTY_DETAIL_SECTIONS["مالکان و نمایندگان"]} aria-label="مالکان و نمایندگان" className="scroll-mt-28 max-w-4xl">
+            <Card className="p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold">مالکان و نمایندگان ثبت‌شده (PropertyParty)</h3>
+                {(property as Record<string, unknown>).propertyCaseId ? (
+                  <Btn variant="secondary" size="sm" onClick={() => navigate("crm-property-register", Number((property as Record<string, unknown>).propertyCaseId))}>
+                    ویرایش در کارشناسی پرونده
+                  </Btn>
+                ) : null}
+              </div>
+              {(() => {
+                const rawParties = ((property as Record<string, unknown>).parties as Array<Record<string, unknown>> | undefined) || [];
+                if (!rawParties.length) {
+                  return (
+                    <EmptyState
+                      icon={<Users size={26} />}
+                      title="شخص مرتبطی ثبت نشده است"
+                      description="اطلاعات مالکان و نمایندگان از طریق مرحلهٔ کارشناسی پرونده ثبت می‌شود."
+                    />
+                  );
+                }
+                return (
+                  <div className="space-y-2.5">
+                    {rawParties.map((party, idx) => (
+                      <div key={String(party.id || idx)} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3.5 text-xs">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <strong className="text-sm font-semibold text-foreground">{String(party.fullName || party.full_name || "نامشخص")}</strong>
+                            <Badge
+                              label={party.role === "OWNER_REPRESENTATIVE" || party.role === "REPRESENTATIVE" ? "نماینده مالک" : "مالک"}
+                              variant={party.isPrimary ? "success" : "info"}
+                            />
+                            {party.isPrimary ? <Badge label="طرف اصلی" variant="teal" /> : null}
+                          </div>
+                          <div className="text-muted-foreground">
+                            شماره تماس: <span className="font-mono">{String(party.phone || "نامشخص")}</span>
+                          </div>
+                        </div>
+                        <div className="rounded-lg bg-secondary px-3 py-1.5 font-semibold text-foreground">
+                          سهم مالکیت: {party.sharePercent != null ? `${formatFaInt(String(party.sharePercent))}٪` : "نامشخص"}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+            </Card>
+          </section>
+        )}
+
+        {tab === "تاریخچه تغییرات" && (
+          <section id={PROPERTY_DETAIL_SECTIONS["تاریخچه تغییرات"]} aria-label="تاریخچه تغییرات" className="scroll-mt-28 max-w-4xl">
+            <Card className="p-5 space-y-4">
+              <h3 className="text-sm font-semibold">تاریخچهٔ تغییرات کارشناسی و بررسی ملک</h3>
+              {(() => {
+                const historyRows = ((property as Record<string, unknown>).changeHistory as Array<Record<string, unknown>> | undefined) || [];
+                const appraisalObj = (property as Record<string, unknown>).structuredAppraisal as Record<string, unknown> | undefined;
+                const archivedReports = (appraisalObj?.archived_reports as Array<Record<string, unknown>> | undefined) || [];
+                if (!historyRows.length && !archivedReports.length) {
+                  return (
+                    <EmptyState
+                      icon={<History size={26} />}
+                      title="تاریخچه‌ای ثبت نشده است"
+                      description="سوابق بررسی مدیر و گزارش‌های بایگانی‌شدهٔ کارشناسی در این بخش نمایش داده می‌شوند."
+                    />
+                  );
+                }
+                return (
+                  <div className="space-y-3">
+                    {historyRows.map((entry, idx) => (
+                      <div key={String(entry.id || idx)} className="rounded-xl border border-border p-3.5 text-xs space-y-1">
+                        <div className="flex flex-wrap justify-between gap-2 font-semibold text-foreground">
+                          <span>{String(entry.title || entry.decisionDisplay || entry.decision || "رویداد بررسی")}</span>
+                          <span className="text-muted-foreground">
+                            {entry.at ? formatJalaliDT(String(entry.at)) : "نامشخص"}
+                          </span>
+                        </div>
+                        <div className="text-muted-foreground">
+                          نسخه: {formatFaInt(entry.version as number | string | null)} · ثبت‌کننده: {String(entry.actor || entry.reviewedBy || entry.submittedBy || "سامانه")}
+                          {entry.reason ? ` · توضیح: ${String(entry.reason)}` : ""}
+                        </div>
+                      </div>
+                    ))}
+                    {archivedReports.map((rep, idx) => (
+                      <div key={`arch-${idx}`} className="rounded-xl border border-amber-500/35 bg-amber-500/5 p-3.5 text-xs space-y-1">
+                        <div className="flex flex-wrap justify-between gap-2 font-semibold text-foreground">
+                          <span>گزارش کارشناسی بایگانی‌شده پس از بازگشایی</span>
+                          <span className="text-muted-foreground">
+                            {rep.archived_at ? formatJalaliDT(String(rep.archived_at)) : "نامشخص"}
+                          </span>
+                        </div>
+                        {rep.reopen_reason ? <p className="text-muted-foreground">علت بازگشایی: {String(rep.reopen_reason)}</p> : null}
+                        {rep.report_text ? <p className="whitespace-pre-wrap text-foreground">{String(rep.report_text)}</p> : null}
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+            </Card>
           </section>
         )}
       </div>

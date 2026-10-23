@@ -46,6 +46,7 @@ import { fmtShort, cx, requiredFieldMsg, propertyStatusToUI, toPersianType, toPe
 import { apiFetch, readJson, apiErrorMessage, onSessionExpired, beginIntentionalLogout, SESSION_EXPIRED_MESSAGE } from "../shared/lib/apiClient";
 import { buildAppPath, getPageTitle, parseAppLocation } from "../shared/lib/appRouting";
 import { PermissionProvider, pageIsAllowed } from "../shared/lib/permissions";
+import { subscribeSupplyCountersRefresh } from "../features/crm/lib/supplyDomain";
 
 export type { Page, Role, Property, PropertyReportPayload, BadgeV };
 
@@ -178,6 +179,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   const [recentActivities, setRecentActivities] = useState<any[]>([]);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [pendingReviewCount, setPendingReviewCount] = useState(0);
   const [ticketUnreadCount, setTicketUnreadCount] = useState(0);
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(initialRoute.ticketId ?? null);
   const [selectedCrmRecordId, setSelectedCrmRecordId] = useState<string | null>(initialRoute.crmRecordId ?? null);
@@ -238,8 +240,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       }
 
       setSelectedCrmRecordId(
-        ["crm-property-cases", "crm-inquiries", "crm-contacts"].includes(nextPage)
-          ? id ?? null
+        ["crm-property-register", "crm-property-cases", "crm-inquiries", "crm-contacts"].includes(nextPage)
+          ? id ? String(id) : null
           : null,
       );
       const destination = buildAppPath(nextPage, id);
@@ -280,6 +282,52 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, [fallbackPage]);
+
+  useEffect(() => {
+    if (page === "add-property") {
+      navigate("crm-property-register");
+    }
+  }, [page, navigate]);
+
+  const refreshSupplyCounters = useCallback(async () => {
+    if (!initialData.isAuthenticated) return;
+    if (role === "admin" || role === "range_manager") {
+      try {
+        const revRes = await apiFetch("/crm/api/reviews/?decision=PENDING&page_size=1", { method: "GET" }, initialData.csrfToken);
+        if (revRes.ok) {
+          const revBody = await readJson(revRes);
+          const count = Array.isArray(revBody)
+            ? revBody.length
+            : typeof revBody?.count === "number"
+              ? revBody.count
+              : Array.isArray(revBody?.results)
+                ? revBody.results.length
+                : 0;
+          setPendingReviewCount(count);
+        }
+      } catch {
+      }
+    } else {
+      setPendingReviewCount(0);
+    }
+    try {
+      const notifRes = await apiFetch("/common/api/notifications/", { method: "GET" }, initialData.csrfToken);
+      if (notifRes.ok) {
+        const notifData = await readJson(notifRes);
+        const list = Array.isArray(notifData) ? notifData : (notifData?.results || []);
+        setNotifications(list);
+        setUnreadCount(list.filter((n: { is_read?: boolean; read?: boolean }) => !n.is_read && !n.read).length);
+      }
+    } catch {
+    }
+  }, [initialData.isAuthenticated, initialData.csrfToken, role]);
+
+  useEffect(() => {
+    void refreshSupplyCounters();
+    return subscribeSupplyCountersRefresh(() => {
+      void refreshSupplyCounters();
+    });
+  }, [refreshSupplyCounters, page]);
 
   useEffect(() => {
     if (!initialData.isAuthenticated) return;
@@ -1500,7 +1548,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     />
   );
 
-  const renderCrmPage = () => <CrmPages csrfToken={initialData.csrfToken} page={page} role={role} navigate={navigate} recordId={selectedCrmRecordId} />;
+  const renderCrmPage = () => <CrmPages csrfToken={initialData.csrfToken} page={page} role={role} currentUserId={currentConsultantId} navigate={navigate} recordId={selectedCrmRecordId} />;
 
   const renderPage = () => {
     const pageRegistry: Partial<Record<Page, () => React.ReactNode>> = {
@@ -1569,22 +1617,6 @@ return (
             onBack={() => {
               if (pid) navigate("property-detail", pid); else navigate("properties");
             }}
-          />
-        );
-      },
-      "add-property": () => {
-        return (
-          <AddPropertyWizard
-            navigate={navigate}
-            role={role}
-            onSubmit={submitProperty}
-            onUploadImages={uploadPropertyImages}
-            isSubmitting={propertyFormSubmitting}
-            submitError={propertyFormError}
-            consultants={consultants}
-            districtsList={districtsList}
-            properties={properties}
-            csrfToken={initialData.csrfToken}
           />
         );
       },
@@ -1903,7 +1935,9 @@ return (
     pageRegistry["tickets-all"] = pageRegistry["tickets-sent"];
     pageRegistry["create-ticket"] = pageRegistry["tickets-sent"];
     pageRegistry["crm-property-register"] = pageRegistry["crm-inbox"];
+    pageRegistry["add-property"] = pageRegistry["crm-inbox"];
     pageRegistry["crm-property-cases"] = pageRegistry["crm-inbox"];
+    pageRegistry["crm-reviews"] = pageRegistry["crm-inbox"];
     pageRegistry["crm-inquiries"] = pageRegistry["crm-inbox"];
     pageRegistry["crm-contacts"] = pageRegistry["crm-inbox"];
     pageRegistry["crm-pipelines"] = pageRegistry["crm-inbox"];
@@ -1978,13 +2012,13 @@ return (
     <PermissionProvider permissions={permissions}>
     <div className="flex h-screen overflow-hidden bg-background">
       <div className="hidden md:flex h-full">
-        <Sidebar userId={initialData.currentConsultantId || undefined} role={role} page={page} navigate={navigate} collapsed={collapsed} setCollapsed={setCollapsed} userName={userName} userImageUrl={currentUserImageUrl} ticketUnreadCount={ticketUnreadCount} onLogout={() => setLogoutConfirm(true)} />
+        <Sidebar userId={initialData.currentConsultantId || undefined} role={role} page={page} navigate={navigate} collapsed={collapsed} setCollapsed={setCollapsed} userName={userName} userImageUrl={currentUserImageUrl} ticketUnreadCount={ticketUnreadCount} pendingReviewCount={pendingReviewCount} onLogout={() => setLogoutConfirm(true)} />
       </div>
       {mobileNavOpen ? (
         <div className="fixed inset-0 z-50 flex md:hidden">
           <div className="absolute inset-0 bg-black/40" onClick={() => setMobileNavOpen(false)} />
           <div className="relative z-10 flex h-full shadow-xl" role="dialog" aria-modal="true" aria-label="منوی اصلی">
-            <Sidebar userId={initialData.currentConsultantId || undefined} role={role} page={page} navigate={(target, id) => { setMobileNavOpen(false); navigate(target, id); }} collapsed={false} setCollapsed={() => undefined} userName={userName} userImageUrl={currentUserImageUrl} ticketUnreadCount={ticketUnreadCount} onLogout={() => { setMobileNavOpen(false); setLogoutConfirm(true); }} />
+            <Sidebar userId={initialData.currentConsultantId || undefined} role={role} page={page} navigate={(target, id) => { setMobileNavOpen(false); navigate(target, id); }} collapsed={false} setCollapsed={() => undefined} userName={userName} userImageUrl={currentUserImageUrl} ticketUnreadCount={ticketUnreadCount} pendingReviewCount={pendingReviewCount} onLogout={() => { setMobileNavOpen(false); setLogoutConfirm(true); }} />
           </div>
         </div>
       ) : null}

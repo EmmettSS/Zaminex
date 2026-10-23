@@ -232,7 +232,14 @@ class LoginSettings(models.Model):
 
     @classmethod
     def get_solo(cls):
-        obj, _ = cls.objects.get_or_create(pk=1, defaults=cls.DEFAULTS)
+        from django.core.management.color import no_style
+        from django.db import connection
+
+        obj, created = cls.objects.get_or_create(pk=1, defaults=cls.DEFAULTS)
+        if created:
+            with connection.cursor() as cursor:
+                for sql in connection.ops.sequence_reset_sql(no_style(), [cls]):
+                    cursor.execute(sql)
         return obj
 
 
@@ -312,7 +319,14 @@ class SmsProviderSettings(models.Model):
 
     @classmethod
     def get_solo(cls):
-        obj, _ = cls.objects.get_or_create(pk=1, defaults=cls.DEFAULTS)
+        from django.core.management.color import no_style
+        from django.db import connection
+
+        obj, created = cls.objects.get_or_create(pk=1, defaults=cls.DEFAULTS)
+        if created:
+            with connection.cursor() as cursor:
+                for sql in connection.ops.sequence_reset_sql(no_style(), [cls]):
+                    cursor.execute(sql)
         return obj
 
 

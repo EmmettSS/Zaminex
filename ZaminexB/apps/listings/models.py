@@ -152,9 +152,9 @@ class PropertyFile(models.Model):
         ]
 
     TRANSITIONS = {
-        Status.DRAFT: {Status.ACTIVE, Status.ARCHIVED},
+        Status.DRAFT: {Status.ACTIVE, Status.PAUSED, Status.ARCHIVED},
         Status.ACTIVE: {Status.PAUSED, Status.SOLD, Status.EXPIRED, Status.ARCHIVED},
-        Status.PAUSED: {Status.ACTIVE, Status.SOLD, Status.EXPIRED, Status.ARCHIVED},
+        Status.PAUSED: {Status.ACTIVE, Status.DRAFT, Status.SOLD, Status.EXPIRED, Status.ARCHIVED},
         Status.SOLD: {Status.ARCHIVED},
         Status.EXPIRED: {Status.ARCHIVED},
         Status.ARCHIVED: {Status.DRAFT},

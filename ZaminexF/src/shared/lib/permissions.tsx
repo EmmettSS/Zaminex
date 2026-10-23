@@ -84,6 +84,7 @@ const PAGE_PERMISSIONS: Partial<Record<Page, PermissionCode[]>> = {
   "crm-contacts": ["contact.view"],
   "crm-property-register": ["case.create"],
   "crm-property-cases": ["case.view"],
+  "crm-reviews": ["property.review_decide", "property.review"],
   "crm-inquiries": ["inquiry.view"],
   "crm-pipelines": ["pipeline.view"],
   "crm-explore": ["pipeline.view"],
@@ -121,6 +122,11 @@ export function pageIsAllowed(
   permissions?: string[] | null,
 ): boolean {
   if (page === "crm-settings") return role === "admin";
+  if (page === "crm-reviews") {
+    if (role !== "admin" && role !== "range_manager") return false;
+    if (role === "admin" || !permissions) return true;
+    return permissions.includes("property.review_decide") || permissions.includes("property.review") || permissions.includes("scope.manage");
+  }
   if (role === "admin") return true;
   if (!permissions) return true;
   const required = PAGE_PERMISSIONS[page];

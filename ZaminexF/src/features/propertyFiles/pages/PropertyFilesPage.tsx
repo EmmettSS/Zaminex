@@ -54,6 +54,9 @@ function PropertyFilesPage({
   const canChangeStatus = can("property_file.status");
   const canEditPropertyFile = can("property_file.edit");
   const activeTab = initialTab;
+  const [responsibilityScope, setResponsibilityScope] = useState<"mine" | "range" | "all">(
+    role === "admin" ? "all" : role === "range_manager" ? "range" : "mine",
+  );
   const [view, setView] = useState<"table" | "card">("card");
   const [search, setSearch] = useState("");
   const [showSoldOnly, setShowSoldOnly] = useState(false);
@@ -130,6 +133,7 @@ function PropertyFilesPage({
       const params = new URLSearchParams();
       params.append("page", String(currentPage));
       params.append("page_size", String(pageSize));
+      params.append("responsibility", responsibilityScope);
       if (search.trim()) params.append("q", search.trim());
       
       if (showSoldOnly) {
@@ -176,15 +180,14 @@ function PropertyFilesPage({
           setActiveCount(rows.filter((l: PropertyFile) => l.status === "ACTIVE").length);
         }
       }
-    } catch (e) {
-      console.error(e);
+    } catch {
       setServerPropertyFiles([]);
       setTotalCount(0);
       setActiveCount(0);
     } finally {
       if (!opts?.silent) setServerLoading(false);
     }
-  }, [currentPage, pageSize, search, filters, showSoldOnly]);
+  }, [currentPage, pageSize, responsibilityScope, search, filters, showSoldOnly]);
 
   useEffect(() => {
     if (activeTab !== "mine") return;
@@ -355,6 +358,30 @@ function PropertyFilesPage({
         <PropertyFileExplorer navigate={navigate} />
       ) : (
         <div role="region" aria-label={isStaff ? "همه فایل‌ها" : "فایل‌های من"}>
+          <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="دامنه مسئولیت فایل‌های عرضه">
+            {([
+              ["mine", "مسئول من"],
+              ...(isStaff ? ([["range", "همهٔ رنج"]] as const) : []),
+              ...(role === "admin" ? ([["all", "همه"]] as const) : []),
+            ] as ReadonlyArray<readonly ["mine" | "range" | "all", string]>).map(([scopeVal, label]) => (
+              <button
+                key={scopeVal}
+                type="button"
+                onClick={() => {
+                  setResponsibilityScope(scopeVal);
+                  setCurrentPage(1);
+                }}
+                className={cx(
+                  "rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors",
+                  responsibilityScope === scopeVal
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card text-foreground hover:bg-secondary",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <div className="flex flex-wrap items-center gap-2 mb-3">
             <div className="relative min-w-48 flex-1 max-w-64">
               <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />

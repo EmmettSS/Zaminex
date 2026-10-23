@@ -29,15 +29,23 @@ import { StatusChangeModal } from "../components/StatusChangeModal";
 
 function ListingLifecycleCard({ propertyFile }: { propertyFile: PropertyFile }) {
   const [versions, setVersions] = useState<{ version: number; snapshot: Record<string, unknown>; created_at: string }[] | null>(null);
+  const [priceHistory, setPriceHistory] = useState<Array<{ id: number; sale_price: string | null; deposit: string | null; monthly_rent: string | null; changed_by_name?: string; changed_at?: string | null }>>([]);
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        const response = await apiFetch(`/listings/api/listings/${propertyFile.id}/versions/`, { method: "GET" }, getCsrfToken());
+        const [response, histResp] = await Promise.all([
+          apiFetch(`/listings/api/listings/${propertyFile.id}/versions/`, { method: "GET" }, getCsrfToken()),
+          apiFetch(`/crm/api/listings/${propertyFile.id}/price-history/`, { method: "GET" }, getCsrfToken()),
+        ]);
         const body = await readJson(response);
         if (!response.ok) throw new Error(apiErrorMessage(body, "دریافت نسخه‌ها ناموفق بود"));
         if (active) setVersions(Array.isArray(body) ? body : []);
+        if (histResp.ok) {
+          const histBody = await readJson(histResp);
+          if (active && Array.isArray(histBody)) setPriceHistory(histBody);
+        }
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : "دریافت نسخه‌ها ناموفق بود");
       }
@@ -47,16 +55,33 @@ function ListingLifecycleCard({ propertyFile }: { propertyFile: PropertyFile }) 
   const fields = propertyFile.termsSchema?.fields || [];
   return (
     <Card className="p-5">
-      <h3 className="text-sm font-semibold mb-3">شرایط معامله و نسخه‌ها</h3>
+      <h3 className="text-sm font-semibold mb-3">شرایط معامله، نسخه‌ها و تاریخچهٔ قیمت</h3>
       <div className="grid grid-cols-2 gap-3 text-sm">
         {fields.map((field) => (
           <div key={field.key} className="flex justify-between gap-3 rounded-xl bg-secondary p-3">
             <span className="text-xs text-muted-foreground">{field.label}</span>
-            <span className="text-xs font-semibold">{String(propertyFile.terms?.[field.key] ?? "—")}</span>
+            <span className="text-xs font-semibold">{String(propertyFile.terms?.[field.key] ?? "نامشخص")}</span>
           </div>
         ))}
         {!fields.length ? <p className="col-span-2 text-xs text-muted-foreground">تعریف شرایط برای این نوع معامله ثبت نشده است.</p> : null}
       </div>
+      {priceHistory.length > 0 ? (
+        <div className="mt-4 border-t pt-3 space-y-2">
+          <h4 className="text-xs font-bold text-foreground">تاریخچهٔ تغییرات قیمت</h4>
+          {priceHistory.map((ph) => (
+            <div key={ph.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary/60 px-3 py-2 text-xs">
+              <span className="font-semibold text-foreground">
+                {ph.sale_price ? `ثمن: ${Number(ph.sale_price).toLocaleString("fa-IR")} تومان ` : ""}
+                {ph.deposit ? `ودیعه: ${Number(ph.deposit).toLocaleString("fa-IR")} تومان ` : ""}
+                {ph.monthly_rent ? `اجاره: ${Number(ph.monthly_rent).toLocaleString("fa-IR")} تومان` : ""}
+              </span>
+              <span className="text-muted-foreground">
+                {ph.changed_by_name || "سامانه"} · {ph.changed_at ? new Date(ph.changed_at).toLocaleString("fa-IR") : "نامشخص"}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
       <div className="mt-4 border-t pt-3">
         {error ? <p className="text-xs text-destructive">{error}</p> : null}
         {versions === null && !error ? <p className="text-xs text-muted-foreground">در حال دریافت تاریخچه…</p> : null}

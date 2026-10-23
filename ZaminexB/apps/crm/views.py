@@ -296,8 +296,11 @@ def scoped_deal_queryset(user):
     ).distinct()
 
 
-def scoped_property_file_queryset(user):
-    qs = PropertyFile.objects.all()
+def active_scope_listings_queryset(user):
+    qs = PropertyFile.objects.filter(
+        status=PropertyFile.Status.ACTIVE,
+        property__review_status=Property.ReviewStatus.APPROVED,
+    )
     if user_is_general_manager(user):
         return qs
     ids = services.scope_team_ids(user)
@@ -307,6 +310,20 @@ def scoped_property_file_queryset(user):
     scope = Q(assigned_to_id__in=ids) | Q(property__consultant_id__in=ids)
     if sales_range_ids:
         scope |= Q(property__registration_case__sales_range_id__in=sales_range_ids)
+    return qs.filter(scope).distinct()
+
+
+def scoped_property_file_queryset(user):
+    qs = PropertyFile.objects.all()
+    if user_is_general_manager(user):
+        return qs
+    ids = services.scope_team_ids(user)
+    if ids is None:
+        return qs
+    managed_ids = services.managed_sales_range_ids(user) or set()
+    scope = Q(assigned_to_id__in=ids) | Q(property__consultant_id__in=ids)
+    if managed_ids:
+        scope |= Q(property__registration_case__sales_range_id__in=managed_ids)
     return qs.filter(scope).distinct()
 
 
@@ -320,14 +337,14 @@ def scoped_property_queryset(user):
     ids = services.scope_team_ids(user)
     if ids is None:
         return qs
-    sales_range_ids = services.user_sales_range_ids(user) or set()
+    managed_ids = services.managed_sales_range_ids(user) or set()
     scope = (
         Q(consultant_id__in=ids)
         | Q(registration_case__created_by_id__in=ids)
         | Q(registration_case__assigned_to_id__in=ids)
     )
-    if sales_range_ids:
-        scope |= Q(registration_case__sales_range_id__in=sales_range_ids)
+    if managed_ids:
+        scope |= Q(registration_case__sales_range_id__in=managed_ids)
     return qs.filter(scope).distinct()
 
 
@@ -585,10 +602,10 @@ class CaseMixin:
         if not has_permission(user, permission_code):
             return qs.none()
         ids = services.scope_team_ids(user)
-        sales_range_ids = services.user_sales_range_ids(user)
+        managed_ids = services.managed_sales_range_ids(user)
         q = Q(created_by=user) | Q(assigned_to=user)
-        if sales_range_ids:
-            q |= Q(sales_range_id__in=sales_range_ids)
+        if managed_ids:
+            q |= Q(sales_range_id__in=managed_ids)
         if ids:
             q |= Q(created_by_id__in=ids) | Q(assigned_to_id__in=ids)
         return qs.filter(q).distinct()
@@ -597,14 +614,18 @@ class CaseMixin:
         if not services.can_view_case(self.request.user, obj):
             raise PermissionDenied("شما به این پرونده دسترسی ندارید.")
 
+    def _locked_subject(self):
+        model = models.PropertyRegistrationRequest if self.basename == "property-cases" else models.Inquiry
+        return model.objects.select_for_update().get(pk=self.get_object().pk)
+
     @action(detail=True, methods=["post"])
     @convert_errors
     @transaction.atomic
     @idempotent_action("crm.case.accept_lead")
     def accept_lead(self, request, pk=None):
-        obj = models.PropertyRegistrationRequest.objects.select_for_update().get(pk=self.get_object().pk) if self.basename == "property-cases" else models.Inquiry.objects.select_for_update().get(pk=self.get_object().pk)
+        obj = self._locked_subject()
         self.check_view(obj)
-        services.accept_lead(obj, request.user)
+        services.accept_lead(obj, request.user, request.data)
         return Response(self.get_serializer(obj).data)
 
     @action(detail=True, methods=["post"])
@@ -612,25 +633,62 @@ class CaseMixin:
     @transaction.atomic
     @idempotent_action("crm.case.assign")
     def assign(self, request, pk=None):
-        model = models.PropertyRegistrationRequest if self.basename == "property-cases" else models.Inquiry
-        obj = model.objects.select_for_update().get(pk=self.get_object().pk)
+        obj = self._locked_subject()
         self.check_view(obj)
-        services.check_version(obj, request.data)
         assignee = get_object_or_404(User, pk=request.data.get("assigned_to"))
         due_at = _parse_datetime(request.data.get("due_at"), "due_at")
+        if due_at is None:
+            raise ValidationError({"due_at": "انتخاب موعد انجام برای ارجاع الزامی است."})
         services.assign_case(
-            obj, request.user, assignee, due_at, request.data.get("reason", "")
+            obj,
+            request.user,
+            assignee,
+            due_at,
+            request.data.get("reason", ""),
+            payload=request.data,
+            require_explicit_due=True,
         )
         return Response(self.get_serializer(obj).data)
+
+    @action(detail=True, methods=["post"], url_path="assign_case")
+    def assign_case_alias(self, request, pk=None):
+        return self.assign(request, pk=pk)
 
     @action(detail=True, methods=["post"])
     @convert_errors
     @transaction.atomic
     @idempotent_action("crm.case.accept_assignment")
     def accept_assignment(self, request, pk=None):
-        model = models.PropertyRegistrationRequest if self.basename == "property-cases" else models.Inquiry
-        obj = model.objects.select_for_update().get(pk=self.get_object().pk)
-        services.accept_assignment(obj, request.user)
+        obj = self._locked_subject()
+        services.accept_assignment(obj, request.user, request.data)
+        return Response(self.get_serializer(obj).data)
+
+    @action(detail=True, methods=["post"])
+    @convert_errors
+    @transaction.atomic
+    @idempotent_action("crm.case.reject_assignment")
+    def reject_assignment(self, request, pk=None):
+        obj = self._locked_subject()
+        services.reject_assignment(obj, request.user, request.data.get("reason", ""), payload=request.data)
+        return Response(self.get_serializer(obj).data)
+
+    @action(detail=True, methods=["post"])
+    @convert_errors
+    @transaction.atomic
+    @idempotent_action("crm.case.change_assignee")
+    def change_assignee(self, request, pk=None):
+        obj = self._locked_subject()
+        self.check_view(obj)
+        assignee = get_object_or_404(User, pk=request.data.get("assigned_to"))
+        due_at = _parse_datetime(request.data.get("due_at"), "due_at")
+        services.change_assignee(
+            obj,
+            request.user,
+            assignee,
+            due_at,
+            request.data.get("reason", ""),
+            payload=request.data,
+        )
         return Response(self.get_serializer(obj).data)
 
     @action(detail=True, methods=["post"])
@@ -638,37 +696,87 @@ class CaseMixin:
     @transaction.atomic
     @idempotent_action("crm.case.withdrawal")
     def request_withdrawal(self, request, pk=None):
-        model = models.PropertyRegistrationRequest if self.basename == "property-cases" else models.Inquiry
-        obj = model.objects.select_for_update().get(pk=self.get_object().pk)
+        obj = self._locked_subject()
         self.check_view(obj)
-        req = services.request_withdrawal(obj, request.user, request.data.get("reason", ""))
+        req = services.request_withdrawal(obj, request.user, request.data.get("reason", ""), payload=request.data)
         return Response(serializers.WithdrawalSerializer(req).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"])
+    @convert_errors
+    @transaction.atomic
+    @idempotent_action("crm.case.decide_withdrawal")
+    def decide_withdrawal(self, request, pk=None):
+        obj = self._locked_subject()
+        self.check_view(obj)
+        req_id = request.data.get("request_id")
+        qs = obj.withdrawal_requests.select_for_update()
+        req = get_object_or_404(qs, pk=req_id) if req_id else qs.filter(status=models.ConsultantWithdrawalRequest.Status.PENDING).order_by("-requested_at").first()
+        if req is None:
+            raise ValidationError({"request_id": "درخواست انصراف در انتظار تصمیم یافت نشد."})
+        approve_val = bool(request.data.get("approve"))
+        decided = services.decide_withdrawal(req, request.user, approve_val, request.data.get("reason", ""))
+        return Response(serializers.WithdrawalSerializer(decided).data)
 
     @action(detail=True, methods=["post"])
     @convert_errors
     @transaction.atomic
     @idempotent_action("crm.case.extension")
     def request_extension(self, request, pk=None):
-        model = models.PropertyRegistrationRequest if self.basename == "property-cases" else models.Inquiry
-        obj = model.objects.select_for_update().get(pk=self.get_object().pk)
+        obj = self._locked_subject()
         self.check_view(obj)
         due = _parse_datetime(request.data.get("requested_due_at"), "requested_due_at")
         req = services.request_extension(
-            obj, request.user, due, request.data.get("reason", "")
+            obj, request.user, due, request.data.get("reason", ""), payload=request.data
         )
         return Response(serializers.RescheduleSerializer(req).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"])
     @convert_errors
     @transaction.atomic
+    @idempotent_action("crm.case.decide_extension")
+    def decide_extension(self, request, pk=None):
+        obj = self._locked_subject()
+        self.check_view(obj)
+        req_id = request.data.get("request_id")
+        qs = obj.reschedule_requests.select_for_update()
+        req = get_object_or_404(qs, pk=req_id) if req_id else qs.filter(status=models.AssignmentRescheduleRequest.Status.PENDING).order_by("-requested_at").first()
+        if req is None:
+            raise ValidationError({"request_id": "درخواست تمدید در انتظار تصمیم یافت نشد."})
+        approve_val = bool(request.data.get("approve"))
+        decided = services.decide_extension(
+            req,
+            request.user,
+            approve_val,
+            request.data.get("reason", ""),
+            new_due_at=request.data.get("new_due_at"),
+        )
+        return Response(serializers.RescheduleSerializer(decided).data)
+
+    @action(detail=True, methods=["post"])
+    @convert_errors
+    @transaction.atomic
     @idempotent_action("crm.case.transfer_scope")
     def transfer_scope(self, request, pk=None):
-        model = models.PropertyRegistrationRequest if self.basename == "property-cases" else models.Inquiry
-        obj = model.objects.select_for_update().get(pk=self.get_object().pk)
+        obj = self._locked_subject()
         services.check_version(obj, request.data)
         requested_range_id = request.data.get("sales_range", request.data.get("scope"))
         sales_range = get_object_or_404(SalesRange, pk=requested_range_id)
-        services.transfer_sales_range(obj, request.user, sales_range, request.data.get("reason", ""))
+        services.transfer_sales_range(obj, request.user, sales_range, request.data.get("reason", ""), payload=request.data)
+        return Response(self.get_serializer(obj).data)
+
+    @action(detail=True, methods=["post"])
+    @convert_errors
+    @transaction.atomic
+    @idempotent_action("crm.case.mark_duplicate")
+    def mark_duplicate(self, request, pk=None):
+        obj = self._locked_subject()
+        services.check_version(obj, request.data)
+        dup_id = request.data.get("duplicate_of") or request.data.get("original_id")
+        if not dup_id:
+            raise ValidationError({"duplicate_of": "انتخاب پرونده اصلی الزامی است."})
+        duplicate = get_object_or_404(self.get_queryset(), pk=dup_id)
+        reason = request.data.get("closure_reason") or request.data.get("reason") or ""
+        services.mark_duplicate(obj, request.user, duplicate, reason, payload=request.data)
         return Response(self.get_serializer(obj).data)
 
     @action(detail=True, methods=["post"])
@@ -676,22 +784,70 @@ class CaseMixin:
     @transaction.atomic
     @idempotent_action("crm.case.change_status")
     def change_status(self, request, pk=None):
-        model = models.PropertyRegistrationRequest if self.basename == "property-cases" else models.Inquiry
-        obj = model.objects.select_for_update().get(pk=self.get_object().pk)
+        obj = self._locked_subject()
         services.check_version(obj, request.data)
         duplicate = None
-        if request.data.get("duplicate_of"):
-            duplicate = get_object_or_404(
-                self.get_queryset(), pk=request.data.get("duplicate_of")
-            )
-        services.change_case_status(obj, request.user, request.data.get("status"), request.data.get("closure_reason", "") or request.data.get("reason", ""), duplicate)
+        dup_id = request.data.get("duplicate_of") or request.data.get("original_id")
+        if dup_id:
+            duplicate = get_object_or_404(self.get_queryset(), pk=dup_id)
+        services.change_case_status(
+            obj,
+            request.user,
+            request.data.get("status"),
+            request.data.get("closure_reason", "") or request.data.get("reason", ""),
+            duplicate,
+            due_at=request.data.get("due_at"),
+            payload=request.data,
+        )
         return Response(self.get_serializer(obj).data)
+
+    @action(detail=True, methods=["post"], url_path="change_case_status")
+    def change_case_status_alias(self, request, pk=None):
+        return self.change_status(request, pk=pk)
 
     @action(detail=True, methods=["get"])
     def history(self, request, pk=None):
         obj = self.get_object()
         self.check_view(obj)
-        return Response(serializers.AssignmentHistorySerializer(obj.assignment_history.all(), many=True).data)
+        kind = services.subject_kind(obj)
+        transitions = models.StageTransitionHistory.objects.select_related("changed_by").filter(
+            subject_type=kind, subject_id=obj.pk
+        )
+        assignments = obj.assignment_history.select_related("actor", "from_user", "to_user").all()
+        reschedules = obj.reschedule_requests.select_related("requested_by", "decided_by").all()
+        withdrawals = obj.withdrawal_requests.select_related("requested_by", "decided_by").all()
+        reviews = []
+        archived_appraisals = []
+        if isinstance(obj, models.PropertyRegistrationRequest):
+            reviews = serializers.PropertyReviewSerializer(
+                obj.property_reviews.select_related("submitted_by", "reviewed_by", "property", "registration_request").all(),
+                many=True,
+            ).data
+            appraisal = getattr(obj, "appraisal", None)
+            if appraisal is not None:
+                archived_appraisals = list(appraisal.archived_reports or [])
+        return Response(
+            {
+                "assignments": serializers.AssignmentHistorySerializer(assignments, many=True).data,
+                "transitions": [
+                    {
+                        "id": item.pk,
+                        "from_stage": item.from_stage,
+                        "to_stage": item.to_stage,
+                        "reason": item.reason,
+                        "actor_name": (item.changed_by.get_full_name() or item.changed_by.username)
+                        if item.changed_by
+                        else "سامانه",
+                        "changed_at": item.changed_at,
+                    }
+                    for item in transitions
+                ],
+                "reviews": reviews,
+                "reschedules": serializers.RescheduleSerializer(reschedules, many=True).data,
+                "withdrawals": serializers.WithdrawalSerializer(withdrawals, many=True).data,
+                "archived_appraisals": archived_appraisals,
+            }
+        )
 
     @action(detail=True, methods=["get"])
     def timeline(self, request, pk=None):
@@ -858,6 +1014,12 @@ class CaseMixin:
         qs = self.apply_list_query(self.get_queryset())
         items = []
         for obj in qs:
+            if obj.status in (
+                models.CaseStatus.CLOSED,
+                models.CaseStatus.CANCELLED,
+                models.CaseStatus.DUPLICATE,
+            ):
+                continue
             kind = None
             if obj.lead_status == models.LeadStatus.PENDING and (user_is_general_manager(user) or services.can_manage_sales_range(user, obj.sales_range_id)):
                 kind = "LEAD_ACCEPTANCE"
@@ -936,15 +1098,106 @@ def pipeline_stage(obj):
 
 class PropertyCaseViewSet(CaseMixin, CrmBase):
     allow_create = True
-    search_fields = ("code", "contact__full_name", "contact__national_code", "contact__phones__phone", "property_title", "description", "assigned_to__username")
-    list_filter_fields = {"status": "status", "lead_status": "lead_status", "acceptance_status": "acceptance_status", "sales_range": "sales_range_id", "assigned_to": "assigned_to_id"}
+    search_fields = (
+        "code",
+        "contact__full_name",
+        "contact__national_code",
+        "contact__phones__phone",
+        "property_title",
+        "description",
+        "assigned_to__username",
+        "assigned_to__first_name",
+        "assigned_to__last_name",
+    )
+    list_filter_fields = {
+        "status": "status",
+        "lead_status": "lead_status",
+        "acceptance_status": "acceptance_status",
+        "sales_range": "sales_range_id",
+        "scope": "sales_range_id",
+        "assigned_to": "assigned_to_id",
+        "lead_source": "lead_source",
+    }
     serializer_class = serializers.PropertyCaseSerializer
-    queryset = models.PropertyRegistrationRequest.objects.all().select_related(
-        "contact", "sales_range", "assigned_to", "resulting_property"
-    ).prefetch_related("appraisal")
+    queryset = (
+        models.PropertyRegistrationRequest.objects.all()
+        .select_related(
+            "contact",
+            "sales_range",
+            "created_by",
+            "lead_accepted_by",
+            "assigned_to",
+            "resulting_property",
+            "resulting_property__district",
+            "resulting_property__district__city",
+            "resulting_property__property_type_ref",
+            "resulting_property__property_usage",
+            "appraisal",
+        )
+        .prefetch_related(
+            "contact__phones",
+            "desired_deal_types",
+            "reschedule_requests",
+            "withdrawal_requests",
+            "resulting_property__property_files__deal_type",
+            "resulting_property__contact_links__contact__phones",
+        )
+    )
 
     def get_queryset(self):
-        return self.scoped_queryset(super().get_queryset())
+        qs = self.scoped_queryset(super().get_queryset())
+        stage = (self.request.query_params.get("stage") or "").strip().lower()
+        closed_q = Q(
+            status__in=(
+                models.CaseStatus.CLOSED,
+                models.CaseStatus.CANCELLED,
+                models.CaseStatus.DUPLICATE,
+            )
+        )
+        if stage == "closed":
+            qs = qs.filter(closed_q)
+        elif stage == "reception":
+            qs = qs.exclude(closed_q).filter(lead_status=models.LeadStatus.PENDING)
+        elif stage == "assignment":
+            qs = qs.exclude(closed_q).filter(lead_status=models.LeadStatus.ACCEPTED).filter(
+                Q(acceptance_status__in=(models.AcceptanceStatus.UNASSIGNED, models.AcceptanceStatus.REJECTED))
+                | Q(assigned_to__isnull=True)
+            )
+        elif stage == "acceptance":
+            qs = qs.exclude(closed_q).filter(
+                lead_status=models.LeadStatus.ACCEPTED,
+                acceptance_status=models.AcceptanceStatus.PENDING,
+                assigned_to__isnull=False,
+            )
+        elif stage == "review":
+            qs = qs.exclude(closed_q).filter(
+                lead_status=models.LeadStatus.ACCEPTED,
+                acceptance_status__in=(models.AcceptanceStatus.ACCEPTED, models.AcceptanceStatus.WITHDRAWAL_PENDING),
+                resulting_property__review_status=Property.ReviewStatus.PENDING,
+            )
+        elif stage == "listing":
+            qs = qs.exclude(closed_q).filter(
+                lead_status=models.LeadStatus.ACCEPTED,
+                acceptance_status__in=(models.AcceptanceStatus.ACCEPTED, models.AcceptanceStatus.WITHDRAWAL_PENDING),
+                resulting_property__review_status=Property.ReviewStatus.APPROVED,
+            )
+        elif stage == "appraisal":
+            qs = qs.exclude(closed_q).filter(
+                lead_status=models.LeadStatus.ACCEPTED,
+                acceptance_status__in=(models.AcceptanceStatus.ACCEPTED, models.AcceptanceStatus.WITHDRAWAL_PENDING),
+            ).filter(
+                Q(resulting_property__isnull=True)
+                | ~Q(resulting_property__review_status__in=(Property.ReviewStatus.PENDING, Property.ReviewStatus.APPROVED))
+            )
+        return qs
+
+    @convert_errors
+    @transaction.atomic
+    @idempotent_action("crm.property_case.create")
+    def create(self, request, *args, **kwargs):
+        case = services.create_property_case(request.user, request.data)
+        refreshed = self.get_queryset().get(pk=case.pk)
+        return Response(self.get_serializer(refreshed).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"])
     @convert_errors
@@ -967,53 +1220,26 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
         obj.save(update_fields=["legacy_review_status", "legacy_review_notes", "legacy_reviewed_by", "legacy_reviewed_at", "updated_at"])
         return Response(self.get_serializer(obj).data)
 
-    def perform_create(self, serializer):
-        require_permission(self.request.user, "case.create")
-        user = self.request.user
-        sales_range = services.resolve_sales_range(user, self.request.data.get("sales_range", self.request.data.get("scope")))
-        desired_deal_type_ids = self.request.data.get("desired_deal_type_ids", [])
-        if not isinstance(desired_deal_type_ids, list) or len(desired_deal_type_ids) > 20:
-            raise ValidationError({"desired_deal_type_ids": "انواع معامله باید آرایه‌ای با حداکثر ۲۰ مورد باشند."})
-        if any(isinstance(value, bool) for value in desired_deal_type_ids):
-            raise ValidationError({"desired_deal_type_ids": "شناسه نوع معامله معتبر نیست."})
-        try:
-            desired_deal_type_ids = [int(value) for value in desired_deal_type_ids]
-        except (TypeError, ValueError):
-            raise ValidationError({"desired_deal_type_ids": "شناسه نوع معامله معتبر نیست."})
-        if len(set(desired_deal_type_ids)) != len(desired_deal_type_ids):
-            raise ValidationError({"desired_deal_type_ids": "نوع معامله تکراری است."})
-        if DealType.objects.filter(pk__in=desired_deal_type_ids).count() != len(desired_deal_type_ids):
-            raise ValidationError({"desired_deal_type_ids": "یک یا چند نوع معامله یافت نشد."})
-        lead_status = models.LeadStatus.ACCEPTED if (user_is_general_manager(user) or services.can_manage_sales_range(user, sales_range.pk if sales_range else None)) else models.LeadStatus.PENDING
-        import uuid
-
-        case = serializer.save(created_by=user, sales_range=sales_range, code=f"R-{uuid.uuid4().hex[:8].upper()}", lead_status=lead_status, lead_accepted_by=user if lead_status == models.LeadStatus.ACCEPTED else None, lead_accepted_at=timezone.now() if lead_status == models.LeadStatus.ACCEPTED else None)
-        for deal_type_id in desired_deal_type_ids:
-            models.RegistrationRequestDealType.objects.get_or_create(registration_request=case, deal_type_id=deal_type_id)
-        if lead_status == models.LeadStatus.PENDING:
-            for manager in services.sales_range_managers(sales_range):
-                services.make_task(f"پذیرش سرنخ {case.code}", manager, user, timezone.now() + timezone.timedelta(days=2), task_type=Task.TaskType.ADMINISTRATIVE)
-                services.notify(manager, "سرنخ جدید", f"سرنخ {case.code} در انتظار پذیرش است.", "PROPERTY_CASE", case.pk)
-
     @action(detail=True, methods=["post"])
     @convert_errors
     @transaction.atomic
     @idempotent_action("crm.property_case.set_title")
     def set_title(self, request, pk=None):
-        obj = self.get_object()
-        if not (user_is_general_manager(request.user) or services.can_manage_sales_range(request.user, obj.sales_range_id)):
-            raise PermissionDenied("تعیین عنوان ملک فقط برای مدیر مجاز است.")
-        title = str(request.data.get("property_title") or "").strip()
-        if not title:
-            raise ValidationError({"property_title": "عنوان الزامی است."})
-        obj.property_title = title
-        obj.version += 1
-        obj.save(update_fields=["property_title", "version", "updated_at"])
-        if obj.resulting_property_id:
-            prop = obj.resulting_property
-            prop.title = title
-            prop.save(update_fields=["title", "updated_at"])
-        return Response(self.get_serializer(obj).data)
+        obj = models.PropertyRegistrationRequest.objects.select_for_update().get(pk=self.get_object().pk)
+        self.check_view(obj)
+        services.set_property_title(
+            obj,
+            request.user,
+            request.data.get("property_title"),
+            reason=request.data.get("reason", ""),
+            payload=request.data,
+        )
+        refreshed = self.get_queryset().get(pk=obj.pk)
+        return Response(self.get_serializer(refreshed).data)
+
+    @action(detail=True, methods=["post"], url_path="set_property_title")
+    def set_property_title_alias(self, request, pk=None):
+        return self.set_title(request, pk=pk)
 
     @action(detail=True, methods=["post"])
     @convert_errors
@@ -1022,199 +1248,37 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
     def save_workspace(self, request, pk=None):
         require_permission(request.user, "case.appraise")
         obj = models.PropertyRegistrationRequest.objects.select_for_update().get(pk=self.get_object().pk)
-        if obj.assigned_to_id != request.user.pk and not user_is_general_manager(request.user):
-            raise PermissionDenied("فقط مسئول پذیرفته‌شده می‌تواند کارشناسی را تکمیل کند.")
-        if obj.acceptance_status != models.AcceptanceStatus.ACCEPTED:
-            raise ValidationError({"acceptance_status": "ابتدا ارجاع باید پذیرفته شود."})
-        services.check_version(obj, request.data)
-        data = request.data
-        if not hasattr(data, "get"):
-            raise ValidationError({"detail": "داده‌های کارشناسی باید یک شیء معتبر باشند."})
-        prop = obj.resulting_property
-        if obj.assigned_to_id is None:
-            raise ValidationError({"assigned_to": "پیش از کارشناسی، مسئول پرونده باید مشخص باشد."})
-        existing_appraisal = models.PropertyAppraisal.objects.filter(
-            registration_request=obj
-        ).first()
-        area = _integer(data.get("area", prop.area if prop else 0), "area", 0, 0)
-        rooms = _integer(data.get("rooms", prop.rooms if prop else 0), "rooms", 0, 0)
-        floor = _integer(data.get("floor", prop.floor if prop else None), "floor")
-        built_year = _integer(data.get("built_year", prop.built_year if prop else None), "built_year", maximum=3000)
-        property_type = data.get(
-            "property_type", prop.property_type if prop else Property.PropertyType.APARTMENT
+        self.check_view(obj)
+        services.save_workspace(obj, request.user, request.data)
+        refreshed = self.get_queryset().get(pk=obj.pk)
+        case_data = self.get_serializer(refreshed).data
+        appraisal_data = (
+            serializers.PropertyAppraisalSerializer(refreshed.appraisal).data
+            if getattr(refreshed, "appraisal", None)
+            else None
         )
-        deal_type = data.get(
-            "deal_type", prop.deal_type if prop else Property.DealType.SALE
-        )
-        if property_type not in Property.PropertyType.values:
-            raise ValidationError({"property_type": "نوع ملک معتبر نیست."})
-        if deal_type not in Property.DealType.values:
-            raise ValidationError({"deal_type": "نوع معاملهٔ ملک معتبر نیست."})
-        property_type_ref_id = _foreign_key_id(
-            data.get("property_type_ref", prop.property_type_ref_id if prop else None),
-            "property_type_ref",
-            PropertyType.objects,
-        )
-        property_usage_id = _foreign_key_id(
-            data.get("property_usage", prop.property_usage_id if prop else None),
-            "property_usage",
-            PropertyUsage.objects,
-        )
-        district_id = _foreign_key_id(
-            data.get("district", prop.district_id if prop else None),
-            "district",
-            District.objects,
-        )
-        address = _text(data.get("address", prop.address if prop else ""), "address")
-        neighborhood = _text(
-            data.get("neighborhood", prop.neighborhood if prop else ""),
-            "neighborhood",
-            max_length=255,
-        )
-        description = _text(
-            data.get("description", prop.description if prop else ""), "description"
-        )
-        owner_first_name = _text(
-            data.get("owner_first_name", prop.owner_first_name if prop else ""),
-            "owner_first_name",
-            max_length=100,
-        )
-        owner_last_name = _text(
-            data.get("owner_last_name", prop.owner_last_name if prop else ""),
-            "owner_last_name",
-            max_length=100,
-        )
-        owner_phone = _text(
-            data.get("owner_phone", prop.owner_phone if prop else ""),
-            "owner_phone",
-            max_length=20,
-        )
-        title = _text(
-            data.get("title", prop.title if prop else obj.property_title or obj.code),
-            "title",
-            max_length=255,
-        )
-        findings = data.get("findings", existing_appraisal.findings if existing_appraisal else {})
-        if not isinstance(findings, dict):
-            raise ValidationError({"findings": "یافته‌های کارشناسی باید یک شیء معتبر باشند."})
-        report_text = _text(
-            data.get("report_text", existing_appraisal.report_text if existing_appraisal else ""),
-            "report_text",
-            max_length=100000,
-        )
-        visit_notes = _text(
-            data.get("visit_notes", existing_appraisal.visit_notes if existing_appraisal else ""),
-            "visit_notes",
-            max_length=100000,
-        )
-        is_complete = data.get(
-            "is_complete", existing_appraisal.is_complete if existing_appraisal else False
-        )
-        if not isinstance(is_complete, bool):
-            raise ValidationError({"is_complete": "وضعیت تکمیل باید درست یا نادرست باشد."})
-        if is_complete and not report_text.strip() and not findings:
-            raise ValidationError({"appraisal": "برای تکمیل، گزارش یا یافتهٔ واقعی کارشناسی لازم است."})
-
-        if prop is None:
-            prop = Property.objects.create(
-                title=obj.property_title or title or obj.description[:200] or obj.code,
-                consultant=obj.assigned_to,
-                property_type=property_type,
-                property_type_ref_id=property_type_ref_id,
-                property_usage_id=property_usage_id,
-                deal_type=deal_type,
-                area=area,
-                rooms=rooms,
-                floor=floor,
-                built_year=built_year,
-                address=address,
-                district_id=district_id,
-                neighborhood=neighborhood,
-                description=description,
-                status=Property.Status.DRAFT,
-                review_status=Property.ReviewStatus.NOT_SUBMITTED,
-                owner_first_name=owner_first_name,
-                owner_last_name=owner_last_name,
-                owner_phone=owner_phone,
-            )
-            obj.resulting_property = prop
-        else:
-            normalized_fields = {
-                "property_type": property_type,
-                "property_type_ref": property_type_ref_id,
-                "property_usage": property_usage_id,
-                "deal_type": deal_type,
-                "area": area,
-                "rooms": rooms,
-                "floor": floor,
-                "built_year": built_year,
-                "address": address,
-                "district": district_id,
-                "neighborhood": neighborhood,
-                "description": description,
-                "owner_first_name": owner_first_name,
-                "owner_last_name": owner_last_name,
-                "owner_phone": owner_phone,
+        return Response(
+            {
+                **case_data,
+                "case": case_data,
+                "property_id": refreshed.resulting_property_id,
+                "appraisal": appraisal_data,
             }
-            for field, value in normalized_fields.items():
-                if field in data:
-                    setattr(
-                        prop,
-                        f"{field}_id" if field in ("property_type_ref", "property_usage", "district") else field,
-                        value,
-                    )
-            if "title" in data and (user_is_general_manager(request.user) or services.can_manage_sales_range(request.user, obj.sales_range_id)):
-                prop.title = title
-            prop.review_status = Property.ReviewStatus.NOT_SUBMITTED
-            prop.rejection_reason = ""
-            prop.save()
-            PropertyFile.objects.filter(property=prop, status=PropertyFile.Status.ACTIVE).update(status=PropertyFile.Status.PAUSED)
-        contact = obj.contact
-        if not models.PropertyParty.objects.filter(property=prop, role="OWNER", ended_at__isnull=True).exists():
-            models.PropertyParty.objects.get_or_create(property=prop, contact=contact, role="OWNER", defaults={"is_primary": True})
-        appraisal, _ = models.PropertyAppraisal.objects.get_or_create(registration_request=obj)
-        appraisal.property = prop
-        appraisal.findings = findings
-        appraisal.report_text = report_text
-        appraisal.visit_notes = visit_notes
-        appraisal.is_complete = is_complete
-        appraisal.version += 1
-        appraisal.updated_by = request.user
-        appraisal.save()
-        obj.version += 1
-        obj.save(update_fields=["resulting_property", "version", "updated_at"])
-        return Response({"case": self.get_serializer(obj).data, "property_id": prop.pk, "appraisal": serializers.PropertyAppraisalSerializer(appraisal).data})
+        )
 
     @action(detail=True, methods=["post"])
     @convert_errors
     @transaction.atomic
     @idempotent_action("crm.property_case.submit_review")
     def submit_review(self, request, pk=None):
-        require_permission(request.user, "case.appraise")
-        obj = models.PropertyRegistrationRequest.objects.select_for_update(of=("self",)).select_related("resulting_property").get(pk=self.get_object().pk)
-        if obj.assigned_to_id != request.user.pk and not user_is_general_manager(request.user):
-            raise PermissionDenied("فقط مسئول پرونده می‌تواند ملک را برای بررسی ارسال کند.")
-        if obj.acceptance_status != models.AcceptanceStatus.ACCEPTED:
-            raise ValidationError({"acceptance_status": "ابتدا ارجاع باید پذیرفته شود."})
-        prop = obj.resulting_property
-        if prop is None:
-            raise ValidationError({"property": "ابتدا مشخصات ملک ذخیره شود."})
-        appraisal = getattr(obj, "appraisal", None)
-        if appraisal is None or not appraisal.is_complete or not (appraisal.report_text or appraisal.findings):
-            raise ValidationError({"appraisal": "گزارش کارشناسی کامل نیست."})
-        if not prop.address or not prop.district_id or prop.district.needs_location_review or not prop.area or prop.area <= 0:
-            raise ValidationError({"property": "نشانی، منطقه و متراژ مثبت الزامی است."})
-        prop.review_version += 1
-        prop.submitted_review_version = prop.review_version
-        prop.review_status = Property.ReviewStatus.PENDING
-        prop.review_requested_at = timezone.now()
-        prop.rejection_reason = ""
-        prop.save(update_fields=["review_version", "submitted_review_version", "review_status", "review_requested_at", "rejection_reason", "updated_at"])
-        snapshot = {"title": prop.title, "address": prop.address, "district_id": prop.district_id, "area": prop.area, "rooms": prop.rooms, "property_type_ref_id": prop.property_type_ref_id}
-        review = models.PropertyReview.objects.create(property=prop, registration_request=obj, submitted_by=request.user, version=prop.review_version, snapshot=snapshot, appraisal_snapshot={"findings": appraisal.findings, "report_text": appraisal.report_text, "visit_notes": appraisal.visit_notes, "version": appraisal.version})
-        for manager in services.sales_range_managers(obj.sales_range):
-            services.notify(manager, "بررسی ملک", f"ملک پرونده {obj.code} در انتظار بررسی است.", "PROPERTY", prop.pk)
+        obj = models.PropertyRegistrationRequest.objects.select_for_update(of=("self",)).select_related("resulting_property", "appraisal").get(pk=self.get_object().pk)
+        self.check_view(obj)
+        review = services.submit_property_for_review(obj, request.user, payload=request.data)
         return Response(serializers.PropertyReviewSerializer(review).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"], url_path="submit_property_for_review")
+    def submit_property_for_review_alias(self, request, pk=None):
+        return self.submit_review(request, pk=pk)
 
     @action(detail=True, methods=["post"])
     @convert_errors
@@ -1222,82 +1286,29 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
     @idempotent_action("crm.property_case.review")
     def review(self, request, pk=None):
         obj = models.PropertyRegistrationRequest.objects.select_for_update(of=("self",)).select_related("resulting_property").get(pk=self.get_object().pk)
-        if not (user_is_general_manager(request.user) or services.can_manage_sales_range(request.user, obj.sales_range_id)):
-            raise PermissionDenied("شما اجازه بررسی این ملک را ندارید.")
-        prop = obj.resulting_property
-        if prop is None or prop.review_status != Property.ReviewStatus.PENDING:
-            raise ValidationError({"property": "ملکی در انتظار بررسی نیست."})
-        decision = request.data.get("decision")
-        review = prop.reviews.filter(version=prop.submitted_review_version, decision=models.PropertyReview.Decision.PENDING).order_by("-submitted_at").first()
-        if review is None:
-            raise ValidationError({"version": "نسخه ارسالی معتبر یافت نشد."})
-        submitted_version = _integer(
-            request.data.get("version", prop.submitted_review_version),
-            "version",
-            minimum=1,
-        )
-        if submitted_version != prop.submitted_review_version:
-            raise ValidationError({"version": "نسخه ملک تغییر کرده است؛ تصمیم روی نسخه کهنه ممکن نیست."})
-        reason = str(request.data.get("reason") or "").strip()
-        if decision == models.PropertyReview.Decision.APPROVED:
-            title = str(request.data.get("property_title") or obj.property_title or prop.title or "").strip()
-            if not title:
-                raise ValidationError({"property_title": "برای تأیید، عنوان ملک الزامی است."})
-            obj.property_title = title
-            prop.title = title
-            prop.review_status = Property.ReviewStatus.APPROVED
-            if prop.status == Property.Status.DRAFT:
-                prop.status = Property.Status.AVAILABLE
-            prop.rejection_reason = ""
-            obj.status = models.CaseStatus.COMPLETED
-        elif decision == models.PropertyReview.Decision.CHANGES_REQUIRED:
-            if not reason:
-                raise ValidationError({"reason": "دلیل برگشت الزامی است."})
-            prop.review_status = Property.ReviewStatus.CHANGES_REQUIRED
-            prop.rejection_reason = reason
-        else:
-            raise ValidationError({"decision": "تصمیم نامعتبر است."})
-        prop.review_requested_at = None
-        prop.save(update_fields=["title", "status", "review_status", "rejection_reason", "review_requested_at", "updated_at"])
-        review.decision = decision
-        review.reason = reason
-        review.reviewed_by = request.user
-        review.reviewed_at = timezone.now()
-        review.save(update_fields=["decision", "reason", "reviewed_by", "reviewed_at"])
-        obj.version += 1
-        obj.save(update_fields=["property_title", "status", "version", "updated_at"])
-        return Response(serializers.PropertyReviewSerializer(review).data)
+        self.check_view(obj)
+        review_obj = services.review_property(obj, request.user, request.data)
+        return Response(serializers.PropertyReviewSerializer(review_obj).data)
+
+    @action(detail=True, methods=["post"], url_path="review_property")
+    def review_property_alias(self, request, pk=None):
+        return self.review(request, pk=pk)
 
     @action(detail=True, methods=["post"])
     @convert_errors
     @transaction.atomic
     @idempotent_action("crm.property_case.reopen_appraisal")
     def reopen_appraisal(self, request, pk=None):
-        obj = models.PropertyRegistrationRequest.objects.select_for_update().get(
-            pk=self.get_object().pk
+        obj = models.PropertyRegistrationRequest.objects.select_for_update().get(pk=self.get_object().pk)
+        self.check_view(obj)
+        services.reopen_appraisal(
+            obj,
+            request.user,
+            request.data.get("reason", ""),
+            payload=request.data,
         )
-        if not (user_is_general_manager(request.user) or services.can_manage_sales_range(request.user, obj.sales_range_id)):
-            raise PermissionDenied("شما اجازه کارشناسی مجدد را ندارید.")
-        reason = str(request.data.get("reason") or "").strip()
-        if not reason:
-            raise ValidationError({"reason": "دلیل کارشناسی مجدد الزامی است."})
-        if obj.status != models.CaseStatus.COMPLETED or not obj.resulting_property_id:
-            raise ValidationError({"status": "فقط پرونده تکمیل‌شده دارای ملک قابل بازگشایی است."})
-        from .models import Contract
-
-        if Contract.objects.filter(deal__introduction__property_file__property_id=obj.resulting_property_id, status=Contract.Status.FINALIZED).exists():
-            raise ValidationError({"status": "پرونده دارای قرارداد قطعی به عرضه برنمی‌گردد."})
-        prop = Property.objects.select_for_update().get(pk=obj.resulting_property_id)
-        prop.review_status = Property.ReviewStatus.NOT_SUBMITTED
-        prop.save(update_fields=["review_status", "updated_at"])
-        PropertyFile.objects.filter(property=prop, status=PropertyFile.Status.ACTIVE).update(status=PropertyFile.Status.PAUSED)
-        obj.status = models.CaseStatus.ACTIVE
-        obj.version += 1
-        obj.save(update_fields=["status", "version", "updated_at"])
-        services.record_transition("PROPERTY_CASE", obj.pk, "COMPLETED", "APPRAISAL", request.user, reason)
-        if obj.assigned_to:
-            services.make_task(f"کارشناسی مجدد {obj.code}", obj.assigned_to, request.user, obj.due_at or timezone.now() + timezone.timedelta(days=7), prop, Task.TaskType.SITE_VISIT, reason)
-        return Response(self.get_serializer(obj).data)
+        refreshed = self.get_queryset().get(pk=obj.pk)
+        return Response(self.get_serializer(refreshed).data)
 
 
 class InquiryViewSet(CaseMixin, CrmBase):
@@ -1389,7 +1400,7 @@ class InquiryViewSet(CaseMixin, CrmBase):
         if not can_manage_inquiry and inquiry.assigned_to_id != request.user.pk:
             raise PermissionDenied("فقط مسئول پذیرفته‌شده یا مدیر رنج می‌تواند معرفی را ثبت کند.")
         property_file = get_object_or_404(
-            scoped_property_file_queryset(request.user).select_related("property"),
+            active_scope_listings_queryset(request.user).select_related("property"),
             pk=request.data.get("property_file_id", request.data.get("property_file", request.data.get("listing_id", request.data.get("listing")))),
         )
         if property_file.status != PropertyFile.Status.ACTIVE or property_file.property.review_status != Property.ReviewStatus.APPROVED:
@@ -2380,138 +2391,252 @@ class PaymentViewSet(CrmBase):
         return Response(serializers.PaymentSerializer(reversal).data, status=status.HTTP_201_CREATED)
 
 
+class PropertyCrmViewSet(CrmBase):
+    search_fields = ("title", "internal_code", "address", "neighborhood", "description")
+    list_filter_fields = {
+        "status": "status",
+        "review_status": "review_status",
+        "district": "district_id",
+        "property_type": "property_type",
+        "consultant": "consultant_id",
+    }
+    queryset = Property.objects.all()
+
+    def get_serializer_class(self):
+        from apps.properties.serializers import PropertyListSerializer, PropertySerializer
+
+        return PropertyListSerializer if self.action == "list" else PropertySerializer
+
+    def get_queryset(self):
+        from django.db.models import Prefetch
+
+        qs = (
+            scoped_property_queryset(self.request.user)
+            .select_related(
+                "consultant",
+                "property_type_ref",
+                "property_usage",
+                "district",
+                "district__city",
+                "district__city__province",
+                "registration_case",
+                "registration_case__appraisal",
+            )
+            .prefetch_related(
+                Prefetch(
+                    "contact_links",
+                    queryset=models.PropertyParty.objects.select_related("contact").prefetch_related("contact__phones"),
+                ),
+                "images",
+                "property_files__deal_type",
+                "consultant__groups",
+            )
+        )
+        responsibility = (self.request.query_params.get("responsibility") or "").strip().lower()
+        if responsibility == "mine":
+            qs = qs.filter(consultant_id=self.request.user.pk)
+        return qs
+
+    @action(detail=True, methods=["get", "post"], url_path="listings")
+    @convert_errors
+    def listings(self, request, pk=None):
+        prop = self.get_object()
+        from apps.listings.serializers import PropertyFileSerializer
+
+        if request.method == "GET":
+            items = prop.property_files.exclude(status=PropertyFile.Status.ARCHIVED).select_related("deal_type", "deal_type_version")
+            return Response(PropertyFileSerializer(items, many=True, context=self.get_serializer_context()).data)
+        with transaction.atomic():
+            listing = services.save_listing(request.user, request.data, property_obj=prop)
+        return Response(
+            PropertyFileSerializer(listing, context=self.get_serializer_context()).data,
+            status=status.HTTP_200_OK,
+        )
+
+
 class PropertyFileCrmViewSet(CrmBase):
-    search_fields = ("title", "property__title", "property__internal_code", "property__district__display_name", "deal_type__display_name")
-    list_filter_fields = {"status": "status", "deal_type": "deal_type_id"}
-    queryset = PropertyFile.objects.all().select_related("property", "deal_type")
+    allow_create = True
+    allow_update = True
+    search_fields = ("title", "description", "property__title", "property__neighborhood", "property__internal_code")
+    list_filter_fields = {"status": "status", "deal_type": "deal_type_id", "property": "property_id"}
+    queryset = PropertyFile.objects.all().select_related("property", "deal_type", "deal_type_version")
 
     def get_serializer_class(self):
         from apps.listings.serializers import PropertyFileSerializer
+
         return PropertyFileSerializer
 
     def get_queryset(self):
-        if not (user_is_general_manager(self.request.user) or has_permission(self.request.user, "pipeline.view")):
+        user = self.request.user
+        if not (
+            user_is_general_manager(user)
+            or has_permission(user, "pipeline.view")
+            or has_permission(user, "property_file.view")
+            or has_permission(user, "property_file.create")
+        ):
             return super().get_queryset().none()
-        return scoped_property_file_queryset(self.request.user).select_related("property", "deal_type")
+        qs = scoped_property_file_queryset(user).select_related("property", "deal_type", "deal_type_version")
+        responsibility = (self.request.query_params.get("responsibility") or "").strip().lower()
+        if responsibility == "mine":
+            qs = qs.filter(assigned_to_id=user.pk)
+        return qs
+
+    @convert_errors
+    @transaction.atomic
+    @idempotent_action("crm.listing.create")
+    def create(self, request, *args, **kwargs):
+        from apps.listings.serializers import PropertyFileSerializer
+
+        listing = services.save_listing(request.user, request.data)
+        return Response(
+            PropertyFileSerializer(listing, context=self.get_serializer_context()).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    @convert_errors
+    @transaction.atomic
+    @idempotent_action("crm.listing.update")
+    def partial_update(self, request, *args, **kwargs):
+        from apps.listings.serializers import PropertyFileSerializer
+
+        instance = self.get_object()
+        listing = services.save_listing(request.user, request.data, listing_instance=instance)
+        return Response(PropertyFileSerializer(listing, context=self.get_serializer_context()).data)
+
+    def update(self, request, *args, **kwargs):
+        return self.partial_update(request, *args, **kwargs)
+
+    @action(detail=True, methods=["get"], url_path="price-history")
+    def price_history(self, request, pk=None):
+        instance = self.get_object()
+        items = instance.price_history.select_related("changed_by").order_by("-created_at", "-pk")
+        return Response(
+            [
+                {
+                    "id": row.pk,
+                    "sale_price": str(row.sale_price) if row.sale_price is not None else None,
+                    "deposit": str(row.deposit) if row.deposit is not None else None,
+                    "monthly_rent": str(row.monthly_rent) if row.monthly_rent is not None else None,
+                    "price_details": row.price_details or {},
+                    "changed_by": row.changed_by_id,
+                    "changed_by_name": (row.changed_by.get_full_name() or row.changed_by.username)
+                    if row.changed_by
+                    else "سامانه",
+                    "changed_at": row.created_at,
+                    "created_at": row.created_at,
+                }
+                for row in items
+            ]
+        )
 
     @action(detail=False, methods=["post"], url_path="save-property-file")
     @convert_errors
     @transaction.atomic
     @idempotent_action("crm.property_file.save")
     def save_property_file(self, request):
-        require_permission(request.user, "property_file.create")
-        prop = get_object_or_404(Property.objects.select_for_update(), pk=request.data.get("property"))
-        if prop.review_status != Property.ReviewStatus.APPROVED:
-            raise ValidationError({"property": "فایل عرضه فقط برای ملک تأییدشده ساخته می‌شود."})
-        if prop.status in (Property.Status.SOLD, Property.Status.INACTIVE, Property.Status.DRAFT):
-            raise ValidationError({"property": "برای ملک فروخته‌شده، غیرفعال یا پیش‌نویس فایل عرضه ساخته نمی‌شود."})
-        case = getattr(prop, "registration_case", None)
-        owner_id = case.assigned_to_id if case and case.acceptance_status == models.AcceptanceStatus.ACCEPTED else prop.consultant_id
-        if request.user.pk != owner_id and not user_is_general_manager(request.user):
-            raise PermissionDenied("فقط مسئول فعلی ملک می‌تواند فایل عرضه بسازد.")
-        deal_type = get_object_or_404(DealType, pk=request.data.get("deal_type"))
-        version = DealTypeVersion.objects.filter(deal_type=deal_type, status=DealTypeVersion.Status.PUBLISHED).order_by("-version_number").first()
-        if version is None:
-            raise ValidationError({"deal_type": "نسخه منتشرشده‌ای برای این نوع معامله وجود ندارد."})
-        property_file = (
-            PropertyFile.objects.select_for_update()
-            .filter(property=prop, deal_type=deal_type)
-            .exclude(status=PropertyFile.Status.ARCHIVED)
-            .order_by("-created_at", "-id")
-            .first()
-        )
-        if property_file and property_file.status == PropertyFile.Status.SOLD:
-            raise ValidationError({"status": "فایل فروخته‌شده از این مسیر دوباره فعال نمی‌شود."})
-        title = _text(request.data.get("title", prop.title), "title", max_length=255)
-        if not title.strip():
-            raise ValidationError({"title": "عنوان فایل عرضه الزامی است."})
-        description = _text(request.data.get("description", property_file.description if property_file else ""), "description", max_length=200000)
-        publish_channel = request.data.get("publish_channel", property_file.publish_channel if property_file else PropertyFile.PublishChannel.WEBSITE)
-        if publish_channel not in PropertyFile.PublishChannel.values:
-            raise ValidationError({"publish_channel": "کانال انتشار معتبر نیست."})
-        price_details = request.data.get("price_details", property_file.price_details if property_file else {})
-        if not isinstance(price_details, dict):
-            raise ValidationError({"price_details": "جزئیات قیمت باید یک شیء معتبر باشد."})
-        amounts = {}
-        for field in ("sale_price", "deposit", "monthly_rent"):
-            raw_amount = request.data.get(field, getattr(property_file, field) if property_file else None)
-            if raw_amount in (None, ""):
-                amounts[field] = None
-            else:
-                amount = _finite_decimal(raw_amount, field)
-                if amount < 0 or amount != amount.to_integral_value():
-                    raise ValidationError({field: "مبلغ باید عدد صحیحِ نامنفی باشد."})
-                amounts[field] = amount
-        status_value = request.data.get(
-            "status", property_file.status if property_file else PropertyFile.Status.ACTIVE
-        )
-        if status_value not in (PropertyFile.Status.ACTIVE, PropertyFile.Status.PAUSED):
-            raise ValidationError({"status": "فایل عرضه فقط فعال یا متوقف ذخیره می‌شود."})
-        payload = {
-            "title": title.strip(),
-            "description": description,
-            "publish_channel": publish_channel,
-            **amounts,
-            "price_details": price_details,
-            "deal_type_version": version,
-            "assigned_to_id": owner_id,
-        }
-        if property_file is None:
-            property_file = PropertyFile.objects.create(
-                property=prop,
-                deal_type=deal_type,
-                created_by=request.user,
-                status=status_value,
-                **payload,
-            )
-        else:
-            for key, value in payload.items():
-                setattr(property_file, key, value)
-            property_file.version += 1
-            property_file.status = status_value
-            property_file.save()
-        PropertyFilePriceHistory.objects.create(property_file=property_file, sale_price=property_file.sale_price, deposit=property_file.deposit, monthly_rent=property_file.monthly_rent, price_details=property_file.price_details, changed_by=request.user)
         from apps.listings.serializers import PropertyFileSerializer
 
-        return Response(PropertyFileSerializer(property_file, context=self.get_serializer_context()).data)
+        listing = services.save_listing(request.user, request.data)
+        return Response(PropertyFileSerializer(listing, context=self.get_serializer_context()).data)
 
-    @action(detail=False, methods=["post"], url_path="save-listing")
-    def save_listing(self, request):
-        return self._save_listing(request)
-
-    @action(detail=False, methods=["post"], url_path="save_listing")
-    def save_listing_alias(self, request):
-        return self._save_listing(request)
-
-    def _save_listing(self, request):
+    @action(detail=False, methods=["post"], url_path="save_property_file")
+    def save_property_file_underscore(self, request):
         return self.save_property_file(request)
 
-    @action(detail=False, methods=["get"])
+    @action(detail=False, methods=["post"], url_path="save-listing")
+    def save_listing_hyphen(self, request):
+        return self.save_property_file(request)
+
+    @action(detail=False, methods=["post"], url_path="save_listing")
+    def save_listing_underscore(self, request):
+        return self.save_property_file(request)
+
+    @action(detail=False, methods=["get"], permission_classes=[])
+    @convert_errors
     def explore(self, request):
-        if not (user_is_general_manager(request.user) or has_permission(request.user, "pipeline.view")):
-            raise PermissionDenied("شما اجازه مشاهده فایل‌های عرضه را ندارید.")
-        qs = scoped_property_file_queryset(request.user).filter(
-            status=PropertyFile.Status.ACTIVE,
-            property__review_status=Property.ReviewStatus.APPROVED,
-        ).select_related("property", "deal_type")
-        qs = self.apply_list_query(qs)
+        qs = services.explore_listings_queryset(request.query_params)
         page = self.paginate_queryset(qs)
-        listings = page if page is not None else qs[:200]
-        data = []
-        for property_file in listings:
-            data.append(
-                {
-                    "id": property_file.pk,
-                    "title": property_file.title,
-                    "deal_type": property_file.deal_type_id,
-                    "deal_type_name": property_file.deal_type.display_name if property_file.deal_type else "",
-                    "sale_price": property_file.sale_price,
-                    "deposit": property_file.deposit,
-                    "monthly_rent": property_file.monthly_rent,
-                    "property": {"id": property_file.property_id, "title": property_file.property.title, "area": property_file.property.area, "rooms": property_file.property.rooms, "district": property_file.property.district.display_name if property_file.property.district else property_file.property.neighborhood},
-                }
-            )
+        items = page if page is not None else qs[:200]
+        data = serializers.ExploreListingSerializer(items, many=True, context=self.get_serializer_context()).data
         return self.get_paginated_response(data) if page is not None else Response(data)
+
+
+class ExploreCrmViewSet(viewsets.ReadOnlyModelViewSet):
+    permission_classes = []
+    authentication_classes = []
+    serializer_class = serializers.ExploreListingSerializer
+    pagination_class = CrmListPagination
+
+    def get_queryset(self):
+        return services.explore_listings_queryset(self.request.query_params)
+
+    @convert_errors
+    def list(self, request, *args, **kwargs):
+        return super().list(request, *args, **kwargs)
+
+
+class PropertyReviewQueueViewSet(CrmBase):
+    permission_map = {
+        "list": "crm.property.review",
+        "retrieve": "crm.property.review",
+        "decide": "crm.property.review",
+    }
+    search_fields = (
+        "property__title",
+        "property__internal_code",
+        "registration_request__code",
+        "registration_request__property_title",
+        "submitted_by__username",
+    )
+    list_filter_fields = {"decision": "decision", "property": "property_id"}
+    serializer_class = serializers.PropertyReviewSerializer
+    queryset = models.PropertyReview.objects.all().select_related(
+        "property",
+        "property__district",
+        "property__district__city",
+        "property__property_type_ref",
+        "property__consultant",
+        "registration_request",
+        "registration_request__sales_range",
+        "registration_request__assigned_to",
+        "registration_request__appraisal",
+        "submitted_by",
+        "reviewed_by",
+    )
+
+    def get_queryset(self):
+        user = self.request.user
+        managed_ids = services.managed_sales_range_ids(user)
+        if not user_is_general_manager(user) and not managed_ids:
+            raise PermissionDenied("فقط مدیر رنج یا مدیر ارشد به صف تأیید ملک دسترسی دارد.")
+        qs = super().get_queryset()
+        if not user_is_general_manager(user):
+            qs = qs.filter(registration_request__sales_range_id__in=managed_ids)
+        decision = (self.request.query_params.get("decision") or "").strip().upper()
+        if decision == "ALL":
+            return qs
+        if decision:
+            return qs.filter(decision=decision)
+        return qs.filter(decision=models.PropertyReview.Decision.PENDING)
+
+    @action(detail=True, methods=["post"])
+    @convert_errors
+    @transaction.atomic
+    @idempotent_action("crm.review.decide")
+    def decide(self, request, pk=None):
+        review_item = self.get_object()
+        if not review_item.registration_request_id:
+            raise ValidationError({"review": "این رکورد بررسی به پرونده ثبت ملک متصل نیست."})
+        case = (
+            models.PropertyRegistrationRequest.objects.select_for_update(of=("self",))
+            .select_related("resulting_property")
+            .get(pk=review_item.registration_request_id)
+        )
+        payload = dict(request.data)
+        if "version" not in payload:
+            payload["version"] = review_item.version
+        decided = services.review_property(case, request.user, payload)
+        return Response(serializers.PropertyReviewSerializer(decided).data)
 
 
 class DashboardViewSet(viewsets.ViewSet):

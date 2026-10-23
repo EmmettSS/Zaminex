@@ -168,6 +168,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
             "district",
             "district__city",
             "district__city__province",
+            "registration_case",
         )
         if self.action == "list":
             qs = qs.prefetch_related("consultant__groups", "images", "property_files__deal_type")
@@ -186,6 +187,19 @@ class PropertyViewSet(viewsets.ModelViewSet):
 
         if not user_is_admin(user):
             qs = qs.filter(consultant_id__in=team_user_ids(user) or set())
+
+        responsibility = (self.request.query_params.get("responsibility") or "").strip().lower()
+        if responsibility == "mine":
+            qs = qs.filter(consultant_id=user.pk)
+        elif responsibility == "range" and user_is_admin(user):
+            range_id = self.request.query_params.get("sales_range") or self.request.query_params.get("scope")
+            if range_id and str(range_id).isdigit():
+                from apps.accounts.models import SalesRange
+
+                sr = SalesRange.objects.filter(pk=int(range_id)).first()
+                if sr is not None:
+                    member_ids = set(sr.members.values_list("pk", flat=True)) | set(sr.managers.values_list("pk", flat=True))
+                    qs = qs.filter(consultant_id__in=member_ids)
 
         search_query = self.request.query_params.get("q")
         fuzzy_search_active = bool(search_query and search_query.strip())

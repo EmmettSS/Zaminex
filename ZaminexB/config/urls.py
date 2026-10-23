@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.urls import include, path, re_path
 from apps.common.media import serve_media
+from apps.listings import views as listings_views
 from . import views 
 
 admin.site.site_header = "مدیریت زمینکس"
@@ -10,6 +11,8 @@ admin.site.index_title = "مدیریت زمینکس"
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("", views.dashboard, name="dashboard"),
+    path("explore/", listings_views.public_property_file_explorer, name="root-explore"),
+    path("explore/<int:pk>/", listings_views.public_property_file_detail, name="root-explore-detail"),
     path("app/", views.dashboard, name="app-shell"),
     path("app/<path:app_path>/", views.dashboard, name="app-route"),
     path("accounts/", include("apps.accounts.urls")),
