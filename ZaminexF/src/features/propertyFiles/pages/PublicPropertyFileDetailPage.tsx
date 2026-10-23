@@ -104,7 +104,7 @@ function PublicPropertyFileDetailPage({ isAuthenticated }: { isAuthenticated: bo
     try {
       const response = await apiFetch("/tickets/api/property-file-inquiries/", {
         method: "POST",
-        body: JSON.stringify({ propertyFileId: property_file.id, message: message.trim() }),
+        body: JSON.stringify({ propertyFileId: propertyFile.id, message: message.trim() }),
       });
       const data = await readJson(response);
       if (!response.ok) {
@@ -121,11 +121,11 @@ function PublicPropertyFileDetailPage({ isAuthenticated }: { isAuthenticated: bo
   };
 
   const priceRows = propertyFile ? [
-    ["قیمت فروش", formatAmount(property_file.salePrice)],
-    ["ودیعه", formatAmount(property_file.deposit)],
-    ["اجاره ماهانه", formatAmount(property_file.monthlyRent)],
+    ["قیمت فروش", formatAmount(propertyFile.salePrice)],
+    ["ودیعه", formatAmount(propertyFile.deposit)],
+    ["اجاره ماهانه", formatAmount(propertyFile.monthlyRent)],
   ].filter(([, value]) => value) as [string, string][] : [];
-  const images = propertyFile?.images?.length ? property_file.images : propertyFile?.imageUrl ? [{ id: 0, url: property_file.imageUrl }] : [];
+  const images = propertyFile?.images?.length ? propertyFile.images : propertyFile?.imageUrl ? [{ id: 0, url: propertyFile.imageUrl }] : [];
 
   return (
     <main className="min-h-screen bg-surface-subtle text-foreground" dir="rtl">
@@ -167,7 +167,7 @@ function PublicPropertyFileDetailPage({ isAuthenticated }: { isAuthenticated: bo
                 {images.length ? (
                   <div className={`grid gap-1 ${images.length > 1 ? "sm:grid-cols-2" : ""}`}>
                     {images.slice(0, 4).map((image, index) => (
-                      <img key={image.id} src={image.url} alt={`${property_file.title}، تصویر ${index + 1}`} className={`h-64 w-full object-cover ${images.length === 1 ? "sm:h-96" : index > 1 ? "hidden sm:block" : ""}`} />
+                      <img key={image.id} src={image.url} alt={`${propertyFile.title}، تصویر ${index + 1}`} className={`h-64 w-full object-cover ${images.length === 1 ? "sm:h-96" : index > 1 ? "hidden sm:block" : ""}`} />
                     ))}
                   </div>
                 ) : (
@@ -177,32 +177,32 @@ function PublicPropertyFileDetailPage({ isAuthenticated }: { isAuthenticated: bo
 
               <section className="rounded-3xl border border-border-strong bg-card p-5 shadow-sm sm:p-7">
                 <div className="flex flex-wrap items-center gap-2">
-                  {property_file.dealTypeDisplay && <span className="rounded-full bg-emerald-50 dark:bg-emerald-500/12 px-3 py-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">{property_file.dealTypeDisplay}</span>}
-                  {property_file.propertyType && <span className="rounded-full bg-surface-muted px-3 py-1.5 text-xs font-semibold text-foreground-soft">{property_file.propertyType}</span>}
+                  {propertyFile.dealTypeDisplay && <span className="rounded-full bg-emerald-50 dark:bg-emerald-500/12 px-3 py-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">{propertyFile.dealTypeDisplay}</span>}
+                  {propertyFile.propertyType && <span className="rounded-full bg-surface-muted px-3 py-1.5 text-xs font-semibold text-foreground-soft">{propertyFile.propertyType}</span>}
                 </div>
-                <h1 className="mt-4 text-2xl font-extrabold leading-relaxed text-foreground sm:text-3xl">{property_file.title}</h1>
-                {property_file.propertyTitle && property_file.propertyTitle !== property_file.title && <p className="mt-1 text-sm text-muted-foreground">{property_file.propertyTitle}</p>}
-                {(property_file.city || property_file.district) && (
-                  <p className="mt-4 inline-flex items-center gap-2 text-sm text-foreground-soft"><MapPin size={17} className="text-emerald-700 dark:text-emerald-300" />{[property_file.city, property_file.district].filter(Boolean).join("، ")}</p>
+                <h1 className="mt-4 text-2xl font-extrabold leading-relaxed text-foreground sm:text-3xl">{propertyFile.title}</h1>
+                {propertyFile.propertyTitle && propertyFile.propertyTitle !== propertyFile.title && <p className="mt-1 text-sm text-muted-foreground">{propertyFile.propertyTitle}</p>}
+                {(propertyFile.city || propertyFile.district) && (
+                  <p className="mt-4 inline-flex items-center gap-2 text-sm text-foreground-soft"><MapPin size={17} className="text-emerald-700 dark:text-emerald-300" />{[propertyFile.city, propertyFile.district].filter(Boolean).join("، ")}</p>
                 )}
                 <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {property_file.area > 0 && <div className="rounded-2xl bg-surface-subtle p-4"><p className="text-xs text-muted-foreground">مساحت</p><p className="mt-1 inline-flex items-center gap-1.5 text-base font-bold"><Ruler size={15} className="text-emerald-700 dark:text-emerald-300" />{property_file.area.toLocaleString("fa-IR")} متر مربع</p></div>}
-                  {property_file.city && <div className="rounded-2xl bg-surface-subtle p-4"><p className="text-xs text-muted-foreground">شهر</p><p className="mt-1 text-base font-bold">{property_file.city}</p></div>}
-                  {property_file.district && <div className="rounded-2xl bg-surface-subtle p-4"><p className="text-xs text-muted-foreground">محله</p><p className="mt-1 text-base font-bold">{property_file.district}</p></div>}
+                  {propertyFile.area > 0 && <div className="rounded-2xl bg-surface-subtle p-4"><p className="text-xs text-muted-foreground">مساحت</p><p className="mt-1 inline-flex items-center gap-1.5 text-base font-bold"><Ruler size={15} className="text-emerald-700 dark:text-emerald-300" />{propertyFile.area.toLocaleString("fa-IR")} متر مربع</p></div>}
+                  {propertyFile.city && <div className="rounded-2xl bg-surface-subtle p-4"><p className="text-xs text-muted-foreground">شهر</p><p className="mt-1 text-base font-bold">{propertyFile.city}</p></div>}
+                  {propertyFile.district && <div className="rounded-2xl bg-surface-subtle p-4"><p className="text-xs text-muted-foreground">محله</p><p className="mt-1 text-base font-bold">{propertyFile.district}</p></div>}
                 </div>
-                {property_file.description && (
+                {propertyFile.description && (
                   <div className="mt-7 border-t border-border-strong pt-6">
                     <h2 className="text-base font-extrabold">درباره فایل</h2>
-                    <p className="mt-3 whitespace-pre-line text-sm leading-8 text-foreground-soft">{property_file.description}</p>
+                    <p className="mt-3 whitespace-pre-line text-sm leading-8 text-foreground-soft">{propertyFile.description}</p>
                   </div>
                 )}
               </section>
 
-              {property_file.propertyAttributeDetails?.length > 0 && (
-                <AttributeSection title="ویژگی‌های ملک" attributes={property_file.propertyAttributeDetails} />
+              {propertyFile.propertyAttributeDetails?.length > 0 && (
+                <AttributeSection title="ویژگی‌های ملک" attributes={propertyFile.propertyAttributeDetails} />
               )}
-              {property_file.propertyFileAttributeDetails?.length > 0 && (
-                <AttributeSection title="جزئیات فایل" attributes={property_file.propertyFileAttributeDetails} />
+              {propertyFile.propertyFileAttributeDetails?.length > 0 && (
+                <AttributeSection title="جزئیات فایل" attributes={propertyFile.propertyFileAttributeDetails} />
               )}
             </section>
 
@@ -239,7 +239,7 @@ function PublicPropertyFileDetailPage({ isAuthenticated }: { isAuthenticated: bo
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setTicketOpen(false); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="propertyFile-ticket-title" className="w-full max-w-lg rounded-t-3xl bg-card p-5 shadow-2xl sm:rounded-3xl sm:p-6">
             <div className="flex items-start justify-between gap-4">
-              <div><h2 id="propertyFile-ticket-title" className="text-lg font-extrabold">تیکت درباره فایل</h2><p className="mt-1 text-sm text-muted-foreground">{property_file.title}</p></div>
+              <div><h2 id="propertyFile-ticket-title" className="text-lg font-extrabold">تیکت درباره فایل</h2><p className="mt-1 text-sm text-muted-foreground">{propertyFile.title}</p></div>
               <button type="button" aria-label="بستن" onClick={() => setTicketOpen(false)} className="rounded-xl p-2 text-muted-foreground transition hover:bg-surface-muted"><X size={18} /></button>
             </div>
             {ticketNumber ? (

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-23T08:18:06.162Z",
+  "generatedAt": "2026-10-23T08:34:31.337Z",
   "entry": "src/main.tsx",
   "sources": {
     "src/app/App.tsx": "4f86e8830d37027a1f7d3d5476217ff8f72a5599a79d6539d753f6305c604a0d",
@@ -34,10 +34,10 @@
     "src/features/propertyFiles/components/PropertyFileDetailModal.tsx": "382964ba206d3e9ea501aa2f98a20ca23d5001aa0e6c722cae73ddd767a5c610",
     "src/features/propertyFiles/components/PropertyFileExplorer.tsx": "d7aa7f3fa2f98b08a740e2cfe1b94a71b1e78d53aa02f199d42029f257b53298",
     "src/features/propertyFiles/components/StatusChangeModal.tsx": "df78b29f65391b4947dca490cd51f725fdc5ba57cc26d8c0ef764e224e9357f6",
-    "src/features/propertyFiles/pages/PropertyFileDetailPage.tsx": "1c138f7ed337f987e2b349c33f9ef834b9bbbfb6da2d51a80c8039b194a770e2",
+    "src/features/propertyFiles/pages/PropertyFileDetailPage.tsx": "ef3f95f3a185a657eeaf88e9861cd2d9c70269b4f459edeea1910c27516becd9",
     "src/features/propertyFiles/pages/PropertyFilesPage.tsx": "96a250ce74dee4e6c038e647a9e699e7600d59fc69ae4e6eb9154fbdcdf925de",
-    "src/features/propertyFiles/pages/PublicPropertyFileDetailPage.tsx": "1a7dee675f17830ba372abb51820fb59a8702c7bbe51fb0aeb400bcac6f8ecb6",
-    "src/features/propertyFiles/pages/PublicPropertyFilesPage.tsx": "c326855614b3e08537507f68d1ffc18965ede07a3571b08e08280b50b463f74c",
+    "src/features/propertyFiles/pages/PublicPropertyFileDetailPage.tsx": "faf2cc3aa132a9fc0d8086cec97587a31f4c9c6c0c763bd4aabb8a03adc3bc33",
+    "src/features/propertyFiles/pages/PublicPropertyFilesPage.tsx": "39a5dcee709638f28cfdd88383d027cd8d5c5a81e34f484b74a50011882bb064",
     "src/features/settings/pages/SettingsPage.tsx": "98834845ba7e8f71cbc5233d6c97d8bb6c5d0c3efb3556af95824a48de13b934",
     "src/features/tasks/pages/MyTasksPage.tsx": "011139741fb25a5e784f69ff8c2a370ca3c315f350b95db852d7cdb798d4daaa",
     "src/features/tasks/pages/TasksCalendar.tsx": "cd5bea3a7b2fbc3f06bc356382bfc8dd36a4b575eb8921a2d2bdf6d5f29f23a6",
