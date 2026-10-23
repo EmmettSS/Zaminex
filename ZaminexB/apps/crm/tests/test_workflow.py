@@ -402,7 +402,11 @@ class CrmWorkflowTests(TestCase):
             {"scope": destination.pk, "version": case.version + 1},
             format="json",
         )
-        self.assertEqual(stale_transfer.status_code, 400)
+        self.assertEqual(stale_transfer.status_code, 409)
+        self.assertEqual(
+            stale_transfer.data["detail"],
+            "پرونده توسط کاربر دیگری تغییر کرده است؛ اطلاعات را تازه کنید",
+        )
         case.refresh_from_db()
         self.assertEqual(case.scope_id, self.scope.pk)
 
@@ -421,7 +425,11 @@ class CrmWorkflowTests(TestCase):
             {"status": "COMPLETED", "version": 1},
             format="json",
         )
-        self.assertEqual(stale_status.status_code, 400)
+        self.assertEqual(stale_status.status_code, 409)
+        self.assertEqual(
+            stale_status.data["detail"],
+            "پرونده توسط کاربر دیگری تغییر کرده است؛ اطلاعات را تازه کنید",
+        )
         current_status = self.client.post(
             f"/crm/api/property-cases/{case.pk}/change_status/",
             {"status": "COMPLETED", "version": case.version},

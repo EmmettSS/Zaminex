@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import uuid
+
 from .models import Notification
 
 
@@ -17,7 +19,15 @@ def invalidate_notification_cache(user_ids) -> None:
         cache_utils.cache_delete(notification_poll_cache_key(user_id))
 
 
-def notify_users(users, *, notification_type, title, message, metadata=None):
+def notify_users(
+    users,
+    *,
+    notification_type,
+    title,
+    message,
+    metadata=None,
+    event_key_prefix: str | None = None,
+):
     recipients = []
     seen = set()
     for user in users:
@@ -33,6 +43,7 @@ def notify_users(users, *, notification_type, title, message, metadata=None):
     created = Notification.objects.bulk_create(
         [
             Notification(
+                event_key=f"{event_key_prefix}:{user.pk}" if event_key_prefix else str(uuid.uuid4()),
                 user=user,
                 type=notification_type,
                 title=title,
@@ -40,7 +51,8 @@ def notify_users(users, *, notification_type, title, message, metadata=None):
                 metadata=metadata or {},
             )
             for user in recipients
-        ]
+        ],
+        ignore_conflicts=True,
     )
     invalidate_notification_cache([user.pk for user in recipients])
     return created
@@ -58,7 +70,7 @@ def admin_recipients(actor=None):
 
 def permission_recipients(permission_code, actor=None):
     from apps.accounts.models import Role, User
-    from apps.accounts.scoping import user_is_admin, user_in_scope
+    from apps.accounts.scoping import user_in_scope, user_is_admin
 
     role_codes = list(
         Role.objects.filter(permissions__code=permission_code).values_list(
@@ -67,7 +79,12 @@ def permission_recipients(permission_code, actor=None):
     )
     if not role_codes:
         return []
-    users = User.objects.filter(groups__name__in=["GENERAL_MANAGER" if code == "ADMIN" else code for code in role_codes], is_active=True).distinct()
+    users = User.objects.filter(
+        groups__name__in=[
+            "GENERAL_MANAGER" if code == "ADMIN" else code for code in role_codes
+        ],
+        is_active=True,
+    ).distinct()
     actor_id = getattr(actor, "pk", None)
     recipients = []
     for user in users:
@@ -80,8 +97,14 @@ def permission_recipients(permission_code, actor=None):
 
 
 def notify_admins_pending_review(
-    *, notification_type, title, message, metadata=None, actor=None,
+    *,
+    notification_type,
+    title,
+    message,
+    metadata=None,
+    actor=None,
     permission_code=None,
+    event_key_prefix: str | None = None,
 ):
     recipients = (
         permission_recipients(permission_code, actor)
@@ -94,6 +117,7 @@ def notify_admins_pending_review(
         title=title,
         message=message,
         metadata=metadata,
+        event_key_prefix=event_key_prefix,
     )
 
 
