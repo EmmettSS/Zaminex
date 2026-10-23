@@ -32,8 +32,8 @@ export function Contracts({ csrfToken, role }: { csrfToken: string; role: string
   const contracts: Row[] = data[contractsUrl] || [];
   const deals: Row[] = (data[dealsUrl] || []).filter((d: Row) => d.stage === "AGREED");
   return (
-    <Shell title="قراردادها" subtitle="نسخه واقعی قرارداد را به‌صورت فایل بارگذاری کنید؛ ثبت امضا در این فاز فقط ثبت دستی/حضوری است و امضای الکترونیکی انجام نمی‌شود." error={error} loading={loading} onReload={reload}>
-      {msg ? <div className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
+    <Shell title="قراردادها" subtitle="نسخه واقعی قرارداد را به‌صورت فایل بارگذاری کنید؛ ثبت امضا در این فاز فقط ثبت دستی/حضوری است و امضای الکترونیکی انجام نمی‌شود." error={error} loading={loading && !Object.keys(data).length} onReload={reload}>
+      {msg ? <div role="status" className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
       <SearchBar value={search} onChange={setSearch} placeholder="جست‌وجو بر اساس شماره قرارداد، متقاضی یا وضعیت…" />
       <div className="mb-4 flex flex-wrap gap-2">{deals.map((d) => <Btn key={d.id} color="light" onClick={() => run("/crm/api/contracts/", { deal: d.id })}>ساخت قرارداد برای مذاکره {d.id}</Btn>)}</div>
       <div className="grid gap-4 md:grid-cols-2">

@@ -8,7 +8,7 @@ export function Reports({ csrfToken }: { csrfToken: string }) {
   const report = data["/crm/api/crm-dashboard/reports/"] || {};
   const summary = data["/crm/api/crm-dashboard/summary/"] || {};
   return (
-    <Shell title="گزارش‌ها" subtitle="ارزش معامله، مطالبه کمیسیون، وصول و سهم پرداختی جدا گزارش می‌شوند." error={error} loading={loading} onReload={reload}>
+    <Shell title="گزارش‌ها" subtitle="ارزش معامله، مطالبه کمیسیون، وصول و سهم پرداختی جدا گزارش می‌شوند." error={error} loading={loading && !Object.keys(data).length} onReload={reload}>
       <div className="grid gap-4 md:grid-cols-3">
         <Card><div className="text-sm text-muted-foreground">مطالبه کمیسیون</div><div className="mt-2 text-2xl font-bold">{faNum(report.commissions?.final)} تومان</div></Card>
         <Card><div className="text-sm text-muted-foreground">وصول</div><div className="mt-2 text-2xl font-bold">{faNum(summary.received)} تومان</div></Card>

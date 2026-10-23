@@ -18,8 +18,8 @@ export function CrmSettings({ csrfToken, navigate, embedded = false }: { csrfTok
     }
   }
   return (
-    <Shell title={embedded ? "تنظیمات گردش کار" : "تنظیمات CRM"} subtitle="این تنظیمات فقط برای مدیر کل قابل مشاهده و تغییر است و هم‌زمان از پنل ادمین جنگو نیز قابل مدیریت است." error={error} loading={loading} onReload={reload} embedded={embedded}>
-      {msg ? <div className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
+    <Shell title={embedded ? "تنظیمات گردش کار" : "تنظیمات CRM"} subtitle="این تنظیمات فقط برای مدیر کل قابل مشاهده و تغییر است و هم‌زمان از پنل ادمین جنگو نیز قابل مدیریت است." error={error} loading={loading && !Object.keys(data).length} onReload={reload} embedded={embedded}>
+      {msg ? <div role="status" className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
       <div className="grid gap-4 xl:grid-cols-3">
         <Card>
           <h3 className="mb-3 font-bold">جریان ارجاع و پذیرش</h3>

@@ -18,8 +18,8 @@ export function Finance({ csrfToken }: { csrfToken: string }) {
   const contracts: Row[] = data[urls[3]] || [];
   const dealTypes: Row[] = data["/basics/api/deal-types/"] || [];
   return (
-    <Shell title="کمیسیون و وجوه" subtitle="سیاست کمیسیون عدد پیش‌فرض ندارد؛ فقط سیاست منتشرشده‌ای که مدیر وارد کند مبنای محاسبه است. همه مبالغ تومان‌اند." error={error} loading={loading} onReload={reload}>
-      {msg ? <div className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
+    <Shell title="کمیسیون و وجوه" subtitle="سیاست کمیسیون عدد پیش‌فرض ندارد؛ فقط سیاست منتشرشده‌ای که مدیر وارد کند مبنای محاسبه است. همه مبالغ تومان‌اند." error={error} loading={loading && !Object.keys(data).length} onReload={reload}>
+      {msg ? <div role="status" className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
       <SearchBar value={search} onChange={setSearch} placeholder="جست‌وجو بر اساس شماره قرارداد، بدهکار، کاربر یا وضعیت…" />
       <div className="grid gap-4 xl:grid-cols-3">
         <Card>

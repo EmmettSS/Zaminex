@@ -67,8 +67,8 @@ export function Contacts({ csrfToken, navigate, initialRecordId }: { csrfToken: 
     } catch (err) { setMsg(err instanceof Error ? err.message : "خطا"); }
   }
   return (
-    <Shell title="اشخاص" subtitle="یک شخص می‌تواند مالک، متقاضی و طرف قرارداد باشد؛ شماره مشابه فقط هشدار تکراری است و ادغام خودکار انجام نمی‌شود." error={error} loading={loading} onReload={reload}>
-      {msg ? <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-500/12 dark:text-emerald-300">{msg}</div> : null}
+    <Shell title="اشخاص" subtitle="یک شخص می‌تواند مالک، متقاضی و طرف قرارداد باشد؛ شماره مشابه فقط هشدار تکراری است و ادغام خودکار انجام نمی‌شود." error={error} loading={loading && !Object.keys(data).length} onReload={reload}>
+      {msg ? <div role="status" className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-500/12 dark:text-emerald-300">{msg}</div> : null}
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>
           <form onSubmit={submit} className="space-y-3">

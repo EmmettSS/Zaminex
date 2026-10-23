@@ -68,7 +68,7 @@ export function CaseActivityPanel({ csrfToken, subject, subjectType }: { csrfTok
   return (
     <section className="space-y-3 border-t pt-4">
       <div><h4 className="font-bold">فعالیت و timeline</h4><p className="text-xs text-muted-foreground">سوابق پرونده، ارجاع، بررسی، مذاکره، وظایف و پیگیری‌های مرتبط.</p></div>
-      {message ? <div className="rounded-lg bg-surface-muted px-3 py-2 text-xs">{message}</div> : null}
+      {message ? <div role="status" className="rounded-lg bg-surface-muted px-3 py-2 text-xs">{message}</div> : null}
       {error ? <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-500/12 dark:text-red-300">{error}</div> : null}
       <div className="grid gap-3 md:grid-cols-2">
         <form onSubmit={createTask} className="space-y-2 rounded-xl border p-3">

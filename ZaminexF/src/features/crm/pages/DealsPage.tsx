@@ -16,8 +16,8 @@ export function Deals({ csrfToken }: { csrfToken: string }) {
   const viewings: Row[] = data[urls[1]] || [];
   const deals: Row[] = data[urls[2]] || [];
   return (
-    <Shell title="معرفی، بازدید و مذاکره" subtitle="مذاکره فقط از بازدید با نتیجه مثبت و با انتخاب صریح همان بازدید شروع می‌شود." error={error} loading={loading} onReload={reload}>
-      {msg ? <div className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
+    <Shell title="معرفی، بازدید و مذاکره" subtitle="مذاکره فقط از بازدید با نتیجه مثبت و با انتخاب صریح همان بازدید شروع می‌شود." error={error} loading={loading && !Object.keys(data).length} onReload={reload}>
+      {msg ? <div role="status" className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
       <SearchBar value={search} onChange={setSearch} placeholder="جست‌وجو بر اساس کد متقاضی، فایل، نتیجه یا مرحله…" />
       <div className="grid gap-4 xl:grid-cols-3">
         <section><h2 className="mb-3 font-bold">معرفی‌ها</h2><div className="space-y-3">{intros.map((r) => <Card key={r.id}><strong>{r.property_file_title}</strong><div className="text-sm text-muted-foreground">{r.inquiry_code} · {r.status}</div><form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const scheduledAt = String(fd.get("scheduled_at") || ""); if (!scheduledAt) { setMsg("انتخاب تاریخ و ساعت بازدید الزامی است."); return; } run("/crm/api/viewings/", { introduction: r.id, scheduled_at: scheduledAt }); }} className="mt-3 flex flex-wrap items-end gap-2"><div className="min-w-[15rem] flex-1"><JalaliDateTimeInput name="scheduled_at" label="زمان بازدید" value="" onChange={() => {}} required /></div><Btn type="submit" color="light">ثبت بازدید</Btn></form></Card>)}</div></section>

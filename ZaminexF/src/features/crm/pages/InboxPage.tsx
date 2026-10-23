@@ -16,8 +16,8 @@ export function Inbox({ csrfToken, navigate }: { csrfToken: string; navigate: Cr
   }
   const groups: [string, Row[], string][] = [["پرونده‌های ملک", data[urls[0]] || [], "/crm/api/property-cases/"], ["درخواست‌های متقاضی", data[urls[1]] || [], "/crm/api/inquiries/"]];
   return (
-    <Shell title="کارتابل پذیرش" subtitle="پذیرش مدیر، پذیرش مسئول، انصراف و تمدید از هم جدا هستند." error={error} loading={loading} onReload={reload}>
-      {msg ? <div className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
+    <Shell title="کارتابل پذیرش" subtitle="پذیرش مدیر، پذیرش مسئول، انصراف و تمدید از هم جدا هستند." error={error} loading={loading && !Object.keys(data).length} onReload={reload}>
+      {msg ? <div role="status" className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
       <SearchBar value={search} onChange={setSearch} placeholder="جست‌وجو در کارتابل بر اساس کد، شخص یا مسئول…" />
       <div className="space-y-6">
         {groups.map(([title, rows, base]) => (

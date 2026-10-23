@@ -37,8 +37,8 @@ export function PropertyCases({ csrfToken, navigate, initialRecordId, canManageC
     try { await post(csrfToken, url, body); setMsg("انجام شد."); reload(); } catch (e) { setMsg(e instanceof Error ? e.message : "خطا"); }
   }
   return (
-    <Shell title="پرونده‌های ثبت ملک" subtitle="مرحله از داده واقعی پرونده خوانده می‌شود و ثبت، ارسال و تصمیم مدیر مسیر موازی ندارند." error={error} loading={loading} onReload={reload}>
-      {msg ? <div className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
+    <Shell title="پرونده‌های ثبت ملک" subtitle="مرحله از داده واقعی پرونده خوانده می‌شود و ثبت، ارسال و تصمیم مدیر مسیر موازی ندارند." error={error} loading={loading && !Object.keys(data).length} onReload={reload}>
+      {msg ? <div role="status" className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
       <SearchBar value={search} onChange={setSearch} placeholder="جست‌وجو بر اساس کد پرونده، شخص، تلفن یا مسئول…" />
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="space-y-3 xl:col-span-2">
@@ -174,7 +174,7 @@ export function PropertyCases({ csrfToken, navigate, initialRecordId, canManageC
                 <Field label="دلیل کارشناسی مجدد"><input name="reopen_reason" required className={inputCls} /></Field>
                 <Btn type="submit" color="light">درخواست کارشناسی مجدد</Btn>
               </form>
-              <CaseManagementActions key={`${selected.id}-${selected.version}`} csrfToken={csrfToken} subject={selected} subjectType="property_case" scopes={scopes} candidates={rows} enabled={canManageCases} onChanged={reload} />
+              <CaseManagementActions key={selected.id} csrfToken={csrfToken} subject={selected} subjectType="property_case" scopes={scopes} candidates={rows} enabled={canManageCases} onChanged={reload} />
               <CaseActivityPanel csrfToken={csrfToken} subject={selected} subjectType="property_case" />
             </div>
           ) : <div className="text-sm text-muted-foreground">یک پرونده را برای ادامه انتخاب کنید.</div>}

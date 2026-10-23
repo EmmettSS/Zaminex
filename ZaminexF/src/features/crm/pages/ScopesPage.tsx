@@ -14,8 +14,8 @@ export function Scopes({ csrfToken }: { csrfToken: string }) {
   const scopes: Row[] = data[urls[0]] || [];
   const members: Row[] = data[urls[1]] || [];
   return (
-    <Shell title="رنج‌ها و عضویت" subtitle="گروه مجوز عمل را می‌دهد و عضویت فعال رنج، دامنه داده را مشخص می‌کند." error={error} loading={loading} onReload={reload}>
-      {msg ? <div className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
+    <Shell title="رنج‌ها و عضویت" subtitle="گروه مجوز عمل را می‌دهد و عضویت فعال رنج، دامنه داده را مشخص می‌کند." error={error} loading={loading && !Object.keys(data).length} onReload={reload}>
+      {msg ? <div role="status" className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
       <SearchBar value={search} onChange={setSearch} placeholder="جست‌وجو بر اساس نام رنج یا عضو…" />
       <div className="grid gap-4 md:grid-cols-2">
         {scopes.map((s) => (

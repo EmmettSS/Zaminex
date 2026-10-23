@@ -64,8 +64,8 @@ export function Inquiries({ csrfToken, navigate, initialRecordId, canManageCases
     try { const res = await apiFetch(`/crm/api/inquiries/${id}/matches/`, { method: "GET" }, csrfToken); const body = await readJson(res); if (!res.ok) throw new Error(apiErrorMessage(body)); setMatches(body); } catch (e) { setMsg(e instanceof Error ? e.message : "خطا"); }
   }
   return (
-    <Shell title="درخواست‌های متقاضی" subtitle="نیاز و بودجه برای هر نوع معامله جداست و مشاهده تطبیق، معرفی ثبت نمی‌کند." error={error} loading={loading} onReload={reload}>
-      {msg ? <div className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
+    <Shell title="درخواست‌های متقاضی" subtitle="نیاز و بودجه برای هر نوع معامله جداست و مشاهده تطبیق، معرفی ثبت نمی‌کند." error={error} loading={loading && !Object.keys(data).length} onReload={reload}>
+      {msg ? <div role="status" className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
       <SearchBar value={search} onChange={setSearch} placeholder="جست‌وجو بر اساس کد درخواست، متقاضی، تلفن یا مسئول…" />
       <form onSubmit={async (e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); await run("/crm/api/inquiries/", { contact: Number(fd.get("contact")), description: fd.get("description") || "" }); }} className="mb-4">
         <Card><div className="grid gap-3 md:grid-cols-3"><Field label="متقاضی"><select name="contact" className={inputCls}>{contacts.map((c) => <option key={c.id} value={c.id}>{c.full_name}</option>)}</select></Field><Field label="شرح اولیه"><input name="description" className={inputCls} /></Field><div className="flex items-end"><Btn type="submit">ثبت درخواست</Btn></div></div></Card>
@@ -136,7 +136,7 @@ export function Inquiries({ csrfToken, navigate, initialRecordId, canManageCases
                 <Field label="دلیل درخواست انصراف"><input name="withdrawal_reason" className={inputCls} /></Field>
                 <Btn type="submit" color="light">درخواست انصراف</Btn>
               </form>
-              <CaseManagementActions key={`${selected.id}-${selected.version}`} csrfToken={csrfToken} subject={selected} subjectType="inquiry" scopes={scopes} candidates={rows} enabled={canManageCases} onChanged={reload} />
+              <CaseManagementActions key={selected.id} csrfToken={csrfToken} subject={selected} subjectType="inquiry" scopes={scopes} candidates={rows} enabled={canManageCases} onChanged={reload} />
               <CaseActivityPanel csrfToken={csrfToken} subject={selected} subjectType="inquiry" />
             </div>
           ) : <div className="text-sm text-muted-foreground">یک درخواست را انتخاب کنید.</div>}

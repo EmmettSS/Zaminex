@@ -13,8 +13,8 @@ export function DealTypes({ csrfToken, embedded = false }: { csrfToken: string; 
   const versions: Row[] = data[url] || [];
   const types: Row[] = data["/basics/api/deal-types/"] || [];
   return (
-    <Shell title="انواع معامله" subtitle="نسخه منتشرشده تغییر نمی‌کند؛ نوع جدید فقط روی شش خانواده رفتاری موجود ساخته می‌شود." error={error} loading={loading} onReload={reload} embedded={embedded}>
-      {msg ? <div className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
+    <Shell title="انواع معامله" subtitle="نسخه منتشرشده تغییر نمی‌کند؛ نوع جدید فقط روی شش خانواده رفتاری موجود ساخته می‌شود." error={error} loading={loading && !Object.keys(data).length} onReload={reload} embedded={embedded}>
+      {msg ? <div role="status" className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
       <SearchBar value={search} onChange={setSearch} placeholder="جست‌وجو بر اساس نوع معامله، وضعیت یا خانواده…" />
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>

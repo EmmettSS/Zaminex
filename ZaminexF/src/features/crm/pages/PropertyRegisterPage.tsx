@@ -20,7 +20,7 @@ export function PropertyRegister({ csrfToken, navigate }: { csrfToken: string; n
   }
   return (
     <Shell title="ثبت ملک" subtitle="ثبت اولیه فقط پرونده و شخص می‌سازد؛ ملک و فایل تأییدشده در مراحل بعد ساخته می‌شوند.">
-      {msg ? <div className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
+      {msg ? <div role="status" className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">{msg}</div> : null}
       <Card>
         <form onSubmit={submit} className="grid gap-4 md:grid-cols-2">
           <Field label="شخص مرتبط"><select name="contact" required className={inputCls}>{contacts.map((c) => <option key={c.id} value={c.id}>{c.full_name}</option>)}</select></Field>

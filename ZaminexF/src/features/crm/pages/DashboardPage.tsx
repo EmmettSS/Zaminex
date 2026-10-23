@@ -17,7 +17,7 @@ export function CrmDashboard({ csrfToken, navigate }: { csrfToken: string; navig
     ["کارهای باز من", s.my_tasks, "my-tasks"],
   ];
   return (
-    <Shell title="نمای کلی عملیات" subtitle="شاخص‌ها از همان پرونده‌ها و رکوردهای مجاز شما خوانده می‌شوند." error={error} loading={loading} onReload={reload}>
+    <Shell title="نمای کلی عملیات" subtitle="شاخص‌ها از همان پرونده‌ها و رکوردهای مجاز شما خوانده می‌شوند." error={error} loading={loading && !Object.keys(data).length} onReload={reload}>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {items.map(([label, value, target]) => (
           <button key={label} type="button" onClick={() => navigate(target)} className="text-right">

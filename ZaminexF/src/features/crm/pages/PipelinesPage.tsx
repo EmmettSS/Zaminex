@@ -14,7 +14,7 @@ export function Pipelines({ csrfToken, navigate }: { csrfToken: string; navigate
   const inquiries: Row[] = (data[urls[1]] || []).map((item: Row) => ({ ...item, _crmKind: "inquiry" }));
   const all: Row[] = [...propertyCases, ...inquiries];
   return (
-    <Shell title="کاریز عملیات" subtitle="کارت‌ها رکورد واقعی‌اند و جابه‌جایی کارت مرحله را مستقیم تغییر نمی‌دهد؛ برای جزئیات پرونده روی کارت بزنید." error={error} loading={loading} onReload={reload}>
+    <Shell title="کاریز عملیات" subtitle="کارت‌ها رکورد واقعی‌اند و جابه‌جایی کارت مرحله را مستقیم تغییر نمی‌دهد؛ برای جزئیات پرونده روی کارت بزنید." error={error} loading={loading && !Object.keys(data).length} onReload={reload}>
       <SearchBar value={search} onChange={setSearch} placeholder="جست‌وجو در کاریز بر اساس کد، شخص یا مسئول…" />
       <div className="flex gap-3 overflow-x-auto pb-3">
         {stages.map((stage) => (
