@@ -27,6 +27,10 @@ GROUP_ROLE_MAP = {
 ROLE_GROUP_MAP = {value: key for key, value in GROUP_ROLE_MAP.items()}
 
 
+def group_name_for_role(role_code: str) -> str:
+    return ROLE_GROUP_MAP.get(role_code, role_code)
+
+
 class User(AbstractUser):
     def __init__(self, *args, **kwargs):
         self._initial_role = kwargs.pop("role", None)
@@ -100,15 +104,11 @@ class RolePermission(models.Model):
 
 
 class Role(models.Model):
-    code = models.CharField(
-        max_length=20,
-        unique=True,
-        choices=UserRole.choices,
-        verbose_name="کد نقش",
-    )
+    code = models.CharField(max_length=40, unique=True, verbose_name="کد نقش")
     name = models.CharField(max_length=80, verbose_name="نام نقش")
     sort_order = models.PositiveSmallIntegerField(default=0, verbose_name="ترتیب نمایش")
     is_locked = models.BooleanField(default=False, verbose_name="دسترسی کامل و غیرقابل تغییر")
+    permissions_provisioned = models.BooleanField(default=False, verbose_name="اعمال اولیه مجوزها")
     permissions = models.ManyToManyField(
         RolePermission,
         blank=True,
@@ -399,15 +399,3 @@ ManagementScope = SalesRange
 
 
 ConsultantProfile = StaffProfile
-
-
-class GroupSettings(models.Model):
-    group = models.OneToOneField(Group, on_delete=models.CASCADE, related_name="crm_settings", verbose_name="گروه")
-    version = models.PositiveIntegerField(default=1, verbose_name="نسخه")
-
-    class Meta:
-        verbose_name = "تنظیمات گروه"
-        verbose_name_plural = "تنظیمات گروه‌ها"
-
-
-UserGroupMembership = User.groups.through

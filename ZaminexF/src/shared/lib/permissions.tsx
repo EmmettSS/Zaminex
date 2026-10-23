@@ -4,7 +4,6 @@ import type { Page, Role } from "./types";
 
 export type PermissionCode =
   | "staff.manage"
-  | "group.manage"
   | "property.create"
   | "property.edit"
   | "property.archive"
@@ -35,7 +34,6 @@ export type PermissionCode =
 
 export const ALL_PERMISSION_CODES: PermissionCode[] = [
   "staff.manage",
-  "group.manage",
   "property.create",
   "property.edit",
   "property.archive",
@@ -92,7 +90,6 @@ const PAGE_PERMISSIONS: Partial<Record<Page, PermissionCode[]>> = {
   "crm-deals": ["introduction.manage", "viewing.manage", "deal.manage", "pipeline.view"],
   "crm-contracts": ["contract.manage"],
   "crm-finance": ["finance.view"],
-  "crm-scopes": ["scope.manage"],
   "crm-deal-types": ["dealtype.manage"],
   "crm-reports": ["analytics.view", "finance.view"],
   "my-profile-edit": ["profile.edit"],

@@ -32,8 +32,6 @@ const DistrictsPage = React.lazy(() => import("../features/districts/pages/Distr
 const AttributesPage = React.lazy(() => import("../features/attributes/pages/AttributesPage").then((module) => ({ default: module.AttributesPage })));
 const ActivityLogPage = React.lazy(() => import("../features/activity/pages/ActivityLogPage").then((module) => ({ default: module.ActivityLogPage })));
 const SettingsPage = React.lazy(() => import("../features/settings/pages/SettingsPage").then((module) => ({ default: module.SettingsPage })));
-const StaffPage = React.lazy(() => import("../features/staff/pages/StaffPage"));
-const GroupsPage = React.lazy(() => import("../features/groups/pages/GroupsPage"));
 const CrmPages = React.lazy(() => import("../features/crm/CrmPages"));
 
 import { ToastContainer } from "../shared/components/ui/ToastContainer";
@@ -1723,7 +1721,7 @@ return (
       },
       "consultants": () => {
         return (
-          <StaffPage csrfToken={initialData.csrfToken} legacy={<ConsultantsPage
+          <ConsultantsPage
             navigate={navigate}
             consultants={consultants}
             loading={consultantsLoading}
@@ -1733,7 +1731,7 @@ return (
             onEdit={editConsultant}
             csrfToken={initialData.csrfToken}
             initialConsultantId={selectedConsultantId}
-          />} />
+          />
         );
       },
       "add-consultant": () => {
@@ -1757,6 +1755,7 @@ return (
             isSubmitting={consultantFormSubmitting}
             submitError={consultantFormError}
             districtsList={districtsList}
+            role={role}
           />
         );
       },
@@ -1845,9 +1844,6 @@ return (
           .catch(() => {});
       }} />;
       },
-      "settings-permissions": () => {
-        return <GroupsPage csrfToken={initialData.csrfToken} legacy={<SettingsPage page={page} navigate={navigate} role={role} csrfToken={initialData.csrfToken} />} />;
-      },
       "settings-workspace": () => {
         return <SettingsPage page={page} navigate={navigate} role={role} csrfToken={initialData.csrfToken} />;
       },
@@ -1914,8 +1910,8 @@ return (
     pageRegistry["crm-deals"] = pageRegistry["crm-inbox"];
     pageRegistry["crm-contracts"] = pageRegistry["crm-inbox"];
     pageRegistry["crm-finance"] = pageRegistry["crm-inbox"];
-    pageRegistry["crm-scopes"] = pageRegistry["crm-inbox"];
     pageRegistry["crm-reports"] = pageRegistry["crm-inbox"];
+    pageRegistry["settings-permissions"] = pageRegistry["settings-workspace"];
     pageRegistry["settings-ranges"] = pageRegistry["settings-workspace"];
     pageRegistry["settings-login-options"] = pageRegistry["settings-workspace"];
     pageRegistry["crm-settings"] = pageRegistry["settings-workspace"];

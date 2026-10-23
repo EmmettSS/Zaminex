@@ -98,41 +98,18 @@ class ScopeApiTests(TestCase):
         self.client = APIClient()
         self.client.force_authenticate(self.admin)
 
-    def test_update_locks_and_checks_version(self):
-        url = f"/crm/api/scopes/{self.sales_range.pk}/"
-        response = self.client.patch(url, {"name": "نام تازه", "version": 1}, format="json")
+    def test_scope_api_only_reads_ranges_managed_in_settings(self):
+        response = self.client.get("/crm/api/scopes/")
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data["version"], 2)
-        stale = self.client.patch(url, {"name": "نام کهنه", "version": 1}, format="json")
-        self.assertEqual(stale.status_code, 409)
-        self.sales_range.refresh_from_db()
-        self.assertEqual(self.sales_range.name, "نام تازه")
+        self.assertEqual([row["name"] for row in response.data["results"]], ["رنج نسخه‌دار"])
+        self.assertEqual(self.client.patch(f"/crm/api/scopes/{self.sales_range.pk}/", {"name": "نام تازه"}, format="json").status_code, 405)
+        self.assertEqual(self.client.post("/crm/api/scopes/", {"name": "رنج تازه"}, format="json").status_code, 405)
 
-    def test_membership_replay_does_not_increment_scope_twice(self):
-        url = f"/crm/api/scopes/{self.sales_range.pk}/change_membership/"
-        payload = {"user": self.member.pk, "membership_role": "MEMBER", "version": 1}
-        first = self.client.post(url, payload, format="json", HTTP_IDEMPOTENCY_KEY="scope-member-once")
-        self.assertEqual(first.status_code, 201, first.data)
-        replay = self.client.post(url, payload, format="json", HTTP_IDEMPOTENCY_KEY="scope-member-once")
-        self.assertEqual(replay.data, first.data)
-        self.sales_range.refresh_from_db()
-        self.assertEqual(self.sales_range.version, 2)
-        self.assertEqual(ScopeMembership.objects.count(), 1)
-        stale = self.client.post(url, payload, format="json", HTTP_IDEMPOTENCY_KEY="scope-member-stale")
-        self.assertEqual(stale.status_code, 409)
-
-    def test_end_closes_future_ending_membership_and_its_projection(self):
-        membership = ScopeMembership.objects.create(sales_range=self.sales_range, user=self.member, membership_role="MEMBER", started_at=timezone.now() - timedelta(days=1), ended_at=timezone.now() + timedelta(days=1))
-        response = self.client.post(f"/crm/api/scopes/{self.sales_range.pk}/change_membership/", {"user": self.member.pk, "end": True, "version": 1}, format="json")
-        self.assertEqual(response.status_code, 200, response.data)
-        membership.refresh_from_db()
-        self.assertLessEqual(membership.ended_at, timezone.now())
-        self.assertFalse(self.sales_range.members.exists())
-
-    def test_an_agent_cannot_manage_scope_membership(self):
-        self.client.force_authenticate(self.member)
-        response = self.client.post(f"/crm/api/scopes/{self.sales_range.pk}/change_membership/", {"user": self.member.pk, "version": 1}, format="json")
-        self.assertEqual(response.status_code, 403)
+    def test_settings_range_membership_feeds_the_crm_projection(self):
+        self.client.patch(f"/accounts/ranges/{self.sales_range.pk}/", {"member_ids": [self.member.pk]}, format="json")
+        self.assertTrue(self.sales_range.members.filter(pk=self.member.pk).exists())
+        memberships = self.client.get("/crm/api/scope-memberships/").data["results"]
+        self.assertEqual([row["user"] for row in memberships], [self.member.pk])
 
 
 class ScopeMigrationTests(TransactionTestCase):

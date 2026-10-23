@@ -60,7 +60,7 @@ describe("shared navigation registry", () => {
 
   it("keeps legacy capabilities reachable", () => {
     const pages = getRoleNavPages("admin").map((item) => item.page);
-    for (const page of ["tasks-kanban", "tasks-calendar", "create-task", "add-property", "create-property-file", "tickets-all", "tickets-sent", "tickets-received", "create-ticket", "consultants", "add-consultant", "activity", "manage-districts", "manage-attributes", "settings-workspace", "settings-permissions", "settings-login-options", "settings-ranges", "crm-settings", "crm-deal-types", "guide", "crm-scopes", "my-profile-security"]) {
+    for (const page of ["tasks-kanban", "tasks-calendar", "create-task", "add-property", "create-property-file", "tickets-all", "tickets-sent", "tickets-received", "create-ticket", "consultants", "add-consultant", "activity", "manage-districts", "manage-attributes", "settings-workspace", "settings-permissions", "settings-login-options", "settings-ranges", "crm-settings", "crm-deal-types", "guide", "my-profile-security"]) {
       expect(pages).toContain(page);
     }
   });
@@ -95,7 +95,6 @@ describe("shared navigation registry", () => {
   it("filters destinations by the same permissions as direct routes", () => {
     const permissions = ["scope.manage", "case.view"];
     const items = getRoleNavPages("range_manager", permissions);
-    expect(items.some((item) => item.page === "crm-scopes")).toBe(true);
     expect(items.some((item) => item.page === "crm-finance")).toBe(false);
     expect(items.some((item) => item.page === "crm-settings")).toBe(false);
     for (const item of items) expect(pageIsAllowed(item.page, "range_manager", permissions)).toBe(true);

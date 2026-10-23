@@ -21,6 +21,7 @@ import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox
 import { MultiPropertyCombobox } from "../../../shared/components/ui/MultiPropertyCombobox";
 import { MultiConsultantCombobox } from "../../../shared/components/ui/MultiConsultantCombobox";
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
+import { isBaseAssignableRole, roleSelectOptions, useAssignableRoles } from "../../../shared/lib/useRoles";
 import { toast } from "../../../shared/lib/utils";
 import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, CheckCircle2, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Circle, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, MessageSquare, Sparkles, GripVertical, MoreVertical, Building, History, Flame, Image, Filter } from "lucide-react";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, ReferenceLine, ScatterChart, Scatter, ZAxis, RadialBarChart, RadialBar } from "recharts";
@@ -31,6 +32,7 @@ function EditConsultantPage({
   isSubmitting,
   submitError,
   districtsList,
+  role,
 }: {
   navigate: (p: Page) => void;
   consultant: ConsultantItem | undefined;
@@ -38,6 +40,7 @@ function EditConsultantPage({
   isSubmitting: boolean;
   submitError: string | null;
   districtsList: string[];
+  role?: Role;
 }) {
   const [form, setForm] = useState({
     firstName: consultant?.user?.first_name || "",
@@ -52,6 +55,10 @@ function EditConsultantPage({
   const [profileImage, setProfileImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(consultant?.profile_image || null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { roles } = useAssignableRoles(getCsrfToken());
+  const roleOf = (item: ConsultantItem | undefined) =>
+    item?.extra_roles?.[0] || item?.user?.role || "AGENT";
+  const [roleCode, setRoleCode] = useState(roleOf(consultant));
 
   useEffect(() => {
     if (consultant) {
@@ -65,6 +72,7 @@ function EditConsultantPage({
         notes: (consultant as any)?.notes || "",
       });
       setImagePreview(consultant.profile_image || null);
+      setRoleCode(roleOf(consultant));
     }
   }, [consultant]);
 
@@ -94,6 +102,16 @@ function EditConsultantPage({
 
     if (profileImage) {
       payload.profile_image = profileImage;
+    }
+
+    if (role === "admin" && roleCode !== roleOf(consultant)) {
+      if (isBaseAssignableRole(roleCode)) {
+        payload.role = roleCode;
+        payload.extra_roles = [];
+      } else {
+        payload.role = consultant.user?.role || "AGENT";
+        payload.extra_roles = [roleCode];
+      }
     }
 
     const result = await onSubmit(String(consultant.id), payload);
@@ -136,6 +154,13 @@ function EditConsultantPage({
           <Input label="نام کامل" value={form.fullName} onChange={(v) => set("fullName", v)} />
           <Input label="آدرس ایمیل" type="email" value={form.email} onChange={(v) => set("email", v)} />
           <Input label="تلفن" value={form.phone} onChange={(v) => set("phone", v)} />
+          <SelectField
+            label="نقش"
+            value={roleCode}
+            onChange={setRoleCode}
+            options={roleSelectOptions(roles, role === "admin")}
+            required
+          />
           <DistrictCombobox
             label="شعبه"
             value={form.branch}

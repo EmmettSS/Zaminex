@@ -44,7 +44,7 @@ export function CrmSettings({ csrfToken, navigate, embedded = false }: { csrfTok
           <h3 className="mb-3 font-bold">ساختار سازمانی و داده‌های پایه</h3>
           <p className="mb-3 text-sm text-muted-foreground">رنج‌ها، عضویت تاریخ‌دار مدیر و مشاور در رنج و انتقال پرونده بین رنج‌ها از این بخش مدیریت می‌شود. داده‌های پایه نیز از صفحات مدیریت مناطق و ویژگی‌ها و پنل ادمین جنگو قابل تغییر است.</p>
           <div className="flex flex-wrap gap-2">
-            <Btn color="light" onClick={() => navigate("crm-scopes")}>رنج‌ها و عضویت</Btn>
+            <Btn color="light" onClick={() => navigate("settings-ranges")}>رنج‌ها</Btn>
             <Btn color="light" onClick={() => navigate("crm-reports")}>گزارش‌های عملیات</Btn>
           </div>
         </Card>

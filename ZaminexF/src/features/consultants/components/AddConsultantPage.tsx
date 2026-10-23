@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
-import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV, AddConsultantFormState, ConsultantRole } from "../../../shared/lib/types";
+import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV, AddConsultantFormState } from "../../../shared/lib/types";
 import { fmtShort, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianTaskStatus, toPersianTaskType, toPersianPriority, toPersianChannel, propertyStatusToUI, toPersianFollowupType, toPersianPropertyFileStatus } from "../../../shared/lib/utils";
 import { Badge } from "../../../shared/components/ui/Badge";
 import { Btn } from "../../../shared/components/ui/Btn";
@@ -21,6 +21,7 @@ import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox
 import { MultiPropertyCombobox } from "../../../shared/components/ui/MultiPropertyCombobox";
 import { MultiConsultantCombobox } from "../../../shared/components/ui/MultiConsultantCombobox";
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
+import { isBaseAssignableRole, roleSelectOptions, useAssignableRoles } from "../../../shared/lib/useRoles";
 import { toast } from "../../../shared/lib/utils";
 import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, CheckCircle2, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Circle, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, MessageSquare, Sparkles, GripVertical, MoreVertical, Building, History, Flame, Image, Filter } from "lucide-react";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, ReferenceLine, ScatterChart, Scatter, ZAxis, RadialBarChart, RadialBar } from "recharts";
@@ -53,6 +54,7 @@ function AddConsultantPage({
 
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { roles } = useAssignableRoles(getCsrfToken());
 
   const setField = <K extends keyof AddConsultantFormState>(
     key: K,
@@ -84,6 +86,7 @@ function AddConsultantPage({
       return;
     }
 
+    const isAdmin = role === "admin";
     const payload: Record<string, any> = {
       first_name: firstName,
       last_name: lastName,
@@ -93,8 +96,11 @@ function AddConsultantPage({
       mobile: form.phone.trim(),
       branch: form.branch,
       password,
-      role: form.role,
+      role: isBaseAssignableRole(form.role) ? form.role : "AGENT",
     };
+    if (isAdmin) {
+      payload.extra_roles = isBaseAssignableRole(form.role) ? [] : [form.role];
+    }
 
     if (form.profile_image) {
       payload.profile_image = form.profile_image;
@@ -108,12 +114,7 @@ function AddConsultantPage({
     }
   };
 
-  const roleOptions = role === "admin"
-    ? [
-        { label: "کارشناس", value: "AGENT" },
-        { label: "مدیر رنج", value: "RANGE_MANAGER" },
-      ]
-    : [{ label: "کارشناس", value: "AGENT" }];
+  const roleOptions = roleSelectOptions(roles, role === "admin");
 
   return (
     <div className="mx-auto max-w-2xl p-6">
@@ -182,7 +183,7 @@ function AddConsultantPage({
           <SelectField
             label="نقش"
             value={form.role}
-            onChange={(v) => setField("role", v as ConsultantRole)}
+            onChange={(v) => setField("role", v)}
             options={roleOptions}
             required
           />

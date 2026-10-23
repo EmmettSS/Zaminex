@@ -1,5 +1,4 @@
-from django.contrib.auth.models import Group, Permission
-from django.contrib.contenttypes.models import ContentType
+from django.contrib.auth.models import Group
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -26,11 +25,11 @@ class FoundationApiTests(TestCase):
             self.admin.role = "ADMIN"
         self.assertNotIn("role", {field.name for field in User._meta.fields})
 
-    def test_me_has_groups_permissions_and_scopes(self):
+    def test_me_has_permissions_and_scopes(self):
         response = self.client.get("/crm/api/me/")
         self.assertEqual(response.status_code, 200)
         self.assertIn("staff.manage", response.data["permissions"])
-        self.assertTrue(response.data["capabilities"]["group.manage"])
+        self.assertTrue(response.data["capabilities"]["staff.manage"])
         self.assertEqual(response.data["groups"][0]["name"], "GENERAL_MANAGER")
         self.assertEqual(response.data["scopes"], [])
 
@@ -58,26 +57,15 @@ class FoundationApiTests(TestCase):
         profile.refresh_from_db()
         self.assertEqual(profile.full_name, "نام تازه")
 
-    def test_staff_and_group_endpoints_reject_agents_and_finance(self):
+    def test_staff_endpoint_rejects_agents_and_finance(self):
         for user in [self.agent, self.finance]:
             self.client.force_authenticate(user)
-            for endpoint in ["staff", "groups", "permissions"]:
-                response = self.client.get(f"/crm/api/{endpoint}/")
-                self.assertEqual(response.status_code, 403, (endpoint, response.data))
+            response = self.client.get("/crm/api/staff/")
+            self.assertEqual(response.status_code, 403, response.data)
 
-    def test_group_permissions_apply_without_role_fallback(self):
-        response = self.client.post("/crm/api/groups/", {"name": "CONTACT_CLERK", "permission_codes": ["contact.view"]}, format="json")
-        self.assertEqual(response.status_code, 201, response.data)
-        group = Group.objects.get(pk=response.data["id"])
-        self.agent.groups.set([group])
-        self.assertEqual(permission_codes_for_user(self.agent), {"contact.view"})
-        self.assertEqual(self.agent.role, "")
-        url = f"/crm/api/groups/{group.pk}/"
-        update = self.client.patch(url, {"version": 1, "permission_codes": []}, format="json")
-        self.assertEqual(update.status_code, 200, update.data)
-        self.assertEqual(permission_codes_for_user(self.agent), set())
-        stale = self.client.patch(url, {"version": 1, "name": "STALE"}, format="json")
-        self.assertEqual(stale.status_code, 409)
+    def test_group_management_endpoints_are_gone(self):
+        for endpoint in ["groups", "permissions"]:
+            self.assertEqual(self.client.get(f"/crm/api/{endpoint}/").status_code, 404, endpoint)
 
     def test_contacts_reject_duplicate_normalized_numbers_without_partial_writes(self):
         payload = {"full_name": "شخص نمونه", "phones": [{"phone": "۰۹۱۲۳۴۵۶۷۸۹"}, {"phone": "+98 912 345 6789"}]}
@@ -119,16 +107,12 @@ class FoundationApiTests(TestCase):
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data["duplicate_phone_ids"], [])
 
-    def test_staff_cannot_assign_groups_without_group_management(self):
-        content_type = ContentType.objects.get_for_model(User)
-        group = Group.objects.create(name="STAFF_ONLY")
-        group.permissions.add(Permission.objects.get(content_type=content_type, codename="staff.manage"))
-        self.agent.groups.set([group])
+    def test_staff_update_ignores_group_assignment(self):
         profile = StaffProfile.objects.create(user=self.agent, full_name="کارمند", branch="مرکز")
-        self.client.force_authenticate(self.agent)
+        before = set(self.agent.groups.values_list("name", flat=True))
         response = self.client.patch(f"/crm/api/staff/{profile.pk}/", {"version": 1, "groups": [Group.objects.get(name="GENERAL_MANAGER").pk]}, format="json")
-        self.assertEqual(response.status_code, 403, response.data)
-        self.assertEqual(self.agent.role, "")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(set(self.agent.groups.values_list("name", flat=True)), before)
 
     def test_contact_update_is_versioned_and_replays_safely(self):
         contact = Contact.objects.create(full_name="شخص نخست", created_by=self.admin)

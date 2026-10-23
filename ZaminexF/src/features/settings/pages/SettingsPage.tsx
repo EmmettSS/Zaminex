@@ -59,12 +59,16 @@ function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigat
     code: string;
     name: string;
     isLocked: boolean;
+    isCustom?: boolean;
     permissions: string[];
   };
   const [permissionItems, setPermissionItems] = useState<PermissionItem[]>([]);
   const [matrixRoles, setMatrixRoles] = useState<MatrixRole[]>([]);
   const [permissionsLoading, setPermissionsLoading] = useState(false);
   const [permissionSaving, setPermissionSaving] = useState<string | null>(null);
+  const [roleFormOpen, setRoleFormOpen] = useState(false);
+  const [roleName, setRoleName] = useState("");
+  const [roleSaving, setRoleSaving] = useState(false);
 
   type RangeUser = { id: number; username: string; name: string; role: string };
   type RangeItem = {
@@ -195,6 +199,33 @@ function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigat
     })();
     return () => { cancelled = true; };
   }, [page, csrfToken]);
+
+  const createRole = async () => {
+    const name = roleName.trim();
+    if (!name) {
+      toast({ type: "error", message: "نام نقش را وارد کنید." });
+      return;
+    }
+    setRoleSaving(true);
+    try {
+      const res = await apiFetch(
+        "/accounts/role-permissions/",
+        { method: "POST", body: JSON.stringify({ name }) },
+        csrfToken,
+      );
+      const data = await readJson(res);
+      if (!res.ok) throw new Error(apiErrorMessage(data, "خطا در ثبت نقش"));
+      setPermissionItems(Array.isArray(data.permissions) ? data.permissions : []);
+      setMatrixRoles(Array.isArray(data.roles) ? data.roles : []);
+      setRoleName("");
+      setRoleFormOpen(false);
+      toast({ type: "success", message: "نقش ثبت شد." });
+    } catch (err: any) {
+      toast({ type: "error", message: err?.message || "خطا در ثبت نقش" });
+    } finally {
+      setRoleSaving(false);
+    }
+  };
 
   const toggleRolePermission = async (roleCode: string, permissionCode: string) => {
     if (!canEditPermissions) return;
@@ -392,9 +423,29 @@ function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigat
       )}
       {page === "settings-permissions" && (
         <div className="space-y-3">
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            دسترسی هر نقش در این جدول نمایش داده می‌شود. تغییرات فقط توسط مدیر و از همین جدول یا پنل ادمین جنگو اعمال می‌شود و بلافاصله برای کاربران همان نقش اعمال می‌گردد.
-          </p>
+          <div className="flex flex-wrap items-center justify-start gap-2">
+            {canEditPermissions && (
+              <Btn variant="primary" size="sm" onClick={() => setRoleFormOpen((value) => !value)}>
+                <Plus size={13} />افزودن نقش
+              </Btn>
+            )}
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              دسترسی هر نقش در این جدول نمایش داده می‌شود. تغییرات فقط توسط مدیر و از همین جدول اعمال می‌شود و بلافاصله برای کاربران همان نقش اثر می‌کند.
+            </p>
+          </div>
+          {canEditPermissions && roleFormOpen && (
+            <Card className="p-4">
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="w-full sm:w-56"><Input label="نام نقش" placeholder="مثلاً کارشناس پشتیبانی" value={roleName} onChange={setRoleName} /></div>
+                <Btn variant="primary" size="sm" onClick={createRole} disabled={roleSaving}>
+                  <Check size={13} />{roleSaving ? "در حال ثبت…" : "ثبت نقش"}
+                </Btn>
+                <Btn variant="secondary" size="sm" onClick={() => { setRoleFormOpen(false); setRoleName(""); }} disabled={roleSaving}>
+                  انصراف
+                </Btn>
+              </div>
+            </Card>
+          )}
           {permissionsLoading ? (
             <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
               <Loader2 size={16} className="animate-spin text-primary" />

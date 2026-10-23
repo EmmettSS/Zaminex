@@ -155,4 +155,55 @@ describe("SettingsPage inline tabs integration", () => {
     expect(within(tablist).getByRole("tab", { name: "انواع معامله" }).getAttribute("aria-selected")).toBe("true");
     expect(await screen.findByText("نام سیستمی")).toBeTruthy();
   });
-});
+
+  it("lists roles as access-table columns and creates a custom role column from the table header", async () => {
+    const calls: { url: string; method: string; body?: any }[] = [];
+    const permissionRows = [
+      { code: "property.view", label: "مشاهده فایل", group: "فایل", groupOrder: 1, order: 1 },
+    ];
+    let roleRows = [
+      { code: "AGENT", name: "کارشناس", isLocked: false, isCustom: false, permissions: ["property.view"] },
+    ];
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const method = (init?.method || "GET").toUpperCase();
+      const body = init?.body && typeof init.body === "string" ? JSON.parse(init.body) : undefined;
+      calls.push({ url, method, body });
+      if (url.includes("/accounts/role-permissions/")) {
+        if (method === "POST") {
+          roleRows = [
+            ...roleRows,
+            { code: "CUSTOM_1", name: body.name, isLocked: false, isCustom: true, permissions: [] },
+          ];
+          return jsonResponse({ permissions: permissionRows, roles: roleRows, canEdit: true }, 201);
+        }
+        return jsonResponse({ permissions: permissionRows, roles: roleRows, canEdit: true });
+      }
+      return jsonResponse({ results: [], count: 0 });
+    }) as typeof fetch;
+
+    render(
+      <PermissionProvider role="admin">
+        <SettingsPage page="settings-permissions" navigate={vi.fn()} role="admin" csrfToken="csrf-admin" />
+      </PermissionProvider>,
+    );
+
+    const table = await screen.findByRole("table");
+    expect(within(table).getByText("کارشناس")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "افزودن نقش" }));
+    fireEvent.change(screen.getByPlaceholderText("مثلاً کارشناس پشتیبانی"), {
+      target: { value: "کارشناس پشتیبانی" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "ثبت نقش" }));
+
+    await waitFor(() =>
+      expect(within(screen.getByRole("table")).getByText("کارشناس پشتیبانی")).toBeTruthy(),
+    );
+    expect(
+      calls.find((call) => call.url.includes("/accounts/role-permissions/") && call.method === "POST")
+        ?.body,
+    ).toEqual({ name: "کارشناس پشتیبانی" });
+  });
+})
