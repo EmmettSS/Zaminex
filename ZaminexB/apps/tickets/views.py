@@ -902,7 +902,7 @@ class TicketRecipientOptionsView(APIView):
             if not include_self:
                 queryset = queryset.exclude(pk=request.user.pk)
             queryset = queryset.select_related(
-                "consultant_profile", "admin_profile"
+                "consultant_profile"
             ).order_by("first_name", "last_name", "username")
         else:
             queryset = active_recipient_queryset(None if include_self else request.user)

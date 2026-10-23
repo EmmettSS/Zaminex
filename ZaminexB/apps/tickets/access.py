@@ -33,7 +33,7 @@ def is_active_recipient(user) -> bool:
         profile = getattr(user, "consultant_profile", None)
         return bool(profile is None or profile.is_active)
     if getattr(user, "role", "") == "ADMIN":
-        profile = getattr(user, "admin_profile", None)
+        profile = getattr(user, "consultant_profile", None)
         return bool(profile is None or profile.is_active)
     return False
 
@@ -43,22 +43,7 @@ def active_recipient_queryset(current_user=None):
     if current_user and getattr(current_user, "is_authenticated", False):
         qs = qs.exclude(pk=current_user.pk)
         
-    qs = qs.filter(
-        (
-            Q(groups__name__in=["AGENT", "RANGE_MANAGER"])
-            & (
-                Q(consultant_profile__isnull=True)
-                | Q(consultant_profile__is_active=True)
-            )
-        )
-        | (
-            Q(groups__name="GENERAL_MANAGER")
-            & (Q(admin_profile__isnull=True) | Q(admin_profile__is_active=True))
-        )
-    )
-    return qs.select_related("consultant_profile", "admin_profile").order_by(
-        "first_name", "last_name", "username"
-    )
+    return qs.filter(Q(consultant_profile__isnull=True) | Q(consultant_profile__is_active=True)).select_related("consultant_profile").distinct().order_by("first_name", "last_name", "username")
 
 
 def can_view_ticket(user, ticket: Ticket) -> bool:

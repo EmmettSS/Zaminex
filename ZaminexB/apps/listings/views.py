@@ -240,10 +240,8 @@ def _active_property_file_queryset(user=None, params=None):
         "property__district__city",
         "property__consultant",
         "property__consultant__consultant_profile",
-        "property__consultant__admin_profile",
         "assigned_to",
         "assigned_to__consultant_profile",
-        "assigned_to__admin_profile",
     ).prefetch_related("property__images", "property__consultant__groups", "assigned_to__groups")
 
 

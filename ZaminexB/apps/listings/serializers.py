@@ -570,12 +570,9 @@ class StaffPropertyFileOwnerMixin(serializers.Serializer):
     def _profile_image_url(self, owner):
         if owner is None:
             return None
-        for attribute in ("consultant_profile", "admin_profile"):
-            profile = getattr(owner, attribute, None)
-            image = getattr(profile, "profile_image", None)
-            if image:
-                return image.url
-        return None
+        profile = getattr(owner, "consultant_profile", None)
+        image = getattr(profile, "profile_image", None)
+        return image.url if image else None
 
     def get_consultantId(self, obj):
         owner = self._property_file_owner(obj)

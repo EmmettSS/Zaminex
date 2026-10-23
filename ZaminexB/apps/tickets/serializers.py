@@ -108,9 +108,7 @@ def _normalise_request_data(data, *, aliases, list_fields, file_fields=()):
 def user_display_name(user) -> str:
     if not user:
         return "سیستم"
-    profile = getattr(user, "consultant_profile", None) or getattr(
-        user, "admin_profile", None
-    )
+    profile = getattr(user, "consultant_profile", None)
     profile_name = (getattr(profile, "full_name", "") or "").strip()
     return profile_name or (user.get_full_name() or "").strip() or user.username
 

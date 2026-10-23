@@ -59,6 +59,14 @@ class User(AbstractUser):
         verbose_name_plural = "کاربران"
 
     @property
+    def staff_profile(self):
+        return self.consultant_profile
+
+    @property
+    def admin_profile(self):
+        return self.consultant_profile
+
+    @property
     def is_admin_role(self):
         return self.role == UserRole.ADMIN
 
@@ -166,6 +174,7 @@ class LoginAttempt(models.Model):
 
 
 class StaffProfile(models.Model):
+    legacy_metadata = models.JSONField(default=dict, blank=True, verbose_name="سوابق پروفایل پیشین")
     mobile_validator = RegexValidator(
         regex=r"^09\d{9}$",
         message="شماره موبایل معتبر نیست. شماره باید با ۰۹ شروع شود و ۱۱ رقم باشد.",
@@ -324,34 +333,8 @@ class SmsLoginCode(models.Model):
         return f"{self.mobile} ({self.created_at:%Y-%m-%d %H:%M})"
 
 
-class AdminProfile(models.Model):
-    mobile_validator = RegexValidator(
-        regex=r"^09\d{9}$",
-        message="شماره موبایل معتبر نیست. شماره باید با ۰۹ شروع شود و ۱۱ رقم باشد.",
-    )
+AdminProfile = StaffProfile
 
-    user = models.OneToOneField(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="admin_profile",
-        verbose_name="حساب کاربری",
-    )
-    full_name = models.CharField(max_length=255, blank=True, verbose_name="نام و نام خانوادگی")
-    mobile = models.CharField(max_length=11, validators=[mobile_validator], null=True, blank=True, verbose_name="شماره موبایل")
-    branch = models.CharField(max_length=255, blank=True, default="شعبه مرکزی", verbose_name="شعبه")
-    profile_image = models.ImageField(upload_to="admins/profile/", blank=True, null=True, verbose_name="تصویر پروفایل",
-        db_index=True)
-    hired_at = models.DateField(default=datetime.date.today, verbose_name="تاریخ استخدام")
-    notes = models.TextField(blank=True, verbose_name="یادداشت‌ها")
-    is_active = models.BooleanField(default=True, verbose_name="فعال")
-
-    class Meta:
-        verbose_name = "پروفایل مدیر"
-        verbose_name_plural = "پروفایل‌های مدیران"
-        ordering = ["full_name"]
-
-    def __str__(self):
-        return self.full_name or self.user.username
 
 class ScopeAlias:
     @property

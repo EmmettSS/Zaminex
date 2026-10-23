@@ -32,8 +32,8 @@ class StaffSerializer(ConsultantProfileSerializer):
     groups = serializers.SerializerMethodField()
 
     class Meta(ConsultantProfileSerializer.Meta):
-        fields = [name for name in ConsultantProfileSerializer.Meta.fields if name != "role"] + ["staff_code", "version", "groups"]
-        read_only_fields = ["id", "version"]
+        fields = [name for name in ConsultantProfileSerializer.Meta.fields if name != "role"] + ["staff_code", "version", "groups", "legacy_metadata"]
+        read_only_fields = ["id", "version", "legacy_metadata"]
 
     def get_groups(self, obj):
         return [{"id": group.pk, "name": group.name} for group in sorted(obj.user.groups.all(), key=lambda group: group.name)]

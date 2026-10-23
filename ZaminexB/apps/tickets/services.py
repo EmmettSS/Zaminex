@@ -44,9 +44,7 @@ def default_sla_due_at(priority: str):
 def _user_display_name(user) -> str:
     if not user:
         return "سیستم"
-    profile = getattr(user, "consultant_profile", None) or getattr(
-        user, "admin_profile", None
-    )
+    profile = getattr(user, "consultant_profile", None)
     return (
         (getattr(profile, "full_name", "") or "").strip()
         or (user.get_full_name() or "").strip()
