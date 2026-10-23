@@ -444,7 +444,10 @@ class ContactViewSet(CrmBase):
         contact = self.get_object()
         property_cases = models.PropertyRegistrationRequest.objects.filter(contact=contact).select_related("contact", "sales_range", "assigned_to")
         inquiries = models.Inquiry.objects.filter(contact=contact).select_related("contact", "sales_range", "assigned_to")
+        visible_properties = scoped_property_queryset(request.user).values_list("pk", flat=True)
+        parties = models.PropertyParty.objects.filter(contact=contact, property_id__in=visible_properties).select_related("property")
         return Response({
+            "properties": [{"id": party.property_id, "title": party.property.title, "internal_code": party.property.internal_code, "role": party.role, "share_percent": party.share_percent, "is_primary": party.is_primary, "ended_at": party.ended_at} for party in parties],
             "property_cases": [
                 {"id": item.pk, "type": "PROPERTY_CASE", "code": item.code, "status": item.status, "stage": pipeline_stage(item), "assigned_to": item.assigned_to.get_full_name() or item.assigned_to.username if item.assigned_to else "", "created_at": item.created_at}
                 for item in property_cases if services.can_view_case(request.user, item)
@@ -1247,7 +1250,8 @@ class PropertyCaseViewSet(CaseMixin, CrmBase):
             prop.save()
             PropertyFile.objects.filter(property=prop, status=PropertyFile.Status.ACTIVE).update(status=PropertyFile.Status.PAUSED)
         contact = obj.contact
-        models.PropertyContact.objects.get_or_create(property=prop, contact=contact, defaults={"role": models.PropertyContact.Role.OWNER, "is_primary": True})
+        if not models.PropertyParty.objects.filter(property=prop, role="OWNER", ended_at__isnull=True).exists():
+            models.PropertyParty.objects.get_or_create(property=prop, contact=contact, role="OWNER", defaults={"is_primary": True})
         appraisal, _ = models.PropertyAppraisal.objects.get_or_create(registration_request=obj)
         appraisal.property = prop
         appraisal.findings = findings

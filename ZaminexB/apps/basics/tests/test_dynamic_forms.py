@@ -300,7 +300,7 @@ class PricingMigrationTests(TestCase):
         listing.refresh_from_db()
         self.assertEqual(int(listing.sale_price), 5_000_000_000)
 
-    def test_a_rental_price_becomes_the_deposit(self):
+    def test_an_ambiguous_rental_amount_is_not_inferred_as_a_deposit(self):
         prop = self._property("MIG-2", "RENT", 900_000_000)
         listing = Listing.objects.create(
             property=prop,
@@ -313,7 +313,9 @@ class PricingMigrationTests(TestCase):
         call_command("move_pricing_to_listings", stdout=io.StringIO())
 
         listing.refresh_from_db()
-        self.assertEqual(int(listing.deposit), 900_000_000)
+        self.assertIsNone(listing.deposit)
+        prop.refresh_from_db()
+        self.assertTrue(prop.legacy_data["pricing_review_required"])
         self.assertIsNone(listing.sale_price)
 
     def test_a_property_with_no_listing_gets_one_so_the_price_survives(self):

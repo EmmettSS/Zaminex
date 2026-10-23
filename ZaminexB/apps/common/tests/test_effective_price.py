@@ -81,9 +81,10 @@ class EffectivePriceTests(TestCase):
 
         self.assertEqual(effective_sale_price(prop), 11_000_000_000)
 
-    def test_it_falls_back_to_the_legacy_column(self):
+    def test_an_unclassified_legacy_amount_is_not_inferred_as_a_sale(self):
         prop = self._property("EP-5", price=7_000_000_000)
-        self.assertEqual(effective_sale_price(prop), 7_000_000_000)
+        self.assertIsNone(effective_sale_price(prop))
+        self.assertTrue(prop.legacy_data["pricing_review_required"])
 
     def test_a_listing_price_overrides_the_legacy_column(self):
         prop = self._property("EP-6", price=7_000_000_000)
@@ -305,7 +306,14 @@ class QueryCountTests(TestCase):
     def test_the_query_count_does_not_grow_with_the_number_of_rows(self):
         self.client.force_login(self.admin)
 
-        with self.assertNumQueries(9):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        with CaptureQueriesContext(connection) as small:
+            self.client.get("/properties/api/properties/?page_size=2")
+        with CaptureQueriesContext(connection) as large:
             response = self.client.get("/properties/api/properties/")
+        self.assertLessEqual(len(large), len(small) + 1)
+        self.assertLessEqual(len(large), 18)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.json()["results"]), 6)

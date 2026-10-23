@@ -73,6 +73,7 @@ class PropertyParty(models.Model):
 
     property = models.ForeignKey("properties.Property", on_delete=models.CASCADE, related_name="contact_links", verbose_name="ملک")
     contact = models.ForeignKey(Contact, on_delete=models.CASCADE, related_name="property_links", verbose_name="شخص")
+    ended_at = models.DateTimeField(null=True, blank=True, verbose_name="پایان ارتباط")
     share_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))], verbose_name="سهم درصدی")
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.OWNER, verbose_name="نقش")
     is_primary = models.BooleanField(default=False, verbose_name="شخص اصلی")

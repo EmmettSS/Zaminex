@@ -23,7 +23,7 @@ class PropertyMiniSerializer(serializers.ModelSerializer):
     def get_price(self, obj):
         price_map = self.context.get("effective_price_map")
         if price_map is not None:
-            price = price_map.get(obj.pk, obj.price)
+            price = price_map.get(obj.pk)
         else:
             from apps.analytics.metrics import effective_sale_price
 

@@ -6,13 +6,15 @@ from django.db.models import BigIntegerField, Max
 from django.db.models.functions import Cast, Substr
 from django.db.utils import IntegrityError
 
+from .parties import owner_field, save_owner_updates
+from .supply_projection import PropertyManager, read_price, write_price, read_deal_type, write_deal_type, save_initial_supply
 from .validators import validate_appraisal_pdf, validate_property_image
 from django.conf import settings
 
 from apps.common.attribute_values import BaseAttributeValue
 
 
-class ActivePropertyManager(models.Manager):
+class ActivePropertyManager(PropertyManager):
     def get_queryset(self):
         return super().get_queryset().exclude(
             status__in=(Property.Status.INACTIVE, Property.Status.DRAFT)
@@ -77,19 +79,8 @@ class Property(models.Model):
         verbose_name="نوع ملک",
     )
 
-    deal_type = models.CharField(
-        max_length=20,
-        choices=DealType.choices,
-        verbose_name="نوع معامله",
-    )
-
-    price = models.DecimalField(
-        max_digits=18,
-        decimal_places=0,
-        null=True,
-        blank=True,
-        verbose_name="قیمت (منسوخ — در فایل ثبت می‌شود)",
-    )
+    deal_type = property(read_deal_type, write_deal_type)
+    price = property(read_price, write_price)
     area = models.PositiveIntegerField(verbose_name="مساحت")
     rooms = models.PositiveIntegerField(default=0, verbose_name="تعداد خواب")
     floor = models.IntegerField(null=True, blank=True, verbose_name="طبقه")
@@ -163,20 +154,15 @@ class Property(models.Model):
         help_text="وقتی فعال باشد، همه کارشناسان ملک را می‌بینند و می‌توانند ویرایش کنند (به جز تغییر کارشناس مسئول).",
     )
 
-    owner_first_name = models.CharField(
-        max_length=100, blank=True, default="", verbose_name="نام مالک"
-    )
-    owner_last_name = models.CharField(
-        max_length=100, blank=True, default="", verbose_name="نام خانوادگی مالک"
-    )
-    owner_phone = models.CharField(
-        max_length=20, blank=True, default="", verbose_name="شماره موبایل مالک"
-    )
+    legacy_data = models.JSONField(default=dict, blank=True, verbose_name="بایگانی اطلاعات پیشین")
+    owner_first_name = owner_field("owner_first_name")
+    owner_last_name = owner_field("owner_last_name")
+    owner_phone = owner_field("owner_phone")
 
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="تاریخ بروزرسانی")
 
-    objects = models.Manager()
+    objects = PropertyManager()
     active_objects = ActivePropertyManager()
 
     class Meta:
@@ -188,18 +174,32 @@ class Property(models.Model):
             models.Index(
                 fields=["status", "-created_at"], name="idx_property_status_created"
             ),
-            models.Index(
-                fields=["deal_type", "-created_at"], name="idx_property_deal_created"
-            ),
             models.Index(fields=["property_type"], name="idx_property_type"),
             models.Index(fields=["area"], name="idx_property_area"),
-            models.Index(fields=["price"], name="idx_property_price"),
         ]
+
+    @property
+    def listings(self):
+        return self.property_files
+
+    def get_deal_type_display(self):
+        return dict(self.DealType.choices).get(self.deal_type, "—")
 
     def __str__(self):
         return self.title
 
+    def refresh_from_db(self, *args, **kwargs):
+        super().refresh_from_db(*args, **kwargs)
+        for key in ("_primary_owner_contact", "_computed_sale_price", "_owner_updates"):
+            self.__dict__.pop(key, None)
+
+    @transaction.atomic
     def save(self, *args, **kwargs):
+        self._save_physical(*args, **kwargs)
+        save_owner_updates(self)
+        save_initial_supply(self)
+
+    def _save_physical(self, *args, **kwargs):
         needs_code = self.pk is None and not _has_sequential_code(self.internal_code)
         if needs_code:
             self.internal_code = _generate_next_internal_code()

@@ -343,8 +343,8 @@ def compute_property_report(prop: Property, *, filters: dict | None = None) -> d
 
     neighborhood_avg: float | None = None
     comparables_qs = Property.active_objects.exclude(area=0).filter(
-        neighborhood=prop.neighborhood, deal_type=prop.deal_type
-    ).exclude(pk=prop.pk)
+        neighborhood=prop.neighborhood, property_files__deal_type__family__in=(["RENT", "FULL_MORTGAGE"] if prop.deal_type == "RENT" else ["SALE", "PRE_SALE", "PARTNERSHIP", "EXCHANGE"])
+    ).exclude(pk=prop.pk).distinct()
     comp_count = comparables_qs.count()
     if comp_count >= 1:
         avg_map = _build_map(
@@ -705,7 +705,7 @@ def compute_consultant_scope_report(user) -> dict[str, Any]:
     _prices = _price_map_for(props)
     price_map = []
     for p in props:
-        _price = _prices.get(p.id, p.price)
+        _price = _prices.get(p.id)
         if p.latitude and p.longitude and p.area and float(p.area) > 0 and _price:
             price_map.append(
                 {

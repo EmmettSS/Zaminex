@@ -7,7 +7,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.http import FileResponse
 from django.middleware.csrf import get_token
 from django.utils import timezone
@@ -159,7 +159,9 @@ class PropertyViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
 
-        qs = Property.objects.select_related(
+        from apps.crm.models import PropertyParty
+
+        qs = Property.objects.prefetch_related(Prefetch("contact_links", queryset=PropertyParty.objects.select_related("contact").prefetch_related("contact__phones"))).select_related(
             "consultant",
             "property_type_ref",
             "property_usage",
@@ -215,9 +217,9 @@ class PropertyViewSet(viewsets.ModelViewSet):
         transaction_type = self.request.query_params.get("transactionType")
         if transaction_type:
             if transaction_type.lower() == "sale":
-                qs = qs.filter(deal_type=Property.DealType.SALE)
+                qs = qs.filter(property_files__deal_type__family__in=["SALE", "PRE_SALE", "PARTNERSHIP", "EXCHANGE"]).distinct()
             elif transaction_type.lower() == "rent":
-                qs = qs.filter(deal_type=Property.DealType.RENT)
+                qs = qs.filter(property_files__deal_type__family__in=["RENT", "FULL_MORTGAGE"]).distinct()
 
         city = self.request.query_params.get("city")
         if city:

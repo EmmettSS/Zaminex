@@ -470,6 +470,7 @@ def consultant_detail_report(profile) -> dict:
         "kpis": {
             "propertyCount": properties_count,
             "activePropertyFiles": active_listings,
+            "activeListings": active_listings,
             "openTasks": open_count,
             "completedTasks": completed_count,
             "followupCount": followup_count,
@@ -599,7 +600,6 @@ _CHANNEL_SUMMARY_ONLY = (
     "deposit",
     "monthly_rent",
     "property__status",
-    "property__price",
     "property__area",
     "property__neighborhood",
 )
@@ -685,6 +685,7 @@ def _dashboard_kpis(user) -> dict:
     return {
         "totalProperties": props.count(),
         "activePropertyFiles": listings.count(),
+        "activeListings": listings.count(),
         "openTasks": tasks.count(),
         "followUpsDue": followups.count(),
         "consultants": consultants.count(),
