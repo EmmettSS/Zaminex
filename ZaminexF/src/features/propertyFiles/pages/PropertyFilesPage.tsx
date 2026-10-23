@@ -23,7 +23,6 @@ import { usePermissions } from "../../../shared/lib/permissions";
 import { StatusChangeModal } from "../components/StatusChangeModal";
 import { PropertyFileExplorer } from "../components/PropertyFileExplorer";
 import { PropertyFileDetailModal } from "../components/PropertyFileDetailModal";
-import { MatchAssistantDrawer } from "../components/MatchAssistantDrawer";
 import { propertyFileCardTarget } from "../../../shared/lib/propertyFileCardTarget";
 import type { PropertyFileExploreItem as PropertyFileRecommendation } from "../../../shared/lib/propertyFileExplore";
 
@@ -83,20 +82,12 @@ function PropertyFilesPage({
   const [totalCount, setTotalCount] = useState(0);
   const [activeCount, setActiveCount] = useState(0);
   const [serverLoading, setServerLoading] = useState(false);
-  const [assistantOpen, setAssistantOpen] = useState(false);
-  const [matchSearchRevision, setMatchSearchRevision] = useState(0);
   const [matchPropertyFileId, setMatchPropertyFileId] = useState<string | number | null>(null);
+  const [matchSearchRevision, setMatchSearchRevision] = useState(0);
 
   useEffect(() => {
     setMatchPropertyFileId(null);
-    setAssistantOpen(false);
   }, [initialTab]);
-
-  const openMatchPropertyFile = (propertyFile: PropertyFileRecommendation) => {
-    const target = propertyFileCardTarget(propertyFile);
-    if (target.kind === "property-file-detail") navigate("property-file-detail", target.id);
-    else setMatchPropertyFileId(target.id);
-  };
 
   const setFilter = (k: string, v: string) => {
     setFilters((p) => ({ ...p, [k]: v }));
@@ -311,17 +302,6 @@ function PropertyFilesPage({
         subtitle={activeTab === "explore" ? "فایل‌های فعال همهٔ کارشناسان" : `${activeCount.toLocaleString("fa-IR")} فعال · ${totalCount.toLocaleString("fa-IR")} یافت شده`}
         actions={
           <div className="flex items-center gap-3">
-            {activeTab === "explore" && (
-              <button
-                type="button"
-                onClick={() => setAssistantOpen(true)}
-                className="group relative inline-flex items-center gap-2 overflow-hidden rounded-xl bg-gradient-to-l from-purple-600 via-violet-600 to-fuchsia-600 px-3.5 py-2 text-xs font-semibold text-white shadow-md shadow-purple-500/25 transition hover:shadow-lg hover:shadow-purple-500/35"
-              >
-                <span className="absolute inset-0 -translate-x-full bg-white/15 transition-transform duration-500 group-hover:translate-x-full" />
-                <WandSparkles size={14} />
-                دستیار تطبیقی
-              </button>
-            )}
             {activeTab === "mine" && (
               <>
                 <label className="flex items-center gap-2 text-xs font-medium cursor-pointer bg-amber-50 dark:bg-amber-500/12 hover:bg-amber-100/80 dark:hover:bg-amber-500/20 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-500/35 px-3 py-1.5 rounded-xl transition-colors select-none">
@@ -790,15 +770,6 @@ function PropertyFilesPage({
           )}
         </div>
       )}
-
-      <MatchAssistantDrawer
-        open={assistantOpen && activeTab === "explore"}
-        onClose={() => setAssistantOpen(false)}
-        onOpenPropertyFile={openMatchPropertyFile}
-        catalog={catalog}
-        role={role}
-        refreshKey={matchSearchRevision}
-      />
       {matchPropertyFileId !== null && (
         <PropertyFileDetailModal
           key={matchPropertyFileId}

@@ -418,7 +418,6 @@ export default function CrmPages({ csrfToken, page, role, navigate, recordId }: 
   if (page === "crm-property-cases") return <PropertyCases csrfToken={csrfToken} navigate={navigate} initialRecordId={recordId} canManageCases={canManageCases} />;
   if (page === "crm-inquiries") return <Inquiries csrfToken={csrfToken} navigate={navigate} initialRecordId={recordId} canManageCases={canManageCases} />;
   if (page === "crm-pipelines") return <Pipelines csrfToken={csrfToken} navigate={navigate} />;
-  if (page === "crm-explore") return <Explore csrfToken={csrfToken} />;
   if (page === "crm-deals") return <Deals csrfToken={csrfToken} />;
   if (page === "crm-contracts") return <Contracts csrfToken={csrfToken} role={role} />;
   if (page === "crm-finance") return <Finance csrfToken={csrfToken} />;
@@ -437,7 +436,7 @@ function CrmDashboard({ csrfToken, navigate }: { csrfToken: string; navigate: Pr
     ["سرنخ‌های در انتظار پذیرش", s.pending_leads, "crm-inbox"],
     ["ارجاع‌های در انتظار پذیرش من", s.pending_assignments, "crm-inbox"],
     ["ملک‌های در انتظار بررسی", s.pending_reviews, "crm-property-cases"],
-    ["فایل‌های فعال", s.active_propertyFiles, "crm-explore"],
+    ["فایل‌های فعال", s.active_propertyFiles, "property-files-explore"],
     ["مذاکره‌های باز", s.open_deals, "crm-deals"],
     ["کارهای باز من", s.my_tasks, "my-tasks"],
   ];

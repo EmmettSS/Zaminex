@@ -27,7 +27,6 @@ function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, user
     ] },
     { heading: "پیگیری عملیات", items: [
       { label: "کاریز عملیات", icon: <Activity size={16} />, page: "crm-pipelines" },
-      { label: "تطبیق فایل‌ها", icon: <FileText size={16} />, page: "crm-explore" },
       { label: "معرفی، بازدید و مذاکره", icon: <Users size={16} />, page: "crm-deals" },
       { label: "وظایف", icon: <CheckSquare size={16} />, children: [{ label: "تخته کانبان", page: "tasks-kanban" }, { label: "افزودن وظیفه", page: "create-task" }] },
       { label: "پیگیری‌ها", icon: <BellRing size={16} />, children: [{ label: "فهرست", page: "follow-ups" }, { label: "ایجاد", page: "create-followup" }] },
@@ -57,7 +56,6 @@ function Sidebar({ role, page, navigate, collapsed, setCollapsed, userName, user
     ] },
     { heading: "پیگیری عملیات", items: [
       { label: "کاریز عملیات", icon: <Activity size={16} />, page: "crm-pipelines" },
-      { label: "تطبیق فایل‌ها", icon: <FileText size={16} />, page: "crm-explore" },
       { label: "معرفی، بازدید و مذاکره", icon: <Users size={16} />, page: "crm-deals" },
       { label: "وظایف", icon: <CheckSquare size={16} />, children: [{ label: "وظایف من", page: "my-tasks" }, { label: "تخته کانبان", page: "tasks-kanban" }] },
       { label: "پیگیری‌های من", icon: <BellRing size={16} />, children: [{ label: "فهرست", page: "my-followups" }, { label: "ایجاد", page: "create-followup" }] },
