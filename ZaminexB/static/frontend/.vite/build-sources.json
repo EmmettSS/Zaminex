@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-10-23T11:28:06.859Z",
+  "generatedAt": "2026-10-23T11:44:35.356Z",
   "entry": "src/main.tsx",
   "sources": {
-    "src/app/App.tsx": "bd6a2aa60dc238fff3c21d8d283d6293b1c855855ea04d4c315c0cccfb08fdf4",
+    "src/app/App.tsx": "f8e58371b1857f126ef05f0e2694f8f6c703a08288a31cf7a8999e8a722a6d85",
     "src/features/activity/pages/ActivityLogPage.tsx": "e91f28ac1bd74dabaa78d24020d3bf5896fc584f6eb3e9fd77efed60ff4058d9",
     "src/features/attributes/pages/AttributesPage.tsx": "bdcb44d3de10907cff0efdf8b63db4c3f3dcfad1091416d646ff91d53a248151",
     "src/features/auth/LoginPage.tsx": "855bb9242017fc0637490981e315f3bffb140f7fefaa776c5a3f7f6014aa2eb0",

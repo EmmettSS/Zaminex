@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 
-import { Layers } from "lucide-react";
-
 import { Sidebar } from "../features/auth/Sidebar";
 import { TopBar } from "../features/auth/TopBar";
 
@@ -1465,10 +1463,11 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   }, [followups]);
 
   const renderPage = () => {
-    switch (page) {
-      case "admin-dashboard":
+    const pageRegistry: Partial<Record<Page, () => React.ReactNode>> = {
+      "admin-dashboard": () => {
         return <AdminDashboard kpis={dashboardKpis} navigate={navigate} onRefresh={refreshDashboard} topConsultants={topConsultants} recentActivities={recentActivities} tasks={tasks} upcomingFollowups={upcomingFollowups} revenueMonthly={revenueMonthly} revenueDealTypes={revenueDealTypes} propertyComposition={propertyComposition} hotProperties={hotProperties} located={locatedProperties} properties={properties} onSaveTask={saveTask} onDeleteTask={deleteTask} />;
-      case "properties":
+      },
+      "properties": () => {
         return (
           <PropertiesPage
             navigate={navigate}
@@ -1484,8 +1483,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             csrfToken={initialData.csrfToken}
           />
         );
-
-      case "property-detail":
+      },
+      "property-detail": () => {
         if (!selectedProperty || String(selectedProperty.id) !== String(selectedPropertyId)) {
           return (
             <div className="flex min-h-full items-center justify-center p-8" role={propertyDetailError ? "alert" : "status"} aria-live="polite">
@@ -1496,7 +1495,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             </div>
           );
         }
-        return (
+return (
           <PropertyDetail
             key={String(selectedProperty.id)}
             navigate={navigate}
@@ -1518,10 +1517,11 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             onDeleteAppraisalReport={deleteAppraisalReport}
           />
         );
-      case "property-reports": {
+      },
+      "property-reports": () => {
         const pid = selectedPropertyIdForReport || selectedPropertyId;
-        const prop = (properties || []).find((p) => String(p.id) === String(pid)) || selectedProperty;
-        return (
+const prop = (properties || []).find((p) => String(p.id) === String(pid)) || selectedProperty;
+return (
           <PropertyReportsPage
             csrfToken={initialData.csrfToken}
             propertyId={pid ? String(pid) : null}
@@ -1531,8 +1531,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             }}
           />
         );
-      }
-      case "add-property":
+      },
+      "add-property": () => {
         return (
           <AddPropertyWizard
             navigate={navigate}
@@ -1547,9 +1547,10 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             csrfToken={initialData.csrfToken}
           />
         );
-      case "edit-property": {
+      },
+      "edit-property": () => {
         const editTargetId = editingPropertyId || selectedPropertyId;
-        if (!selectedProperty || String(selectedProperty.id) !== String(editTargetId)) {
+if (!selectedProperty || String(selectedProperty.id) !== String(editTargetId)) {
           return (
             <div className="flex min-h-full items-center justify-center p-8" role={propertyDetailError ? "alert" : "status"} aria-live="polite">
               <div className="text-center">
@@ -1559,7 +1560,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             </div>
           );
         }
-        return (
+return (
           <EditPropertyWizard
             navigate={(targetPage) => navigate(targetPage, targetPage === "property-detail" || targetPage === "edit-property" ? editTargetId ?? undefined : undefined)}
             role={role}
@@ -1574,10 +1575,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             csrfToken={initialData.csrfToken}
           />
         );
-      }
-      case "property-files":
-      case "my-property-files":
-      case "property-files-explore":
+      },
+      "property-files": () => {
         return (
           <PropertyFilesPage
             navigate={navigate}
@@ -1591,7 +1590,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             loading={propertyFilesLoading}
           />
         );
-      case "create-property-file":
+      },
+      "create-property-file": () => {
         return (
           <CreatePropertyFileWizard
             navigate={navigate}
@@ -1607,7 +1607,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             csrfToken={initialData.csrfToken}
           />
         );
-      case "edit-property-file":
+      },
+      "edit-property-file": () => {
         if (!selectedPropertyFile || String(selectedPropertyFile.id) !== String(selectedPropertyFileId)) {
           return (
             <div className="flex min-h-full items-center justify-center p-8" role={propertyFileDetailError ? "alert" : "status"} aria-live="polite">
@@ -1618,7 +1619,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             </div>
           );
         }
-        return (
+return (
           <CreatePropertyFileWizard
             key={`edit-propertyFile-${selectedPropertyFile.id}`}
             navigate={navigate}
@@ -1634,7 +1635,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             csrfToken={initialData.csrfToken}
           />
         );
-      case "property-file-detail":
+      },
+      "property-file-detail": () => {
         if (!selectedPropertyFile || String(selectedPropertyFile.id) !== String(selectedPropertyFileId)) {
           return (
             <div className="flex min-h-full items-center justify-center p-8" role={propertyFileDetailError ? "alert" : "status"} aria-live="polite">
@@ -1645,7 +1647,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             </div>
           );
         }
-        return (
+return (
           <PropertyFileDetailPage
             navigate={(p, id) => navigate(p as Page, id)}
             role={role}
@@ -1653,8 +1655,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             onAction={handlePropertyFileAction}
           />
         );
-      case "tasks-kanban":
-      case "create-task":
+      },
+      "tasks-kanban": () => {
         return (
           <TasksKanban
             key={page}
@@ -1673,9 +1675,11 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             onCreateDismiss={page === "create-task" ? () => navigate("tasks-kanban") : undefined}
           />
         );
-      case "tasks-calendar": 
+      },
+      "tasks-calendar": () => {
         return <TasksCalendar tasks={tasks} />;
-      case "consultants":
+      },
+      "consultants": () => {
         return (
           <StaffPage csrfToken={initialData.csrfToken} legacy={<ConsultantsPage
             navigate={navigate}
@@ -1689,7 +1693,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             initialConsultantId={selectedConsultantId}
           />} />
         );
-      case "add-consultant":
+      },
+      "add-consultant": () => {
         return (
           <AddConsultantPage
             navigate={navigate}
@@ -1700,7 +1705,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             role={role}
           />
         );
-      case "edit-consultant":
+      },
+      "edit-consultant": () => {
         return (
           <EditConsultantPage
             navigate={navigate}
@@ -1711,8 +1717,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             districtsList={districtsList}
           />
         );
-      case "follow-ups":
-      case "my-followups":
+      },
+      "follow-ups": () => {
         return (
           <FollowUpsPage
             key={page}
@@ -1731,7 +1737,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             properties={properties}
           />
         );
-      case "create-followup":
+      },
+      "create-followup": () => {
         return (
           <CreateFollowUp
             navigate={navigate}
@@ -1745,14 +1752,15 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             userName={userName}
           />
         );
-      case "edit-followup": {
+      },
+      "edit-followup": () => {
         const editing = selectedFollowup && String(selectedFollowup.id) === String(selectedFollowupId)
           ? selectedFollowup
           : undefined;
-        if (!editing) {
+if (!editing) {
           return <div className="p-6 text-sm text-muted-foreground">در حال بارگذاری پیگیری…</div>;
         }
-        return (
+return (
           <CreateFollowUp
             navigate={navigate}
             role={role}
@@ -1766,11 +1774,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             editingFollowup={editing}
           />
         );
-      }
-      case "tickets-sent":
-      case "tickets-received":
-      case "tickets-all":
-      case "create-ticket":
+      },
+      "tickets-sent": () => {
         return (
           <TicketsPage
             page={page}
@@ -1782,20 +1787,31 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             onUnreadChanged={fetchTicketUnreadCount}
           />
         );
-      case "crm-dashboard": case "crm-inbox": case "crm-property-register": case "crm-property-cases": case "crm-inquiries": case "crm-contacts": case "crm-pipelines": case "crm-explore": case "crm-deals": case "crm-contracts": case "crm-finance": case "crm-scopes": case "crm-reports":
+      },
+      "crm-dashboard": () => {
         return <CrmPages csrfToken={initialData.csrfToken} page={page} role={role} navigate={navigate} recordId={selectedCrmRecordId} />;
-      case "activity": return <ActivityLogPage csrfToken={initialData.csrfToken} />;
-      case "manage-attributes": return <AttributesPage csrfToken={initialData.csrfToken} />;
-      case "manage-districts": return <DistrictsPage csrfToken={initialData.csrfToken} onDistrictsChanged={() => {
+      },
+      "activity": () => {
+        return <ActivityLogPage csrfToken={initialData.csrfToken} />;
+      },
+      "manage-attributes": () => {
+        return <AttributesPage csrfToken={initialData.csrfToken} />;
+      },
+      "manage-districts": () => {
+        return <DistrictsPage csrfToken={initialData.csrfToken} onDistrictsChanged={() => {
         apiFetch("/common/api/districts/", { method: "GET" }, initialData.csrfToken)
           .then(res => res.ok ? res.json() : [])
           .then(data => setDistrictsList(data))
           .catch(() => {});
       }} />;
-      case "settings-permissions":
+      },
+      "settings-permissions": () => {
         return <GroupsPage csrfToken={initialData.csrfToken} legacy={<SettingsPage page={page} navigate={navigate} role={role} csrfToken={initialData.csrfToken} />} />;
-      case "settings-workspace": case "settings-ranges": case "settings-login-options": case "crm-settings": case "crm-deal-types": return <SettingsPage page={page} navigate={navigate} role={role} csrfToken={initialData.csrfToken} />;
-      case "consultant-dashboard":
+      },
+      "settings-workspace": () => {
+        return <SettingsPage page={page} navigate={navigate} role={role} csrfToken={initialData.csrfToken} />;
+      },
+      "consultant-dashboard": () => {
         return (
           <ConsultantDashboard
             navigate={navigate}
@@ -1816,7 +1832,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             }}
           />
         );
-      case "my-properties":
+      },
+      "my-properties": () => {
         return (
           <MyPropertiesPage
             navigate={navigate}
@@ -1829,7 +1846,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             userName={userName}
           />
         );
-      case "all-properties":
+      },
+      "all-properties": () => {
         return (
           <MyPropertiesPage
             navigate={navigate}
@@ -1842,7 +1860,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             userName={userName}
           />
         );
-      case "my-tasks":
+      },
+      "my-tasks": () => {
         return (
           <MyTasksPage
             tasks={tasks}
@@ -1855,10 +1874,38 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             onDelete={deleteTask}
           />
         );
-      case "my-profile": case "my-profile-edit": case "my-profile-security":
+      },
+      "my-profile": () => {
         return <MyProfilePage page={page} navigate={navigate} userName={userName} role={role} csrfToken={initialData.csrfToken} onProfileUpdated={(newName) => { setUserName(newName); if (role === "admin") { fetchAdminProfile(); } }} districtsList={districtsList} />;
-      default: return <div className="p-6"><EmptyState icon={<Layers size={28} />} title="به‌زودی" description="این بخش در حال توسعه است." /></div>;
-    }
+      }
+    };
+    pageRegistry["my-property-files"] = pageRegistry["property-files"];
+    pageRegistry["property-files-explore"] = pageRegistry["property-files"];
+    pageRegistry["create-task"] = pageRegistry["tasks-kanban"];
+    pageRegistry["my-followups"] = pageRegistry["follow-ups"];
+    pageRegistry["tickets-received"] = pageRegistry["tickets-sent"];
+    pageRegistry["tickets-all"] = pageRegistry["tickets-sent"];
+    pageRegistry["create-ticket"] = pageRegistry["tickets-sent"];
+    pageRegistry["crm-inbox"] = pageRegistry["crm-dashboard"];
+    pageRegistry["crm-property-register"] = pageRegistry["crm-dashboard"];
+    pageRegistry["crm-property-cases"] = pageRegistry["crm-dashboard"];
+    pageRegistry["crm-inquiries"] = pageRegistry["crm-dashboard"];
+    pageRegistry["crm-contacts"] = pageRegistry["crm-dashboard"];
+    pageRegistry["crm-pipelines"] = pageRegistry["crm-dashboard"];
+    pageRegistry["crm-explore"] = pageRegistry["crm-dashboard"];
+    pageRegistry["crm-deals"] = pageRegistry["crm-dashboard"];
+    pageRegistry["crm-contracts"] = pageRegistry["crm-dashboard"];
+    pageRegistry["crm-finance"] = pageRegistry["crm-dashboard"];
+    pageRegistry["crm-scopes"] = pageRegistry["crm-dashboard"];
+    pageRegistry["crm-reports"] = pageRegistry["crm-dashboard"];
+    pageRegistry["settings-ranges"] = pageRegistry["settings-workspace"];
+    pageRegistry["settings-login-options"] = pageRegistry["settings-workspace"];
+    pageRegistry["crm-settings"] = pageRegistry["settings-workspace"];
+    pageRegistry["crm-deal-types"] = pageRegistry["settings-workspace"];
+    pageRegistry["my-profile-edit"] = pageRegistry["my-profile"];
+    pageRegistry["my-profile-security"] = pageRegistry["my-profile"];
+    const renderer = pageRegistry[page];
+    return renderer ? renderer() : <div className="p-6"><EmptyState title="صفحه پیدا نشد" description="از منوی اصلی یک بخش معتبر را انتخاب کنید." /></div>;
   };
 
   const handleLogout = () => {

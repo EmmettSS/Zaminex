@@ -41,7 +41,8 @@ describe("staff propertyFile explorer routes", () => {
   });
 
   it("wires sidebar navigation and browser history to an independent explore route", () => {
-    expect(app).toMatch(/case "property-files":\s*case "my-property-files":\s*case "property-files-explore":/);
+    expect(app).toContain('pageRegistry["my-property-files"] = pageRegistry["property-files"]');
+    expect(app).toContain('pageRegistry["property-files-explore"] = pageRegistry["property-files"]');
     expect(app).toContain('initialTab={page === "property-files-explore" ? "explore" : "mine"}');
     expect(app).toContain("navigate={navigate}");
     for (const role of ["admin", "range_manager", "consultant"] as const) {
