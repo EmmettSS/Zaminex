@@ -10,8 +10,10 @@ const read = (relativePath: string): string =>
   readFileSync(path.resolve(process.cwd(), relativePath), "utf8");
 
 const propertyFilesPage = read("src/features/propertyFiles/pages/PropertyFilesPage.tsx");
+const propertyFileDetailPage = read("src/features/propertyFiles/pages/PropertyFileDetailPage.tsx");
 const propertyFileExplorer = read("src/features/propertyFiles/components/PropertyFileExplorer.tsx");
 const propertyFileDetailModal = read("src/features/propertyFiles/components/PropertyFileDetailModal.tsx");
+const matchAssistantDrawer = read("src/features/propertyFiles/components/MatchAssistantDrawer.tsx");
 const sidebar = read("src/features/auth/Sidebar.tsx");
 const app = read("src/app/App.tsx");
 const routing = read("src/shared/lib/appRouting.ts");
@@ -55,11 +57,18 @@ describe("staff propertyFile explorer routes", () => {
     expect(sidebar).not.toContain("فایل‌های وب‌سایت");
   });
 
-  it("does not restore the matching assistant removed from the product", () => {
-    expect(propertyFilesPage).not.toContain("<MatchAssistantDrawer");
-    expect(propertyFilesPage).not.toContain("دستیار تطبیقی");
+  it("wires the matching assistant drawer cleanly in explore without stale snake_case references", () => {
+    expect(propertyFilesPage).toContain("<MatchAssistantDrawer");
+    expect(propertyFilesPage).toContain("دستیار تطبیقی");
+    expect(propertyFilesPage).toContain("open={assistantOpen && activeTab === \"explore\"}");
+    expect(propertyFilesPage).toContain("onOpenPropertyFile={openMatchPropertyFile}");
+    expect(matchAssistantDrawer).toContain("/property-files/api/property-files/recommendations/");
+    expect(matchAssistantDrawer).toContain("rankPropertyFileMatches(rows, criteria)");
+    expect(matchAssistantDrawer).toContain("propertyFile.consultantName");
+    expect(matchAssistantDrawer).toContain("propertyFile.consultantAvatar");
+    expect(matchAssistantDrawer).toContain('propertyFile.isMine ? "فایل من" : "فقط‌خواندنی"');
+    expect(matchAssistantDrawer).not.toContain("property_file");
   });
-
 });
 
 describe("explore tab wiring", () => {
@@ -100,11 +109,16 @@ describe("customer recommendation card targets", () => {
     expect(propertyFileExplorer).not.toContain('role="dialog"');
   });
 
-  it("uses the same ownership rule for explorer detail buttons", () => {
+  it("uses the same ownership rule for explorer and match assistant detail buttons", () => {
     expect(propertyFileExplorer).toContain("onClick={() => openPropertyFile(propertyFile)}");
     expect(propertyFileExplorer).toContain("const target = propertyFileCardTarget(propertyFile)");
     expect(propertyFileExplorer).toContain("else setDetailId(target.id)");
     expect(propertyFileExplorer).toContain('propertyFile.isMine ? "فایل من" : "فقط‌خواندنی"');
+    expect(propertyFilesPage).toContain("const target = propertyFileCardTarget(propertyFile)");
+    expect(propertyFilesPage).toContain('if (target.kind === "property-file-detail")');
+    expect(propertyFileDetailPage).toContain('can("property_file.edit")');
+    expect(propertyFileDetailPage).toContain('can("property_file.review")');
+    expect(propertyFileDetailPage).toContain('can("property_file.status")');
   });
 });
 
@@ -119,20 +133,22 @@ describe("propertyFile route rendering", () => {
     loading: false,
   };
 
-  it("renders the own propertyFiles section by default without in-page tabs", () => {
+  it("renders the own propertyFiles section by default without in-page tabs or match assistant button", () => {
     const html = renderToStaticMarkup(createElement(PropertyFilesPage, props));
     expect(html).toContain('role="region" aria-label="فایل‌های من"');
     expect(html).not.toContain('role="tablist"');
     expect(html).not.toContain('aria-label="اکسپلور فایل‌ها"');
+    expect(html).not.toContain("دستیار تطبیقی");
   });
 
-  it("renders explore independently when its shareable route is selected", () => {
+  it("renders explore independently with the match assistant trigger when its shareable route is selected", () => {
     const route = parseAppLocation(buildAppPath("property-files-explore"), "", "consultant-dashboard");
     const html = renderToStaticMarkup(createElement(PropertyFilesPage, {
       ...props,
       initialTab: route.page === "property-files-explore" ? "explore" : "mine",
     }));
     expect(html).toContain('role="region" aria-label="اکسپلور فایل‌ها"');
+    expect(html).toContain("دستیار تطبیقی");
     expect(html).not.toContain('role="region" aria-label="فایل‌های من"');
     expect(html).not.toContain('role="tablist"');
     expect(html).not.toContain("نمایش فایل‌های فروخته‌شده");

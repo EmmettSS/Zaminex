@@ -20,7 +20,7 @@ const PAGE_TITLES: Record<Page, string> = {
   "property-detail": "جزئیات ملک",
   "add-property": "ثبت ملک جدید",
   "edit-property": "ویرایش ملک",
-  propertyFiles: "همه فایل‌ها",
+  "property-files": "همه فایل‌ها",
   "property-files-explore": "اکسپلور فایل‌ها",
   "create-property-file": "ثبت فایل",
   "property-file-detail": "جزئیات فایل",
