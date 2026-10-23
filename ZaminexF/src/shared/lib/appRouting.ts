@@ -60,6 +60,9 @@ const PAGE_TITLES: Record<Page, string> = {
   "crm-property-cases": "پرونده‌های ثبت ملک",
   "crm-reviews": "تأیید ملک",
   "crm-inquiries": "درخواست‌های متقاضی",
+  "crm-inquiry-register": "ثبت درخواست متقاضی",
+  "crm-introductions": "معرفی‌ها",
+  "crm-viewings": "بازدیدها و تقویم",
   "crm-contacts": "اشخاص",
   "crm-pipelines": "کاریز عملیات",
   "crm-explore": "اکسپلور فایل‌های عرضه",
@@ -158,16 +161,28 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
     return route("crm-property-cases");
   }
 
+  if (first === "inquiry-register" && parts.length === 1) {
+    const crmRecordId = decodeId(query.get("id") || undefined);
+    return crmRecordId ? route("crm-inquiry-register", { crmRecordId }) : route("crm-inquiry-register");
+  }
+
   if (first === "property-register" && parts.length === 1) {
     const crmRecordId = decodeId(query.get("id") || query.get("case") || query.get("reviewRequest") || undefined);
     return crmRecordId ? route("crm-property-register", { crmRecordId }) : route("crm-property-register");
   }
 
-  if (first === "crm" && ["property-cases", "inquiries", "contacts"].includes(second || "")) {
+  if (first === "crm" && ["property-cases", "inquiries", "contacts", "deals", "contracts", "introductions", "viewings"].includes(second || "")) {
     const crmPage: Page = second === "property-cases"
       ? "crm-property-cases"
-      : second === "inquiries" ? "crm-inquiries" : "crm-contacts";
-    if (parts.length === 2) return route(crmPage);
+      : second === "inquiries" ? "crm-inquiries"
+      : second === "contacts" ? "crm-contacts"
+      : second === "deals" ? "crm-deals"
+      : second === "contracts" ? "crm-contracts"
+      : second === "introductions" ? "crm-introductions" : "crm-viewings";
+    if (parts.length === 2) {
+      const crmRecordId = crmPage === "crm-introductions" ? decodeId(query.get("inquiry") || undefined) : undefined;
+      return crmRecordId ? route(crmPage, { crmRecordId }) : route(crmPage);
+    }
     const crmRecordId = decodeId(third);
     if (parts.length === 3) return crmRecordId ? route(crmPage, { crmRecordId }) : route(crmPage);
     return route(crmPage);
@@ -208,6 +223,8 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
     "crm/property-register": "crm-property-register",
     "crm/property-cases": "crm-property-cases",
     "crm/inquiries": "crm-inquiries",
+    "crm/introductions": "crm-introductions",
+    "crm/viewings": "crm-viewings",
     "crm/contacts": "crm-contacts",
     "crm/pipelines": "crm-pipelines",
     "crm/explore": "crm-explore",
@@ -321,6 +338,12 @@ export function buildAppPath(page: Page, paramId?: string | number): string {
       return "/app/reviews/";
     case "crm-inquiries":
       return id ? `/app/crm/inquiries/${id}/` : "/app/crm/inquiries/";
+    case "crm-inquiry-register":
+      return id ? `/app/inquiry-register/?id=${encodeURIComponent(id)}` : "/app/inquiry-register/";
+    case "crm-introductions":
+      return id ? `/app/crm/introductions/?inquiry=${encodeURIComponent(id)}` : "/app/crm/introductions/";
+    case "crm-viewings":
+      return "/app/crm/viewings/";
     case "crm-contacts":
       return id ? `/app/crm/contacts/${id}/` : "/app/crm/contacts/";
     case "crm-pipelines":
@@ -328,9 +351,9 @@ export function buildAppPath(page: Page, paramId?: string | number): string {
     case "crm-explore":
       return "/app/crm/explore/";
     case "crm-deals":
-      return "/app/crm/deals/";
+      return id ? `/app/crm/deals/${id}/` : "/app/crm/deals/";
     case "crm-contracts":
-      return "/app/crm/contracts/";
+      return id ? `/app/crm/contracts/${id}/` : "/app/crm/contracts/";
     case "crm-finance":
       return "/app/crm/finance/";
     case "crm-deal-types":
