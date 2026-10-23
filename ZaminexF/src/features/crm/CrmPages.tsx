@@ -1,6 +1,5 @@
 import { usePermissions } from "../../shared/lib/permissions";
 import type { CrmPageProps } from "./types";
-import { CrmDashboard } from "./pages/DashboardPage";
 import { Contacts } from "./pages/ContactsPage";
 import { Inbox } from "./pages/InboxPage";
 import { PropertyRegister } from "./pages/PropertyRegisterPage";
@@ -31,5 +30,5 @@ export default function CrmPages({ csrfToken, page, role, navigate, recordId, em
   if (page === "crm-deal-types") return <DealTypes csrfToken={csrfToken} embedded={embedded} />;
   if (page === "crm-reports") return <Reports csrfToken={csrfToken} />;
   if (page === "crm-settings") return <CrmSettings csrfToken={csrfToken} navigate={navigate} embedded={embedded} />;
-  return <CrmDashboard csrfToken={csrfToken} navigate={navigate} />;
+  return null;
 }

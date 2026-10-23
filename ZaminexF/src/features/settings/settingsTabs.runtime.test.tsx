@@ -98,6 +98,7 @@ describe("SettingsPage inline tabs integration", () => {
       "تنظیمات گردش کار",
       "انواع معامله",
       "گزینه‌های ورود",
+      "راهنمای ساختار",
     ]);
 
     // Switch to Workflow Settings tab — Settings tab bar MUST stay mounted!

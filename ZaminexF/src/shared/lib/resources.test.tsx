@@ -95,7 +95,7 @@ describe("foundation list pages", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ detail: "شما دسترسی ندارید" }, 403)));
     const view = render(<PermissionProvider role="consultant" permissions={["staff.manage"]}><StaffPage csrfToken="csrf" /></PermissionProvider>);
     await waitFor(() => expect(view.getByRole("alert").textContent).toContain("دسترسی مجاز نیست"));
-    expect(view.getByRole("heading", { name: "کارکنان" })).toBeTruthy();
+    expect(view.getByRole("heading", { name: "کارشناسان" })).toBeTruthy();
   });
 
   it("loads staff rows and URL search with pagination", async () => {

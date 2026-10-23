@@ -25,7 +25,7 @@ describe("staff propertyFile explorer routes", () => {
     expect(propertyFilesPage).toContain('initialTab?: "mine" | "explore"');
     expect(propertyFilesPage).toContain("const activeTab = initialTab");
     expect(propertyFilesPage).toContain("فایل‌های من");
-    expect(propertyFilesPage).toContain("اکسپلور فایل‌ها");
+    expect(propertyFilesPage).toContain("اکسپلور فایل‌های عرضه");
     expect(propertyFilesPage).toContain("<PropertyFileExplorer navigate={navigate} />");
     expect(propertyFilesPage).not.toContain('role="tablist"');
     expect(propertyFilesPage).not.toContain('role="tab"');
@@ -43,7 +43,7 @@ describe("staff propertyFile explorer routes", () => {
   it("wires sidebar navigation and browser history to an independent explore route", () => {
     expect(app).toContain('pageRegistry["my-property-files"] = pageRegistry["property-files"]');
     expect(app).toContain('pageRegistry["property-files-explore"] = pageRegistry["property-files"]');
-    expect(app).toContain('initialTab={page === "property-files-explore" ? "explore" : "mine"}');
+    expect(app).toContain('initialTab={page === "property-files-explore" || page === "crm-explore" ? "explore" : "mine"}');
     expect(app).toContain("navigate={navigate}");
     for (const role of ["admin", "range_manager", "consultant"] as const) {
       expect(getRoleNavPages(role).some((item) => item.page === "property-files-explore")).toBe(true);

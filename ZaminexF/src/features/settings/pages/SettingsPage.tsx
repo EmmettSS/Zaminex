@@ -18,6 +18,8 @@ import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
 import { toast } from "../../../shared/lib/utils";
 import { pageIsAllowed, usePermissions } from "../../../shared/lib/permissions";
+import { getSettingsEntries } from "../../../shared/lib/navigation";
+import GuidePage from "../../guide/GuidePage";
 import { applyBrandTheme, BRAND_THEMES, normalizeBrandTheme, type BrandThemeId } from "../../../shared/lib/appTheme";
 import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, CheckCircle2, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Circle, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, MessageSquare, Sparkles, GripVertical, MoreVertical, Building, History, Flame, Image, Filter, Smartphone } from "lucide-react";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, ReferenceLine, ScatterChart, Scatter, ZAxis, RadialBarChart, RadialBar } from "recharts";
@@ -41,15 +43,7 @@ const EMPTY_COMPANY: CompanyForm = {
 
 function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigate: (p: Page) => void; role: Role; csrfToken: string }) {
   const { can, permissions } = usePermissions();
-  const tabs: { label: string; page: Page; permission?: "login.settings" }[] = [
-    { label: "فضای کاری", page: "settings-workspace" },
-    { label: "دسترسی‌ها", page: "settings-permissions" },
-    { label: "رنج‌ها", page: "settings-ranges" },
-    { label: "تنظیمات گردش کار", page: "crm-settings" },
-    { label: "انواع معامله", page: "crm-deal-types" },
-    { label: "گزینه‌های ورود", page: "settings-login-options", permission: "login.settings" },
-  ];
-  const visibleTabs = tabs.filter((t) => pageIsAllowed(t.page, role, permissions) && (!t.permission || can(t.permission) || role === "admin"));
+  const visibleTabs = getSettingsEntries(role, permissions);
   const canEditPermissions = role === "admin";
   const canEditCompany = can("company.edit");
   const canManageLogin = can("login.settings");
@@ -593,6 +587,7 @@ function SettingsPage({ page, navigate, role, csrfToken }: { page: Page; navigat
           )}
         </Card>
       )}
+      {page === "guide" && <GuidePage role={role} navigate={navigate} />}
       {page === "crm-settings" && <CrmPages csrfToken={csrfToken} page={page} role={role} navigate={navigate} embedded />}
       {page === "crm-deal-types" && <CrmPages csrfToken={csrfToken} page={page} role={role} navigate={navigate} embedded />}
     </div>

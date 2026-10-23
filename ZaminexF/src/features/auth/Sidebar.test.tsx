@@ -66,6 +66,15 @@ describe("sidebar group interactions", () => {
     expect(navigate).toHaveBeenCalledWith("crm-inbox");
   });
 
+  it("keeps the settings section reachable from the footer button", () => {
+    const navigate = vi.fn();
+    const view = render(<Sidebar {...props} navigate={navigate} />);
+    fireEvent.click(view.getByRole("button", { name: "تنظیمات" }));
+    expect(navigate).toHaveBeenCalledWith("settings-workspace");
+    view.rerender(<Sidebar {...props} page="settings-ranges" navigate={navigate} />);
+    expect(view.getByRole("button", { name: "تنظیمات" }).className).toContain("bg-white/10");
+  });
+
   it("expands the sidebar when a collapsed group is selected", () => {
     const setCollapsed = vi.fn();
     const view = render(<Sidebar {...props} collapsed setCollapsed={setCollapsed} />);

@@ -1,10 +1,10 @@
 import React, { useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Zap } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Settings, Zap } from "lucide-react";
 import { cx } from "../../shared/lib/utils";
 import { ProfileAvatar } from "../../shared/components/ui/ProfileAvatar";
 import type { Page, Role } from "../../shared/lib/types";
 import { roleLabel, usePermissions } from "../../shared/lib/permissions";
-import { getNavigationGroups, navigationStorageKey, readExpandedGroups } from "../../shared/lib/navigation";
+import { getNavigationGroups, isSettingsPage, navigationStorageKey, readExpandedGroups } from "../../shared/lib/navigation";
 import type { NavigationGroupId } from "../../shared/lib/navigation";
 
 type SidebarProps = {
@@ -80,6 +80,10 @@ export function Sidebar({ role, page, navigate, collapsed, setCollapsed, userNam
         })}
       </nav>
       <div className="p-3 border-t border-sidebar-border space-y-1">
+        <button type="button" aria-label="تنظیمات" onClick={() => navigate("settings-workspace")}
+          className={cx("w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors text-sm", isSettingsPage(page) ? "bg-white/10 text-white" : "text-white/55 hover:bg-white/5 hover:text-white/90")}>
+          <Settings size={15} />{!collapsed && <span className="font-medium">تنظیمات</span>}
+        </button>
         <button type="button" aria-label="خروج" onClick={onLogout} className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-white/55 hover:bg-white/5 hover:text-white/90 transition-colors text-sm"><LogOut size={15} />{!collapsed && <span className="font-medium">خروج</span>}</button>
         {!collapsed && <button type="button" onClick={() => navigate("my-profile")} className="w-full flex items-center gap-2.5 px-2.5 pt-2 mt-1 border-t border-sidebar-border text-right">
           <ProfileAvatar imageUrl={userImageUrl} initials={userName.split(" ").map((word) => word[0]).join("").slice(0, 2)} size="sm" />

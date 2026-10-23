@@ -31,6 +31,7 @@ import {
 import { formatJalali, formatJalaliDT, formatJalaliDateTime } from "../../shared/lib/jdate";
 import { TaskDetailModal } from "../../shared/components/TaskDetailModal";
 import { PropertyDistributionMap, type DistributionPoint } from "../../shared/components/ui/PropertyDistributionMap";
+import { CrmOperationsSummary } from "./CrmOperationsSummary";
 import { consultantMarkerColor, CONSULTANT_FALLBACK_COLOR } from "../../shared/lib/consultantColors";
 function AdminDashboard({
   kpis,
@@ -183,6 +184,7 @@ function AdminDashboard({
         <KpiCard label="پیگیری‌های پیش‌رو" value={kpis.followUpsDue.toLocaleString("fa-IR")} icon={<BellRing size={18} />} color="bg-purple-50 dark:bg-purple-500/12 text-purple-600 dark:text-purple-300" />
         <KpiCard label="کارشناسان" value={kpis.consultants.toLocaleString("fa-IR")} sub={`${kpis.consultantsActive} فعال`} icon={<Users size={18} />} color="bg-primary/10 text-primary" />
       </div>
+      <CrmOperationsSummary navigate={navigate} />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2 p-5">
           <div className="flex items-center justify-between mb-4"><h2 className="text-sm font-semibold">حجم معاملات بسته‌شده</h2><Badge label="به تفکیک نوع معامله — ۶ ماه شمسی" variant="muted" /></div>
