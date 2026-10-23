@@ -11,7 +11,7 @@ import { ProfileAvatar } from "../../../shared/components/ui/ProfileAvatar";
 import { KpiCard } from "../../../shared/components/ui/KpiCard";
 import { EmptyState } from "../../../shared/components/ui/EmptyState";
 import { PageHeader } from "../../../shared/components/ui/PageHeader";
-import { CrmPages } from "../../crm/CrmPages";
+import CrmPages from "../../crm/CrmPages";
 import { ConfirmModal } from "../../../shared/components/ConfirmModal";
 import { Pagination } from "../../../shared/components/Pagination";
 import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox";
