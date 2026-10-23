@@ -67,7 +67,7 @@ export default function CrmPages({ csrfToken, page, role, currentUserId, navigat
   if (page === "crm-contracts") return <Contracts csrfToken={csrfToken} role={role} navigate={navigate} recordId={recordId} />;
   if (page === "crm-finance") return <Finance csrfToken={csrfToken} />;
   if (page === "crm-deal-types") return <DealTypes csrfToken={csrfToken} embedded={embedded} />;
-  if (page === "crm-reports") return <Reports csrfToken={csrfToken} />;
+  if (page === "crm-reports") return <Reports csrfToken={csrfToken} navigate={navigate} />;
   if (page === "crm-settings") return <CrmSettings csrfToken={csrfToken} navigate={navigate} embedded={embedded} />;
   return null;
 }
