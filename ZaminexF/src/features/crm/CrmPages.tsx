@@ -354,6 +354,7 @@ function CaseActivityPanel({ csrfToken, subject, subjectType }: { csrfToken: str
 
 function CaseManagementActions({ csrfToken, subject, subjectType, scopes, candidates, enabled, onChanged }: { csrfToken: string; subject: Row; subjectType: "property_case" | "inquiry"; scopes: Row[]; candidates: Row[]; enabled: boolean; onChanged: () => void }) {
   const [message, setMessage] = useState("");
+  const [legacyNote, setLegacyNote] = useState("");
   if (!enabled) return null;
 
   const resource = subjectType === "property_case" ? "property-cases" : "inquiries";
@@ -376,6 +377,13 @@ function CaseManagementActions({ csrfToken, subject, subjectType, scopes, candid
     <section className="space-y-3 border-t pt-4">
       <div><h4 className="font-bold">مدیریت وضعیت و رنج</h4><p className="text-xs text-muted-foreground">انتقال پرونده مسئول فعلی را پاک می‌کند؛ تغییر وضعیت و انتقال، نسخه و تاریخچه را ثبت می‌کنند.</p></div>
       {message ? <div role="status" className="rounded-lg bg-surface-muted px-3 py-2 text-xs">{message}</div> : null}
+      {subjectType === "property_case" && subject.is_legacy && subject.legacy_review_status === "NEEDS_REVIEW" ? (
+        <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50/70 p-3 dark:border-amber-500/40 dark:bg-amber-500/10">
+          <p className="text-xs text-amber-900 dark:text-amber-200">این پرونده از داده قدیمی منتقل شده است. مالک، رنج و مسئول را با سند اصلی مقایسه کنید؛ تا ثبت بازبینی، داده به‌عنوان تأییدشده استفاده نمی‌شود.</p>
+          <Field label="یادداشت بازبینی"><input value={legacyNote} onChange={(event) => setLegacyNote(event.target.value)} className={inputCls} /></Field>
+          <Btn type="button" onClick={() => void run(`/crm/api/property-cases/${subject.id}/review_legacy/`, { legacy_review_status: "REVIEWED", notes: legacyNote }, "بازبینی پرونده ثبت شد.")}>ثبت بازبینی پرونده</Btn>
+        </div>
+      ) : null}
       <form onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);

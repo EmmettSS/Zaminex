@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-23T12:54:53.721Z",
+  "generatedAt": "2026-10-23T13:00:57.091Z",
   "entry": "src/main.tsx",
   "sources": {
     "src/app/App.tsx": "be4f6eb56d734f4bd142a93cf06c604dc6ee1c509c3602732f540870ad894399",
@@ -13,7 +13,7 @@
     "src/features/consultants/components/EditConsultantPage.tsx": "975ca926789b3652b2b38f529477f89d434032a6fb0e361d4c8f93344933f9a0",
     "src/features/consultants/components/PropertyLocationsMap.tsx": "e3d0216dce1826565dbb873e36b55eb346da158eadfd3bd96f2d728d78df49af",
     "src/features/consultants/pages/ConsultantsPage.tsx": "dad2fe7723a22be6cf2fa7f85e0d53bbb5eec4fa5d9765ca5ddf93db6214c988",
-    "src/features/crm/CrmPages.tsx": "20efcb8aae07d02adc0d14698ad36b270e292a3943c54c0e7c5a487ec48cdef4",
+    "src/features/crm/CrmPages.tsx": "049f9431253f467257af677d980b5f9bfe9fa11145aeb4e279bd705af705fccf",
     "src/features/dashboard/AdminDashboard.tsx": "68b9b0f7d7ae0ef828626d46995960858e04b390081640e9a9d92f15a1e52922",
     "src/features/dashboard/pages/ConsultantDashboard.tsx": "3aafd0a75bf2887170c7286755c0b61549cd26180cd60e8d68879f8f6b2f003a",
     "src/features/districts/pages/DistrictsPage.tsx": "b4d69ddee536604f43e2bcdf248e0453877f5d99322653c1512b05952b48cf5e",
