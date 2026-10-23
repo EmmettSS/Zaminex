@@ -658,3 +658,14 @@ class SupplyPipelineTests(TestCase):
         )
         self.assertEqual(locked_reopen_appraisal.status_code, 400)
 
+        prop_detail = self.client.get(f"/properties/api/properties/{prop_id}/")
+        self.assertEqual(prop_detail.status_code, 200, prop_detail.content)
+        self.assertEqual(prop_detail.data["propertyCaseId"], first["id"])
+        self.assertTrue(len(prop_detail.data["parties"]) >= 1)
+        self.assertTrue(len(prop_detail.data["changeHistory"]) >= 1)
+        self.assertIsNotNone(prop_detail.data["structuredAppraisal"])
+
+        root_explore = self.client.get("/explore/")
+        self.assertEqual(root_explore.status_code, 200)
+
+

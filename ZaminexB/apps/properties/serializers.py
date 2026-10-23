@@ -275,7 +275,7 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
                         "toValue": item.to_stage,
                         "reason": item.reason,
                         "actor": actor,
-                        "createdAt": item.created_at,
+                        "createdAt": item.changed_at,
                     }
                 )
         for item in crm_models.StageTransitionHistory.objects.select_related("changed_by").filter(
@@ -290,7 +290,7 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
                     "toValue": item.to_stage,
                     "reason": item.reason,
                     "actor": actor,
-                    "createdAt": item.created_at,
+                    "createdAt": item.changed_at,
                 }
             )
         for rev in obj.reviews.select_related("submitted_by", "reviewed_by").all()[:20]:

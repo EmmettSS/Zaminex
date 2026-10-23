@@ -83,14 +83,20 @@ ManagementScopeSerializer = SalesRangeSerializer
 
 class ScopeMembershipSerializer(serializers.ModelSerializer):
     user_name = serializers.CharField(source="user.username", read_only=True)
+    full_name = serializers.SerializerMethodField()
     sales_range_name = serializers.CharField(source="sales_range.name", read_only=True, default=None)
     scope = serializers.PrimaryKeyRelatedField(source="sales_range", read_only=True)
     scope_name = serializers.CharField(source="sales_range.name", read_only=True, default=None)
 
     class Meta:
         model = ScopeMembership
-        fields = ["id", "sales_range", "sales_range_name", "scope", "scope_name", "user", "user_name", "membership_role", "started_at", "ended_at", "created_at"]
+        fields = ["id", "sales_range", "sales_range_name", "scope", "scope_name", "user", "user_name", "full_name", "membership_role", "started_at", "ended_at", "created_at"]
         read_only_fields = ["scope", "scope_name", "created_at"]
+
+    def get_full_name(self, obj):
+        if not obj.user_id:
+            return ""
+        return obj.user.get_full_name().strip() or obj.user.username
 
 
 class ScopeTransferHistorySerializer(serializers.ModelSerializer):
