@@ -39,7 +39,7 @@ const PAGE_TITLES: Record<Page, string> = {
   "tickets-all": "همه تیکت‌ها",
   "create-ticket": "ثبت تیکت",
   "property-reports": "گزارش ملک",
-  activity: "گزارش فعالیت",
+  activity: "اعلان‌ها و سوابق",
   "settings-workspace": "تنظیمات فضای کاری",
   "settings-permissions": "دسترسی‌ها",
   "settings-ranges": "رنج‌ها",

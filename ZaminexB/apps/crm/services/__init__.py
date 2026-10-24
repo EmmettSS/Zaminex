@@ -699,3 +699,8 @@ resolve_scope = resolve_sales_range
 scope_managers = sales_range_managers
 transfer_scope = transfer_sales_range
 listing_snapshot = property_file_snapshot
+
+
+from . import finance_workflow
+
+from . import pipeline_board

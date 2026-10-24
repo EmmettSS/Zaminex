@@ -82,11 +82,20 @@ def invalidate_property_caches(prop) -> None:
     _invalidate_users({consultant_id})
 
 
+def _on_any_write(sender, instance, **kwargs) -> None:
+    cache_utils.bump_data_version()
+
+
 def register() -> None:
     from apps.followups.models import FollowUp
     from apps.listings.models import PropertyFile
     from apps.properties.models import Property, PropertyImage
     from apps.tasks.models import Task
+
+    from apps.activity.models import ActivityLog
+    from apps.crm import models as crm_models
+    from apps.notifications.models import Notification
+    from apps.tickets.models import Ticket
 
     pairs = [
         (Property, _on_property),
@@ -98,6 +107,30 @@ def register() -> None:
     for model, receiver in pairs:
         post_save.connect(receiver, sender=model, dispatch_uid=f"phase4_{model.__name__}_save")
         post_delete.connect(receiver, sender=model, dispatch_uid=f"phase4_{model.__name__}_delete")
+
+    counted_models = [
+        Property,
+        PropertyFile,
+        Task,
+        FollowUp,
+        Ticket,
+        Notification,
+        ActivityLog,
+        crm_models.Contact,
+        crm_models.PropertyRegistrationRequest,
+        crm_models.Inquiry,
+        crm_models.Introduction,
+        crm_models.Viewing,
+        crm_models.Deal,
+        crm_models.Contract,
+        crm_models.Commission,
+        crm_models.CommissionShare,
+        crm_models.Payment,
+        crm_models.PaymentAllocation,
+    ]
+    for model in counted_models:
+        post_save.connect(_on_any_write, sender=model, dispatch_uid=f"counts_{model.__name__}_save")
+        post_delete.connect(_on_any_write, sender=model, dispatch_uid=f"counts_{model.__name__}_delete")
 
 
 register()

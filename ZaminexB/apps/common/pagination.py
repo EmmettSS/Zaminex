@@ -45,6 +45,7 @@ class StandardResultsSetPagination(PageNumberPagination):
         params.pop(self.page_size_query_param, None)
         return cache_utils.make_key(
             "count",
+            cache_utils.data_version(),
             getattr(request.user, "pk", None) or "anon",
             request.path,
             params.urlencode(),

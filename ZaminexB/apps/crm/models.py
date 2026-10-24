@@ -720,6 +720,7 @@ class WorkflowSettings(models.Model):
     default_assignment_due_days = models.PositiveIntegerField(default=5, verbose_name="مهلت پیش‌فرض انجام ارجاع (روز)")
     withdrawal_decision_note_required = models.BooleanField(default=False, verbose_name="الزام دلیل تصمیم انصراف")
     extension_decision_note_required = models.BooleanField(default=False, verbose_name="الزام دلیل تصمیم تمدید")
+    stall_threshold_days = models.PositiveIntegerField(default=7, verbose_name="آستانه هشدار توقف (روز)")
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="updated_workflow_settings", verbose_name="آخرین ویرایش‌کننده")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="زمان آخرین ویرایش")
 

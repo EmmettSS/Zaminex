@@ -325,10 +325,14 @@ class CrmWorkflowTests(TestCase):
             scope=outside_scope,
         )
         self.auth(self.manager)
-        summary = self.client.get("/crm/api/crm-dashboard/summary/")
+        today = timezone.localdate()
+        summary = self.client.get(
+            "/crm/api/crm-dashboard/summary/",
+            {"from": (today - timedelta(days=30)).isoformat(), "to": today.isoformat()},
+        )
         self.assertEqual(summary.status_code, 200, summary.content)
-        self.assertEqual(summary.data["property_cases"], 1)
-        self.assertEqual(summary.data["pending_leads"], 1)
+        self.assertEqual(summary.data["counters"]["property_cases"], 1)
+        self.assertEqual(summary.data["counters"]["pending_leads"], 1)
         in_scope_case.refresh_from_db()
 
     def test_contact_requires_a_version_and_direct_destructive_mutations_are_closed(self):

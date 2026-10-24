@@ -24,6 +24,17 @@ from apps.tasks.models import Task
 
 from . import models, serializers, services
 from .services import inquiry_workflow
+from .services.stages import pipeline_stage
+from .services.access import (
+    active_scope_listings_queryset,
+    scoped_commission_queryset,
+    scoped_contract_queryset,
+    scoped_deal_queryset,
+    scoped_listing_queryset,
+    scoped_payment_queryset,
+    scoped_property_file_queryset,
+    scoped_property_queryset,
+)
 from .files import validate_contract_attachment
 
 
@@ -283,104 +294,6 @@ class CrmBase(viewsets.ModelViewSet):
         return ctx
 
 
-def scoped_deal_queryset(user):
-    qs = models.Deal.objects.all()
-    if user_is_general_manager(user):
-        return qs
-    ids = services.scope_team_ids(user)
-    if ids is None:
-        return qs
-    return qs.filter(
-        Q(assigned_to_id__in=ids)
-        | Q(introduction__buyer_consultant_id__in=ids)
-        | Q(introduction__seller_consultant_id__in=ids)
-    ).distinct()
-
-
-def active_scope_listings_queryset(user):
-    qs = PropertyFile.objects.filter(
-        status=PropertyFile.Status.ACTIVE,
-        property__review_status=Property.ReviewStatus.APPROVED,
-    )
-    if user_is_general_manager(user):
-        return qs
-    ids = services.scope_team_ids(user)
-    if ids is None:
-        return qs
-    sales_range_ids = services.user_sales_range_ids(user) or set()
-    scope = Q(assigned_to_id__in=ids) | Q(property__consultant_id__in=ids)
-    if sales_range_ids:
-        scope |= Q(property__registration_case__sales_range_id__in=sales_range_ids)
-    return qs.filter(scope).distinct()
-
-
-def scoped_property_file_queryset(user):
-    qs = PropertyFile.objects.all()
-    if user_is_general_manager(user):
-        return qs
-    ids = services.scope_team_ids(user)
-    if ids is None:
-        return qs
-    managed_ids = services.managed_sales_range_ids(user) or set()
-    scope = Q(assigned_to_id__in=ids) | Q(property__consultant_id__in=ids)
-    if managed_ids:
-        scope |= Q(property__registration_case__sales_range_id__in=managed_ids)
-    return qs.filter(scope).distinct()
-
-
-scoped_listing_queryset = scoped_property_file_queryset
-
-
-def scoped_property_queryset(user):
-    qs = Property.objects.all()
-    if user_is_general_manager(user):
-        return qs
-    ids = services.scope_team_ids(user)
-    if ids is None:
-        return qs
-    managed_ids = services.managed_sales_range_ids(user) or set()
-    scope = (
-        Q(consultant_id__in=ids)
-        | Q(registration_case__created_by_id__in=ids)
-        | Q(registration_case__assigned_to_id__in=ids)
-    )
-    if managed_ids:
-        scope |= Q(registration_case__sales_range_id__in=managed_ids)
-    return qs.filter(scope).distinct()
-
-
-def user_has_company_finance(user):
-    return user_is_general_manager(user) or getattr(user, "role", "") == UserRole.FINANCE
-
-
-def scoped_commission_queryset(user):
-    qs = models.Commission.objects.all()
-    if user_has_company_finance(user):
-        return qs
-    return qs.filter(contract__deal__in=scoped_deal_queryset(user)).distinct()
-
-
-def scoped_payment_queryset(user):
-    qs = models.Payment.objects.all()
-    if user_has_company_finance(user):
-        return qs
-    commissions = scoped_commission_queryset(user)
-    return qs.filter(
-        Q(allocations__commission__in=commissions)
-        | Q(allocations__commission_share__commission__in=commissions)
-    ).distinct()
-
-
-def scoped_contract_queryset(user):
-    qs = models.Contract.objects.all()
-    if user_is_general_manager(user):
-        return qs
-    qs = qs.filter(status=models.Contract.Status.FINALIZED)
-    if getattr(user, "role", "") == UserRole.FINANCE:
-        return qs
-    return qs.filter(deal__in=scoped_deal_queryset(user)).distinct()
-
-
 def add_deal_participant(deal, payload, user):
     if not isinstance(payload, dict):
         raise ValidationError({"participants": "ساختار طرف مذاکره معتبر نیست."})
@@ -578,6 +491,21 @@ class DealTypeVersionViewSet(CrmBase):
         version.status = DealTypeVersion.Status.PUBLISHED
         version.published_at = timezone.now()
         version.save(update_fields=["status", "published_at", "updated_at"])
+        return Response(serializers.DealTypeVersionSerializer(version).data)
+
+    @action(detail=True, methods=["post"])
+    @convert_errors
+    @transaction.atomic
+    @idempotent_action("crm.deal_type_version.archive")
+    def archive(self, request, pk=None):
+        require_permission(request.user, "dealtype.manage")
+        version = DealTypeVersion.objects.select_for_update().get(pk=self.get_object().pk)
+        if version.status == DealTypeVersion.Status.ARCHIVED:
+            return Response(serializers.DealTypeVersionSerializer(version).data)
+        if version.status != DealTypeVersion.Status.DRAFT:
+            raise ValidationError({"status": "نسخه منتشرشده قابل بایگانی نیست؛ نسخه تازه ایجاد کنید."})
+        version.status = DealTypeVersion.Status.ARCHIVED
+        version.save(update_fields=["status", "updated_at"])
         return Response(serializers.DealTypeVersionSerializer(version).data)
 
     def perform_create(self, serializer):
@@ -1064,37 +992,6 @@ class CaseMixin:
             item["pipeline_stage"] = stage
             data.append(item)
         return self.get_paginated_response(data) if page is not None else Response(data)
-
-
-def pipeline_stage(obj):
-    if obj.status == models.CaseStatus.COMPLETED:
-        return "COMPLETED"
-    if obj.status in (models.CaseStatus.CLOSED, models.CaseStatus.DUPLICATE):
-        return obj.status
-    if obj.lead_status != models.LeadStatus.ACCEPTED:
-        return "LEAD"
-    if obj.acceptance_status == models.AcceptanceStatus.UNASSIGNED:
-        return "ASSIGNMENT"
-    if obj.acceptance_status in (models.AcceptanceStatus.PENDING, models.AcceptanceStatus.WITHDRAWAL_PENDING):
-        return "ACCEPTANCE"
-    if isinstance(obj, models.Inquiry):
-        if obj.deals.filter(stage=models.Deal.Stage.FINALIZED).exists():
-            return "COMPLETED"
-        if obj.deals.filter(
-            stage__in=[models.Deal.Stage.NEGOTIATION, models.Deal.Stage.AGREED]
-        ).exists():
-            return "NEGOTIATION"
-        if obj.introductions.filter(viewings__isnull=False).exists():
-            return "VIEWING"
-        if obj.introductions.filter(status=models.Introduction.Status.OPEN).exists():
-            return "INTRODUCTION"
-        return "NEEDS"
-    prop = obj.resulting_property
-    if prop and prop.review_status == Property.ReviewStatus.APPROVED:
-        return "LISTING"
-    if prop and prop.review_status == Property.ReviewStatus.PENDING:
-        return "REVIEW"
-    return "APPRAISAL"
 
 
 class PropertyCaseViewSet(CaseMixin, CrmBase):
@@ -1839,8 +1736,6 @@ class CommissionViewSet(CrmBase):
     @transaction.atomic
     @idempotent_action("crm.commission.create")
     def create_from_contract(self, request):
-        if not (has_permission(request.user, "finance.manage") or user_is_general_manager(request.user)):
-            raise PermissionDenied("شما اجازه ساخت مطالبه کمیسیون را ندارید.")
         contract = get_object_or_404(
             scoped_contract_queryset(request.user)
             .select_for_update(of=("self",))
@@ -1849,148 +1744,34 @@ class CommissionViewSet(CrmBase):
             status=models.Contract.Status.FINALIZED,
         )
         debtor = get_object_or_404(
-            models.Contact.objects.filter(
-                contract_parties__contract=contract
-            ),
+            models.Contact.objects.filter(contract_parties__contract=contract),
             pk=request.data.get("debtor_contact"),
         )
-        existing = models.Commission.objects.filter(contract=contract, debtor_contact=debtor).first()
-        if existing:
-            return Response(serializers.CommissionSerializer(existing).data)
-        policy = None
-        if request.data.get("policy_version"):
-            policy = get_object_or_404(
-                models.CommissionPolicyVersion.objects.select_related("deal_type"),
-                pk=request.data.get("policy_version"),
-                status=models.CommissionPolicyVersion.Status.PUBLISHED,
-                deal_type_id=contract.deal.property_file.deal_type_id,
-            )
-        raw_base = request.data.get("base_amount")
-        base = raw_base or contract.sale_price or contract.deposit or contract.monthly_rent or 0
-        base = _finite_decimal(base, "base_amount")
-        if base <= 0:
-            raise ValidationError({"base_amount": "مبلغ مبنا باید مثبت باشد."})
-        if policy:
-            try:
-                calculated_amount = services.commission_amount(policy, base)
-            except (InvalidOperation, TypeError, ValueError):
-                raise ValidationError({"policy_version": "پارامتر سیاست منتشرشده معتبر نیست."})
-            amount = _finite_decimal(calculated_amount, "final_amount")
-        else:
-            amount = _finite_decimal(
-                request.data.get("final_amount") or 0, "final_amount"
-            )
-        if policy:
-            snapshot = {"policy_version_id": policy.pk, "parameters": policy.parameters, "base_amount": str(base)}
-        else:
-            snapshot = {"base_amount": str(base), "manual": True}
-        if amount <= 0:
-            raise ValidationError({"final_amount": "مبلغ مطالبه باید مثبت باشد؛ سیاست منتشرشده یا مبلغ دستی معتبر لازم است."})
-        due_at = _parse_datetime(request.data.get("due_at"), "due_at")
-        commission = models.Commission.objects.create(
-            contract=contract,
-            debtor_contact=debtor,
-            policy_version=policy,
-            calculation_snapshot=snapshot,
-            calculated_amount=amount,
-            final_amount=amount,
-            due_at=due_at,
+        created = services.finance_workflow.create_commission(
+            contract,
+            debtor,
+            request.user,
+            {
+                "policy_version": request.data.get("policy_version"),
+                "base_amount": request.data.get("base_amount"),
+                "final_amount": request.data.get("final_amount"),
+                "due_at": _parse_datetime(request.data.get("due_at"), "due_at"),
+                "shares": request.data.get("shares") or [],
+            },
         )
-        team_ids = services.scope_team_ids(request.user)
-        share_payloads = request.data.get("shares", [])
-        if not isinstance(share_payloads, list) or len(share_payloads) > 100:
-            raise ValidationError({"shares": "فهرست سهم‌ها باید آرایه‌ای با حداکثر ۱۰۰ مورد باشد."})
-        for share in share_payloads:
-            if not isinstance(share, dict):
-                raise ValidationError({"shares": "ساختار سهم نامعتبر است."})
-            beneficiary_type = share.get("beneficiary_type", models.CommissionShare.BeneficiaryType.USER)
-            if beneficiary_type not in models.CommissionShare.BeneficiaryType.values:
-                raise ValidationError({"shares": "نوع ذی‌نفع سهم معتبر نیست."})
-            raw_percent = share.get("share_percent")
-            share_percent = (
-                _finite_decimal(raw_percent, "shares")
-                if raw_percent not in (None, "")
-                else None
-            )
-            raw_amount = share.get("amount")
-            share_amount = (
-                _finite_decimal(raw_amount, "shares")
-                if raw_amount not in (None, "")
-                else Decimal("0")
-            )
-            if share_percent is not None:
-                if share_percent <= 0 or share_percent > 100:
-                    raise ValidationError({"shares": "درصد سهم باید بیشتر از صفر و حداکثر ۱۰۰ باشد."})
-                calculated_share = (amount * share_percent / Decimal("100")).quantize(Decimal("1"))
-                if share_amount and share_amount != calculated_share:
-                    raise ValidationError({"shares": "مبلغ سهم با درصد ثبت‌شده هم‌خوانی ندارد."})
-                share_amount = calculated_share
-            if share_amount <= 0:
-                raise ValidationError({"shares": "مبلغ هر سهم باید مثبت باشد."})
-            beneficiary = None
-            if beneficiary_type == models.CommissionShare.BeneficiaryType.USER:
-                beneficiary = get_object_or_404(
-                    User.objects.filter(is_active=True),
-                    pk=share.get("beneficiary_user"),
-                )
-                if (
-                    team_ids is not None
-                    and request.user.role != UserRole.FINANCE
-                    and beneficiary.pk not in team_ids
-                ):
-                    raise PermissionDenied("ذی‌نفع سهم باید در حوزه مجاز شما باشد.")
-            models.CommissionShare.objects.create(
-                commission=commission,
-                beneficiary_type=beneficiary_type,
-                beneficiary_user=beneficiary,
-                share_percent=share_percent,
-                amount=share_amount,
-            )
-        total_shares = sum(s.amount for s in commission.shares.all())
-        if total_shares > amount:
-            raise ValidationError({"shares": "جمع سهم‌ها از مبلغ مطالبه بیشتر است."})
-        return Response(serializers.CommissionSerializer(commission).data, status=status.HTTP_201_CREATED)
+        return Response(serializers.CommissionSerializer(created).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"])
     @convert_errors
     @transaction.atomic
     @idempotent_action("crm.commission.approve")
     def approve(self, request, pk=None):
-        if not (has_permission(request.user, "finance.manage") or user_is_general_manager(request.user)):
-            raise PermissionDenied("شما اجازه تأیید مطالبه را ندارید.")
         commission = scoped_commission_queryset(request.user).select_for_update().filter(
             pk=self.get_object().pk
         ).first()
         if commission is None:
-            raise PermissionDenied("این مطالبه خارج از حوزه مالی مجاز شما است.")
-        if commission.status != models.Commission.Status.PENDING:
-            raise ValidationError({"status": "مطالبه‌ای که از حالت انتظار خارج شده قابل تأیید مجدد نیست."})
-        adjustment = _finite_decimal(
-            request.data.get("adjustment_amount") or 0, "adjustment_amount"
-        )
-        reason = str(request.data.get("adjustment_reason") or "").strip()
-        if adjustment and not reason:
-            raise ValidationError({"adjustment_reason": "برای تعدیل مبلغ، ثبت دلیل الزامی است."})
-        final_amount = commission.calculated_amount + adjustment
-        if final_amount <= 0:
-            raise ValidationError({"adjustment_amount": "مبلغ نهایی باید مثبت باشد."})
-        from django.db.models import Sum
-
-        shares_total = commission.shares.aggregate(total=Sum("amount"))["total"] or Decimal("0")
-        if shares_total > final_amount:
-            raise ValidationError({"adjustment_amount": "مبلغ نهایی نمی‌تواند از مجموع سهم‌های ثبت‌شده کمتر باشد."})
-        received = commission.allocations.filter(
-            payment__status__in=(models.Payment.Status.CONFIRMED, models.Payment.Status.REVERSED),
-            payment__direction=models.Payment.Direction.IN,
-        ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
-        if final_amount < received:
-            raise ValidationError({"adjustment_amount": "مبلغ نهایی از وجه وصول‌شده کمتر نمی‌تواند باشد."})
-        commission.adjustment_amount = adjustment
-        commission.adjustment_reason = reason
-        commission.final_amount = final_amount
-        commission.status = models.Commission.Status.APPROVED
-        commission.save()
-        commission.shares.filter(status=models.CommissionShare.Status.PENDING).update(status=models.CommissionShare.Status.APPROVED)
+            raise PermissionDenied("شما به این مطالبه دسترسی ندارید.")
+        services.finance_workflow.approve_commission(commission, request.user, request.data)
         return Response(serializers.CommissionSerializer(commission).data)
 
 
@@ -2014,120 +1795,16 @@ class PaymentViewSet(CrmBase):
     @convert_errors
     @transaction.atomic
     def perform_create(self, serializer):
-        user = self.request.user
-        if not (has_permission(user, "finance.manage") or user_is_general_manager(user)):
-            raise PermissionDenied("شما اجازه ثبت وجه را ندارید.")
-
-        payment_amount = Decimal(str(serializer.validated_data.get("amount") or 0))
-        if payment_amount <= 0:
-            raise ValidationError({"amount": "مبلغ وجه باید مثبت باشد."})
-        allocations = serializer.validated_data.get("allocations", [])
-        if services.allocated_total(allocations) > payment_amount:
-            raise ValidationError({"allocations": "جمع تخصیص‌ها از مبلغ وجه بیشتر است."})
-        direction = serializer.validated_data.get("direction")
-        contact = serializer.validated_data.get("contact")
-        payment_user = serializer.validated_data.get("user")
-        commission_ids = set()
-        share_ids = set()
-        seen_targets = set()
-
-        for item in allocations:
-            amount = Decimal(str(item.get("amount") or 0))
-            commission_ref = item.get("commission")
-            share_ref = item.get("commission_share")
-            target_id = (
-                ("commission", commission_ref.pk)
-                if commission_ref is not None
-                else ("share", share_ref.pk)
-                if share_ref is not None
-                else None
-            )
-            if target_id is None:
-                raise ValidationError({"allocations": "هر تخصیص باید یک مطالبه یا سهم داشته باشد."})
-            if target_id in seen_targets:
-                raise ValidationError({"allocations": "هر مطالبه یا سهم را فقط یک‌بار در هر وجه تخصیص دهید."})
-            seen_targets.add(target_id)
-            if amount <= 0:
-                raise ValidationError({"allocations": "هر تخصیص وجه باید مبلغ مثبت داشته باشد."})
-
-            if direction == models.Payment.Direction.IN:
-                if commission_ref is None or share_ref is not None:
-                    raise ValidationError({"allocations": "وجه دریافتی باید فقط به یک مطالبه کمیسیون تخصیص یابد."})
-                commission = get_object_or_404(
-                    scoped_commission_queryset(user).select_for_update(),
-                    pk=commission_ref.pk,
-                )
-                if commission.status not in (
-                    models.Commission.Status.APPROVED,
-                    models.Commission.Status.PARTIALLY_PAID,
-                ):
-                    raise ValidationError({"allocations": "وصول فقط برای مطالبه تأییدشده ثبت می‌شود."})
-                if contact is None or contact.pk != commission.debtor_contact_id:
-                    raise ValidationError({"contact": "شخص پرداخت‌کننده باید با بدهکار مطالبه یکسان باشد."})
-                received = commission.allocations.filter(
-                    payment__status__in=(models.Payment.Status.CONFIRMED, models.Payment.Status.REVERSED),
-                    payment__direction=models.Payment.Direction.IN,
-                ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
-                if received + amount > commission.final_amount:
-                    raise ValidationError({"allocations": "تخصیص از مانده مطالبه بیشتر است."})
-                commission_ids.add(commission.pk)
-            elif direction == models.Payment.Direction.OUT:
-                if contact is not None:
-                    raise ValidationError({"contact": "وجه پرداختی به ذی‌نفع سهم تخصیص می‌یابد، نه شخص بدهکار."})
-                if share_ref is None or commission_ref is not None:
-                    raise ValidationError({"allocations": "وجه پرداختی باید فقط به یک سهم کمیسیون تخصیص یابد."})
-                share = get_object_or_404(
-                    models.CommissionShare.objects.select_for_update().filter(
-                        commission__in=scoped_commission_queryset(user)
-                    ),
-                    pk=share_ref.pk,
-                )
-                if share.status not in (
-                    models.CommissionShare.Status.APPROVED,
-                    models.CommissionShare.Status.PARTIALLY_PAID,
-                ):
-                    raise ValidationError({"allocations": "پرداخت فقط برای سهم تأییدشده ثبت می‌شود."})
-                if share.beneficiary_type == models.CommissionShare.BeneficiaryType.USER:
-                    if payment_user is None or payment_user.pk != share.beneficiary_user_id:
-                        raise ValidationError({"user": "دریافت‌کننده وجه باید با ذی‌نفع سهم یکسان باشد."})
-                elif payment_user is not None:
-                    raise ValidationError({"user": "برای سهم مجموعه، کاربر دریافت‌کننده انتخاب نمی‌شود."})
-                paid = share.allocations.filter(
-                    payment__status__in=(models.Payment.Status.CONFIRMED, models.Payment.Status.REVERSED),
-                    payment__direction=models.Payment.Direction.OUT,
-                ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
-                if paid + amount > share.amount:
-                    raise ValidationError({"allocations": "پرداخت از مبلغ سهم بیشتر است."})
-                share_ids.add(share.pk)
-
-        payment = serializer.save(recorded_by=user)
-        for commission_id in commission_ids:
-            services.refresh_commission_status(models.Commission.objects.get(pk=commission_id))
-        for share_id in share_ids:
-            services.refresh_share_status(models.CommissionShare.objects.get(pk=share_id))
-        return payment
+        payment = services.finance_workflow.record_payment(self.request.user, serializer.validated_data)
+        serializer.instance = payment
 
     @action(detail=True, methods=["post"])
     @convert_errors
     @transaction.atomic
     @idempotent_action("crm.payment.reverse")
     def reverse(self, request, pk=None):
-        if not (has_permission(request.user, "finance.manage") or user_is_general_manager(request.user)):
-            raise PermissionDenied("شما اجازه برگشت وجه را ندارید.")
         original = models.Payment.objects.select_for_update().get(pk=self.get_object().pk)
-        if original.reversal_of_id is not None:
-            raise ValidationError({"reversal_of": "سند برگشت را نمی‌توان دوباره برگشت زد."})
-        if original.status == models.Payment.Status.REVERSED or hasattr(original, "reversal"):
-            raise ValidationError({"status": "این وجه قبلاً برگشت خورده است."})
-        reversal = models.Payment.objects.create(direction=original.direction, contact=original.contact, user=original.user, amount=original.amount, paid_at=timezone.now(), method=original.method, reference_number=f"REV-{original.pk}", recorded_by=request.user, reversal_of=original)
-        for allocation in original.allocations.all():
-            models.PaymentAllocation.objects.create(payment=reversal, commission=allocation.commission, commission_share=allocation.commission_share, amount=-allocation.amount)
-        original.status = models.Payment.Status.REVERSED
-        original.save(update_fields=["status"])
-        for commission_id in set(original.allocations.values_list("commission_id", flat=True)) - {None}:
-            services.refresh_commission_status(models.Commission.objects.get(pk=commission_id))
-        for share_id in set(original.allocations.values_list("commission_share_id", flat=True)) - {None}:
-            services.refresh_share_status(models.CommissionShare.objects.get(pk=share_id))
+        reversal = services.finance_workflow.reverse_payment(original, request.user)
         return Response(serializers.PaymentSerializer(reversal).data, status=status.HTTP_201_CREATED)
 
 
@@ -2383,90 +2060,68 @@ class DashboardViewSet(viewsets.ViewSet):
     permission_classes = [IsAuthenticated]
 
     @action(detail=False, methods=["get"])
+    @convert_errors
     def summary(self, request):
-        user = request.user
-        case_view = PropertyCaseViewSet()
-        case_view.request = request
-        inquiry_view = InquiryViewSet()
-        inquiry_view.request = request
-        cases = case_view.get_queryset()
-        inquiries = inquiry_view.get_queryset()
-        operational_cases = cases.filter(is_legacy=False)
-        legacy_cases = cases.filter(is_legacy=True)
-        contact_view = ContactViewSet()
-        contact_view.request = request
-        legacy_contacts = contact_view.get_queryset().filter(
-            is_legacy_placeholder=True,
-            legacy_review_status=models.LegacyReviewStatus.NEEDS_REVIEW,
-        )
-        pending_reviews = scoped_property_queryset(user).filter(
-            review_status=Property.ReviewStatus.PENDING
-        ).exclude(registration_case__is_legacy=True)
-        data = {
-            "property_cases": operational_cases.count(),
-            "pending_leads": operational_cases.filter(lead_status=models.LeadStatus.PENDING).count() + inquiries.filter(lead_status=models.LeadStatus.PENDING).count(),
-            "pending_assignments": operational_cases.filter(acceptance_status=models.AcceptanceStatus.PENDING, assigned_to=user).count() + inquiries.filter(acceptance_status=models.AcceptanceStatus.PENDING, assigned_to=user).count(),
-            "pending_reviews": pending_reviews.count() if user_is_general_manager(user) or has_permission(user, "property.review_decide") else 0,
-            "legacy_property_cases": legacy_cases.count(),
-            "legacy_placeholder_contacts": legacy_contacts.count(),
-            "active_listings": scoped_property_file_queryset(user).filter(
-                status=PropertyFile.Status.ACTIVE,
-                property__review_status=Property.ReviewStatus.APPROVED,
-            ).count(),
-            "open_deals": scoped_deal_queryset(user).filter(
-                stage=models.Deal.Stage.NEGOTIATION
-            ).count(),
-            "my_tasks": Task.objects.filter(assigned_to=user, status=Task.Status.PENDING).count(),
-        }
-        if has_permission(user, "finance.view") or user_is_general_manager(user):
-            from django.db.models import Sum
-
-            commissions = scoped_commission_queryset(user)
-            payments = scoped_payment_queryset(user)
-            data["commission_final"] = commissions.aggregate(total=Sum("final_amount"))["total"] or 0
-            data["received"] = models.PaymentAllocation.objects.filter(
-                payment__in=payments,
-                payment__status__in=(models.Payment.Status.CONFIRMED, models.Payment.Status.REVERSED),
-                payment__direction=models.Payment.Direction.IN,
-            ).aggregate(total=Sum("amount"))["total"] or 0
-            data["shares_paid"] = models.PaymentAllocation.objects.filter(
-                payment__in=payments,
-                payment__status__in=(models.Payment.Status.CONFIRMED, models.Payment.Status.REVERSED),
-                payment__direction=models.Payment.Direction.OUT,
-            ).aggregate(total=Sum("amount"))["total"] or 0
-        return Response(data)
+        return Response(services.pipeline_board.dashboard_summary(request.user, request.query_params))
 
     @action(detail=False, methods=["get"])
+    @convert_errors
     def reports(self, request):
-        user = request.user
-        if not (user_is_general_manager(user) or has_permission(user, "analytics.view") or has_permission(user, "finance.view")):
-            raise PermissionDenied("شما به گزارش‌ها دسترسی ندارید.")
-        from django.db.models import Count, Sum
+        return Response(services.pipeline_board.reports_bundle(request.user, request.query_params))
 
-        case_view = PropertyCaseViewSet()
-        case_view.request = request
-        inquiry_view = InquiryViewSet()
-        inquiry_view.request = request
-        cases = case_view.get_queryset()
-        inquiries = inquiry_view.get_queryset()
-        contact_view = ContactViewSet()
-        contact_view.request = request
-        legacy_placeholder_contacts = contact_view.get_queryset().filter(
-            is_legacy_placeholder=True,
-            legacy_review_status=models.LegacyReviewStatus.NEEDS_REVIEW,
-        )
-        deals = scoped_deal_queryset(user)
-        commissions = scoped_commission_queryset(user)
-        return Response(
-            {
-                "cases_by_stage": list(cases.filter(is_legacy=False).values("status").annotate(count=Count("id"))),
-                "legacy_property_cases": cases.filter(is_legacy=True).count(),
-                "legacy_placeholder_contacts": legacy_placeholder_contacts.count(),
-                "inquiries_by_stage": list(inquiries.values("status").annotate(count=Count("id"))),
-                "deals_by_stage": list(deals.values("stage").annotate(count=Count("id"))),
-                "commissions": {"final": commissions.aggregate(total=Sum("final_amount"))["total"] or 0},
-            }
-        )
+
+class ReportsViewSet(viewsets.ViewSet):
+    permission_classes = [IsAuthenticated]
+
+    @convert_errors
+    def list(self, request):
+        return Response(services.pipeline_board.reports_bundle(request.user, request.query_params))
+
+
+class PipelinesViewSet(viewsets.ViewSet):
+    permission_classes = [IsAuthenticated]
+
+    def list(self, request):
+        return Response({"available": services.pipeline_board.pipeline_definitions(request.user)})
+
+    @action(detail=False, methods=["get"], url_path=r"(?P<kind>[a-z]+)")
+    @convert_errors
+    def board(self, request, kind=None):
+        filters = {
+            "assignee": request.query_params.get("assignee", ""),
+            "scope": request.query_params.get("scope", ""),
+            "deal_type": request.query_params.get("deal_type", ""),
+            "priority": request.query_params.get("priority", ""),
+            "search": request.query_params.get("search", ""),
+            "mine": request.query_params.get("mine", ""),
+            "unassigned": request.query_params.get("unassigned", ""),
+            "overdue": request.query_params.get("overdue", ""),
+        }
+        return Response(services.pipeline_board.pipeline_board(request.user, kind, filters))
+
+
+class FinanceViewSet(viewsets.ViewSet):
+    permission_classes = [IsAuthenticated]
+
+    def _guard(self, request):
+        if not (
+            has_permission(request.user, "finance.view")
+            or user_is_general_manager(request.user)
+        ):
+            raise PermissionDenied("شما به بخش مالی دسترسی ندارید.")
+
+    @action(detail=False, methods=["get"])
+    @convert_errors
+    def overview(self, request):
+        self._guard(request)
+        return Response(services.finance_workflow.finance_overview(request.user))
+
+    @action(detail=False, methods=["get"], url_path=r"contracts/(?P<contract_id>[0-9]+)")
+    @convert_errors
+    def contract(self, request, contract_id=None):
+        self._guard(request)
+        contract = get_object_or_404(scoped_contract_queryset(request.user), pk=contract_id)
+        return Response(services.finance_workflow.finance_contract_detail(contract, request.user))
 
 
 class WorkflowSettingsViewSet(viewsets.ViewSet):
