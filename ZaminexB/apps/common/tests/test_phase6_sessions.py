@@ -1,3 +1,4 @@
+from apps.common.testing import enter_private_crm
 from unittest import mock
 
 from django.contrib.sessions.models import Session
@@ -55,6 +56,7 @@ class Phase6Base(CacheClearingMixin, TestCase):
             username="p6-admin", password="p6-pass-123", role=UserRole.ADMIN
         )
         self.client = Client(SERVER_NAME="localhost")
+        enter_private_crm(self.client)
 
     def _login(self, password="p6-pass-123", username="p6-admin"):
         return self.client.post(
@@ -123,6 +125,7 @@ class FailOpenTests(Phase6Base):
 
             res = self.client.get("/tickets/api/unread-count/")
             self.assertEqual(res.status_code, 403)
+            self.assertIn("_crm_entry_grant", self.client.session)
 
     def test_logout_clears_the_session_from_table_and_cache(self):
         self._login()
@@ -138,6 +141,7 @@ class FailOpenTests(Phase6Base):
         )
         res = self.client.get("/tickets/api/unread-count/")
         self.assertEqual(res.status_code, 403)
+        self.assertIn("_crm_entry_grant", self.client.session)
 
 
 class LockoutStillCorrectTests(Phase6Base):

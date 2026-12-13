@@ -5,6 +5,13 @@ from rest_framework.views import APIView
 POLL_TTL = 10
 
 
+def visible_notifications(user):
+    from .models import Notification
+    queryset = Notification.objects.filter(user=user)
+    from .visibility import current_scope_notifications
+    return current_scope_notifications(user, queryset)
+
+
 def _query_date(value):
     if not value:
         return None
@@ -19,6 +26,19 @@ def _notifications_poll_key(user) -> str:
     return cache_utils.make_key("poll", "notifications", user.pk)
 
 
+FILTER_PARAMS = ("type", "unread", "from", "to", "days", "page_size", "fresh")
+
+
+def _is_default_poll(request) -> bool:
+    """True only for the unfiltered poll the shell makes (badge count).
+
+    The poll cache is keyed by user alone, so caching a filtered response under the
+    same key would serve it to every later request — filtered ones included — for the
+    whole TTL. Filtered reads therefore bypass the cache entirely.
+    """
+    return not any((request.query_params.get(name) or "").strip() for name in FILTER_PARAMS)
+
+
 class NotificationListView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
@@ -26,12 +46,13 @@ class NotificationListView(APIView):
         from apps.common import cache_utils
         from .models import Notification
 
+        cacheable = _is_default_poll(request)
         key = _notifications_poll_key(request.user)
-        cached = cache_utils.cache_get(key)
-        if isinstance(cached, dict):
-            return Response(cached)
+        # A recipient-only payload cache cannot represent permission, membership
+        # or linked-object reassignment changes. Always recheck current access.
 
-        queryset = Notification.objects.filter(user=request.user)
+        visible = visible_notifications(request.user)
+        queryset = visible
         notification_type = request.query_params.get("type")
         if notification_type and notification_type != "all":
             queryset = queryset.filter(type=notification_type)
@@ -57,25 +78,27 @@ class NotificationListView(APIView):
         notifications = queryset[:limit]
 
         data = []
+        from .presentation import notification_title
         for notif in notifications:
             data.append({
                 "id": notif.id,
                 "type": notif.type,
                 "typeLabel": notif.get_type_display(),
-                "title": notif.title,
+                "title": notification_title(notif),
                 "message": notif.message,
                 "isRead": notif.is_read,
                 "createdAt": notif.created_at.isoformat(),
                 "metadata": notif.metadata,
             })
 
-        unread_count = Notification.objects.filter(user=request.user, is_read=False).count()
+        unread_count = visible.filter(is_read=False).count()
 
         payload = {
             "notifications": data,
             "unreadCount": unread_count,
         }
-        cache_utils.cache_set(key, payload, POLL_TTL)
+        if cacheable:
+            cache_utils.cache_set(key, payload, POLL_TTL)
         return Response(payload)
 
 
@@ -86,8 +109,11 @@ class NotificationMarkAllReadView(APIView):
         from apps.common import cache_utils
         from .models import Notification
 
-        updated = Notification.objects.filter(user=request.user, is_read=False).update(is_read=True)
+        updated = visible_notifications(request.user).filter(is_read=False).update(is_read=True)
         cache_utils.cache_delete(_notifications_poll_key(request.user))
+        from .realtime import inbox_changed
+        if updated:
+            inbox_changed([request.user.pk])
         return Response({"success": True, "updated": updated})
 
 
@@ -99,7 +125,7 @@ class NotificationMarkReadView(APIView):
         from .models import Notification
 
         try:
-            notif = Notification.objects.get(pk=pk, user=request.user)
+            notif = visible_notifications(request.user).get(pk=pk)
             notif.is_read = True
             notif.save()
             cache_utils.cache_delete(_notifications_poll_key(request.user))

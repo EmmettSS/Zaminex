@@ -1,8 +1,9 @@
 import datetime
 
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from django.test import TestCase
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient
 
 from apps.accounts.models import UserRole
 from apps.activity.models import ActivityLog
@@ -155,6 +156,8 @@ class TaskHistoryAPITests(TestCase):
             role=UserRole.AGENT,
         )
         self.client = APIClient()
+        from apps.common.testing import enter_private_crm
+        enter_private_crm(self.client)
 
     def tearDown(self):
         clear_current_user()
@@ -165,13 +168,14 @@ class TaskHistoryAPITests(TestCase):
             "/tasks/api/tasks/",
             {
                 "title": "هماهنگی قرارداد",
-                "due_date": str(datetime.date.today() + datetime.timedelta(days=5)),
+                "due_at": (timezone.now() + datetime.timedelta(days=5)).isoformat(),
                 "assigned_to": self.agent.id,
                 "priority": "HIGH",
                 "status": "PENDING",
             },
             format="json",
         )
+        self.assertEqual(create.status_code, 201, create.content)
         self.assertEqual(create.status_code, 201, create.content)
         task_id = create.json()["id"]
 
@@ -203,12 +207,13 @@ class TaskHistoryAPITests(TestCase):
             "/tasks/api/tasks/",
             {
                 "title": "بازرسی فنی",
-                "due_date": str(datetime.date.today() + datetime.timedelta(days=2)),
+                "due_at": (timezone.now() + datetime.timedelta(days=2)).isoformat(),
                 "assigned_to": self.agent.id,
                 "status": "PENDING",
             },
             format="json",
         )
+        self.assertEqual(create.status_code, 201, create.content)
         task_id = create.json()["id"]
 
         self.client.force_authenticate(user=self.agent)
@@ -226,7 +231,7 @@ class TaskHistoryAPITests(TestCase):
             "/tasks/api/tasks/",
             {
                 "title": "وظیفه با یادداشت",
-                "due_date": str(datetime.date.today() + datetime.timedelta(days=1)),
+                "due_at": (timezone.now() + datetime.timedelta(days=1)).isoformat(),
                 "assigned_to": self.agent.id,
                 "status": "PENDING",
             },

@@ -1,3 +1,4 @@
+from apps.common.testing import enter_private_crm
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
@@ -18,6 +19,9 @@ def browser_origin_for_form_post(referrer_policy, site_origin):
 
 
 class ReferrerPolicyTests(TestCase):
+    def setUp(self):
+        enter_private_crm(self.client)
+
     def test_referrer_policy_is_not_origin_nulling(self):
         resp = self.client.get("/accounts/login/")
         policy = resp.headers.get("Referrer-Policy")
@@ -37,12 +41,22 @@ class ReferrerPolicyTests(TestCase):
             "destinations.",
         )
 
-    def test_middleware_constant_matches_response(self):
+    def test_private_entry_deliberately_overrides_generic_referrer_policy(self):
         resp = self.client.get("/accounts/login/")
         self.assertEqual(
             resp.headers.get("Referrer-Policy"),
-            SecurityHeadersMiddleware.REFERRER_POLICY,
+            "same-origin",
         )
+
+    def test_generic_security_middleware_keeps_its_default_policy(self):
+        from django.contrib.auth.models import AnonymousUser
+        from django.http import HttpResponse
+        from django.test import RequestFactory
+
+        request = RequestFactory().get('/accounts/login/')
+        request.user = AnonymousUser()
+        response = SecurityHeadersMiddleware(lambda request: HttpResponse())(request)
+        self.assertEqual(response['Referrer-Policy'], SecurityHeadersMiddleware.REFERRER_POLICY)
 
     def test_other_security_headers_are_unchanged(self):
         resp = self.client.get("/accounts/login/")
@@ -62,6 +76,7 @@ class LoginOriginTests(TestCase):
         )
 
     def _submit_login_like_a_browser(self, client):
+        enter_private_crm(client)
         page = client.get("/accounts/login/")
         origin = browser_origin_for_form_post(
             page.headers.get("Referrer-Policy"), self.SITE_ORIGIN
@@ -78,11 +93,13 @@ class LoginOriginTests(TestCase):
 
     def test_login_form_submit_succeeds(self):
         client = Client(enforce_csrf_checks=True)
+        enter_private_crm(client)
         resp = self._submit_login_like_a_browser(client)
         self.assertEqual(resp.status_code, 302, "The login form submit was rejected.")
 
     def test_login_after_logout_succeeds(self):
         client = Client(enforce_csrf_checks=True)
+        enter_private_crm(client)
         self.assertEqual(self._submit_login_like_a_browser(client).status_code, 302)
         self.assertEqual(client.get("/").status_code, 200)
 
@@ -93,6 +110,8 @@ class LoginOriginTests(TestCase):
         )
         self.assertEqual(logout.status_code, 302)
 
+        self.assertEqual(client.get("/accounts/login/").status_code, 404)
+        self.assertNotIn("_crm_entry_grant", client.session)
         again = self._submit_login_like_a_browser(client)
         self.assertEqual(
             again.status_code, 302, "Could not log in again after logging out."
@@ -101,14 +120,18 @@ class LoginOriginTests(TestCase):
 
     def test_repeated_login_logout_cycles(self):
         client = Client(enforce_csrf_checks=True)
+        enter_private_crm(client)
         for attempt in range(3):
             resp = self._submit_login_like_a_browser(client)
             self.assertEqual(resp.status_code, 302, f"Login cycle {attempt + 1} failed.")
-            client.post(
+            logout = client.post(
                 "/accounts/logout/",
                 HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value,
                 HTTP_ORIGIN=self.SITE_ORIGIN,
             )
+            self.assertEqual(logout.status_code, 302)
+            self.assertEqual(client.get("/accounts/login/").status_code, 404)
+            self.assertNotIn("_crm_entry_grant", client.session)
 
 
 class CsrfStillProtectsTests(TestCase):
@@ -132,16 +155,19 @@ class CsrfStillProtectsTests(TestCase):
 
     def test_cross_site_origin_is_rejected(self):
         client = Client(enforce_csrf_checks=True)
+        enter_private_crm(client)
         resp = self._login_post(client, "https://evil.example.com")
         self.assertEqual(resp.status_code, 403)
 
     def test_opaque_null_origin_is_still_rejected(self):
         client = Client(enforce_csrf_checks=True)
+        enter_private_crm(client)
         resp = self._login_post(client, "null")
         self.assertEqual(resp.status_code, 403)
 
     def test_missing_csrf_token_is_rejected(self):
         client = Client(enforce_csrf_checks=True)
+        enter_private_crm(client)
         client.get("/accounts/login/")
         resp = client.post(
             "/accounts/login/",
@@ -152,7 +178,9 @@ class CsrfStillProtectsTests(TestCase):
 
     def test_api_write_from_cross_site_origin_is_rejected(self):
         client = Client(enforce_csrf_checks=True)
+        enter_private_crm(client)
         client.force_login(self.user)
+        enter_private_crm(client)
         client.get("/accounts/login/")
         resp = client.post(
             "/basics/api/provinces/",
@@ -194,7 +222,9 @@ class ApiWriteOriginTests(TestCase):
 
     def setUp(self):
         self.client = Client(enforce_csrf_checks=True)
+        enter_private_crm(self.client)
         self.client.force_login(self.admin)
+        enter_private_crm(self.client)
         self.client.get("/accounts/login/")
         self.csrf = self.client.cookies["csrftoken"].value
 
@@ -234,7 +264,9 @@ class GeographyErrorMessageTests(TestCase):
         )
 
     def setUp(self):
+        enter_private_crm(self.client)
         self.client.force_login(self.admin)
+        enter_private_crm(self.client)
 
     def _post(self, url, payload):
         return self.client.post(url, data=payload, content_type="application/json")

@@ -1,3 +1,4 @@
+import {propertyFilePriceLabel} from "../../shared/lib/propertyFileExplore";
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,8 +10,8 @@ vi.mock("../../shared/lib/useAttributeSchema", () => ({
   useBasicsCatalog: () => ({
     catalog: {
       dealTypes: [
-        { id: 1, name: "sale", displayName: "فروش" },
-        { id: 2, name: "rent", displayName: "اجاره" },
+        { id: 1, name: "sale", displayName: "فروش", financialFields:[{target:"sale_price",key:"custom_total",label:"ثمن عرضه",unit:"تومان"}] },
+        { id: 2, name: "rent", displayName: "اجاره", financialFields:[{target:"deposit",key:"custom_security",label:"وجه تضمین",unit:"تومان"}] },
       ],
       propertyTypes: [
         { id: 10, name: "apartment", displayName: "آپارتمان" },
@@ -29,12 +30,12 @@ const base: PropertyFileExploreItem = {
   isMine: false, salePrice: "9000000000",
 };
 const cases = [
-  { name: "sale", item: base, label: "قیمت فروش ۹ میلیارد تومان" },
+  { name: "sale", item: base, label: "مبلغ کل ۹ میلیارد تومان" },
   { name: "rent", item: { ...base, id: 2, title: "فایل اجاره تست", salePrice: null,
     dealTypeDisplay: "اجاره", deposit: "500000000", monthlyRent: "30000000" },
     label: "اجاره ماهانه ۳۰ میلیون تومان · ودیعه ۵۰۰ میلیون تومان" },
   { name: "mortgage", item: { ...base, id: 3, title: "فایل رهن تست", salePrice: null,
-    dealTypeDisplay: "رهن کامل", deposit: "2000000000" }, label: "برای رهن ۲ میلیارد تومان" },
+    dealTypeDisplay: "رهن کامل", deposit: "2000000000" }, label: "ودیعه ۲ میلیارد تومان" },
   { name: "negotiable", item: { ...base, id: 4, title: "فایل توافقی تست", salePrice: null },
     label: "قیمت توافقی" },
 ];
@@ -60,15 +61,15 @@ afterEach(() => {
 describe("explore after API data arrives (rename regression)", () => {
   // SSR/empty-list tests never reached the price formatter that crashed the app.
   it("renders populated cards with every supported price shape", async () => {
-    fetchMock.mockResolvedValue(json({ count: cases.length, results: cases.map(({ item }) => item) }));
+    fetchMock.mockImplementation(async url => String(url).startsWith("/basics/api/marketing-channels/") ? json([]) : json({ count: cases.length, results: cases.map(({ item }) => item) }));
     mountExplore();
     for (const { item, label } of cases) {
       expect(await screen.findByRole("heading", { name: item.title })).toBeTruthy();
       expect(screen.getByText(label)).toBeTruthy();
     }
     expect(screen.getAllByText("کارشناس تست")).toHaveLength(cases.length);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][0]).toMatch(/^\/property-files\/api\/property-files\/explore\/\?/);
+    expect(fetchMock.mock.calls.filter(([url])=>String(url).startsWith("/property-files/api/property-files/explore/"))).toHaveLength(1);
+    expect(fetchMock.mock.calls.find(([url])=>String(url).startsWith("/property-files/api/property-files/explore/"))?.[0]).toMatch(/^\/property-files\/api\/property-files\/explore\/\?/);
   });
 
   it.each(cases)("renders loaded $name details through the read-only endpoint", async ({ item, label }) => {
@@ -114,6 +115,7 @@ describe("explore after API data arrives (rename regression)", () => {
     mountExplore();
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByRole("region", { name: "اکسپلور فایل‌ها" })).toBeTruthy();
+    expect(screen.queryByText("فایل فعالی با این مشخصات پیدا نشد")).toBeNull();
   });
 });
 
@@ -192,7 +194,7 @@ describe("MatchAssistantDrawer («دستیار تطبیقی») end-to-end runtim
     fireEvent.click(within(drawer).getByRole("button", { name: /ادامه/ }));
 
     // Step 2: Select budget preset «۱۲٬۰۰۰» (12 billion Toman)
-    expect(within(drawer).getByText("سقف بودجهٔ خرید")).toBeTruthy();
+    expect(within(drawer).getByText("سقف ثمن عرضه")).toBeTruthy();
     fireEvent.click(within(drawer).getByRole("button", { name: "۱۲٬۰۰۰" }));
     fireEvent.click(within(drawer).getByRole("button", { name: /ادامه/ }));
 
@@ -234,14 +236,14 @@ describe("MatchAssistantDrawer («دستیار تطبیقی») end-to-end runtim
 
     // Clicking other-consultant recommendation opens read-only PropertyFileDetailModal ON TOP without losing drawer
     fireEvent.click(within(drawer).getByText(bestCandidate.title));
-    const detailDialog = await screen.findByRole("dialog", { name: "جزئیات فایل و معرفی به مشتری" });
+    const detailDialog = await screen.findByRole("dialog", { name: "جزئیات فایل و استعلام برای مشتری" });
     expect(await within(detailDialog).findByRole("heading", { name: bestCandidate.title })).toBeTruthy();
     expect(navigate).not.toHaveBeenCalled();
 
     // Pressing Escape closes ONLY PropertyFileDetailModal while preserving MatchAssistantDrawer & results
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: "جزئیات فایل و معرفی به مشتری" })).toBeNull();
+      expect(screen.queryByRole("dialog", { name: "جزئیات فایل و استعلام برای مشتری" })).toBeNull();
     });
     expect(screen.getByRole("dialog", { name: "دستیار تطبیقی" })).toBeTruthy();
     expect(within(drawer).getByText(bestCandidate.title)).toBeTruthy();
@@ -260,4 +262,37 @@ describe("MatchAssistantDrawer («دستیار تطبیقی») end-to-end runtim
     expect(navigate).toHaveBeenCalledWith("property-file-detail", mineCandidate.id);
     expect(screen.queryByRole("dialog", { name: "دستیار تطبیقی" })).toBeNull();
   });
+});
+
+it('uses the selected type financial ranges and clears hidden ranges after a type switch',async()=>{
+ fetchMock.mockImplementation(async()=>json({count:0,results:[]}));mountExplore();
+ await waitFor(()=>expect(fetchMock).toHaveBeenCalled());
+ fireEvent.click(screen.getByRole('button',{name:/فیلترها/}));
+ fireEvent.change(screen.getByLabelText('نوع معامله',{selector:'select'}),{target:{value:'2'}});
+ fireEvent.click(await screen.findByRole('button',{name:'بازه وجه تضمین'}));
+ const min=await screen.findByRole('textbox',{name:'حداقل وجه تضمین (تومان)'});
+ expect(screen.queryByRole('textbox',{name:'حداقل قیمت فروش (تومان)'})).toBeNull();
+ fireEvent.change(min,{target:{value:'100'}});
+ fireEvent.change(screen.getByRole('textbox',{name:'حداکثر وجه تضمین (تومان)'}),{target:{value:'200'}});
+ fireEvent.click(screen.getByRole('button',{name:'اعمال'}));
+ await waitFor(()=>expect((screen.getByRole('button',{name:'جست‌وجو',exact:true}) as HTMLButtonElement).disabled).toBe(false));
+ fireEvent.click(screen.getByRole('button',{name:'جست‌وجو',exact:true}));
+ await waitFor(()=>expect(fetchMock.mock.calls.some(([url])=>String(url).includes('depositMin=100')&&String(url).includes('depositMax=200')&&String(url).includes('dealType=2'))).toBe(true));
+ fireEvent.change(screen.getByLabelText('نوع معامله',{selector:'select'}),{target:{value:'1'}});
+ expect(await screen.findByRole('button',{name:'بازه ثمن عرضه'})).toBeTruthy();
+ await waitFor(()=>expect(String(fetchMock.mock.calls.at(-1)?.[0])).not.toContain('depositMin'));
+});
+
+it('uses financial snapshot labels and values rather than the deal name to describe a price',()=>{
+ expect(propertyFilePriceLabel({dealTypeDisplay:'فروش یا رهن؛ نام دلخواه',salePrice:999,financialValues:[{key:'custom_total',label:'وجه حق استفاده',value:'1200',unit:'تومان'}]})).toBe('وجه حق استفاده ۱٬۲۰۰ تومان');
+});
+
+it('derives assistant budget controls from metadata even when the transaction title says rent',async()=>{
+ fetchMock.mockImplementation(async()=>json({count:0,results:[]}));mountExplore();
+ fireEvent.click(screen.getByRole('button',{name:/دستیار تطبیقی/}));
+ const dialog=screen.getByRole('dialog',{name:'دستیار تطبیقی'});
+ fireEvent.click(within(dialog).getByRole('button',{name:/اجاره.*فایل‌های فعال این نوع معامله/s}));
+ fireEvent.click(within(dialog).getByRole('button',{name:/ادامه/}));
+ expect(within(dialog).getByText('سقف وجه تضمین')).toBeTruthy();
+ expect(within(dialog).queryByText('سقف اجارهٔ ماهانه')).toBeNull();
 });

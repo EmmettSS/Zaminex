@@ -1,0 +1,33 @@
+{% load static %}
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="color-scheme" content="light">
+  <title>{{ error_title }} | زمینکس</title>
+  <link rel="icon" href="{% static 'favicon.svg' %}?v=de2b45429d94">
+  <style>
+    @font-face{font-family:Zaminex;src:url('{% static "fonts/woff/IRAN-Rounded.woff" %}') format('woff');font-display:swap}
+    *{box-sizing:border-box}body{margin:0;background:#f5f7f6;color:#203b33;font-family:Zaminex,Tahoma,sans-serif;line-height:1.9}
+    main{min-height:100vh;display:grid;place-items:center;padding:40px 24px}.card{width:min(100%,1000px);background:#fff;border:1px solid #dce5e0;border-radius:28px;overflow:hidden;box-shadow:0 24px 80px #183e2910}
+    header{padding:24px 40px;border-bottom:1px solid #e8eeea;display:flex;align-items:center;gap:10px;font-weight:bold;font-size:20px}header img{width:64px;height:64px;object-fit:contain}
+    .content{display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:56px 40px;gap:48px}.art{background:#edf5f0;border-radius:20px;text-align:center;padding:24px;color:#176552}.code{font-size:clamp(72px,10vw,116px);font-weight:bold;line-height:1.1;letter-spacing:4px}.art svg{display:block;width:100%;height:150px;margin:24px auto 0}
+    .eyebrow{font-size:13px;color:#527363;margin:0 0 12px}h1{font-size:26px;line-height:1.7;margin:0 0 16px}p{font-size:15px;color:#5c6f66;margin:0 0 28px}.actions{display:flex;flex-wrap:wrap;gap:12px}a,button{font:inherit;font-size:14px;border-radius:10px;padding:11px 20px;cursor:pointer;text-decoration:none;border:1px solid #cad9d0;display:inline-flex;align-items:center;justify-content:center;background:#fff;color:#284d3d}.primary{background:#176552;color:#fff;border-color:#176552}a:hover,button:hover{filter:brightness(.94)}a:focus-visible,button:focus-visible{outline:3px solid #8cbd9f;outline-offset:4px}footer{padding:18px 40px;border-top:1px solid #e8eeea;color:#68796f;font-size:12px}
+    @media(max-width:640px){main{padding:20px 16px}.content{grid-template-columns:1fr;padding:28px 24px;gap:28px}.art svg{height:100px;margin-top:10px}header,footer{padding:18px 24px}h1{font-size:22px}}
+  </style>
+</head>
+<body>
+<main><section class="card" aria-labelledby="error-title">
+  <header><img src="{% static 'favicon.svg' %}?v=de2b45429d94" alt="" width="64" height="64">زمینکس</header>
+  <div class="content">
+    <div class="art" aria-hidden="true"><div class="code">{{ error_code }}</div>
+      <svg viewBox="0 0 320 160" fill="none"><path d="M24 142h272" stroke="#b6cebf" stroke-width="2"/><path d="M84 140V75l76-49 76 49v65" fill="#fff" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="m68 80 92-60 92 60" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect x="141" y="91" width="38" height="50" rx="4" fill="#d7e9de" stroke="currentColor" stroke-width="2"/><rect x="103" y="83" width="22" height="25" rx="3" stroke="currentColor" stroke-width="2"/><rect x="195" y="83" width="22" height="25" rx="3" stroke="currentColor" stroke-width="2"/><path d="M49 141v-28m0 10c-22 0-26-20-26-20 22 0 26 20 26 20Zm0-9c0-23 20-29 20-29 0 23-20 29-20 29Z" stroke="#729d83" stroke-width="2" stroke-linejoin="round"/><circle cx="271" cy="39" r="13" fill="#d7e9de"/><path d="M264 72h18m-9-9v18" stroke="#8cb49a" stroke-width="2" stroke-linecap="round"/></svg>
+    </div>
+    <div><div class="eyebrow">یک توقف کوتاه در مسیر شما</div><h1 id="error-title">{{ error_title }}</h1><p>{{ error_description }}</p>
+      <div class="actions"><a class="primary" href="/">بازگشت به خانه</a>{% if retry %}<a href="">تلاش دوباره</a>{% endif %}</div>
+    </div>
+  </div><footer>اگر مشکل ادامه داشت، با مسئول سامانه در ارتباط باشید.</footer>
+</section></main>
+</body></html>

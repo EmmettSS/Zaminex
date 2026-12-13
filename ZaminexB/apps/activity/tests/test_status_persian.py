@@ -1,9 +1,10 @@
+from apps.common.testing import CRMClient
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient
 
 from apps.activity.labels import translate_description
 from apps.activity.models import ActivityLog
@@ -16,6 +17,7 @@ _TASK_TOKENS = ("PENDING", "IN_PROGRESS", "COMPLETED", "CANCELLED", "Pending", "
 
 
 class NewRowPersianStatusTests(TestCase):
+    client_class = CRMClient
     def setUp(self):
         self.admin = User.objects.create_user(username="fa-adm", password="pw", role="ADMIN")
         self.agent = User.objects.create_user(username="fa-ag", password="pw", role="AGENT")
@@ -115,6 +117,7 @@ class NewRowPersianStatusTests(TestCase):
 
 
 class LegacyRowRenderTests(TestCase):
+    client_class = CRMClient
     def setUp(self):
         self.admin = User.objects.create_user(username="lg-adm", password="pw", role="ADMIN")
         self.client = APIClient()
@@ -155,6 +158,7 @@ class LegacyRowRenderTests(TestCase):
 
 
 class TranslateDescriptionUnitTests(TestCase):
+    client_class = CRMClient
     def test_unknown_token_passes_through(self):
         self.assertEqual(
             translate_description("وضعیت ملک «X» از MYSTERY به RESERVED تغییر کرد", "property"),

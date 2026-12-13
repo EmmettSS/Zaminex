@@ -4,6 +4,7 @@ from django.conf import settings
 from django.contrib.sessions.models import Session
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from importlib import import_module
 
@@ -16,7 +17,7 @@ DEFAULT_BATCH_SIZE = 5000
 class Command(BaseCommand):
     help = (
         "Delete activity log entries older than --days and clear expired "
-        "sessions. Both tables grow without bound otherwise."
+        "sessions. Profile change history is retained."
     )
 
     def add_arguments(self, parser):
@@ -57,7 +58,9 @@ class Command(BaseCommand):
         cutoff = timezone.now() - timedelta(days=days)
         now = timezone.now()
 
-        stale_logs = ActivityLog.objects.filter(created_at__lt=cutoff)
+        stale_logs = ActivityLog.objects.filter(created_at__lt=cutoff).filter(
+            Q(metadata__event__isnull=True) | ~Q(metadata__event="profile_updated")
+        )
         log_count = stale_logs.count()
         expired_sessions = Session.objects.filter(expire_date__lt=now).count()
 
@@ -78,7 +81,7 @@ class Command(BaseCommand):
         deleted_logs = 0
         while True:
             ids = list(
-                ActivityLog.objects.filter(created_at__lt=cutoff).values_list(
+                stale_logs.values_list(
                     "pk", flat=True
                 )[:batch_size]
             )

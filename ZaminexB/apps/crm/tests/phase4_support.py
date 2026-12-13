@@ -1,3 +1,4 @@
+from apps.common.test_deal_schemas import schema_for_family, dynamic_version_fixture
 from datetime import timedelta
 
 from django.contrib.auth.models import Group
@@ -42,13 +43,14 @@ class Phase4FixtureMixin:
             contact=self.buyer, phone="09122222222", normalized_phone="09122222222", is_primary=True
         )
         self.deal_type, _ = DealType.objects.get_or_create(name="sale-p4", defaults={"display_name": "فروش"})
-        DealTypeVersion.objects.get_or_create(
-            deal_type=self.deal_type,
-            version_number=1,
-            defaults={"status": DealTypeVersion.Status.PUBLISHED, "published_at": timezone.now()},
-        )
+        self.sale_version = dynamic_version_fixture(self.deal_type, "SALE", policy_overrides={
+            "financial_mapping": {"sale_price": "sale_price", "commission_base": "sale_price"},
+        })
+
 
     def auth(self, user):
+        from apps.accounts.models import CRMEntrySettings
+        self.client.get("/" + CRMEntrySettings.get_solo().path + "/")
         self.client.force_authenticate(user=user)
 
     def create_finance_commission(self, contract, *, shares=None, base_amount="1000000", percent="10"):
@@ -110,16 +112,20 @@ class Phase4FixtureMixin:
             format="json",
         )
         assert res.status_code == 200, res.content
-        res = self.client.post(f"/crm/api/property-cases/{case.pk}/submit_review/", {}, format="json")
-        assert res.status_code == 201, res.content
+        # Set the title while appraisal is active; submission closes the case.
         self.auth(self.manager)
         res = self.client.post(
-            f"/crm/api/property-cases/{case.pk}/review/",
-            {"decision": "APPROVED", "property_title": "آپارتمان آزمون"},
+            f"/crm/api/property-cases/{case.pk}/set_property_title/",
+            {"property_title": "آپارتمان آزمون"},
             format="json",
         )
         assert res.status_code == 200, res.content
+        self.auth(self.agent)
+        res = self.client.post(f"/crm/api/property-cases/{case.pk}/submit_review/", {}, format="json")
+        assert res.status_code == 201, res.content
         case.refresh_from_db()
+        assert case.status == models.CaseStatus.COMPLETED
+        assert case.resulting_property_id is not None
         return case
 
     def make_listing(self, case, status="ACTIVE"):
@@ -129,6 +135,8 @@ class Phase4FixtureMixin:
             {
                 "property": case.resulting_property_id,
                 "deal_type": self.deal_type.pk,
+                "deal_type_version": self.sale_version.pk,
+                "terms": {"sale_price": "1000000"},
                 "sale_price": "1000000",
                 "status": status,
             },
@@ -145,14 +153,14 @@ class Phase4FixtureMixin:
         assert res.status_code == 201, res.content
         inquiry = models.Inquiry.objects.get(pk=res.data["id"])
         self.auth(self.manager)
-        self.client.post(f"/crm/api/inquiries/{inquiry.pk}/accept_lead/", {}, format="json")
-        self.client.post(
-            f"/crm/api/inquiries/{inquiry.pk}/assign/",
+        accepted = self.client.post(
+            f"/crm/api/inquiries/{inquiry.pk}/accept_lead/",
             {"assigned_to": self.agent2.pk, "due_at": (timezone.now() + timedelta(days=5)).isoformat()},
             format="json",
         )
+        assert accepted.status_code == 200, accepted.content
+        assert accepted.data["acceptance_status"] == "ACCEPTED"
         self.auth(self.agent2)
-        self.client.post(f"/crm/api/inquiries/{inquiry.pk}/accept_assignment/", {}, format="json")
         inquiry.refresh_from_db()
         return inquiry
 
@@ -182,6 +190,12 @@ class Phase4FixtureMixin:
         assert res.status_code == 201, res.content
         intro = models.Introduction.objects.get(pk=res.data["id"])
         res = self.client.post(
+            f"/crm/api/introductions/{intro.pk}/feedback/",
+            {"customer_interest": "INTERESTED", "version": intro.version},
+            format="json",
+        )
+        assert res.status_code == 200, res.content
+        res = self.client.post(
             "/crm/api/viewings/",
             {"introduction": intro.pk, "scheduled_at": (timezone.now() + timedelta(days=1)).isoformat()},
             format="json",
@@ -207,16 +221,21 @@ class Phase4FixtureMixin:
         res = self.client.post("/crm/api/contracts/", {"deal": deal.pk}, format="json")
         assert res.status_code == 201, res.content
         contract = models.Contract.objects.get(pk=res.data["id"])
-        self.client.post(
+        saved = self.client.post(
             f"/crm/api/contracts/{contract.pk}/save_terms/",
-            {"sale_price": sale_price, "terms_snapshot": {"note": "شرایط"}},
+            {"terms": {"sale_price": sale_price}, "version": contract.version},
             format="json",
         )
+        assert saved.status_code == 200, saved.content
+        contract.refresh_from_db()
+        from .ownership_test_support import prepare_test_sale_transfer
+        contract=prepare_test_sale_transfer(contract,self.admin)
         for party in contract.parties.all():
-            self.client.post(
-                f"/crm/api/contracts/{contract.pk}/sign/", {"contract_party": party.pk}, format="json"
+            signed = self.client.post(
+                f"/crm/api/contracts/{contract.pk}/sign/", {"contract_party": party.pk,"version":models.Contract.objects.get(pk=contract.pk).version}, format="json"
             )
-        res = self.client.post(f"/crm/api/contracts/{contract.pk}/finalize/", {}, format="json")
+            assert signed.status_code == 200, signed.content
+        res = self.client.post(f"/crm/api/contracts/{contract.pk}/finalize/", {"version":models.Contract.objects.get(pk=contract.pk).version}, format="json")
         assert res.status_code == 200, res.content
         contract.refresh_from_db()
         return contract, case, listing, inquiry

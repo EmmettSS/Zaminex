@@ -1,3 +1,4 @@
+import { UnifiedSelect } from "./ui/UnifiedSelect";
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import { cx } from "../lib/utils";
 import { BadgeV } from "../lib/types";
@@ -47,18 +48,18 @@ function Pagination({ page, total, pageSize, onPageChange, onPageSizeChange }: {
         {onPageSizeChange && (
           <div className="flex items-center gap-1.5">
             <span className="text-xs text-muted-foreground">تعداد:</span>
-            <select value={pageSize} onChange={(e) => { onPageSizeChange(Number(e.target.value)); onPageChange(1); }}
-              className="text-xs rounded-lg border border-border bg-input-background px-2 py-1 outline-none focus:ring-1 focus:ring-ring">
+            <UnifiedSelect value={pageSize} onChange={(e) => { onPageSizeChange(Number(e.target.value)); onPageChange(1); }}
+              className="text-xs rounded-lg border border-input bg-input-background px-2 py-1 outline-none focus:ring-1 focus:ring-ring">
               {PAGE_SIZE_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
+            </UnifiedSelect>
           </div>
         )}
       </div>
       <div className="flex items-center gap-1">
         <button onClick={() => onPageChange(1)} disabled={page === 1} title="صفحه اول"
-          className="p-1.5 rounded-lg hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-muted-foreground"><ChevronRight size={12} className="inline" /><ChevronRight size={12} className="inline -ml-1.5" /></button>
+          className="p-1.5 rounded-lg hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-muted-foreground"><ChevronRight size="1rem" className="inline" /><ChevronRight size="1rem" className="inline -ml-1.5" /></button>
         <button onClick={() => onPageChange(page - 1)} disabled={page === 1}
-          className="p-1.5 rounded-lg hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed transition-colors"><ChevronRight size={14} /></button>
+          className="p-1.5 rounded-lg hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed transition-colors"><ChevronRight size="1rem" /></button>
         {pages.map((p, i) =>
           p < 0 ? (
             <span key={p + "_" + i} className="px-1 text-xs text-muted-foreground select-none">…</span>
@@ -70,13 +71,13 @@ function Pagination({ page, total, pageSize, onPageChange, onPageSizeChange }: {
           )
         )}
         <button onClick={() => onPageChange(page + 1)} disabled={page === totalPages}
-          className="p-1.5 rounded-lg hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed transition-colors"><ChevronLeft size={14} /></button>
+          className="p-1.5 rounded-lg hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed transition-colors"><ChevronLeft size="1rem" /></button>
         <button onClick={() => onPageChange(totalPages)} disabled={page === totalPages} title="صفحه آخر"
-          className="p-1.5 rounded-lg hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-muted-foreground"><ChevronLeft size={12} className="inline" /><ChevronLeft size={12} className="inline -ml-1.5" /></button>
+          className="p-1.5 rounded-lg hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-muted-foreground"><ChevronLeft size="1rem" className="inline" /><ChevronLeft size="1rem" className="inline -ml-1.5" /></button>
         <div className="flex items-center gap-1.5 mr-2 pr-2 border-r border-border">
           <span className="text-xs text-muted-foreground">برو به</span>
           <input type="number" min={1} max={totalPages} value={jumpVal} onChange={(e) => setJumpVal(e.target.value)} onKeyDown={handleJump} placeholder="—"
-            className="w-12 text-xs rounded-lg border border-border bg-input-background px-2 py-1 text-center outline-none focus:ring-1 focus:ring-ring" />
+            className="w-12 text-xs rounded-lg border border-input bg-input-background px-2 py-1 text-center outline-none focus:ring-1 focus:ring-ring" />
         </div>
       </div>
     </div>

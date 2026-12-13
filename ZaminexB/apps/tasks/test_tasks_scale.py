@@ -1,9 +1,10 @@
+from apps.common.test_deal_schemas import versioned_listing_metadata
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient
 
 from apps.accounts.models import ConsultantProfile, UserRole
 from apps.basics.models import DealType
@@ -206,7 +207,7 @@ class TaskQueryScaleTests(_TaskScaleMixin, TestCase):
         self.client = APIClient()
         self.client.force_authenticate(user=self.admin)
         self.prop = self._make_property("مقیاس", "TS_SCALE")
-        self.deal_type = DealType.objects.create(name="sale", display_name="فروش")
+        self.deal_type, _ = DealType.objects.get_or_create(name="sale", defaults={"display_name": "فروش"})
         Listing.objects.create(
             property=self.prop,
             title="آگهی",
@@ -216,6 +217,7 @@ class TaskQueryScaleTests(_TaskScaleMixin, TestCase):
             sale_price=3_000_000_000,
             deal_type=self.deal_type,
             start_date=timezone.now() - timedelta(days=1),
+            **versioned_listing_metadata(self.deal_type, sale_price=3_000_000_000),
         )
 
     def _bulk(self, n, prefix):

@@ -95,12 +95,13 @@ def _pace() -> None:
         time.sleep(0.05)
 
 
-def _fetch_upstream(query: str, viewbox: str | None, bounded: bool) -> list[dict]:
+def _fetch_upstream(query: str, viewbox: str | None, bounded: bool, limit: int) -> list[dict]:
     params = {
         "q": query,
         "countrycodes": "ir",
         "format": "jsonv2",
-        "limit": str(getattr(settings, "GEOCODE_LIMIT", 1)),
+        "limit": str(limit),
+        "addressdetails": "1",
         "accept-language": "fa",
     }
     if viewbox:
@@ -151,15 +152,17 @@ def _fetch_upstream(query: str, viewbox: str | None, bounded: bool) -> list[dict
                 "displayName": row.get("display_name") or "",
             }
         )
-    return results
+    return results[:limit]
 
 
-def geocode(query: str, viewbox: str | None = None, bounded: bool = False) -> list[dict]:
+def geocode(query: str, viewbox: str | None = None, bounded: bool = False, limit: int | None = None) -> list[dict]:
+    limit = max(1, min(5, int(limit if limit is not None else getattr(settings, "GEOCODE_LIMIT", 1))))
     key = cache_utils.make_key(
         "geocode",
         normalize_place_key(query),
         viewbox or "",
         "bounded" if bounded else "free",
+        str(limit),
     )
 
     cached = cache_utils.cache_get(key)
@@ -171,7 +174,7 @@ def geocode(query: str, viewbox: str | None = None, bounded: bool = False) -> li
         if isinstance(cached, list):
             return cached
 
-        results = _fetch_upstream(query, viewbox, bounded)
+        results = _fetch_upstream(query, viewbox, bounded, limit)
 
         ttl = (
             getattr(settings, "GEOCODE_CACHE_TTL", 30 * 24 * 3600)

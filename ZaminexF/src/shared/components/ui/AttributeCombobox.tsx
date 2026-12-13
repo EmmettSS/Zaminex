@@ -98,14 +98,14 @@ function AttributeCombobox({
           aria-expanded={open}
           aria-haspopup="listbox"
           className={cx(
-            "w-full flex items-center gap-2.5 rounded-xl border border-border bg-input-background px-3.5 py-2.5 text-sm text-right transition-all outline-none focus:ring-2 focus:ring-ring",
+            "w-full flex items-center gap-2.5 rounded-xl border border-input bg-input-background px-3.5 py-2.5 text-sm text-right transition-all outline-none focus:ring-2 focus:ring-ring",
             open && "border-primary ring-2 ring-ring"
           )}
         >
           {selected ? (
             <>
-              <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-violet-400 to-purple-500 flex items-center justify-center flex-shrink-0">
-                {selected.isFacility ? <Zap size={12} className="text-white" /> : <SlidersHorizontal size={12} className="text-white" />}
+              <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-primary/80 to-primary/80 flex items-center justify-center flex-shrink-0">
+                {selected.isFacility ? <Zap size="1rem" className="text-white" /> : <SlidersHorizontal size="1rem" className="text-white" />}
               </div>
               <span className="flex-1 font-medium truncate text-right">{selected.displayName}</span>
               {selected.isCore && (
@@ -115,14 +115,14 @@ function AttributeCombobox({
           ) : (
             <span className="flex-1 text-muted-foreground text-right">{placeholder || "انتخاب ویژگی"}</span>
           )}
-          <ChevronDown size={14} className={cx("text-muted-foreground transition-transform flex-shrink-0", open && "rotate-180")} />
+          <ChevronDown size="1rem" className={cx("text-muted-foreground transition-transform flex-shrink-0", open && "rotate-180")} />
         </button>
 
         {open && (
           <div className="absolute z-50 w-full mt-1 bg-card rounded-xl border border-border shadow-lg overflow-hidden">
             <div className="p-2 border-b border-border">
               <div className="relative">
-                <Search size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Search size="1rem" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <input
                   ref={inputRef}
                   value={q}
@@ -132,7 +132,7 @@ function AttributeCombobox({
                   }}
                   onKeyDown={handleKey}
                   placeholder="جستجوی ویژگی…"
-                  className="w-full pr-8 pl-3 py-2 text-sm bg-secondary rounded-lg outline-none placeholder:text-muted-foreground"
+                  className="w-full pr-8 pl-3 py-2 text-sm border border-input bg-input-background rounded-lg outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring"
                 />
               </div>
             </div>
@@ -157,8 +157,8 @@ function AttributeCombobox({
                       i === focused ? "bg-secondary" : "hover:bg-secondary/50"
                     )}
                   >
-                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-400 to-purple-500 flex items-center justify-center flex-shrink-0">
-                      {attr.isFacility ? <Zap size={14} className="text-white" /> : <SlidersHorizontal size={14} className="text-white" />}
+                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary/80 to-primary/80 flex items-center justify-center flex-shrink-0">
+                      {attr.isFacility ? <Zap size="1rem" className="text-white" /> : <SlidersHorizontal size="1rem" className="text-white" />}
                     </div>
                     <div className="flex-1 min-w-0 text-right">
                       <p className="text-sm font-medium truncate">{hl(attr.displayName)}</p>
@@ -166,7 +166,7 @@ function AttributeCombobox({
                         {attr.name} {attr.dataType ? `· ${attr.dataType}` : ""} {attr.isCore ? "· ثابت" : ""}
                       </p>
                     </div>
-                    {String(value) === String(attr.id) && <Check size={13} className="text-primary flex-shrink-0" />}
+                    {String(value) === String(attr.id) && <Check size="1rem" className="text-primary flex-shrink-0" />}
                   </button>
                 ))
               )}

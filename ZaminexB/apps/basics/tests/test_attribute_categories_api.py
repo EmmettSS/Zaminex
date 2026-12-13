@@ -1,3 +1,4 @@
+from apps.common.testing import enter_private_crm
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
@@ -67,7 +68,9 @@ class AttributeCategoryApiTests(TestCase):
         )
 
     def setUp(self):
+        enter_private_crm(self.client)
         self.client.force_login(self.admin)
+        enter_private_crm(self.client)
 
     def _create_attribute(self, label, **overrides):
         payload = {
@@ -346,6 +349,7 @@ class AttributeCategoryApiTests(TestCase):
 
     def test_consultant_can_read_but_not_write(self):
         self.client.force_login(self.agent)
+        enter_private_crm(self.client)
 
         self.assertEqual(self.client.get(ENDPOINT).status_code, 200)
 
@@ -360,9 +364,11 @@ class AttributeCategoryApiTests(TestCase):
     def test_consultant_cannot_delete_a_category(self):
         category = self._create_category("ویژگی مالی")
         self.client.force_login(self.agent)
+        enter_private_crm(self.client)
         self.assertEqual(self.client.delete(f"{ENDPOINT}{category['id']}/").status_code, 403)
         self.assertTrue(AttributeCategory.objects.filter(pk=category["id"]).exists())
 
     def test_anonymous_request_is_rejected(self):
         self.client.logout()
-        self.assertEqual(self.client.get(ENDPOINT).status_code, 403)
+        self.assertEqual(self.client.get(ENDPOINT).status_code, 404)
+        self.assertNotIn("_crm_entry_grant", self.client.session)

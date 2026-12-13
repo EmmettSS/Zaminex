@@ -1,9 +1,12 @@
-const fmtShort = (n: number) =>
-  n >= 1_000_000_000
-    ? `${(n / 1_000_000_000).toLocaleString("fa-IR", { maximumFractionDigits: 1 })} میلیارد تومان`
-    : n >= 1_000_000
-      ? `${(n / 1_000_000).toLocaleString("fa-IR", { maximumFractionDigits: 0 })} میلیون تومان`
-      : `${n.toLocaleString("fa-IR")} تومان`;
+import { taskTiming, type TimedTask } from "./taskDeadline";
+// Shared compact prices retain one decimal and explicitly identify rounded values.
+const fmtShort = (n: number) => {
+  const scale = n >= 1_000_000_000 ? 1_000_000_000 : n >= 1_000_000 ? 1_000_000 : 1;
+  if (scale === 1) return `${n.toLocaleString("fa-IR")} تومان`;
+  const rounded = Math.round(n / scale * 10) / 10;
+  const approximate = rounded * scale !== n ? "حدود " : "";
+  return `${approximate}${rounded.toLocaleString("fa-IR", { maximumFractionDigits: 1 })} ${scale === 1_000_000_000 ? "میلیارد" : "میلیون"} تومان`;
+};
 
 const cx = (...args: (string | undefined | false | null)[]) => args.filter(Boolean).join(" ");
 
@@ -131,6 +134,8 @@ const delegationLabel = (code?: string | null) => {
   return map[code || ""] || "—";
 };
 
+import { marketingChannelLabel } from "./marketingChannelLabels";
+
 const toPersianChannel = (ch?: string | null): string => {
   const map: Record<string, string> = {
     "WEBSITE": "پرتال رسمی زمینکس", "Website": "پرتال رسمی زمینکس", "وب‌سایت": "پرتال رسمی زمینکس",
@@ -138,7 +143,7 @@ const toPersianChannel = (ch?: string | null): string => {
     "TELEGRAM": "کانال تلگرام", "Telegram": "کانال تلگرام", "تلگرام": "کانال تلگرام",
     "OTHER": "سایر کانال‌های بازاریابی", "Other": "سایر کانال‌های بازاریابی", "سایر": "سایر کانال‌های بازاریابی",
   };
-  return map[String(ch || "").trim()] || ch || "—";
+  return marketingChannelLabel(String(ch || "")) || map[String(ch || "").trim()] || ch || "—";
 };
 
 const consultantLabel = (p: { consultantName?: string; consultant?: string | number }): string => {
@@ -163,13 +168,7 @@ const isPastDue = (value?: string | null): boolean => {
   return Number.isFinite(ts) && ts < Date.now();
 };
 
-const isTaskOverdue = (task: { isOverdue?: boolean; status?: string; due?: string; due_date?: string }): boolean => {
-  if (task.isOverdue === true) return true;
-  if (task.isOverdue === false) return false;
-  const status = String(task.status || "").toUpperCase();
-  if (status === "COMPLETED" || status === "CANCELLED") return false;
-  return isPastDue(task.due || task.due_date);
-};
+const isTaskOverdue = (task: TimedTask): boolean => taskTiming(task).overdue;
 
 const isFollowUpOverdue = (followup: { isOverdue?: boolean; status?: string; date?: string; is_archived?: boolean }): boolean => {
   if (followup.isOverdue === true) return true;
@@ -207,20 +206,24 @@ export interface ToastItem {
   id: string;
   message: string;
   type: "success" | "error" | "info" | "warning";
+  action?: { label: string; onClick: () => void };
 }
 
 type ToastListener = (toast: Omit<ToastItem, "id">) => void;
 let toastListener: ToastListener | null = null;
+const pendingToasts: Omit<ToastItem, "id">[] = [];
 
 export function subscribeToToasts(listener: ToastListener) {
   toastListener = listener;
+  pendingToasts.splice(0).forEach(item => listener(item));
   return () => {
     if (toastListener === listener) toastListener = null;
   };
 }
 
 export function toast(item: Omit<ToastItem, "id">) {
-  toastListener?.(item);
+  if (toastListener) toastListener(item);
+  else if (!pendingToasts.some(entry => entry.type === item.type && entry.message === item.message)) pendingToasts.push(item);
 }
 
 

@@ -4,7 +4,7 @@ import tempfile
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient, enter_private_crm
 
 from apps.accounts.models import UserRole
 from apps.listings.models import Listing
@@ -118,7 +118,7 @@ class TicketSecurityTests(TestCase):
             deal_type="SALE",
             area=90,
             address="تهران",
-            is_shared=True,
+
         )
         self._auth(self.owner)
         denied = self.client.get("/tickets/api/subjects/?type=PROPERTY")
@@ -203,7 +203,9 @@ class TicketSecurityTests(TestCase):
             created_by=self.recipient,
             assigned_to=self.recipient,
         )
-        anonymous = APIClient().post(
+        anonymous_client = APIClient()
+        enter_private_crm(anonymous_client)
+        anonymous = anonymous_client.post(
             "/tickets/api/listing-inquiries/",
             {"listingId": listing.pk, "message": "لطفاً درباره آگهی توضیح دهید."},
             format="json",
@@ -421,7 +423,7 @@ class TicketSecurityTests(TestCase):
         response = self._create_ticket()
         self.assertEqual(response.status_code, 201, response.content)
         ticket = Ticket.objects.get()
-        self.assertTrue(ticket.ticket_number.startswith("TKT-"))
+        self.assertTrue(ticket.ticket_number.startswith("ZF-"))
         self.assertEqual(ticket.reply_count, 0)
         self.assertEqual(ticket.participants.count(), 2)
 
@@ -519,7 +521,7 @@ class TicketSecurityTests(TestCase):
         export = self.client.get("/tickets/api/tickets/export/?folder=all")
         self.assertEqual(export.status_code, 200)
         body = b"".join(export.streaming_content).decode("utf-8-sig")
-        self.assertIn("TKT-", body)
+        self.assertIn(Ticket.objects.get(pk=ticket_id).ticket_number, body)
 
     def test_safe_pdf_attachments_are_stored_and_returned_only_to_participants(self):
         self._auth(self.owner)

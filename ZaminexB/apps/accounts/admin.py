@@ -29,7 +29,7 @@ def _admin_has_permission(self, request):
     if user.is_superuser:
         return True
     group_names = set(user.groups.values_list("name", flat=True)) if user.pk else set()
-    return "GENERAL_MANAGER" in group_names or getattr(user, "role", "") == UserRole.ADMIN
+    return "SYSTEM_MANAGER" in group_names or getattr(user, "role", "") == UserRole.ADMIN
 
 
 admin.site.login_form = ZaminexAdminAuthenticationForm
@@ -85,14 +85,15 @@ class RoleAdmin(admin.ModelAdmin):
 class RolePermissionAdmin(admin.ModelAdmin):
     list_display = ("name", "code", "group", "group_order", "sort_order")
     list_filter = ("group",)
-    search_fields = ("name", "code", "group")
+    search_fields = ("name", "code", "group", "description")
     ordering = ("group_order", "sort_order", "code")
+    readonly_fields = ("name", "code", "group", "group_order", "sort_order")
 
     def has_add_permission(self, request):
         return False
 
     def has_change_permission(self, request, obj=None):
-        return False
+        return super().has_change_permission(request, obj)
 
     def has_delete_permission(self, request, obj=None):
         return False
@@ -156,6 +157,7 @@ class SmsProviderSettingsAdmin(admin.ModelAdmin):
     list_display = ("updated_at",)
     readonly_fields = ("updated_at",)
     fieldsets = (
+        ("اطلاع‌رسانی", {"fields": ("notification_enabled", "notification_public_base_url", "smsir_assignment_template_id", "kavenegar_assignment_template_name", "smsir_expert_template_id", "kavenegar_expert_template_name", "smsir_reception_template_id", "kavenegar_reception_template_name", "smsir_share_template_id", "kavenegar_share_template_name", "smsir_listing_template_id", "kavenegar_listing_template_name", "smsir_negotiation_template_id", "kavenegar_negotiation_template_name"), "description": "قالب‌های اطلاع‌رسانی مستقل از قالب ورود هستند. ارسال توسط پردازشگر صف انجام می‌شود."}),
         (
             "سرویس اصلی — sms.ir",
             {

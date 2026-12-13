@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient, enter_private_crm
 
 from apps.basics.models import (
     Attribute,
@@ -703,7 +703,7 @@ class PropertyAppraisalReportApiTests(TestCase):
             deal_type="SALE",
             area=120,
             address="تهران",
-            is_shared=True,
+
         )
         self._upload(self.owner, prop=shared)
         resp = self._download(self.stranger, prop=shared, scope="all")
@@ -720,12 +720,14 @@ class PropertyAppraisalReportApiTests(TestCase):
         self.assertEqual(report["fileName"], "گزارش کارشناسی.pdf")
 
     def test_media_path_is_protected_like_images(self):
-        from django.test import Client
+        from apps.common.testing import CRMClient as Client
 
         self._upload(self.owner)
         rel = self._current_report().file.name
 
-        anon = Client().get(f"/media/{rel}")
+        anonymous_client = Client()
+        enter_private_crm(anonymous_client)
+        anon = anonymous_client.get(f"/media/{rel}")
         self.assertEqual(anon.status_code, 403)
 
         denied = Client()
@@ -756,7 +758,7 @@ class NextInternalCodePreviewTests(TestCase):
         return resp.json()["internalCode"]
 
     def test_first_code_is_start_of_sequence(self):
-        self.assertEqual(self._preview(), "ZF_1111")
+        self.assertEqual(self._preview(), "ZF-1111")
 
     def test_preview_matches_the_code_stored_on_save(self):
         previewed = self._preview()
@@ -783,17 +785,17 @@ class NextInternalCodePreviewTests(TestCase):
         self._preview()
         Property.objects.create(
             title="ملک دوم",
-            internal_code="ZF_1111",
+            internal_code="ZF-1111",
             consultant=self.agent,
             property_type="APARTMENT",
             deal_type="SALE",
             area=80,
             address="ساری",
         )
-        self.assertEqual(self._preview(), "ZF_1112")
+        self.assertEqual(self._preview(), "ZF-1112")
 
-    def test_preview_skips_codes_containing_zero(self):
-        for code in ("ZF_1118", "ZF_1119"):
+    def test_preview_includes_codes_containing_zero(self):
+        for code in ("ZF-1118", "ZF-1119"):
             Property.objects.create(
                 title=f"ملک {code}",
                 internal_code=code,
@@ -803,15 +805,16 @@ class NextInternalCodePreviewTests(TestCase):
                 area=80,
                 address="ساری",
             )
-        self.assertEqual(self._preview(), "ZF_1121")
+        self.assertEqual(self._preview(), "ZF-1120")
 
     def test_agent_can_preview_too(self):
         agent_client = APIClient()
         agent_client.force_authenticate(user=self.agent)
-        self.assertEqual(self._preview(agent_client), "ZF_1111")
+        self.assertEqual(self._preview(agent_client), "ZF-1111")
 
     def test_anonymous_cannot_preview(self):
         anon = APIClient()
+        enter_private_crm(anon)
         resp = anon.get(self.URL)
         self.assertEqual(resp.status_code, 403)
 
@@ -842,6 +845,8 @@ class DuplicateLocationApiTests(TestCase):
             "title": "ملک موقعیت",
             "consultant": self.agent.id,
             **self.BASE,
+            # Separate owners keep location checks independent of mobile uniqueness.
+            "ownerPhone": f"0912{Property.objects.count() + 1:07d}",
             **extra,
         }
         return self.client.post("/properties/api/properties/", payload, format="json")
@@ -870,6 +875,8 @@ class DuplicateLocationApiTests(TestCase):
     def test_update_to_another_property_location_is_rejected(self):
         first = self._create(title="ملک اول", latitude="36.563421", longitude="53.060112")
         second = self._create(title="ملک دوم", latitude="35.689198", longitude="51.389973")
+        self.assertEqual(first.status_code, 201, first.content[:400])
+        self.assertEqual(second.status_code, 201, second.content[:400])
         second_id = second.json()["id"]
 
         moved = self.client.patch(
@@ -1164,7 +1171,8 @@ class PropertyDraftReviewWorkflowTests(TestCase):
             "fullAddress": "تهران، خیابان نمونه",
             "ownerFirstName": "علی",
             "ownerLastName": "رضایی",
-            "ownerPhone": "09121234567",
+            # Each new draft has a distinct owner contact.
+            "ownerPhone": f"0913{Property.objects.count() + 1:07d}",
         }
 
     def _create_draft(self):

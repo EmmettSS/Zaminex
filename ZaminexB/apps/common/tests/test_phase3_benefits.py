@@ -1,10 +1,13 @@
+from apps.common.testing import enter_private_crm
+from apps.common.testing import CRMClient
 import io
 import threading
 import time
 from unittest import mock
 
 from django.core.management import call_command
-from django.test import Client, TestCase, TransactionTestCase
+from django.test import TestCase, TransactionTestCase
+from apps.common.testing import CRMClient as Client
 
 from apps.accounts.models import ConsultantProfile, User
 from apps.common import cache_utils
@@ -51,6 +54,7 @@ def _ai_raw(name: str) -> str:
 
 
 class Phase3Base(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())
@@ -133,6 +137,7 @@ class AICacheCrossProcessTests(Phase3Base):
 
 
 class AIHerdProtectionTests(TransactionTestCase):
+    client_class = CRMClient
     serializable_transactions = False
 
     def setUp(self):
@@ -218,6 +223,7 @@ class AIFailOpenTests(Phase3Base):
 
 
 class GlobalThrottleTests(TestCase):
+    client_class = CRMClient
     def setUp(self):
         from django.core.cache import cache
 
@@ -226,6 +232,8 @@ class GlobalThrottleTests(TestCase):
     def test_password_reset_limit_is_shared_across_two_connections(self):
         c1 = Client()
         c2 = Client()
+        enter_private_crm(c1)
+        enter_private_crm(c2)
         body = {"username": "ghost-user-p3"}
 
         for i in range(5):
@@ -239,6 +247,7 @@ class GlobalThrottleTests(TestCase):
 
 
 class WithLockTests(TestCase):
+    client_class = CRMClient
     def test_lock_is_acquired_and_released(self):
         from django.core.cache import cache
 

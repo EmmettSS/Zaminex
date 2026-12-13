@@ -32,6 +32,16 @@ def _run(*args):
 
 
 class PruneHistoryTests(TestCase):
+    def test_keeps_profile_history_permanently_in_all_batches(self):
+        entry = _make_log("تاریخچه پروفایل", timezone.now() - timedelta(days=1000))
+        ActivityLog.objects.filter(pk=entry.pk).update(metadata={"event": "profile_updated"})
+        for index in range(3):
+            _make_log(str(index), timezone.now() - timedelta(days=1000))
+        output = _run("--days", "0", "--batch-size", "1")
+        self.assertTrue(ActivityLog.objects.filter(pk=entry.pk).exists())
+        self.assertEqual(ActivityLog.objects.count(), 1)
+        self.assertIn("Pruned 3 activity entries", output)
+
     def test_deletes_only_entries_older_than_the_cutoff(self):
         now = timezone.now()
         old = _make_log("قدیمی", now - timedelta(days=200))

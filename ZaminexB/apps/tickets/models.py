@@ -11,6 +11,8 @@ from django.core.validators import FileExtensionValidator, MaxValueValidator
 from django.db import models
 from django.utils import timezone
 
+from apps.common.numbering import NumberedModelMixin
+
 
 class TicketSubject(models.TextChoices):
     PROPERTY = "PROPERTY", "املاک موجود"
@@ -120,7 +122,9 @@ def ticket_attachment_upload_to(instance, filename: str) -> str:
     return f"tickets/attachments/{now:%Y/%m}/{uuid4().hex}{suffix}"
 
 
-class Ticket(models.Model):
+class Ticket(NumberedModelMixin, models.Model):
+    business_number_field = "ticket_number"
+
     ticket_number = models.CharField(
         max_length=32,
         unique=True,
@@ -322,15 +326,6 @@ class Ticket(models.Model):
 
     def __str__(self) -> str:
         return self.ticket_number or f"تیکت {self.pk or 'جدید'}"
-
-    def save(self, *args, **kwargs):
-        creating = self.pk is None
-        super().save(*args, **kwargs)
-        if creating and not self.ticket_number:
-            self.ticket_number = f"TKT-{self.pk:08d}"
-            type(self).objects.filter(pk=self.pk).update(
-                ticket_number=self.ticket_number
-            )
 
     @builtins.property
     def has_reply(self) -> bool:

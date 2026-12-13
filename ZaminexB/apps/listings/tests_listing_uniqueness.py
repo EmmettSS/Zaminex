@@ -1,9 +1,10 @@
+from apps.common.test_deal_schemas import published_version_for_test
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import TestCase
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient
 
 from apps.basics.models import DealType
 from apps.listings.models import Listing
@@ -34,9 +35,13 @@ class ListingUniquenessTests(TestCase):
         self.rent = DealType.objects.create(
             name="uq-mortgage-rent", display_name="رهن و اجاره"
         )
+        self.sale_version = published_version_for_test(self.sale)
+        self.rent_version = published_version_for_test(self.rent, "RENT")
         self.listing = Listing.objects.create(
             property=self.property,
             deal_type=self.sale,
+            deal_type_version=self.sale_version,
+            terms={"sale_price": 1000000000},
             title="آگهی فروش",
             publish_channel=Listing.PublishChannel.WEBSITE,
             created_by=self.agent,
@@ -52,6 +57,8 @@ class ListingUniquenessTests(TestCase):
                 "title": "آگهی فروش تکراری",
                 "property": self.property.pk,
                 "dealType": self.sale.pk,
+                "dealTypeVersion": self.sale_version.pk,
+                "terms": {"sale_price": 1000000000},
                 "publishChannel": "WEBSITE",
             },
             format="json",
@@ -72,6 +79,8 @@ class ListingUniquenessTests(TestCase):
                 "title": "آگهی رهن و اجاره",
                 "property": self.property.pk,
                 "dealType": self.rent.pk,
+                "dealTypeVersion": self.rent_version.pk,
+                "terms": {"deposit": 1000000, "monthly_rent": 1000},
                 "publishChannel": "WEBSITE",
             },
             format="json",
@@ -82,6 +91,8 @@ class ListingUniquenessTests(TestCase):
         archived = Listing.objects.create(
             property=self.property,
             deal_type=self.sale,
+            deal_type_version=self.sale_version,
+            terms={"sale_price": 1000000000},
             title="آگهی فروش بایگانی",
             publish_channel=Listing.PublishChannel.WEBSITE,
             created_by=self.agent,
@@ -101,6 +112,8 @@ class ListingUniquenessTests(TestCase):
                 Listing.objects.create(
                     property=self.property,
                     deal_type=self.sale,
+                    deal_type_version=self.sale_version,
+                    terms={"sale_price": 1000000000},
                     title="آگهی فروش تکراری",
                     publish_channel=Listing.PublishChannel.WEBSITE,
                     created_by=self.agent,
@@ -111,6 +124,8 @@ class ListingUniquenessTests(TestCase):
         archived = Listing.objects.create(
             property=self.property,
             deal_type=self.sale,
+            deal_type_version=self.sale_version,
+            terms={"sale_price": 1000000000},
             title="آگهی فروش بایگانی",
             publish_channel=Listing.PublishChannel.WEBSITE,
             created_by=self.agent,
@@ -166,6 +181,8 @@ class ListingUniquenessTests(TestCase):
         rent_listing = Listing.objects.create(
             property=self.property,
             deal_type=self.rent,
+            deal_type_version=self.rent_version,
+            terms={"deposit": 1000000, "monthly_rent": 1000},
             title="آگهی رهن و اجاره",
             publish_channel=Listing.PublishChannel.WEBSITE,
             created_by=self.agent,

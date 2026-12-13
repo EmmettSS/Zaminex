@@ -9,6 +9,7 @@ import {
   matchSummary,
   sortMatches,
   stepIndex,
+  stepGuidance,
   validateContractTerms,
   type ContractRecord,
   type ContractTermsSchema,
@@ -44,24 +45,24 @@ describe("inquiry stage derivation", () => {
   it("starts at the registration step without a record", () => {
     expect(deriveInquiryStep(null)).toBe("lead");
     expect(stepIndex("lead")).toBe(0);
-    expect(INQUIRY_STEPS).toHaveLength(9);
+    expect(INQUIRY_STEPS).toHaveLength(7);
   });
 
   it("uses the server stage and maps every step to its index", () => {
     expect(deriveInquiryStep(inquiry({ stage: "reception" }))).toBe("reception");
     expect(deriveInquiryStep(inquiry({ stage: "viewings" }))).toBe("viewings");
     expect(deriveInquiryStep(inquiry({ stage: "negotiation" }))).toBe("negotiation");
-    expect(deriveInquiryStep(inquiry({ stage: "contract" }))).toBe("contract");
-    expect(stepIndex("matching")).toBe(5);
-    expect(stepIndex("contract")).toBe(8);
+    expect(deriveInquiryStep(inquiry({ stage: "contract" }))).toBe("negotiation");
+    expect(stepIndex("matching")).toBe(3);
+    expect(stepIndex("negotiation")).toBe(6);
   });
 
   it("falls back to deterministic rules when the server stage is unavailable", () => {
     expect(deriveInquiryStep(inquiry({ stage: "" as never, lead_status: "PENDING" }))).toBe("reception");
-    expect(deriveInquiryStep(inquiry({ stage: "" as never, lead_status: "ACCEPTED", assigned_to: null }))).toBe("assignment");
-    expect(deriveInquiryStep(inquiry({ stage: "" as never, lead_status: "ACCEPTED", acceptance_status: "PENDING", assigned_to: 9 }))).toBe("acceptance");
-    expect(deriveInquiryStep(inquiry({ stage: "" as never, lead_status: "ACCEPTED", acceptance_status: "ACCEPTED", assigned_to: 9, needs_confirmed_at: null }))).toBe("needs");
-    expect(deriveInquiryStep(inquiry({ stage: "" as never, lead_status: "ACCEPTED", acceptance_status: "ACCEPTED", assigned_to: 9, needs_confirmed_at: "2026-01-01T00:00:00Z" }))).toBe("matching");
+    expect(deriveInquiryStep(inquiry({ stage: "" as never, lead_status: "ACCEPTED", assigned_to: null }))).toBe("routing");
+    expect(deriveInquiryStep(inquiry({ stage: "" as never, lead_status: "ACCEPTED", acceptance_status: "PENDING", assigned_to: 9 }))).toBe("routing");
+    expect(deriveInquiryStep(inquiry({ stage: "" as never, has_range_routes: true, routing_ready: true, lead_status: "ACCEPTED", acceptance_status: "ACCEPTED", assigned_to: 9, needs_confirmed_at: null }))).toBe("lead");
+    expect(deriveInquiryStep(inquiry({ stage: "" as never, has_range_routes: true, routing_ready: true, lead_status: "ACCEPTED", acceptance_status: "ACCEPTED", assigned_to: 9, needs_confirmed_at: "2026-01-01T00:00:00Z" }))).toBe("matching");
   });
 });
 
@@ -82,8 +83,8 @@ describe("matching results", () => {
   });
 
   it("summarizes rental and sale budgets separately", () => {
-    expect(budgetLabel({ deal_type: 1, max_deposit: 500000, max_monthly_rent: 20000 }, "RENT")).toBe("ودیعه تا ۵۰۰٬۰۰۰ تومان · اجاره تا ۲۰٬۰۰۰ تومان");
-    expect(budgetLabel({ deal_type: 1, min_amount: 100000, max_amount: 200000 }, "SALE")).toBe("از ۱۰۰٬۰۰۰ تومان تا ۲۰۰٬۰۰۰ تومان");
+    expect(budgetLabel({ deal_type: 1, max_deposit: 500000, max_monthly_rent: 20000 }, {deposit:"custom_deposit",monthly_rent:"custom_rent"})).toBe("ودیعه تا ۵۰۰٬۰۰۰ تومان · اجاره تا ۲۰٬۰۰۰ تومان");
+    expect(budgetLabel({ deal_type: 1, min_amount: 100000, max_amount: 200000 }, {sale_price:"custom_amount"})).toBe("از ۱۰۰٬۰۰۰ تومان تا ۲۰۰٬۰۰۰ تومان");
   });
 });
 
@@ -193,4 +194,16 @@ describe("viewing calendar", () => {
     expect(cells.filter((cell) => cell.day !== null)).toHaveLength(31);
     expect(cells[cells.findIndex((cell) => cell.day === 1)].isoDate).toBe("1405-01-01");
   });
+});
+
+it("explains both result-only and contract negotiations without promising a contract", () => {
+  const guidance = stepGuidance(inquiry({ stage: "negotiation", lead_status: "ACCEPTED", acceptance_status: "ACCEPTED", needs_confirmed_at: "2026-11-15" }), "admin");
+  expect(guidance.body).toContain("فقط ثبت نتیجه");
+  expect(guidance.body).toContain("قرارداد");
+});
+
+it('keeps neighborhood routing separate from range-manager reception',()=>{
+ expect(deriveInquiryStep(inquiry({stage:'routing'}))).toBe('routing');
+ expect(INQUIRY_STEPS.find(step=>step.key==='routing')?.label).toBe('تکمیل ارجاع نیازها');
+ expect(deriveInquiryStep(inquiry({stage:'reception'}))).toBe('reception');
 });

@@ -1,3 +1,7 @@
+import { AccessibleModal } from "../../../shared/components/ui/AccessibleModal";
+import { DistrictRangePicker } from "../components/DistrictRangePicker";
+import { usePermissions } from "../../../shared/lib/permissions";
+import { UnifiedSelect } from "../../../shared/components/ui/UnifiedSelect";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
 import { fuzzyFilter } from "../../../shared/lib/fuzzySearch";
@@ -52,6 +56,16 @@ const LABELS: Record<LevelKey, { tab: string; one: string; add: string; list: st
 };
 
 function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; onDistrictsChanged: () => void }) {
+  const { can } = usePermissions();
+  const canAttachRanges = can("basics.manage") && can("scope.edit");
+  const [editing, setEditing] = useState<{id:number; level:LevelKey; name:string} | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editError, setEditError] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  useEffect(() => { if (!can("basics.manage")) setEditing(null); }, [can]);
+  const [rangeIds, setRangeIds] = useState<number[] | null>(null);
+  const [addError, setAddError] = useState("");
+  useEffect(() => { if (!canAttachRanges) setRangeIds(null); }, [canAttachRanges]);
   const [level, setLevel] = useState<LevelKey>("province");
   const [rows, setRows] = useState<Row[]>([]);
   const [provinces, setProvinces] = useState<Row[]>([]);
@@ -92,7 +106,7 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
   useEffect(() => { fetchRows(); }, [fetchRows]);
   useEffect(() => { fetchParents(); }, [fetchParents]);
 
-  useEffect(() => { setNewName(""); setNewParent(""); setSearch(""); }, [level]);
+  useEffect(() => { setNewName(""); setNewParent(""); setSearch(""); setRangeIds(null); setAddError(""); }, [level]);
 
   const parentOptions = useMemo(() => {
     if (level === "city") {
@@ -108,7 +122,7 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
   }, [level, provinces, cities]);
 
   const needsParent = level !== "province";
-  const canAdd = !!newName.trim() && (!needsParent || !!newParent);
+  const canAdd = !!newName.trim() && (!needsParent || !!newParent) && (!canAttachRanges || level !== "district" || rangeIds === null || rangeIds.length > 0);
 
   const refreshAll = async () => {
     await Promise.all([fetchRows(), fetchParents()]);
@@ -116,7 +130,7 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
   };
 
   const handleAdd = async () => {
-    if (!canAdd) return;
+    if (!canAdd || adding) return;
     const parentId = Number(newParent);
     if (needsParent && (!Number.isFinite(parentId) || parentId <= 0)) {
       toast({
@@ -127,17 +141,22 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
     }
 
     setAdding(true);
+    setAddError("");
     try {
       const body: Record<string, any> = { displayName: newName.trim() };
       if (level === "city") body.province = parentId;
-      if (level === "district") body.city = parentId;
+      if (level === "district") {
+        body.city = parentId;
+        if (canAttachRanges && rangeIds?.length) body.rangeIds = rangeIds;
+      }
 
       const res = await apiFetch(ENDPOINT[level], { method: "POST", body: JSON.stringify(body) }, csrfToken);
       const data = await readJson(res).catch(() => null);
 
       if (res.ok) {
-        toast({ type: "success", message: `${LABELS[level].one} با موفقیت اضافه شد.` });
+        toast({ type: "success", message: level === "district" && canAttachRanges && rangeIds?.length ? `محله به ${rangeIds.length.toLocaleString("fa-IR")} رنج انتخاب‌شده اضافه شد.` : `${LABELS[level].one} با موفقیت اضافه شد.` });
         setNewName("");
+        setRangeIds(null);
         if (data && data.id) {
           setRows((prev) => [data, ...prev]);
           if (level === "province") setProvinces((prev) => [data, ...prev]);
@@ -145,16 +164,31 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
         }
         await refreshAll();
       } else {
-        toast({
-          type: "error",
-          message: apiErrorMessage(data, `خطا در اضافه کردن ${LABELS[level].one}`),
-        });
+        const message = apiErrorMessage(data, `خطا در اضافه کردن ${LABELS[level].one}`);
+        setAddError(message);
+        toast({ type: "error", message });
       }
     } catch {
+      setAddError("خطا در ارتباط با سرور");
       toast({ type: "error", message: "خطا در ارتباط با سرور" });
     } finally {
       setAdding(false);
     }
+  };
+
+  const handleEdit = async () => {
+    if (!editing || !can("basics.manage") || !editName.trim() || savingEdit) return;
+    setSavingEdit(true); setEditError("");
+    try {
+      const response = await apiFetch(`${ENDPOINT[editing.level]}${editing.id}/`, {method:"PATCH", body:JSON.stringify({displayName:editName.trim()})}, csrfToken);
+      const data = await readJson(response);
+      if (!response.ok) throw new Error(apiErrorMessage(data, "ذخیره تغییرات انجام نشد."));
+      setEditing(null);
+      toast({type:"success",message:"تغییرات ذخیره شد."});
+      await refreshAll();
+    } catch (error) {
+      setEditError(error instanceof Error ? error.message : "ارتباط با سرور برقرار نشد.");
+    } finally { setSavingEdit(false); }
   };
 
   const handleResolveLocation = async (row: Row) => {
@@ -242,6 +276,7 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
           <button
             key={key}
             type="button"
+            disabled={adding}
             onClick={() => setLevel(key)}
             className={cx(
               "px-4 py-2 text-xs font-medium rounded-lg transition-colors",
@@ -253,14 +288,25 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
         ))}
       </div>
 
+      <AccessibleModal open={editing !== null} title={`ویرایش ${editing ? LABELS[editing.level].one : "منطقه"}`} onClose={() => {if (!savingEdit) setEditing(null);}} dismissible={!savingEdit}>
+        <div className="space-y-4">
+          <Input label="نام جدید" value={editName} onChange={setEditName} readOnly={savingEdit} />
+          {editError && <p role="alert" className="text-sm text-destructive">{editError}</p>}
+          <div className="flex justify-end gap-2">
+            <Btn disabled={savingEdit} onClick={() => setEditing(null)}>انصراف</Btn>
+            <Btn variant="primary" disabled={savingEdit || !editName.trim() || !can("basics.manage")} onClick={() => void handleEdit()}>{savingEdit ? "در حال ذخیره…" : "ذخیره تغییرات"}</Btn>
+          </div>
+        </div>
+      </AccessibleModal>
       <Card className="p-5">
         <h3 className="text-sm font-semibold mb-3">{LABELS[level].add}</h3>
-        <div className="flex gap-3 items-end">
+        <fieldset disabled={adding} className="flex gap-3 items-end disabled:opacity-60">
           {needsParent && (
             <div className="w-56">
               <SelectField
                 label={level === "city" ? "استان" : "شهر"}
                 value={newParent}
+                disabled={adding}
                 onChange={setNewParent}
                 options={parentOptions}
                 placeholder={level === "city" ? "انتخاب استان" : "انتخاب شهر"}
@@ -276,10 +322,12 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
             />
           </div>
           <Btn variant="primary" onClick={handleAdd} disabled={adding || !canAdd}>
-            {adding ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}
+            {adding ? <Loader2 size="1rem" className="animate-spin" /> : <Plus size="1rem" />}
             افزودن
           </Btn>
-        </div>
+        </fieldset>
+        {level === "district" && canAttachRanges && <DistrictRangePicker csrfToken={csrfToken} value={rangeIds} onChange={setRangeIds} disabled={adding} />}
+        {addError && <p role="alert" className="mt-3 text-sm text-destructive">{addError}</p>}
         {needsParent && parentOptions.length === 0 && (
           <p className="text-xs text-muted-foreground mt-2.5">
             {level === "city" ? "ابتدا یک استان تعریف کنید." : "ابتدا یک شهر تعریف کنید."}
@@ -292,12 +340,12 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-sm font-semibold">{LABELS[level].list} ({filtered.length.toLocaleString("fa-IR")})</h3>
             <div className="relative max-w-xs">
-              <Search size={12} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Search size="1rem" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={`جستجوی ${LABELS[level].one}...`}
-                className="w-full pl-3 pr-8 py-2 text-xs rounded-xl border border-border bg-card outline-none focus:ring-2 focus:ring-ring"
+                className="w-full pl-3 pr-8 py-2 text-xs rounded-xl border border-input bg-input-background outline-none focus:ring-2 focus:ring-ring"
               />
             </div>
           </div>
@@ -305,12 +353,12 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
 
         {loading ? (
           <div className="p-12 text-center text-sm text-muted-foreground">
-            <Loader2 size={24} className="animate-spin mx-auto mb-3 text-primary" />
+            <Loader2 size="1.5rem" className="animate-spin mx-auto mb-3 text-primary" />
             در حال بارگذاری...
           </div>
         ) : filtered.length === 0 ? (
           <EmptyState
-            icon={<MapPin size={28} />}
+            icon={<MapPin size="1.75rem" />}
             title={`${LABELS[level].one}ای یافت نشد`}
             description={search ? "با عبارت جستجوی شما موردی پیدا نشد." : LABELS[level].empty}
           />
@@ -319,8 +367,8 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
             {filtered.map((row) => (
               <div key={row.id} className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-secondary/20 transition-colors">
                 <div className="flex items-center gap-3 flex-1 min-w-0">
-                  <div className={cx("w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0", row.isActive ? "bg-emerald-100 dark:bg-emerald-500/18 text-emerald-600 dark:text-emerald-300" : "bg-surface-muted text-muted-foreground")}>
-                    {level === "province" ? <Layers size={14} /> : level === "city" ? <Building size={14} /> : <MapPin size={14} />}
+                  <div className={cx("w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0", row.isActive ? "bg-primary/10 text-primary" : "bg-surface-muted text-muted-foreground")}>
+                    {level === "province" ? <Layers size="1rem" /> : level === "city" ? <Building size="1rem" /> : <MapPin size="1rem" />}
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className={cx("text-sm font-semibold truncate", !row.isActive && "text-muted-foreground")}>{row.displayName}</p>
@@ -329,10 +377,10 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
                       <div className="mt-2 space-y-2">
                         <p className="text-xs text-warning">نیازمند تعیین شهر؛ شهر از روی نام محله حدس زده نشده است.</p>
                         <div className="flex flex-wrap items-center gap-2">
-                          <select aria-label={`شهر محله ${row.displayName}`} value={locationChoices[row.id] || ""} onChange={(event) => setLocationChoices((current) => ({ ...current, [row.id]: event.target.value }))} className="min-w-0 w-full max-w-xs rounded-lg border border-border bg-card p-2 text-xs">
+                          <UnifiedSelect aria-label={`شهر محله ${row.displayName}`} value={locationChoices[row.id] || ""} onChange={(event) => setLocationChoices((current) => ({ ...current, [row.id]: event.target.value }))} className="min-w-0 w-full max-w-xs rounded-lg border border-input bg-input-background p-2 text-xs">
                             <option value="">انتخاب شهر معتبر</option>
                             {cities.filter((city) => city.isActive).map((city) => <option key={city.id} value={city.id}>{city.provinceName ? `${city.provinceName} / ` : ""}{city.displayName}</option>)}
-                          </select>
+                          </UnifiedSelect>
                           <Btn size="xs" disabled={!locationChoices[row.id] || resolvingLocation !== null} onClick={() => void handleResolveLocation(row)}>{resolvingLocation === row.id ? "در حال ثبت…" : "تعیین شهر"}</Btn>
                         </div>
                       </div>
@@ -340,6 +388,7 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
                   </div>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
+                  {can("basics.manage") && <Btn variant="ghost" size="xs" onClick={() => {setEditing({id:row.id,level,name:row.displayName});setEditName(row.displayName);setEditError("");}} title={`ویرایش ${row.displayName}`}><Edit2 size="1rem" aria-hidden="true" />ویرایش<span className="sr-only"> {row.displayName}</span></Btn>}
                   <Badge label={row.isActive ? "فعال" : "غیرفعال"} variant={row.isActive ? "success" : "muted"} dot />
                   <Btn
                     variant="ghost"
@@ -347,7 +396,7 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
                     onClick={() => handleToggleActive(row)}
                     title={row.isActive ? "غیرفعال کردن" : "فعال کردن"}
                   >
-                    {row.isActive ? <Archive size={12} /> : <CheckCircle2 size={12} />}
+                    {row.isActive ? <Archive size="1rem" /> : <CheckCircle2 size="1rem" />}
                   </Btn>
                   <Btn
                     variant="ghost"
@@ -356,7 +405,7 @@ function DistrictsPage({ csrfToken, onDistrictsChanged }: { csrfToken: string; o
                     className="!text-red-500 dark:text-red-300 hover:!bg-red-50 dark:bg-red-500/12"
                     title="حذف"
                   >
-                    <Trash2 size={12} />
+                    <Trash2 size="1rem" />
                   </Btn>
                 </div>
               </div>

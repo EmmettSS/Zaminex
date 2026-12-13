@@ -2,16 +2,15 @@ import os
 import uuid
 
 from django.db import models, transaction
-from django.db.models import BigIntegerField, Max
-from django.db.models.functions import Cast, Substr
-from django.db.utils import IntegrityError
 
 from .parties import owner_field, save_owner_updates
 from .supply_projection import PropertyManager, read_price, write_price, read_deal_type, write_deal_type, save_initial_supply
 from .validators import validate_appraisal_pdf, validate_property_image
+from .video_media import validate_property_video, video_upload_path
 from django.conf import settings
 
 from apps.common.attribute_values import BaseAttributeValue
+from apps.common.numbering import NumberedModelMixin
 
 
 class ActivePropertyManager(PropertyManager):
@@ -21,7 +20,9 @@ class ActivePropertyManager(PropertyManager):
         )
 
 
-class Property(models.Model):
+class Property(NumberedModelMixin, models.Model):
+    business_number_field = "internal_code"
+
     class Status(models.TextChoices):
         AVAILABLE = "AVAILABLE", "آماده واگذاری"
         RESERVED = "RESERVED", "رزرو شده"
@@ -52,7 +53,6 @@ class Property(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="properties",
-        limit_choices_to={"groups__name__in": ["AGENT", "RANGE_MANAGER"]},
         verbose_name="کارشناس مسئول",
     )
 
@@ -148,12 +148,6 @@ class Property(models.Model):
     review_version = models.PositiveIntegerField(default=0, verbose_name="نسخه بررسی")
     submitted_review_version = models.PositiveIntegerField(default=0, verbose_name="نسخه ارسال‌شده برای بررسی")
 
-    is_shared = models.BooleanField(
-        default=False,
-        verbose_name="نمایش برای همه کارشناسان",
-        help_text="وقتی فعال باشد، همه کارشناسان ملک را می‌بینند و می‌توانند ویرایش کنند (به جز تغییر کارشناس مسئول).",
-    )
-
     legacy_data = models.JSONField(default=dict, blank=True, verbose_name="بایگانی اطلاعات پیشین")
     owner_first_name = owner_field("owner_first_name")
     owner_last_name = owner_field("owner_last_name")
@@ -200,10 +194,6 @@ class Property(models.Model):
         save_initial_supply(self)
 
     def _save_physical(self, *args, **kwargs):
-        needs_code = self.pk is None and not _has_sequential_code(self.internal_code)
-        if needs_code:
-            self.internal_code = _generate_next_internal_code()
-
         if self.district_id:
             name = self.district.display_name
             if self.neighborhood != name:
@@ -212,62 +202,7 @@ class Property(models.Model):
                 if update_fields is not None and "neighborhood" not in update_fields:
                     kwargs["update_fields"] = list(update_fields) + ["neighborhood"]
 
-        if not needs_code:
-            super().save(*args, **kwargs)
-            return
-
-        for attempt in range(CODE_INSERT_ATTEMPTS):
-            try:
-                with transaction.atomic():
-                    super().save(*args, **kwargs)
-                return
-            except IntegrityError:
-                if attempt == CODE_INSERT_ATTEMPTS - 1:
-                    raise
-                self.internal_code = _generate_next_internal_code()
-
-
-CODE_PREFIX = "ZF_"
-FIRST_CODE_VALUE = 1111
-
-MAX_CODE_VALUE = 99999
-
-CODE_INSERT_ATTEMPTS = 5
-
-_MIN_WIDTH = len(str(FIRST_CODE_VALUE))
-_MAX_WIDTH = len(str(MAX_CODE_VALUE))
-_CODE_REGEX = rf"^{CODE_PREFIX}[1-9]{{{_MIN_WIDTH},{_MAX_WIDTH}}}$"
-
-
-def _has_sequential_code(value):
-    return bool(value) and str(value).startswith(CODE_PREFIX)
-
-
-def _highest_code_value():
-    highest = (
-        Property.objects.filter(internal_code__regex=_CODE_REGEX)
-        .annotate(
-            code_value=Cast(
-                Substr("internal_code", len(CODE_PREFIX) + 1), BigIntegerField()
-            )
-        )
-        .aggregate(highest=Max("code_value"))["highest"]
-    )
-    return FIRST_CODE_VALUE - 1 if highest is None else highest
-
-
-def _generate_next_internal_code():
-    value = _highest_code_value() + 1
-    while "0" in str(value) and value <= MAX_CODE_VALUE:
-        value += 1
-
-    if value > MAX_CODE_VALUE:
-        raise RuntimeError(
-            f"فضای کدهای داخلی به پایان رسیده است (آخرین کد ممکن: "
-            f"{CODE_PREFIX}{MAX_CODE_VALUE})."
-        )
-
-    return f"{CODE_PREFIX}{value:0{_MIN_WIDTH}d}"
+        super().save(*args, **kwargs)
 
 
 class PropertyAttributeValue(BaseAttributeValue):
@@ -365,3 +300,15 @@ class PropertyAppraisalReport(models.Model):
         super().delete(*args, **kwargs)
         if pk is not None:
             self.file.delete(save=False)
+
+
+
+class PropertyVideo(models.Model):
+    property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name='videos', verbose_name='ملک')
+    file = models.FileField(upload_to=video_upload_path, validators=[validate_property_video], verbose_name='ویدئو')
+    sort_order = models.PositiveIntegerField(default=0, verbose_name='ترتیب نمایش')
+
+    class Meta:
+        ordering = ['sort_order', 'id']
+        verbose_name = 'ویدئوی ملک'
+        verbose_name_plural = 'ویدئوهای ملک'

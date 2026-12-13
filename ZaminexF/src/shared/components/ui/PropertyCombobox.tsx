@@ -35,12 +35,12 @@ function PropertyCombobox({
   const [focused, setFocused] = useState(0);
 
   const gradientClasses = [
-    "from-sky-400 to-blue-500",
-    "from-emerald-400 to-teal-500",
-    "from-violet-400 to-purple-500",
-    "from-amber-400 to-orange-500",
-    "from-rose-400 to-pink-500",
-    "from-cyan-400 to-indigo-500",
+    "from-primary/70 to-primary",
+    "from-primary/70 to-primary",
+    "from-primary/70 to-primary",
+    "from-primary/70 to-primary",
+    "from-primary/70 to-primary",
+    "from-primary/70 to-primary",
   ];
 
   const propertyItems = properties.map((p, index) => ({
@@ -113,7 +113,7 @@ function PropertyCombobox({
             {required && <span className="text-primary mr-1">*</span>}
           </label>
         )}
-        <div className="flex items-center gap-2.5 rounded-xl border border-border bg-muted px-3.5 py-2.5 opacity-75 cursor-not-allowed">
+        <div className="flex items-center gap-2.5 rounded-xl border border-input bg-input-background px-3.5 py-2.5 opacity-75 cursor-not-allowed">
           {selected && (
             <div
               className={cx(
@@ -147,7 +147,7 @@ function PropertyCombobox({
           type="button"
           onClick={() => setOpen(!open)}
           className={cx(
-            "w-full flex items-center gap-2.5 rounded-xl border border-border bg-input-background px-3.5 py-2.5 text-sm text-right transition-all outline-none focus:ring-2 focus:ring-ring",
+            "w-full flex items-center gap-2.5 rounded-xl border border-input bg-input-background px-3.5 py-2.5 text-sm text-right transition-all outline-none focus:ring-2 focus:ring-ring",
             open && "border-primary ring-2 ring-ring"
           )}
         >
@@ -167,7 +167,7 @@ function PropertyCombobox({
             </span>
           )}
           <ChevronDown
-            size={14}
+            size="1rem"
             className={cx(
               "text-muted-foreground transition-transform flex-shrink-0",
               open && "rotate-180"
@@ -179,7 +179,7 @@ function PropertyCombobox({
             <div className="p-2 border-b border-border">
               <div className="relative">
                 <Search
-                  size={13}
+                  size="1rem"
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
                 />
                 <input
@@ -191,7 +191,7 @@ function PropertyCombobox({
                   }}
                   onKeyDown={handleKey}
                   placeholder="جستجو بر اساس عنوان، کد یا محله…"
-                  className="w-full pr-8 pl-3 py-2 text-sm bg-secondary rounded-lg outline-none placeholder:text-muted-foreground"
+                  className="w-full pr-8 pl-3 py-2 text-sm border border-input bg-input-background rounded-lg outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring"
                 />
               </div>
             </div>
@@ -230,7 +230,7 @@ function PropertyCombobox({
                       </p>
                     </div>
                     {String(value) === p.id && (
-                      <Check size={13} className="text-primary flex-shrink-0" />
+                      <Check size="1rem" className="text-primary flex-shrink-0" />
                     )}
                   </button>
                 ))

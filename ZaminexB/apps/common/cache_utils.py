@@ -108,10 +108,11 @@ def _sync_backend() -> None:
     from django.conf import settings
 
     backend = settings.CACHES.get("default", {}).get("BACKEND", "")
-    if backend == _backend_key:
+    backend_key = repr(settings.CACHES.get("default", {}))
+    if backend_key == _backend_key:
         return
     with _backend_state_lock:
-        _backend_key = backend
+        _backend_key = backend_key
         _backend_reports_delivery = "django_redis" in backend
         _backend_marked_down = False
         _backend_down_until = 0.0
@@ -191,7 +192,7 @@ def cache_set(key: str, value: Any, timeout: int | float | None) -> bool:
         note_cache_delivered(None)
         return False
     note_cache_delivered(delivered)
-    return True
+    return bool(delivered) if backend_reports_delivery() else True
 
 
 def cache_delete(key: str) -> None:
@@ -226,6 +227,9 @@ def cache_or_compute(
     if value is not None:
         return value
 
+    if lock and backend_reports_delivery() and cache_backend_available():
+        return _redis_or_compute(key, compute, timeout)
+
     if not lock:
         value = compute()
         cache_set(key, value, timeout)
@@ -244,11 +248,57 @@ def cache_or_compute(
             if time.monotonic() >= deadline:
                 break
 
-    value = compute()
-    cache_set(key, value, timeout)
-    if won:
-        cache_delete(lock_key)
-    return value
+    try:
+        # A previous winner may have published between our read and acquisition.
+        if won:
+            value = cache_get(key)
+            if value is not None:
+                return value
+        value = compute()
+        cache_set(key, value, timeout)
+        return value
+    finally:
+        if won:
+            cache_delete(lock_key)
+
+
+def _redis_or_compute(key, compute, timeout):
+    """Use Redis' token-owned lease; an expired worker cannot unlock its successor."""
+    lease = None
+    owned = False
+    try:
+        lease = _cache().lock(key + ":lease", timeout=_LOCK_TIMEOUT)
+        owned = lease.acquire(blocking=False)
+        deadline = time.monotonic() + _LOCK_MAX_WAIT
+        while not owned and time.monotonic() < deadline:
+            value = cache_get(key)
+            if value is not None:
+                return value
+            time.sleep(_LOCK_POLL_SECONDS)
+            owned = lease.acquire(blocking=False)
+    except Exception:
+        note_cache_delivered(False)
+        return compute()
+    if not owned:
+        # Bounded waiting: never overwrite the owner's result on timeout.
+        return compute()
+    try:
+        value = cache_get(key)
+        if value is not None:
+            return value
+        value = compute()
+        try:
+            if lease.owned():
+                cache_set(key, value, timeout)
+        except Exception:
+            note_cache_delivered(False)
+        return value
+    finally:
+        try:
+            lease.release()
+        except Exception:
+            # Expiry or Redis failure must not mask a successful DB read/error.
+            logger.debug("cache lease release failed", exc_info=True)
 
 
 def _lock_gone(key: str) -> bool:

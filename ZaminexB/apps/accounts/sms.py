@@ -99,7 +99,7 @@ def _inactive_account_message() -> str:
 
 def find_user_by_mobile(mobile: str):
     profile = ConsultantProfile.objects.filter(mobile=mobile).select_related("user").first()
-    if profile is None or not profile.user.groups.filter(name__in=["GENERAL_MANAGER", "AGENT", "RANGE_MANAGER", "FINANCE", "CONTRACT_OFFICER"]).exists():
+    if profile is None or not profile.user.groups.filter(name__in=["SYSTEM_MANAGER", "GENERAL_MANAGER", "INTERNAL_MANAGER", "AGENT", "RANGE_MANAGER", "FINANCE", "CONTRACT_OFFICER"]).exists():
         return None, None
     if not profile.user.is_active or not profile.is_active:
         return None, _inactive_account_message()

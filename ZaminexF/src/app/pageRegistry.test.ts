@@ -20,6 +20,9 @@ function visit(node: ts.Node) {
     const right = node.right;
     if (left.expression.getText(tree) === "pageRegistry" && right.expression.getText(tree) === "pageRegistry" && ts.isStringLiteral(left.argumentExpression) && ts.isStringLiteral(right.argumentExpression)) aliases.push([left.argumentExpression.text, right.argumentExpression.text]);
   }
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isElementAccessExpression(node.left) && node.left.expression.getText(tree) === "pageRegistry" && ts.isStringLiteral(node.left.argumentExpression) && (ts.isArrowFunction(node.right) || ts.isIdentifier(node.right))) {
+    primaryPages.add(node.left.argumentExpression.text);
+  }
   if (ts.isSwitchStatement(node) && node.expression.getText(tree) === "page") hasPageSwitch = true;
   ts.forEachChild(node, visit);
 }

@@ -37,7 +37,9 @@ class StandardResultsSetPagination(PageNumberPagination):
     max_page_size = 100
     page_query_param = "page"
 
-    count_cache_ttl = 30
+    # Counts depend on live ACLs, assignments and bulk writes. A Redis-only
+    # generation cannot guarantee freshness after a missed invalidation.
+    count_cache_ttl = 0
 
     def _count_key(self, request):
         params = request.query_params.copy()

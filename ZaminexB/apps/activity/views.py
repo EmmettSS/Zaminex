@@ -1,23 +1,27 @@
+from apps.accounts.names import staff_display_name
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
 from django.utils import timezone
-from datetime import timedelta
+from datetime import date, timedelta
 from rest_framework import permissions
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import UserRole
-from apps.accounts.permissions import has_permission
+from apps.accounts.permissions import has_permission, user_is_general_manager, user_is_internal_manager
 from apps.accounts.scoping import team_user_ids, user_is_admin
 
+from .date_ranges import activity_date_bounds
 from .labels import translate_description
 from .models import ActivityLog
 
 User = get_user_model()
 
 _ROLE_LABELS = {
-    UserRole.ADMIN: "مدیر",
+    UserRole.ADMIN: "مدیر سیستم",
+    UserRole.GENERAL_MANAGER: "مدیر کل",
+    UserRole.INTERNAL_MANAGER: "مدیر داخلی",
     UserRole.RANGE_MANAGER: "مدیر رنج",
     UserRole.AGENT: "کارشناس",
 }
@@ -32,9 +36,17 @@ class ActivityLogPagination(PageNumberPagination):
 class ActivityLogListView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if request.method in {"GET", "HEAD"} and not has_permission(request.user, "activity.view"):
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("شما مجوز مشاهده گزارش فعالیت را ندارید.")
+
     def get(self, request):
-        qs = ActivityLog.objects.select_related("user").all()
-        admin = user_is_admin(request.user)
+        qs = ActivityLog.objects.select_related("user__consultant_profile").all()
+        if user_is_internal_manager(request.user):
+            qs = qs.exclude(target_type__in=["contract", "commission", "payment", "commission_policy"])
+        admin = user_is_general_manager(request.user)
         can_view_all = admin or (
             getattr(request.user, "role", "") == UserRole.RANGE_MANAGER
             and has_permission(request.user, "activity.view")
@@ -62,8 +74,33 @@ class ActivityLogListView(APIView):
             elif user_id.isdigit() and int(user_id) > 0:
                 qs = qs.filter(user_id=int(user_id))
 
+        if request.query_params.get("mine") == "1":
+            qs = qs.filter(user_id=request.user.pk)
+
+        has_range = "from" in request.query_params or "to" in request.query_params
+        if has_range:
+            try:
+                dates = {}
+                for key in ("from", "to"):
+                    if key in request.query_params:
+                        text = request.query_params[key]
+                        value = date.fromisoformat(text)
+                        if value.isoformat() != text:
+                            raise ValueError
+                        dates[key] = value
+                if "from" in dates and "to" in dates and dates["from"] > dates["to"]:
+                    raise ValueError
+                if "from" in dates:
+                    start, _ = activity_date_bounds(dates["from"], dates["from"])
+                    qs = qs.filter(created_at__gte=start)
+                if "to" in dates:
+                    _, end = activity_date_bounds(dates["to"], dates["to"])
+                    qs = qs.filter(created_at__lt=end)
+            except (ValueError, TypeError, OverflowError):
+                return Response({"detail": "بازه تاریخ نامعتبر است؛ تاریخ را با قالب YYYY-MM-DD و به ترتیب زمانی وارد کنید."}, status=400)
+
         days = request.query_params.get("days")
-        if days:
+        if days and not has_range:
             try:
                 days_int = int(days)
                 since = timezone.now() - timedelta(days=days_int)
@@ -87,7 +124,7 @@ class ActivityLogListView(APIView):
                 user_name = "سیستم"
                 user_avatar = "سی"
             else:
-                user_name = log.user.get_full_name() or log.user.username
+                user_name = staff_display_name(log.user)
                 user_avatar = user_name[:2].upper()
             items.append({
                 "id": log.id,
@@ -120,6 +157,8 @@ class ActivityLogListView(APIView):
             )
 
         qs = ActivityLog.objects.all()
+        if user_is_internal_manager(request.user):
+            qs = qs.exclude(target_type__in=["contract", "commission", "payment", "commission_policy"])
         ids = team_user_ids(request.user)
         if ids is not None:
             qs = qs.filter(user_id__in=ids)
@@ -144,6 +183,8 @@ class ActivityLogUserListView(APIView):
             )
 
         logs = ActivityLog.objects.all()
+        if user_is_internal_manager(request.user):
+            logs = logs.exclude(target_type__in=["contract", "commission", "payment", "commission_policy"])
         ids = team_user_ids(request.user)
         if ids is not None:
             logs = logs.filter(user_id__in=ids)
@@ -162,7 +203,7 @@ class ActivityLogUserListView(APIView):
         users = [
             {
                 "id": user.id,
-                "name": user.get_full_name() or user.username,
+                "name": staff_display_name(user),
                 "role": user.role,
                 "roleLabel": _ROLE_LABELS.get(user.role, user.role),
                 "logCount": log_counts[user.id],

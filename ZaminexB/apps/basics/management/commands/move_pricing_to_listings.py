@@ -1,9 +1,9 @@
 from decimal import Decimal
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.basics.models import DealType
+from apps.basics.models import DealTypeVersion
 from apps.listings.models import PropertyFile, PropertyFilePriceHistory
 from apps.properties.models import Property
 
@@ -13,9 +13,20 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--dry-run", action="store_true")
+        parser.add_argument("--deal-type-version", type=int, required=True)
 
     @transaction.atomic
     def handle(self, *args, **options):
+        from apps.basics.identifiers import lock_identifier_graph
+        lock_identifier_graph()
+        from apps.basics.deal_behaviors import policy_for_version
+        version = DealTypeVersion.objects.select_related('deal_type').filter(pk=options['deal_type_version'], status='PUBLISHED').first()
+        if version is None:
+            raise CommandError('نسخه منتشرشده مقصد را صریح انتخاب کنید.')
+        key = policy_for_version(version)['financial_mapping'].get('sale_price')
+        if not key:
+            raise CommandError('نسخه مقصد به مبلغ اصلی وصل نشده است؛ ابتدا نگاشت مالی را در پنل تنظیم کنید.')
+        deal_type = version.deal_type
         changed = skipped = 0
         for prop in Property.objects.select_for_update():
             snapshot = prop.legacy_data.get("pricing", {})
@@ -26,17 +37,19 @@ class Command(BaseCommand):
                 skipped += 1
                 continue
             amount = Decimal(str(raw))
-            deal_type = DealType.objects.filter(name="sale", family="SALE").first()
-            if deal_type is None:
-                skipped += 1
-                continue
             supply = PropertyFile.objects.select_for_update().filter(property=prop, deal_type=deal_type).exclude(status="ARCHIVED").first()
-            if supply and (supply.sale_price is not None or supply.status == "SOLD"):
+            if supply and (supply.deal_type_version_id != version.pk or supply.sale_price is not None or supply.status == "SOLD"):
                 skipped += 1
                 continue
             if supply is None:
-                version = deal_type.versions.filter(status="PUBLISHED").order_by("-version_number").first()
                 supply = PropertyFile(property=prop, deal_type=deal_type, deal_type_version=version, title=prop.title, status="DRAFT", publish_channel="WEBSITE", created_by=prop.consultant, assigned_to=prop.consultant)
+            if supply.deal_type_version_id:
+                from apps.basics.terms import scope_terms_schema
+                schema = scope_terms_schema(supply.deal_type_version.terms_schema, "listing")
+                if key not in {field["key"] for field in schema["fields"]}:
+                    skipped += 1
+                    continue
+                supply.terms = {**supply.terms, key: str(amount)}
             supply.sale_price = amount
             supply.version += 1 if supply.pk else 0
             supply.save()

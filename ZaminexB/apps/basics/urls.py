@@ -3,11 +3,13 @@ from rest_framework.routers import DefaultRouter
 
 from .views import (
     AttributeViewSet,
+    TermFieldViewSet,
     AttributeCategoryViewSet,
     BasicsCatalogView,
     CityViewSet,
     DistrictViewSet,
     LocationTreeView,
+    InlineDistrictResolveView,
     ProvinceViewSet,
     DealTypeAttributeViewSet,
     DealTypeViewSet,
@@ -19,9 +21,13 @@ from .views import (
     SearchSchemaView,
 )
 
+from .channel_api import MarketingChannelViewSet
+
 app_name = "basics"
 
 router = DefaultRouter()
+router.register(r"marketing-channels", MarketingChannelViewSet, basename="marketing-channel")
+router.register(r"term-fields", TermFieldViewSet, basename="term-field")
 router.register(r"property-usages", PropertyUsageViewSet, basename="property-usage")
 router.register(r"property-types", PropertyTypeViewSet, basename="property-type")
 router.register(r"deal-types", DealTypeViewSet, basename="deal-type")
@@ -44,6 +50,7 @@ router.register(r"cities", CityViewSet, basename="city")
 router.register(r"districts", DistrictViewSet, basename="district")
 
 urlpatterns = [
+    path("districts/resolve/", InlineDistrictResolveView.as_view(), name="district-resolve"),
     path("catalog/", BasicsCatalogView.as_view(), name="catalog"),
     path("locations/", LocationTreeView.as_view(), name="location-tree"),
     path(

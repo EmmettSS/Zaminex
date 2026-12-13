@@ -90,7 +90,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const backendPropertyFiles = Array.isArray(raw?.initial_propertyFiles) ? raw!.initial_propertyFiles : [];
   const initialPropertyFiles: PropertyFileItem[] = backendPropertyFiles.map(normalizeBackendPropertyFile);
 
-  const role = raw?.current_user && raw.current_user.role ? (String(raw.current_user.role).toUpperCase() === "ADMIN" ? "admin" : "consultant") : undefined;
+  const roleCode = String(raw?.current_user?.role || "").toUpperCase();
+  const role = roleCode === "ADMIN" ? "admin" : roleCode === "GENERAL_MANAGER" ? "general_manager" : roleCode === "INTERNAL_MANAGER" ? "internal_manager" : roleCode === "RANGE_MANAGER" ? "range_manager" : roleCode ? "consultant" : undefined;
 
   const navigate = (target: string) => {
     if (!target) return;
@@ -104,7 +105,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
     if (target === "create-property-file") {
-      window.location.href = `/property-files/create/`;
+      window.location.href = `/app/crm/property-cases/`;
       return;
     }
     window.location.href = `/property-files/`;

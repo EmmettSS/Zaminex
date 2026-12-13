@@ -1,3 +1,4 @@
+from apps.accounts.names import staff_display_name
 import uuid
 
 from django.conf import settings
@@ -51,7 +52,7 @@ class Notification(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.user.username} - {self.title}"
+        return f"{staff_display_name(self.user)} - {self.title}"
 
 
 Notification.NotificationType.LISTING_PENDING_REVIEW = Notification.NotificationType.PROPERTY_FILE_PENDING_REVIEW

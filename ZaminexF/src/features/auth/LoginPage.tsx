@@ -1,3 +1,5 @@
+import zaminexLogo from "../../assets/zaminex-logo.svg";
+import { useErrorState } from "../../shared/lib/useErrorState";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { cx } from "../../shared/lib/utils";
 import { BadgeV } from "../../shared/lib/types";
@@ -35,7 +37,7 @@ function LoginPage({
     const [code, setCode] = useState("");
     const [smsStep, setSmsStep] = useState<"mobile" | "code">("mobile");
     const [smsLoading, setSmsLoading] = useState(false);
-    const [smsError, setSmsError] = useState<string | null>(null);
+    const [smsError, setSmsError] = useErrorState<string | null>(null);
     const [resendIn, setResendIn] = useState(0);
 
     const [stats, setStats] = useState<{ totalProperties: number; activeConsultants: number; soldProperties: number; activePropertyFiles: number } | null>(null);
@@ -62,6 +64,8 @@ function LoginPage({
       try {
         const parsed = JSON.parse(errorElement.textContent);
         setErrors(parsed || {});
+        const message = apiErrorMessage(parsed, "ورود انجام نشد. اطلاعات ورود را بررسی کنید.");
+        if (Object.keys(parsed || {}).length) toast({ type: "error", message });
       } catch (err) {
         console.error("Failed to parse login errors:", err);
       }
@@ -74,7 +78,7 @@ function LoginPage({
     }, [resendIn]);
   
     const handleFormSubmit = () => {
-      if (!email || !pw) return;
+      if (loading || !email || !pw) return;
       setLoading(true);
 
       const formElement = document.getElementById("django-login-form") as HTMLFormElement;
@@ -86,6 +90,7 @@ function LoginPage({
     const digitsOnly = (v: string) => v.replace(/[^\d]/g, "");
 
     const handleRequestCode = async () => {
+      if (smsLoading) return;
       const m = digitsOnly(mobile);
       if (!/^09\d{9}$/.test(m)) {
         setSmsError("شماره موبایل معتبر نیست. شماره باید با ۰۹ شروع شود و ۱۱ رقم باشد.");
@@ -109,14 +114,15 @@ function LoginPage({
           type: "success",
           message: typeof data?.detail === "string" ? data.detail : "کد تأیید ارسال شد.",
         });
-      } catch {
-        setSmsError("خطا در ارتباط با سرور");
+      } catch (error) {
+        setSmsError(error instanceof Error ? error.message : "خطا در ارتباط با سرور");
       } finally {
         setSmsLoading(false);
       }
     };
 
     const handleVerifyCode = async () => {
+      if (smsLoading) return;
       const m = digitsOnly(mobile);
       const c = digitsOnly(code);
       if (c.length !== 6) return;
@@ -133,8 +139,8 @@ function LoginPage({
           return;
         }
         window.location.assign(data?.next || "/");
-      } catch {
-        setSmsError("خطا در ارتباط با سرور");
+      } catch (error) {
+        setSmsError(error instanceof Error ? error.message : "خطا در ارتباط با سرور");
       } finally {
         setSmsLoading(false);
       }
@@ -145,19 +151,17 @@ function LoginPage({
       <div className="absolute top-5 left-5 z-20">
         <ThemeModeSwitch />
       </div>
-      <div className="hidden lg:flex lg:w-1/2 bg-sidebar dark:border-l dark:border-border-strong relative overflow-hidden flex-col justify-between p-12">
+      <div style={{ "--primary": "var(--sidebar-primary)", "--primary-foreground": "var(--sidebar-primary-foreground)", "--chart-2": "var(--sidebar-primary)" } as React.CSSProperties} className="hidden lg:flex lg:w-1/2 bg-sidebar relative overflow-hidden flex-col justify-between p-12">
         <div className="absolute inset-0 opacity-5" style={{ backgroundImage: "radial-gradient(circle at 20% 50%, var(--primary) 0%, transparent 60%), radial-gradient(circle at 80% 20%, var(--chart-2) 0%, transparent 50%)" }} />
         <div className="relative z-10">
           <div className="flex items-center gap-2.5 mb-16">
-            <div className="w-9 h-9 bg-primary rounded-xl flex items-center justify-center">
-              <Zap size={18} className="text-primary-foreground" />
-            </div>
+            <img src={zaminexLogo} alt="لوگوی زمینکس" className="w-32 h-32 object-contain shrink-0" />
             <div>
-              <span className="text-white font-bold text-lg tracking-tight">Zaminex</span>
+              <span className="text-white font-bold text-lg tracking-tight">زمینکس</span>
               <p className="text-white/55 text-xs">سیستم‌عامل املاک</p>
             </div>
           </div>
-          <h1 className="text-5xl font-bold text-white leading-tight mb-4">سیستم<br />مدیریت املاک<br /><span className="text-primary">حرفه‌ای</span><br />و یکپارچه</h1>
+          <h1 className="text-4xl font-bold text-white leading-tight mb-4">سیستم<br />مدیریت املاک<br /><span className="text-primary">حرفه‌ای</span><br />و یکپارچه</h1>
           <p className="text-white/75 text-base max-w-xs leading-relaxed mb-10">کل کسب‌وکار ملکی خود را از یک مرکز هوشمند مدیریت کنید.</p>
           <div className="grid grid-cols-2 gap-3 mb-10">
             {[
@@ -167,22 +171,20 @@ function LoginPage({
               [stats ? stats.activePropertyFiles.toLocaleString("fa-IR") : "—", "فایل فعال"],
             ].map(([v, l]) => (
               <div key={l} className="bg-white/5 border border-white/10 rounded-xl p-4">
-                <div className="text-2xl font-bold text-white mb-0.5">{v}</div>
+                <div className="text-xl font-bold text-white mb-0.5">{v}</div>
                 <div className="text-white/65 text-xs">{l}</div>
               </div>
             ))}
           </div>
         </div>
-        <p className="relative z-10 text-white/45 text-xs">© Designed and Developed by Emmett Group 2026</p>
+        <p className="relative z-10 text-white/45 text-xs">گروه سرمایه گذاری کلان فردا 2026</p>
       </div>
 
       <div className="flex-1 flex items-center justify-center p-8 bg-card">
         <div className="w-full max-w-sm">
           <div className="flex items-center gap-2.5 mb-8 lg:hidden">
-            <div className="w-8 h-8 bg-primary rounded-xl flex items-center justify-center">
-              <Zap size={16} className="text-primary-foreground" />
-            </div>
-            <span className="font-bold text-base">Zaminex</span>
+            <img src={zaminexLogo} alt="لوگوی زمینکس" className="w-20 h-20 object-contain shrink-0" />
+            <span className="font-bold text-base">زمینکس</span>
           </div>
 
           <h2 className="text-2xl font-bold mb-1">خوش آمدید</h2>
@@ -191,14 +193,14 @@ function LoginPage({
               ? "کد تأیید یک‌بارمصرف به شماره موبایل شما پیامک می‌شود."
               : "برای ورود به داشبورد سازمانی، اطلاعات حساب خود را وارد کنید"}
           </p>
-          <a href="/property-files/explore/" className="mb-6 inline-flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-500/12 px-3.5 py-2 text-sm font-semibold text-emerald-800 dark:text-emerald-300 transition hover:border-emerald-300 dark:hover:border-emerald-500/35 hover:bg-emerald-100 dark:hover:bg-emerald-500/18" aria-label="Explore PropertyFiles">
-            <Search size={15} />
+          <a href="/property-files/explore/" className="mb-6 inline-flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-500/12 px-3.5 py-2 text-sm font-semibold text-emerald-800 dark:text-emerald-300 transition hover:border-primary dark:hover:border-primary hover:bg-emerald-100 dark:hover:bg-emerald-500/18" aria-label="مشاهده فایل‌های عرضه">
+            <Search size="1rem" />
             مشاهده فایل‌های وب‌سایت
-            <ArrowUpRight size={13} />
+            <ArrowUpRight size="1rem" />
           </a>
 
           {loginMethod === "sms" ? (
-            <div className="space-y-4">
+            <form className="space-y-4" onSubmit={event => { event.preventDefault(); if (smsStep === "mobile") void handleRequestCode(); else void handleVerifyCode(); }}>
               {(smsError || (errors.__all__ && errors.__all__.length > 0)) && (
                 <div className="rounded-xl border border-red-200 dark:border-red-500/35 bg-red-50 dark:bg-red-500/12 px-3 py-2 text-xs text-red-600 dark:text-red-300">
                   {smsError || errors.__all__[0]}
@@ -213,19 +215,19 @@ function LoginPage({
                     placeholder="۰۹۱۲xxxxxxx"
                     value={mobile}
                     onChange={(v) => { setMobile(digitsOnly(v)); setSmsError(null); }}
-                    icon={<Smartphone size={14} />}
+                    icon={<Smartphone size="1rem" />}
                   />
                   <Btn
                     variant="primary"
                     size="lg"
-                    onClick={handleRequestCode}
+                    type="submit"
                     disabled={smsLoading || !/^09\d{9}$/.test(digitsOnly(mobile))}
                     fullWidth
                   >
                     {smsLoading ? (
-                      <><Loader2 size={14} className="animate-spin" />در حال ارسال کد…</>
+                      <><Loader2 size="1rem" className="animate-spin" />در حال ارسال کد…</>
                     ) : (
-                      <><MessageSquare size={14} />دریافت کد تأیید</>
+                      <><MessageSquare size="1rem" />دریافت کد تأیید</>
                     )}
                   </Btn>
                 </>
@@ -248,20 +250,20 @@ function LoginPage({
                     placeholder="کد ۶ رقمی"
                     value={code}
                     onChange={(v) => { setCode(digitsOnly(v).slice(0, 6)); setSmsError(null); }}
-                    icon={<KeyRound size={14} />}
+                    icon={<KeyRound size="1rem" />}
                   />
 
                   <Btn
                     variant="primary"
                     size="lg"
-                    onClick={handleVerifyCode}
+                    type="submit"
                     disabled={smsLoading || digitsOnly(code).length !== 6}
                     fullWidth
                   >
                     {smsLoading ? (
-                      <><Loader2 size={14} className="animate-spin" />در حال ورود…</>
+                      <><Loader2 size="1rem" className="animate-spin" />در حال ورود…</>
                     ) : (
-                      <>ورود به داشبورد <ArrowUpRight size={14} /></>
+                      <>ورود به داشبورد <ArrowUpRight size="1rem" /></>
                     )}
                   </Btn>
 
@@ -272,13 +274,13 @@ function LoginPage({
                       disabled={resendIn > 0 || smsLoading}
                       className="text-xs text-muted-foreground hover:text-primary disabled:opacity-50 inline-flex items-center gap-1"
                     >
-                      <RefreshCw size={12} />
+                      <RefreshCw size="1rem" />
                       {resendIn > 0 ? `ارسال مجدد تا ${resendIn} ثانیه دیگر` : "ارسال مجدد کد"}
                     </button>
                   </div>
                 </>
               )}
-            </div>
+            </form>
           ) : (
             <>
               <form id="django-login-form" method="post" action={initialData.loginUrl} className="hidden">
@@ -288,7 +290,7 @@ function LoginPage({
                 <input type="password" name="password" value={pw} readOnly />
               </form>
 
-              <div className="space-y-4">
+              <form className="space-y-4" onSubmit={event => { event.preventDefault(); handleFormSubmit(); }}>
                 {errors.__all__ && errors.__all__.length > 0 && (
                   <div className="rounded-xl border border-red-200 dark:border-red-500/35 bg-red-50 dark:bg-red-500/12 px-3 py-2 text-xs text-red-600 dark:text-red-300">
                     {errors.__all__[0]}
@@ -297,12 +299,12 @@ function LoginPage({
 
                 <div>
                   <Input
-                    label="نام کاربری یا ایمیل"
+                    label="نام کاربری، موبایل یا ایمیل"
                     type="text"
-                    placeholder="admin@zaminex.ir"
+                    placeholder="نام کاربری، 09123456789 یا name@example.com"
                     value={email}
                     onChange={setEmail}
-                    icon={<Mail size={14} />}
+                    icon={<Mail size="1rem" />}
                   />
                   {errors.username && errors.username.length > 0 && (
                     <p className="mt-1 text-xs text-red-600 dark:text-red-300">{errors.username[0]}</p>
@@ -316,7 +318,7 @@ function LoginPage({
                     placeholder="••••••••"
                     value={pw}
                     onChange={setPw}
-                    icon={<Lock size={14} />}
+                    icon={<Lock size="1rem" />}
                   />
                   {errors.password && errors.password.length > 0 && (
                     <p className="mt-1 text-xs text-red-600 dark:text-red-300">{errors.password[0]}</p>
@@ -336,17 +338,17 @@ function LoginPage({
                 <Btn
                   variant="primary"
                   size="lg"
-                  onClick={handleFormSubmit}
+                  type="submit"
                   disabled={loading || !email || !pw}
                   fullWidth
                 >
                   {loading ? (
-                    <><Loader2 size={14} className="animate-spin" />در حال ورود…</>
+                    <><Loader2 size="1rem" className="animate-spin" />در حال ورود…</>
                   ) : (
-                    <>ورود به داشبورد <ArrowUpRight size={14} /></>
+                    <>ورود به داشبورد <ArrowUpRight size="1rem" /></>
                   )}
                 </Btn>
-              </div>
+              </form>
             </>
           )}
         </div>

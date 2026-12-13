@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import {PropertySupplyResponsibilities} from "../../propertyFiles/components/PropertySupplyResponsibilities";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { cx } from "../../../shared/lib/utils";
 import { Page, Property, ConsultantItem } from "../../../shared/lib/types";
 import { toPersianType, toPersianPropertyStatus, consultantLabel } from "../../../shared/lib/utils";
+import { FilterField } from "../../../shared/components/search/FilterField";
 import { Btn } from "../../../shared/components/ui/Btn";
 import { Card } from "../../../shared/components/ui/Card";
 import { SelectField } from "../../../shared/components/ui/SelectField";
@@ -10,10 +12,8 @@ import { EmptyState } from "../../../shared/components/ui/EmptyState";
 import { PageHeader } from "../../../shared/components/ui/PageHeader";
 import { ConfirmModal } from "../../../shared/components/ConfirmModal";
 import { Pagination } from "../../../shared/components/Pagination";
-import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox";
-import { CityCombobox } from "../../../shared/components/ui/CityCombobox";
 import { ConsultantCombobox } from "../../../shared/components/ui/ConsultantCombobox";
-import { useLocationTree } from "../../../shared/components/ui/LocationSelect";
+import { SearchLocations } from "../../../shared/components/search/SearchLocations";
 import { useBasicsCatalog } from "../../../shared/lib/useAttributeSchema";
 import { apiFetch } from "../../../shared/lib/apiClient";
 import { usePermissions } from "../../../shared/lib/permissions";
@@ -68,30 +68,23 @@ function PropertiesListView({
   });
 
   const { catalog } = useBasicsCatalog(csrfToken);
-  const { tree: locationTree } = useLocationTree(csrfToken);
-
-  const allCities = (locationTree || []).flatMap((prov: any) => prov.cities || []);
-  const filteredDistricts = (() => {
-    if (!filters.city) {
-      const fromTree = allCities.flatMap((c: any) => (c.districts || []).map((d: any) => d.displayName));
-      if (fromTree.length > 0) return Array.from(new Set(fromTree));
-      return [];
-    }
-    const city = allCities.find((c: any) => c.displayName === filters.city);
-    if (!city) return [];
-    return (city.districts || []).map((d: any) => d.displayName);
-  })();
-
   const [serverProperties, setServerProperties] = useState<Property[]>([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [serverLoading, setServerLoading] = useState(false);
+  const [serverLoading, setServerLoading] = useState(true);
+  const [serverError, setServerError] = useState("");
+  const requestRef = useRef<AbortController | null>(null);
 
   const fetchServerProperties = useCallback(async () => {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
     setServerLoading(true);
+    setServerError("");
     try {
       const params = new URLSearchParams();
       params.append("page", String(currentPage));
       params.append("page_size", String(pageSize));
+      if (variant === "mine") params.set("responsibility", "mine");
       if (search.trim()) params.append("q", search.trim());
       if (filters.consultant) params.append("consultantId", filters.consultant);
       if (propertyTypeRef) params.append("propertyTypeRef", propertyTypeRef);
@@ -99,9 +92,10 @@ function PropertiesListView({
       if (filters.district) params.append("district", filters.district);
       if (filters.propertyStatus) params.append("propertyStatus", filters.propertyStatus);
 
-      const res = await apiFetch(`/properties/api/properties/?${params.toString()}`, { method: "GET" }, csrfToken);
+      const res = await apiFetch(`/properties/api/properties/?${params.toString()}`, { method: "GET", signal: controller.signal }, csrfToken);
       if (!res.ok) throw new Error("خطا در دریافت املاک");
       const data = await res.json();
+      if (controller.signal.aborted) return;
       if (Array.isArray(data)) {
         setServerProperties(data);
         setTotalCount(data.length);
@@ -111,16 +105,15 @@ function PropertiesListView({
         setTotalCount(data.count ?? results.length);
       }
     } catch (err) {
-      console.error("Error fetching properties:", err);
-      setServerProperties([]);
-      setTotalCount(0);
+      if (!controller.signal.aborted) setServerError("دریافت املاک ناموفق بود؛ دوباره تلاش کنید.");
     } finally {
-      setServerLoading(false);
+      if (!controller.signal.aborted) setServerLoading(false);
     }
   }, [currentPage, pageSize, search, filters, propertyTypeRef, variant, csrfToken]);
 
   useEffect(() => {
-    fetchServerProperties();
+    void fetchServerProperties();
+    return () => requestRef.current?.abort();
   }, [fetchServerProperties]);
 
   const source = serverProperties;
@@ -151,7 +144,7 @@ function PropertiesListView({
       consultants.forEach((c) => {
         add(
           String(c.user?.id ?? c.id),
-          c.full_name || c.user?.username || "نامشخص"
+          c.full_name || "نام و نام خانوادگی ثبت نشده"
         );
       });
     } else {
@@ -178,6 +171,13 @@ function PropertiesListView({
 
   const activeFilterCount = Object.values(filters).filter(Boolean).length + (propertyTypeRef ? 1 : 0);
 
+  const hasSearchFilters = Boolean(search.trim() || activeFilterCount);
+  const clearSearchFilters = () => {
+    setSearch("");
+    setFilters({ consultant: "", city: "", district: "", propertyStatus: "" });
+    setPropertyTypeRef("");
+    setCurrentPage(1);
+  };
   const isMine = variant === "mine";
   const isDraftProperty = (p: Property) =>
     String((p as any).propertyStatus ?? (p as any).status ?? "").toLowerCase() === "draft";
@@ -193,12 +193,12 @@ function PropertiesListView({
     isMine || String(p.consultantId ?? p.consultant ?? "") === String(consultantId ?? "");
 
   const rowActions = (p: Property) => [
-    { label: "مشاهده جزئیات", icon: <Eye size={12} />, onClick: () => openPropertyDetail(String(p.id)) },
-    ...(canManage(p) && canEditProperty
-      ? [{ label: "ویرایش", icon: <Edit2 size={12} />, onClick: () => openPropertyEdit(String(p.id)) }]
+    { label: "مشاهده جزئیات", icon: <Eye size="1rem" />, onClick: () => openPropertyDetail(String(p.id)) },
+    ...(p.can_edit_appraisal === true && canEditProperty
+      ? [{ label: "ویرایش", icon: <Edit2 size="1rem" />, onClick: () => openPropertyEdit(String(p.id)) }]
       : []),
     ...(canManage(p) && canArchiveProperty && !isDraftProperty(p)
-      ? [{ label: "بایگانی", icon: <Archive size={12} />, onClick: () => setConfirmArchive(String(p.id)) }]
+      ? [{ label: "بایگانی", icon: <Archive size="1rem" />, onClick: () => setConfirmArchive(String(p.id)) }]
       : []),
   ];
 
@@ -210,7 +210,7 @@ function PropertiesListView({
         actions={
           canCreateProperty ? (
             <Btn variant="primary" size="sm" onClick={() => navigate("add-property")}>
-              <Plus size={13} />
+              <Plus size="1rem" />
               افزودن ملک
             </Btn>
           ) : undefined
@@ -219,7 +219,7 @@ function PropertiesListView({
 
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <div className="relative flex-1 min-w-48 max-w-72">
-          <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Search size="1rem" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
             value={search}
             onChange={(e) => {
@@ -227,7 +227,7 @@ function PropertiesListView({
               setCurrentPage(1);
             }}
             placeholder="جستجوی عنوان، کد یا محله…"
-            className="w-full pl-10 pr-3 py-2 text-sm rounded-xl border border-border bg-card outline-none focus:ring-2 focus:ring-ring"
+            className="w-full pl-10 pr-3 py-2 text-sm rounded-xl border border-input bg-input-background outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
         <button
@@ -237,7 +237,7 @@ function PropertiesListView({
             showFilters || activeFilterCount > 0 ? "border-primary bg-primary/5 text-primary" : "border-border bg-card hover:bg-secondary"
           )}
         >
-          <SlidersHorizontal size={12} />
+          <SlidersHorizontal size="1rem" />
           فیلترها
           {activeFilterCount > 0 && (
             <span className="w-4 h-4 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">{activeFilterCount}</span>
@@ -260,28 +260,29 @@ function PropertiesListView({
             onClick={() => setView("card")}
             className={cx("px-2.5 py-1.5 transition-colors", view === "card" ? "bg-primary text-primary-foreground" : "hover:bg-secondary text-muted-foreground")}
           >
-            <LayoutGrid size={14} />
+            <LayoutGrid size="1rem" />
           </button>
           <button
             onClick={() => setView("table")}
             className={cx("px-2.5 py-1.5 transition-colors", view === "table" ? "bg-primary text-primary-foreground" : "hover:bg-secondary text-muted-foreground")}
           >
-            <List size={14} />
+            <List size="1rem" />
           </button>
         </div>
       </div>
 
       {showFilters && (
         <Card className="p-4 mb-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 items-end">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-5 items-end">
             {showConsultantFilter && (
-              <ConsultantCombobox
+              <FilterField label="کارشناس" active={Boolean(filters.consultant)} onClear={()=>setFilter('consultant','')}><ConsultantCombobox
                 value={filters.consultant}
                 onChange={(v) => setFilter("consultant", v)}
                 consultants={consultantOptions}
-              />
+              /></FilterField>
             )}
-            <SelectField
+            <FilterField label="نوع ملک" active={Boolean(propertyTypeRef)} onClear={()=>{setPropertyTypeRef('');setCurrentPage(1);}}><SelectField
+              label="نوع ملک" hideLabel
               placeholder="همه انواع"
               value={propertyTypeRef}
               onChange={(v) => {
@@ -289,33 +290,31 @@ function PropertiesListView({
                 setCurrentPage(1);
               }}
               options={(catalog?.propertyTypes ?? []).map((t) => ({ label: t.displayName, value: String(t.id) }))}
-            />
-            <CityCombobox
-              value={filters.city}
-              onChange={(v) => {
-                const selectedCity = allCities.find((c) => c.displayName === v);
-                const cityDistricts = selectedCity ? selectedCity.districts.map((d: any) => d.displayName) : [];
-                if (filters.district && v && !cityDistricts.includes(filters.district)) {
-                  setFilters((prev) => ({ ...prev, city: v, district: "" }));
-                  setCurrentPage(1);
-                } else {
-                  setFilter("city", v);
-                }
+            /></FilterField>
+            <SearchLocations
+              city={filters.city}
+              district={filters.district}
+              csrfToken={csrfToken}
+              onChange={({ city, district }) => {
+                setFilters(previous => ({ ...previous, city, district }));
+                setCurrentPage(1);
               }}
-              citiesList={allCities.map((c) => c.displayName)}
             />
-            <DistrictCombobox value={filters.district} onChange={(v) => setFilter("district", v)} districtsList={filteredDistricts} />
-            <SelectField
+            <FilterField label="وضعیت ملک" active={Boolean(filters.propertyStatus)} onClear={()=>setFilter('propertyStatus','')}><SelectField
+              label="وضعیت ملک" hideLabel
               placeholder="همه وضعیت‌ها"
               value={filters.propertyStatus}
               onChange={(v) => setFilter("propertyStatus", v)}
               options={PROPERTY_STATUSES.map((s) => ({ label: toPersianPropertyStatus(s), value: s }))}
-            />
+            /></FilterField>
           </div>
         </Card>
       )}
 
-      {serverLoading && source.length === 0 ? (
+      {serverError ? (
+        <EmptyState icon={<Building2 size="1.75rem" />} title="املاک دریافت نشد" description={serverError}
+          action={<Btn variant="secondary" onClick={() => void fetchServerProperties()}>تلاش مجدد</Btn>} />
+      ) : serverLoading && source.length === 0 ? (
         <div className="space-y-2">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="h-12 bg-muted rounded-xl animate-pulse" />
@@ -323,15 +322,15 @@ function PropertiesListView({
         </div>
       ) : source.length === 0 ? (
         <EmptyState
-          icon={<Building2 size={28} />}
-          title="ملکی وجود ندارد"
-          description={isMine
+          icon={<Building2 size="1.75rem" />}
+          title={hasSearchFilters ? "ملکی با این جستجو و فیلترها پیدا نشد" : "ملکی وجود ندارد"}
+          description={hasSearchFilters ? "جستجو یا فیلترها را تغییر دهید یا پاک کنید." : isMine
             ? "املاک واگذارشده به شما در اینجا نمایش داده می‌شوند."
             : "هیچ ملکی در سیستم ثبت نشده است."}
           action={
-            canCreateProperty ? (
+            hasSearchFilters ? <Btn variant="secondary" size="sm" onClick={clearSearchFilters}>پاک‌کردن جستجو و فیلترها</Btn> : canCreateProperty ? (
               <Btn variant="primary" size="sm" onClick={() => navigate("add-property")}>
-                <Plus size={13} />
+                <Plus size="1rem" />
                 اولین ملک را اضافه کنید
               </Btn>
             ) : undefined
@@ -355,8 +354,8 @@ function PropertiesListView({
                   className="overflow-hidden"
                 >
                   <div
-                    className={cx("h-32 relative flex items-end p-4", !cover && (p.gradient || "from-emerald-500 to-teal-600"))}
-                    style={cover ? { backgroundImage: `url(${cover})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
+                    className={cx("aspect-[3/2] w-full relative flex items-end p-4", !cover && "from-primary/70 to-primary")}
+                    style={cover ? { backgroundImage: `url(${cover})`, backgroundSize: "cover", backgroundRepeat: "no-repeat", backgroundPosition: "center" } : undefined}
                   >
                     <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
                     <div
@@ -369,7 +368,7 @@ function PropertiesListView({
                     </div>
                     <div className="relative z-10">
                       <div className="text-white/90 text-xs flex items-center gap-1">
-                        <MapPin size={10} />
+                        <MapPin size="1rem" />
                         {p.locationPath || [p.provinceName, p.cityName, p.district].filter(Boolean).join(" / ") || p.district || "—"}
                       </div>
                     </div>
@@ -381,14 +380,14 @@ function PropertiesListView({
                     </p>
                     <h3 className="text-xs font-semibold mb-2 line-clamp-1">
                       {p.title || "بدون عنوان"}
-                    </h3>
+                    </h3><PropertySupplyResponsibilities property={p} navigate={navigate} compact/>
                     {isMine && (ownerName(p) || p.ownerPhone) && (
-                      <p className="text-[11px] text-muted-foreground mb-2 flex items-center gap-1.5 flex-wrap">
-                        <UserRound size={11} className="flex-shrink-0" />
+                      <p className="text-[0.875rem] text-muted-foreground mb-2 flex items-center gap-1.5 flex-wrap">
+                        <UserRound size="1rem" className="flex-shrink-0" />
                         <span className="truncate">{ownerName(p) || "—"}</span>
                         {p.ownerPhone && (
                           <span className="flex items-center gap-1" dir="ltr">
-                            <Phone size={10} />
+                            <Phone size="1rem" />
                             {p.ownerPhone}
                           </span>
                         )}
@@ -402,7 +401,7 @@ function PropertiesListView({
                             initials={(p.consultantName || "??").split(" ").map((w) => w[0]).join("").slice(0, 2)}
                             size="xs"
                           />
-                          <span className="text-[10px] text-muted-foreground truncate max-w-24">{p.consultantName || "کارشناس"}</span>
+                          <span className="text-[0.875rem] text-muted-foreground truncate max-w-24">{p.consultantName || "کارشناس"}</span>
                         </div>
                       )}
                     </div>
@@ -458,13 +457,13 @@ function PropertiesListView({
                         <td className="px-4 py-3 text-xs font-mono text-muted-foreground">{p.internalCode}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
-                            <p className="font-medium text-xs max-w-40 truncate">{p.title}</p>
+                            <p className="font-medium text-xs max-w-40 truncate">{p.title}</p><PropertySupplyResponsibilities property={p} navigate={navigate} compact/>
                           </div>
                         </td>
                         <td className="px-4 py-3 text-xs text-muted-foreground">{toPersianType(p.type || "")}</td>
                         <td className="px-4 py-3 text-xs">
                           <span className="flex items-center gap-1">
-                            <MapPin size={10} className="text-muted-foreground" />
+                            <MapPin size="1rem" className="text-muted-foreground" />
                             {p.district || p.neighborhood || "—"}
                           </span>
                         </td>
@@ -472,7 +471,7 @@ function PropertiesListView({
                         {isMine && (
                           <td className="px-4 py-3 text-xs">
                             <span className="flex items-center gap-1.5">
-                              <UserRound size={11} className="text-muted-foreground flex-shrink-0" />
+                              <UserRound size="1rem" className="text-muted-foreground flex-shrink-0" />
                               <span className="truncate max-w-32">{ownerName(p) || "—"}</span>
                             </span>
                           </td>
@@ -498,16 +497,16 @@ function PropertiesListView({
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-0.5">
                             <button onClick={() => openPropertyDetail(String(p.id))} className="p-1.5 hover:bg-secondary rounded-lg transition-colors" title="مشاهده">
-                              <Eye size={13} className="text-muted-foreground" />
+                              <Eye size="1rem" className="text-muted-foreground" />
                             </button>
-                            {canManage(p) && canEditProperty && (
+                            {p.can_edit_appraisal === true && canEditProperty && (
                               <button onClick={() => openPropertyEdit(String(p.id))} className="p-1.5 hover:bg-secondary rounded-lg transition-colors" title="ویرایش">
-                                <Edit2 size={13} className="text-muted-foreground" />
+                                <Edit2 size="1rem" className="text-muted-foreground" />
                               </button>
                             )}
                             {canManage(p) && canArchiveProperty && !isDraftProperty(p) && (
                               <button onClick={() => setConfirmArchive(String(p.id))} className="p-1.5 hover:bg-amber-50 dark:hover:bg-amber-500/12 rounded-lg transition-colors" title="بایگانی">
-                                <Archive size={13} className="text-muted-foreground" />
+                                <Archive size="1rem" className="text-muted-foreground" />
                               </button>
                             )}
                           </div>

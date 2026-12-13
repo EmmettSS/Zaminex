@@ -1,3 +1,4 @@
+from apps.common.testing import CRMClient
 import io
 
 from django.contrib.auth import get_user_model
@@ -11,6 +12,7 @@ User = get_user_model()
 
 
 class ReferenceDataDetailRouteTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())
@@ -85,6 +87,7 @@ class ReferenceDataDetailRouteTests(TestCase):
 
 
 class ArchivedFollowUpDetailRouteTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         cls.admin = User.objects.create_user(

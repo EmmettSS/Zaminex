@@ -1,3 +1,4 @@
+from apps.common.testing import CRMClient
 import io
 
 from django.contrib.auth import get_user_model
@@ -14,6 +15,7 @@ User = get_user_model()
 
 
 class HierarchyModelTests(TestCase):
+    client_class = CRMClient
     def setUp(self):
         self.province = Province.objects.create(name="mazandaran", display_name="مازندران")
         self.city = City.objects.create(
@@ -63,6 +65,7 @@ class HierarchyModelTests(TestCase):
 
 
 class NeighborhoodSyncTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         cls.agent = User.objects.create_user(
@@ -116,6 +119,7 @@ class NeighborhoodSyncTests(TestCase):
 
 
 class LocationAPITests(CacheClearingMixin, TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         cls.admin = User.objects.create_user(
@@ -247,6 +251,7 @@ class LocationAPITests(CacheClearingMixin, TestCase):
 
 
 class PropertyLocationAPITests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())
@@ -282,6 +287,7 @@ class PropertyLocationAPITests(TestCase):
                 "internalCode": "LOC-1",
                 "propertyTypeRef": self.apartment.pk,
                 "area": 120,
+                "beds": 2,
                 "districtId": self.district.pk,
                 "fullAddress": "ساری",
                 "consultant": self.agent.pk,
@@ -308,6 +314,7 @@ class PropertyLocationAPITests(TestCase):
                 "internalCode": "LOC-2",
                 "propertyTypeRef": self.apartment.pk,
                 "area": 90,
+                "beds": 2,
                 "district": "محله آزاد",
                 "fullAddress": "ساری",
                 "consultant": self.agent.pk,
@@ -327,6 +334,7 @@ class PropertyLocationAPITests(TestCase):
                 "internalCode": "LOC-3",
                 "propertyTypeRef": self.apartment.pk,
                 "area": 120,
+                "beds": 2,
                 "districtId": self.district.pk,
                 "fullAddress": "ساری",
                 "consultant": self.agent.pk,
@@ -340,6 +348,7 @@ class PropertyLocationAPITests(TestCase):
 
 
 class DistrictMigrationCommandTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         cls.agent = User.objects.create_user(
@@ -440,6 +449,7 @@ class DistrictMigrationCommandTests(TestCase):
 
 
 class LocationCreateAPITests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         cls.admin = User.objects.create_user(
@@ -544,6 +554,7 @@ class LocationCreateAPITests(TestCase):
 
 
 class SystemKeyGenerationTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         cls.admin = User.objects.create_user(

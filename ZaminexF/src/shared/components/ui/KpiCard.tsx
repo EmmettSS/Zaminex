@@ -11,7 +11,7 @@ function KpiCard({ label, value, sub, icon, trend, trendUp, color }: {
     <Card className="p-5">
       <div className="flex items-start justify-between mb-3">
         <div className={cx("w-10 h-10 rounded-xl flex items-center justify-center", color || "bg-primary/10 text-primary")}>{icon}</div>
-        {trend && <span className={cx("flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full", trendUp ? "bg-emerald-50 dark:bg-emerald-500/12 text-emerald-600 dark:text-emerald-300" : "bg-red-50 dark:bg-red-500/12 text-red-500 dark:text-red-300")}>{trendUp ? <ChevronUp size={11} /> : <ChevronDown size={11} />}{trend}</span>}
+        {trend && <span className={cx("flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full", trendUp ? "bg-emerald-50 dark:bg-emerald-500/12 text-emerald-600 dark:text-emerald-300" : "bg-red-50 dark:bg-red-500/12 text-red-500 dark:text-red-300")}>{trendUp ? <ChevronUp size="1rem" /> : <ChevronDown size="1rem" />}{trend}</span>}
       </div>
       <div className="text-2xl font-bold text-foreground tracking-tight">{value}</div>
       <div className="text-sm text-muted-foreground mt-0.5 font-medium">{label}</div>

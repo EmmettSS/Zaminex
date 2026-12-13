@@ -51,7 +51,7 @@ class Command(BaseCommand):
             user.set_password(password)
             user.save()
             user.groups.clear()
-            general_manager_group, _ = Group.objects.get_or_create(name="GENERAL_MANAGER")
+            general_manager_group, _ = Group.objects.get_or_create(name="SYSTEM_MANAGER")
             user.groups.add(general_manager_group)
             AdminProfile.objects.get_or_create(
                 user=user,
@@ -61,7 +61,7 @@ class Command(BaseCommand):
                 },
             )
 
-        self.stdout.write(self.style.SUCCESS("حساب مدیرکل با موفقیت آماده شد؛ رمز عبور نمایش داده نمی‌شود."))
+        self.stdout.write(self.style.SUCCESS("حساب مدیر سیستم با موفقیت آماده شد؛ رمز عبور نمایش داده نمی‌شود."))
 
     def _prompt_for_password(self, user):
         for _attempt in range(3):

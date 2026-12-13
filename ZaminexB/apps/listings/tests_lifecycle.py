@@ -9,10 +9,10 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.test import TestCase
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient
 
-from apps.basics.models import DealType, DealTypeVersion
-from apps.basics.terms import default_terms_schema
+from apps.basics.models import DealType
+from apps.common.test_deal_schemas import published_version_for_test
 from apps.listings.models import Listing, ListingVersion
 from apps.properties.models import Property
 
@@ -25,8 +25,8 @@ class ListingLifecycleTests(TestCase):
         self.agent = User.objects.create_user(username="lifecycle-agent", password="pw", role="AGENT")
         self.client = APIClient()
         self.client.force_authenticate(self.agent)
-        self.sale = DealType.objects.create(name="sale", display_name="فروش", family="SALE")
-        self.version = DealTypeVersion.objects.create(deal_type=self.sale, version_number=1, family="SALE", terms_schema=default_terms_schema("SALE"), status="PUBLISHED")
+        self.sale, _ = DealType.objects.get_or_create(name="sale", defaults={"display_name": "فروش"})
+        self.version = published_version_for_test(self.sale)
         self.property = Property.objects.create(title="ملک چرخه", consultant=self.agent, area=90, address="نشانی", deal_type="SALE", review_status=Property.ReviewStatus.APPROVED, status=Property.Status.AVAILABLE)
         self.listing = self.create_listing()
 
@@ -37,6 +37,7 @@ class ListingLifecycleTests(TestCase):
 
     def test_every_creation_and_change_records_an_immutable_snapshot(self):
         self.assertEqual(self.listing.version, 1)
+        self.listing.terms = {"sale_price": "2000"}
         self.listing.sale_price = Decimal("2000")
         self.listing.save()
         self.listing.refresh_from_db()
@@ -87,6 +88,7 @@ class ListingLifecycleTests(TestCase):
 
     def test_transition_api_reports_version_conflicts_and_records_history(self):
         stale = self.listing.version
+        self.listing.terms = {"sale_price": "1500"}
         self.listing.sale_price = Decimal("1500")
         self.listing.save()
         response = self.client.post(f"/listings/api/listings/{self.listing.pk}/transition/", {"status": "PAUSED", "version": stale}, format="json")
@@ -107,8 +109,8 @@ class VersionSnapshotMigrationTests(TestCase):
     def setUp(self):
         self.module = import_module("apps.listings.migrations.0014_propertyfile_terms_propertyfileversion")
         self.agent = User.objects.create_user(username="snapshot-agent", password="pw", role="AGENT")
-        self.sale = DealType.objects.create(name="sale", display_name="فروش", family="SALE")
-        self.version = DealTypeVersion.objects.create(deal_type=self.sale, version_number=1, family="SALE", terms_schema=default_terms_schema("SALE"), status="PUBLISHED")
+        self.sale, _ = DealType.objects.get_or_create(name="sale", defaults={"display_name": "فروش"})
+        self.version = published_version_for_test(self.sale)
         self.property = Property.objects.create(title="ملک مهاجرت", consultant=self.agent, area=80, address="نشانی", deal_type="SALE", review_status=Property.ReviewStatus.APPROVED)
         self.listing = Listing.objects.create(
             property=self.property,
@@ -119,6 +121,7 @@ class VersionSnapshotMigrationTests(TestCase):
             deal_type=self.sale,
             deal_type_version=self.version,
             sale_price=Decimal("900"),
+            terms={"sale_price": 900},
             price_details={"note": "جزئیات"},
             start_date=datetime.datetime(2026, 1, 5, 8, 30, tzinfo=datetime.timezone.utc),
             end_date=datetime.datetime(2026, 2, 5, 8, 30, tzinfo=datetime.timezone.utc),

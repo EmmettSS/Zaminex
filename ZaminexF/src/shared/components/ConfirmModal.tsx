@@ -20,10 +20,10 @@ function ConfirmModal({ open, title, message, onConfirm, onCancel, danger = fals
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm">
       <Card className="w-full max-w-sm p-6 shadow-2xl">
-        <div className={cx("w-11 h-11 rounded-xl flex items-center justify-center mb-4", danger ? "bg-red-100 dark:bg-red-500/18" : "bg-amber-50 dark:bg-amber-500/12")}><TriangleAlert size={20} className={danger ? "text-red-600 dark:text-red-300" : "text-amber-600 dark:text-amber-300"} /></div>
+        <div className={cx("w-11 h-11 rounded-xl flex items-center justify-center mb-4", danger ? "bg-red-100 dark:bg-red-500/18" : "bg-amber-50 dark:bg-amber-500/12")}><TriangleAlert size="1.25rem" className={danger ? "text-red-600 dark:text-red-300" : "text-amber-600 dark:text-amber-300"} /></div>
         <h3 className="text-base font-semibold mb-1">{title}</h3>
         <p className="text-sm text-muted-foreground mb-5">{message}</p>
-        <div className="flex gap-2 justify-end"><Btn variant="secondary" size="sm" onClick={onCancel}>انصراف</Btn><Btn variant={danger ? "danger" : "primary"} size="sm" onClick={onConfirm}><Check size={13} />تایید</Btn></div>
+        <div className="flex gap-2 justify-end"><Btn variant="secondary" size="sm" onClick={onCancel}>انصراف</Btn><Btn variant={danger ? "danger" : "primary"} size="sm" onClick={onConfirm}><Check size="1rem" />تایید</Btn></div>
       </Card>
     </div>
   );

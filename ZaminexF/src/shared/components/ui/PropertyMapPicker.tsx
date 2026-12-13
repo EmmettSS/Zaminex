@@ -1,3 +1,5 @@
+import { UtmCoordinateInput } from "./UtmCoordinateInput";
+import { mapTileOptions } from "../../lib/mapTiles";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
@@ -7,6 +9,8 @@ import {
   DEFAULT_VIEW_CENTER,
   DEFAULT_VIEW_ZOOM,
   resolvePlace,
+  searchPlaceCandidates,
+  type PlaceCandidate,
   type LatLng,
 } from "../../lib/iranLocations";
 import { apiFetch } from "../../lib/apiClient";
@@ -92,6 +96,7 @@ function PropertyMapPicker({
   cityName,
   districtName,
   csrfToken,
+  showUtmEntry = true,
 }: {
   value: LatLng | null;
   onChange: (p: LatLng) => void;
@@ -99,8 +104,11 @@ function PropertyMapPicker({
   cityName?: string;
   districtName?: string;
   csrfToken?: string;
+  showUtmEntry?: boolean;
 }) {
   const [q, setQ] = useState("");
+  const [candidates, setCandidates] = useState<PlaceCandidate[]>([]);
+  const requestId = useRef(0);
   const [searching, setSearching] = useState(false);
   const [focusTarget, setFocusTarget] = useState<{ location: LatLng; zoom: number } | null>(null);
   const [mapNotice, setMapNotice] = useState("");
@@ -164,6 +172,9 @@ function PropertyMapPicker({
 
   useEffect(() => {
     let cancelled = false;
+    const id = ++requestId.current;
+    setCandidates([]);
+    setSearching(false);
     const run = async () => {
       const name = districtName || cityName || provinceName || "";
 
@@ -177,6 +188,13 @@ function PropertyMapPicker({
         if (!value) setFocusTarget({ location: DEFAULT_VIEW_CENTER, zoom: DEFAULT_VIEW_ZOOM });
         return;
       }
+      if (districtName) {
+        const outcome = await searchPlaceCandidates(districtName, {provinceName, cityName});
+        if (cancelled || id !== requestId.current) return;
+        if (outcome.status === "found") setCandidates(outcome.candidates);
+        else showNotice(NOTICE_TEXT[outcome.status]);
+        return;
+      }
       const kind = districtName ? "district" : cityName ? "city" : "province";
       const outcome = await resolvePlace(
         name,
@@ -184,7 +202,7 @@ function PropertyMapPicker({
         { provinceName, cityName },
         { variants: true }
       );
-      if (cancelled) return;
+      if (cancelled || id !== requestId.current) return;
       if (outcome.status === "found") {
         const zoom = districtName ? 15 : cityName ? 12 : 8;
         setFocusTarget({ location: outcome.location, zoom });
@@ -213,22 +231,24 @@ function PropertyMapPicker({
 
   const handleSearch = async () => {
     if (!q.trim()) return;
+    const id = ++requestId.current;
+    setCandidates([]);
     if (noResultTimer.current) clearTimeout(noResultTimer.current);
     setMapNotice("");
     setSearching(true);
     try {
-      const outcome = await resolvePlace(q.trim(), "district", {
+      const outcome = await searchPlaceCandidates(q.trim(), {
         provinceName,
         cityName,
       });
+      if (id !== requestId.current) return;
       if (outcome.status === "found") {
-        setFocusTarget({ location: outcome.location, zoom: 15 });
-        setQ("");
+        setCandidates(outcome.candidates);
       } else {
         showNotice(NOTICE_TEXT[outcome.status]);
       }
     } finally {
-      setSearching(false);
+      if (id === requestId.current) setSearching(false);
     }
   };
 
@@ -259,15 +279,16 @@ function PropertyMapPicker({
 
   return (
     <div className="space-y-2">
+      {showUtmEntry ? <div className="flex justify-end"><UtmCoordinateInput onApply={point=>{setCenter(point);setFocusTarget({location:point,zoom:16});onChange(point);}} /></div> : null}
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
-          <Search size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Search size="1rem" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
             value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+            onChange={(e) => { setQ(e.target.value); setCandidates([]); requestId.current += 1; setSearching(false); }}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleSearch(); } }}
             placeholder="جستجوی مکان (محله، شهر، آدرس)…"
-            className="w-full pr-8 pl-3 py-2 text-sm rounded-xl border border-border bg-input-background outline-none focus:ring-2 focus:ring-ring"
+            className="w-full pr-8 pl-3 py-2 text-sm rounded-xl border border-input bg-input-background outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
         <button
@@ -276,10 +297,25 @@ function PropertyMapPicker({
           disabled={searching}
           className="px-3 py-2 rounded-xl bg-primary text-primary-foreground text-sm flex items-center gap-1.5 hover:opacity-90 transition-opacity"
         >
-          {searching ? <Loader2 size={13} className="animate-spin" /> : <Crosshair size={13} />}یافتن
+          {searching ? <Loader2 size="1rem" className="animate-spin" /> : <Crosshair size="1rem" />}یافتن
         </button>
       </div>
-      <p className="text-[11px] text-muted-foreground/80">برای جستجوی مکان به اتصال اینترنت نیاز است.</p>
+      {candidates.length > 0 && (
+        <div className="rounded-xl border border-border bg-card p-3 space-y-2" aria-label="نتایج جستجوی مکان">
+          <p className="text-sm font-medium" role="status">آدرس موردنظر را انتخاب کنید؛ سپس نقطهٔ دقیق ملک را روی نقشه تأیید کنید.</p>
+          <ul className="space-y-1 max-h-48 overflow-y-auto">
+            {candidates.map((candidate, index) => (
+              <li key={`${candidate.location.join(",")}-${index}`}>
+                <button type="button" className="w-full text-right rounded-lg px-3 py-2 text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={() => { setFocusTarget({location:candidate.location,zoom:15}); setCandidates([]); }}>
+                  {candidate.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="text-[0.875rem] text-muted-foreground/80">برای جستجوی مکان به اتصال اینترنت نیاز است.</p>
 
       <div className="isolate relative h-64 rounded-2xl overflow-hidden border border-border">
         <MapContainer
@@ -292,10 +328,7 @@ function PropertyMapPicker({
           className="zaminex-map-picker"
           style={{ height: "100%", width: "100%", cursor: "grab" }}
         >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
+          <TileLayer {...mapTileOptions} />
           <FitMapSize />
           <CenterTracker onCenter={onCenter} />
           {located.map((p) => (
@@ -316,12 +349,12 @@ function PropertyMapPicker({
           <FlyToLocation location={focusTarget?.location ?? null} zoom={focusTarget?.zoom ?? initialZoom} />
         </MapContainer>
 
-        <div className="pointer-events-none absolute bottom-2 left-2 z-[1000] bg-card/95 backdrop-blur rounded-lg px-2.5 py-1.5 text-[11px] text-muted-foreground shadow-sm font-mono">
+        <div className="pointer-events-none absolute bottom-2 left-2 z-[1000] bg-card/95 backdrop-blur rounded-lg px-2.5 py-1.5 text-[0.875rem] text-muted-foreground shadow-sm font-mono">
           {center[0].toFixed(6)}, {center[1].toFixed(6)}
         </div>
         {value && (
-          <div className="pointer-events-none absolute top-2 right-12 z-[1000] bg-card/95 rounded-lg px-2 py-1 text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-1 shadow-sm">
-            <MapPin size={11} />موقعیت ثبت شد
+          <div className="pointer-events-none absolute top-2 right-12 z-[1000] bg-card/95 rounded-lg px-2 py-1 text-[0.875rem] text-primary font-semibold flex items-center gap-1 shadow-sm">
+            <MapPin size="1rem" />موقعیت ثبت شد
           </div>
         )}
         {dirty && (
@@ -330,7 +363,7 @@ function PropertyMapPicker({
             onClick={handleConfirmCenter}
             className="absolute bottom-2 right-2 z-[1000] flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground shadow-md hover:opacity-90 transition-opacity"
           >
-            <Check size={13} />
+            <Check size="1rem" />
             تایید موقعیت ملک
           </button>
         )}
@@ -343,7 +376,7 @@ function PropertyMapPicker({
         )}
       </div>
 
-      <div className="flex flex-nowrap items-center gap-3 overflow-x-auto whitespace-nowrap text-[11px] text-muted-foreground">
+      <div className="flex flex-nowrap items-center gap-3 overflow-x-auto whitespace-nowrap text-[0.875rem] text-muted-foreground">
         <span>کشیدن نقشه برای جابه‌جایی مارکر</span>
         <span>·</span>
         <span>دکمه «تایید موقعیت ملک» برای ثبت نقطه</span>

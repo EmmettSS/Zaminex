@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.models import Group
 from django.test import RequestFactory, TestCase
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient
 
 from apps.accounts import models as account_models
 from apps.accounts.models import User
@@ -18,7 +18,6 @@ class AdminRegistrationTests(TestCase):
             models.ContactPhone,
             models.PropertyContact,
             models.PropertyRegistrationRequest,
-            models.RegistrationRequestDealType,
             models.PropertyAppraisal,
             models.PropertyReview,
             models.AssignmentHistory,
@@ -67,17 +66,19 @@ class WorkflowSettingsApiTests(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.gm = User.objects.create_user(username="gm-settings", password="x", role="AGENT")
-        self.gm.groups.add(Group.objects.get_or_create(name="GENERAL_MANAGER")[0])
+        self.gm.groups.add(Group.objects.get_or_create(name="SYSTEM_MANAGER")[0])
         self.agent = User.objects.create_user(username="agent-settings", password="x", role="AGENT")
 
     def test_general_manager_can_read_and_update_settings(self):
         self.client.force_authenticate(user=self.gm)
         response = self.client.get("/crm/api/workflow-settings/current/")
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.data["assignment_waiting_hours"], 48)
+        self.assertNotIn("assignment_waiting_hours", response.data)
         response = self.client.patch("/crm/api/workflow-settings/current/", {"assignment_waiting_hours": 72, "default_assignment_due_days": 9}, format="json")
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.data["assignment_waiting_hours"], 72)
+        self.assertNotIn("assignment_waiting_hours", response.data)
+        self.assertNotIn("extension_decision_note_required", response.data)
+        self.assertNotIn("withdrawal_decision_note_required", response.data)
         self.assertEqual(models.WorkflowSettings.objects.count(), 1)
         self.assertEqual(models.WorkflowSettings.load().default_assignment_due_days, 9)
         self.assertEqual(models.WorkflowSettings.load().updated_by, self.gm)

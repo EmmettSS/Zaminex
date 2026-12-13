@@ -1,10 +1,11 @@
+from apps.common.test_deal_schemas import published_version_for_test
 import tempfile
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.cache import cache
 from django.test import TestCase, override_settings
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient, enter_private_crm
 
 from apps.accounts.models import AdminProfile, ConsultantProfile
 from apps.basics.models import DealType
@@ -42,7 +43,7 @@ class StaffListingExploreTests(TestCase):
                 "owner.png", b"avatar-bytes", content_type="image/png"
             ),
         )
-        self.sale = DealType.objects.create(name="sale", display_name="فروش")
+        self.sale, _ = DealType.objects.get_or_create(name="sale", defaults={"display_name": "فروش"})
         self.rent = DealType.objects.create(name="rent", display_name="اجاره")
         self.available_property = Property.objects.create(
             title="آپارتمان مرکز شهر",
@@ -86,6 +87,7 @@ class StaffListingExploreTests(TestCase):
         self.anonymous_client = APIClient()
 
     def _listing(self, title, consultant, deal_type, channel, status=Listing.Status.ACTIVE):
+        preset = "RENT" if deal_type.pk == self.rent.pk else "SALE"
         if Listing.objects.filter(property=self.available_property, deal_type=deal_type).exists():
             suffix = Listing.objects.count() + DealType.objects.count()
             deal_type = DealType.objects.create(name=f"{deal_type.name}-{suffix}", display_name=deal_type.display_name)
@@ -95,9 +97,43 @@ class StaffListingExploreTests(TestCase):
             publish_channel=channel,
             status=status,
             deal_type=deal_type,
+            deal_type_version=published_version_for_test(deal_type, preset),
+            terms={"deposit": 1, "monthly_rent": 1} if preset == "RENT" else {"sale_price": 1},
             created_by=consultant,
             assigned_to=consultant,
         )
+
+    def test_staff_details_expose_recorded_property_facilities_without_turning_missing_into_false(self):
+        from apps.basics.models import Attribute, PropertyType, PropertyUsage, PropertyTypeAttribute
+        from apps.properties.models import PropertyAttributeValue
+        usage = PropertyUsage.objects.create(name="compare-usage", display_name="مسکونی")
+        kind = PropertyType.objects.create(name="compare-kind", display_name="آپارتمان", property_usage=usage)
+        parking = Attribute.objects.create(name="compare_parking", display_name="پارکینگ", data_type="boolean", entity="property", is_facility=True)
+        missing = Attribute.objects.create(name="compare_pool", display_name="استخر", data_type="boolean", entity="property", is_facility=True)
+        for attribute in (parking, missing):
+            PropertyTypeAttribute.objects.create(property_type=kind, attribute=attribute)
+        self.available_property.property_type_ref = kind
+        self.available_property.save(update_fields=["property_type_ref"])
+        PropertyAttributeValue.objects.create(property=self.available_property, attribute=parking, value_boolean=False)
+        response = self.agent_client.get(f"/listings/api/listings/explore/{self.own_listing.pk}/")
+        self.assertEqual(response.status_code, 200, response.content)
+        features = {row["name"]: row for row in response.data["propertyAttributeDetails"]}
+        self.assertIs(features[parking.name]["value"], False)
+        self.assertNotIn(missing.name, features)
+
+    def test_amount_ranges_are_inclusive_and_reject_reversed_bounds(self):
+        self.assertEqual(self._explore(query="&areaMin=200&areaMax=100").status_code, 400)
+        self.assertEqual(self._explore(query="&areaMin=%20&areaMax=100").status_code, 200)
+        for prefix, field in (("sale", "sale_price"), ("deposit", "deposit"), ("rent", "monthly_rent")):
+            Listing.objects.filter(pk=self.own_listing.pk).update(**{field: 1000})
+            Listing.objects.filter(pk=self.other_listing.pk).update(**{field: 2000})
+            response = self._explore(query=f"&{prefix}Min=1000&{prefix}Max=1000")
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assertEqual([row["id"] for row in response.data["results"]], [self.own_listing.pk])
+            invalid = self._explore(query=f"&{prefix}Min=2000&{prefix}Max=1000")
+            self.assertEqual(invalid.status_code, 400, invalid.content)
+            negative = self._explore(query=f"&{prefix}Min=-1")
+            self.assertEqual(negative.status_code, 400, negative.content)
 
     def _explore(self, client=None, query=""):
         return (client or self.agent_client).get(
@@ -113,6 +149,7 @@ class StaffListingExploreTests(TestCase):
         self.assertEqual(len(payload["results"]), 2)
 
     def test_explore_requires_authentication(self):
+        enter_private_crm(self.anonymous_client)
         response = self._explore(self.anonymous_client)
         self.assertIn(response.status_code, (401, 403))
 
@@ -199,6 +236,7 @@ class StaffListingExploreTests(TestCase):
         not_found = self.agent_client.get("/listings/api/listings/explore/abc/")
         self.assertEqual(not_found.status_code, 404)
 
+        enter_private_crm(self.anonymous_client)
         anonymous = self.anonymous_client.get(
             f"/listings/api/listings/explore/{self.other_listing.id}/"
         )

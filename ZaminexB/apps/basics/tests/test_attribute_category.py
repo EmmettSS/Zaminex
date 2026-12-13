@@ -1,3 +1,4 @@
+from apps.common.testing import CRMClient
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 
@@ -31,6 +32,7 @@ class ClassifyAttributeTests(SimpleTestCase):
 
 
 class AttributeCategoryApiTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         cls.admin = User.objects.create_user(

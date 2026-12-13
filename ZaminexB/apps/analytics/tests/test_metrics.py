@@ -1,10 +1,12 @@
+from apps.common.testing import enter_private_crm
+from apps.common.testing import CRMClient
 from datetime import date, timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient
 
 from apps.accounts.models import ConsultantProfile, UserRole
 from apps.analytics.metrics import (
@@ -28,6 +30,7 @@ User = get_user_model()
 
 
 class MetricsUnitTests(TestCase):
+    client_class = CRMClient
     def test_price_per_sqm_and_spatial_density(self):
         self.assertIsNone(price_per_sqm(100, 0))
         self.assertEqual(price_per_sqm(200_000_000, 100), 2_000_000.0)
@@ -166,6 +169,7 @@ class MetricsUnitTests(TestCase):
 
 
 class AnalyticsAPITests(TestCase):
+    client_class = CRMClient
     def setUp(self):
         self.client = APIClient()
         self.admin = User.objects.create_user(
@@ -205,7 +209,12 @@ class AnalyticsAPITests(TestCase):
             start_date=timezone.now() - timedelta(days=5),
         )
 
+        # This class tests report values; grant the report capability explicitly.
+        from django.contrib.auth.models import Group, Permission
+        Group.objects.get(name="AGENT").permissions.add(Permission.objects.get(codename="analytics.view"))
+
     def test_analytics_endpoints_require_auth(self):
+        enter_private_crm(self.client)
         for path in [
             "/common/api/analytics/consultants/",
             "/common/api/analytics/properties/",
@@ -351,7 +360,7 @@ class AnalyticsAPITests(TestCase):
             address="B",
             latitude=35.8,
             longitude=51.5,
-            is_shared=True,
+
         )
         other_agent = User.objects.create_user(
             username="agent_metrics_3", password="pass12345", role=UserRole.AGENT
@@ -409,6 +418,7 @@ class AnalyticsAPITests(TestCase):
 
 
 class ConsultantRankingMetricsTests(TestCase):
+    client_class = CRMClient
     def setUp(self):
         self.closer = User.objects.create_user(username="closer", password="pw", role=UserRole.AGENT)
         self.worker = User.objects.create_user(username="worker", password="pw", role=UserRole.AGENT)

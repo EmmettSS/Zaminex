@@ -1,10 +1,11 @@
+from apps.common.testing import CRMClient
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
 from django.core.cache import cache as django_cache
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient
 
 from apps.accounts.models import UserRole
 
@@ -57,6 +58,7 @@ class _AnalyticsDataMixin:
 
 
 class BatchedLookupEquivalenceTests(_AnalyticsDataMixin, TestCase):
+    client_class = CRMClient
     def setUp(self):
         self._make_users()
         self.p1 = self._make_property(self.admin, "P1")
@@ -144,6 +146,7 @@ class BatchedLookupEquivalenceTests(_AnalyticsDataMixin, TestCase):
 
 
 class AnalyticsQueryScaleTests(_AnalyticsDataMixin, TestCase):
+    client_class = CRMClient
     def setUp(self):
         self._make_users()
         self.client = APIClient()
@@ -204,6 +207,7 @@ class AnalyticsQueryScaleTests(_AnalyticsDataMixin, TestCase):
 
 
 class AnalyticsPaginationTests(_AnalyticsDataMixin, TestCase):
+    client_class = CRMClient
     def setUp(self):
         self._make_users()
         self.client = APIClient()
@@ -249,6 +253,7 @@ class AnalyticsPaginationTests(_AnalyticsDataMixin, TestCase):
 
 
 class DashboardAggregateTests(_AnalyticsDataMixin, TestCase):
+    client_class = CRMClient
     def setUp(self):
         self._make_users()
         self.client = APIClient()
@@ -289,6 +294,7 @@ class DashboardAggregateTests(_AnalyticsDataMixin, TestCase):
 
 
 class RoleScopingTests(_AnalyticsDataMixin, TestCase):
+    client_class = CRMClient
     def setUp(self):
         self._make_users()
         self.other = User.objects.create_user(

@@ -1,3 +1,7 @@
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+from django.utils import timezone
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import filters, permissions, status, viewsets
 from rest_framework.decorators import action
@@ -13,7 +17,7 @@ from apps.common.date_filters import (
 )
 from apps.common.pagination import LargeListPagination
 
-from apps.crm.services.followup_workflow import complete_follow_up, create_follow_up, reschedule_follow_up
+from apps.crm.services.followup_workflow import archive_follow_up, complete_follow_up, create_follow_up, reschedule_follow_up, update_follow_up
 
 from .models import FollowUp, FollowUpStatus
 from .serializers import (
@@ -36,7 +40,7 @@ def convert_command_errors(func):
 
 class FollowUpViewSet(viewsets.ModelViewSet):
     queryset = FollowUp.objects.select_related(
-        "consultant", "property", "property_case", "property_case__contact",
+        "range_route", "contact", "created_by__consultant_profile", "linked_task", "consultant__consultant_profile", "property", "property_case", "property_case__contact",
         "inquiry", "inquiry__contact",
     ).all().order_by("-updated_at", "-created_at")
     permission_classes = [permissions.IsAuthenticated]
@@ -59,6 +63,11 @@ class FollowUpViewSet(viewsets.ModelViewSet):
     ordering_fields = ["scheduled_at", "created_at", "updated_at", "probability"]
     ordering = ["-updated_at", "-created_at"]
 
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if request.method in {"GET", "HEAD"}:
+            require_permission(request.user, "followup.view")
+
     def get_queryset(self):
         queryset = super().get_queryset()
         user = self.request.user
@@ -68,12 +77,31 @@ class FollowUpViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(consultant_id__in=ids)
 
         from apps.crm import services as crm_services
-        from django.db.models import Q
+        from django.db.models import F, Q
 
         queryset = queryset.filter(
             (Q(property_case__isnull=True) | crm_services.case_visibility_filter(user, "property_case"))
             & (Q(inquiry__isnull=True) | crm_services.case_visibility_filter(user, "inquiry"))
         )
+
+        origin = self.request.query_params.get("origin")
+        if origin == "self":
+            queryset = queryset.filter(created_by_id=F("consultant_id"))
+        elif origin == "assigned":
+            queryset = queryset.filter(created_by__isnull=False).exclude(created_by_id=F("consultant_id"))
+        elif origin == "unknown":
+            queryset = queryset.filter(created_by__isnull=True)
+        category = self.request.query_params.get("category")
+        if category == "supply":
+            queryset = queryset.filter(range_route__listing__isnull=False)
+        elif category == "property":
+            queryset = queryset.filter(property_case__isnull=False)
+        elif category == "inquiry":
+            queryset = queryset.filter(inquiry__isnull=False)
+        elif category == "followup":
+            queryset = queryset.filter(property_case__isnull=True, inquiry__isnull=True).exclude(range_route__listing__isnull=False)
+        elif category in {"appraisal", "viewing", "contract", "other"}:
+            queryset = queryset.none()
 
         archived = self.request.query_params.get("archived")
         consultant_id = self.request.query_params.get("consultantId")
@@ -106,6 +134,23 @@ class FollowUpViewSet(viewsets.ModelViewSet):
 
         if type_value:
             queryset = queryset.filter(follow_up_type=type_value)
+
+        work_status = self.request.query_params.get("workStatus")
+        now = timezone.now()
+        tehran = ZoneInfo("Asia/Tehran")
+        today = timezone.localtime(now, tehran).date()
+        day_start = datetime.combine(today, time.min, tzinfo=tehran)
+        tomorrow = datetime.combine(today + timedelta(days=1), time.min, tzinfo=tehran)
+        if work_status in {"open", "overdue", "today", "upcoming"}:
+            queryset = queryset.filter(status=FollowUpStatus.SCHEDULED, is_archived=False)
+            if work_status == "overdue":
+                queryset = queryset.filter(scheduled_at__lt=now)
+            elif work_status == "today":
+                queryset = queryset.filter(scheduled_at__gte=day_start, scheduled_at__lt=tomorrow)
+            elif work_status == "upcoming":
+                queryset = queryset.filter(scheduled_at__gte=tomorrow)
+        elif work_status == "completed":
+            queryset = queryset.filter(status=FollowUpStatus.COMPLETED, is_archived=False)
 
         scheduled_from = parse_gregorian_date(
             self.request.query_params.get("scheduledDateFrom"), "scheduledDateFrom"
@@ -142,6 +187,7 @@ class FollowUpViewSet(viewsets.ModelViewSet):
         output = FollowUpListSerializer(instance, context=self.get_serializer_context())
         return Response(output.data, status=status.HTTP_201_CREATED)
 
+    @convert_command_errors
     def update(self, request, *args, **kwargs):
         require_permission(
             request.user, "followup.manage", "شما اجازه ویرایش پیگیری را ندارید."
@@ -150,7 +196,7 @@ class FollowUpViewSet(viewsets.ModelViewSet):
         instance = self.get_object()
         serializer = self.get_serializer(instance, data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
-        instance = serializer.save()
+        instance = update_follow_up(instance.pk, request.user, serializer.validated_data, request.data)
         output = FollowUpListSerializer(instance, context=self.get_serializer_context())
         return Response(output.data)
 
@@ -177,25 +223,30 @@ class FollowUpViewSet(viewsets.ModelViewSet):
         require_permission(
             request.user, "followup.manage", "شما اجازه حذف پیگیری را ندارید."
         )
+        instance = self.get_object()
+        if instance.linked_task_id:
+            raise ValidationError({"detail": "این پیگیری وظیفهٔ مرتبط دارد؛ برای حفظ سابقه آن را بایگانی کنید."})
         return super().destroy(request, *args, **kwargs)
 
     @action(detail=True, methods=["post"])
+    @convert_command_errors
     def archive(self, request, pk=None):
         require_permission(
             request.user, "followup.manage", "شما اجازه بایگانی پیگیری را ندارید."
         )
         instance = self.get_object()
-        instance.archive()
+        instance = archive_follow_up(instance.pk, request.user, True, request.data)
         serializer = FollowUpArchiveSerializer({"is_archived": instance.is_archived})
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=["post"])
+    @convert_command_errors
     def unarchive(self, request, pk=None):
         require_permission(
             request.user, "followup.manage", "شما اجازه بازگردانی پیگیری را ندارید."
         )
         instance = self.get_object()
-        instance.unarchive()
+        instance = archive_follow_up(instance.pk, request.user, False, request.data)
         serializer = FollowUpArchiveSerializer({"is_archived": instance.is_archived})
         return Response(serializer.data, status=status.HTTP_200_OK)
 

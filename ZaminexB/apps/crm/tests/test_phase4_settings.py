@@ -1,6 +1,6 @@
 from django.test import TestCase
 
-from apps.basics.models import DealTypeFamily, DealTypeVersion
+from apps.basics.models import DealTypeVersion
 
 from .phase4_support import Phase4FixtureMixin
 
@@ -10,7 +10,8 @@ class DealTypeSettingsTests(Phase4FixtureMixin, TestCase):
         return DealTypeVersion.objects.create(
             deal_type=self.deal_type,
             version_number=2,
-            family=DealTypeFamily.SALE,
+            behavior_revision=self.sale_version.behavior_revision,
+            terms_schema=self.sale_version.terms_schema,
             created_by=self.admin,
         )
 

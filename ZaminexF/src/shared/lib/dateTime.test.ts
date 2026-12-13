@@ -1,32 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { localDateTimeParts, localDateTimeToIso } from "./dateTime";
-
-describe("CRM date-time conversion", () => {
-  it("keeps date and hour aligned with the browser's local time", () => {
-    const source = "2026-10-22T10:45:00Z";
-    const parsed = new Date(source);
-    const parts = localDateTimeParts(source);
-    const pad = (part: number) => String(part).padStart(2, "0");
-
-    expect(parts).toEqual({
-      date: `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}`,
-      time: `${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`,
-    });
-    expect(localDateTimeToIso(parts.date, parts.time)).toBe(
-      new Date(`${parts.date}T${parts.time}:00`).toISOString(),
-    );
+import { formatJalaliDT, formatJalaliFromDT, formatJalaliDateTime } from "./jdate";
+describe("Tehran CRM dates", () => {
+  it("uses Tehran independently of device timezone and round trips", () => {
+    const parts = localDateTimeParts("2026-10-31T22:00:00Z");
+    expect(parts).toEqual({date: "2026-11-01", time: "01:30"});
+    expect(localDateTimeToIso(parts.date, parts.time)).toBe("2026-10-31T22:00:00.000Z");
   });
-
-  it("uses a practical local time for an existing date-only value", () => {
-    expect(localDateTimeParts("2026-10-22")).toEqual({
-      date: "2026-10-22",
-      time: "09:00",
-    });
+  it("aligns display helpers at the Tehran day boundary", () => {
+    const value = "2026-10-31T22:00:00Z";
+    expect(formatJalaliDT(value)).toBe(formatJalaliDateTime(value).full);
+    expect(formatJalaliFromDT(value)).toBe("۱۰ آبان ۱۴۰۵");
   });
-
-  it("rejects empty or malformed date-time parts", () => {
-    expect(localDateTimeToIso("", "09:00")).toBe("");
-    expect(localDateTimeToIso("2026-10-22", "not-a-time")).toBe("");
-    expect(localDateTimeParts("not-a-date").date).toBe("");
+  it("does not display an invented time for date-only data", () => {
+    expect(formatJalaliDateTime("2026-11-01").time).toBe("");
+  });
+  it("rejects impossible dates or missing and invalid times", () => {
+    for (const [date,time] of [["2026-02-30","09:00"],["2026-10-22","25:00"],["2026-10-22",""]])
+      expect(localDateTimeToIso(date,time)).toBe("");
   });
 });

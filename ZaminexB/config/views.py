@@ -8,6 +8,10 @@ from apps.accounts.presentation import build_initial_data
 @ensure_csrf_cookie
 @login_required
 def dashboard(request, app_path=""):
+    if app_path == "consultants" or app_path.startswith("consultants/"):
+        target = "/app/staff" + app_path[len("consultants"):] + "/"
+        query = request.META.get("QUERY_STRING", "")
+        return redirect(target + ("?" + query if query else ""))
     return render(
         request,
         "dashboard.html",

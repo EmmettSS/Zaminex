@@ -465,3 +465,46 @@ describe("resolvePlace / resolvePlaceCoordinates", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+it("lists ambiguous district addresses within the selected city without picking the first", async () => {
+  const { searchPlaceCandidates } = await import("./iranLocations");
+  const fetchMock = vi.fn(async () => jsonResponse([
+    {lat:36.5,lon:53,displayName:"کوچه معلم، ساری، مازندران",address:{city:"ساری",state:"مازندران"}},
+    {lat:36.6,lon:53.1,displayName:"خیابان معلم، ساری، مازندران",address:{city:"ساری",state:"مازندران"}},
+    {lat:35,lon:51,displayName:"معلم تهران",address:{city:"تهران",state:"تهران"}},
+  ]));
+  vi.stubGlobal("fetch",fetchMock);
+  const outcome = await searchPlaceCandidates("معلم",{cityName:"ساری",provinceName:"مازندران"});
+  expect(outcome.status).toBe("found");
+  if(outcome.status === "found") expect(outcome.candidates.map(c=>c.label)).toEqual(["کوچه معلم، ساری، مازندران","خیابان معلم، ساری، مازندران"]);
+  expect(paramsOf(fetchMock.mock.calls[0][0]).get("limit")).toBe("5");
+  expect(qOf(String(fetchMock.mock.calls[0][0]))).toBe("معلم, ساری, مازندران");
+});
+
+it("keeps provider coordinates as an honest fallback label rather than inventing a street name", async () => {
+  const {searchPlaceCandidates}=await import("./iranLocations");
+  vi.stubGlobal("fetch",vi.fn(async()=>jsonResponse([{lat:36.5,lon:53,address:{}}])));
+  const outcome=await searchPlaceCandidates("معلم");
+  expect(outcome).toEqual({status:"found",candidates:[{location:[36.5,53],label:"36.500000, 53.000000"}]});
+});
+it("does not broaden a failed candidate search outside the selected city",async()=>{
+  const {searchPlaceCandidates}=await import("./iranLocations");
+  const fetchMock=vi.fn(async()=>jsonResponse([{lat:36.4,lon:52,address:{city:"بابل",state:"مازندران"}}]));
+  vi.stubGlobal("fetch",fetchMock);
+  expect(await searchPlaceCandidates("معلم",{cityName:"ساری",provinceName:"مازندران"})).toEqual({status:"not_found"});
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+it("requires verifiable metadata for every selected geographic scope",async()=>{
+  const {searchPlaceCandidates}=await import("./iranLocations");
+  const fetchMock=vi.fn(async()=>jsonResponse([
+    {lat:36.5,lon:53,address:{}},
+    {lat:36.51,lon:53.01,address:{state:"مازندران"}},
+    {lat:36.52,lon:53.02,address:{city:"ساری"}},
+    {lat:36.53,lon:53.03,address:{city:"شهر ساری",state:"استان مازندران"}},
+  ]));
+  vi.stubGlobal("fetch",fetchMock);
+  const outcome=await searchPlaceCandidates("معلم",{cityName:"ساری",provinceName:"مازندران"});
+  expect(outcome.status).toBe("found");
+  if(outcome.status === "found")expect(outcome.candidates.map(c=>c.location)).toEqual([[36.53,53.03]]);
+  expect(paramsOf(fetchMock.mock.calls[0][0]).get("bounded")).toBe("1");
+});

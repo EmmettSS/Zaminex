@@ -1,3 +1,5 @@
+from apps.common.test_deal_schemas import published_version_for_test, versioned_listing_api_payload
+from apps.common.testing import enter_private_crm
 import datetime
 from decimal import Decimal
 
@@ -19,6 +21,14 @@ from apps.properties.models import Property
 User = get_user_model()
 
 
+def current_supply_payload_for_test(payload):
+    """Explicit versioned input for the same property-scoped route CRM uses."""
+    data = versioned_listing_api_payload(payload)
+    names = {"dealType": "deal_type", "dealTypeVersion": "deal_type_version",
+             "publishChannel": "publish_channel", "salePrice": "sale_price"}
+    return {names.get(key, key): value for key, value in data.items()}
+
+
 class ListingSoldAndRevenueTests(TestCase):
     def setUp(self):
         cache.clear()
@@ -26,6 +36,7 @@ class ListingSoldAndRevenueTests(TestCase):
         self.admin = User.objects.create_user(username="admin_user", password="pw", role="ADMIN")
         self.agent = User.objects.create_user(username="agent_user", password="pw", role="AGENT")
         self.client = APIClient()
+        enter_private_crm(self.client)
         self.client.force_authenticate(user=self.admin)
 
         self.property = Property.objects.create(
@@ -78,6 +89,7 @@ class ListingSoldAndRevenueTests(TestCase):
 
     def test_set_status_consultant_owner_can_change_status(self):
         client = APIClient()
+        enter_private_crm(client)
         client.force_authenticate(user=self.agent)
         resp = client.post(
             f"/listings/api/listings/{self.listing_sale.id}/set_status/",
@@ -166,6 +178,7 @@ class ListingSoldAndRevenueTests(TestCase):
         self.listing_sale.save()
 
         agent = APIClient()
+        enter_private_crm(agent)
         agent.force_authenticate(user=self.agent)
         res = agent.get("/listings/api/listings/")
         self.assertEqual(res.status_code, 200)
@@ -199,6 +212,7 @@ class ListingSoldAndRevenueTests(TestCase):
             assigned_to=other_agent,
         )
         agent = APIClient()
+        enter_private_crm(agent)
         agent.force_authenticate(user=self.agent)
         response = agent.get("/listings/api/listings/?include_sold=true&page_size=100")
         self.assertEqual(response.status_code, 200)
@@ -208,25 +222,27 @@ class ListingSoldAndRevenueTests(TestCase):
 
     def test_consultant_create_assigns_listing_to_self(self):
         agent = APIClient()
+        enter_private_crm(agent)
         agent.force_authenticate(user=self.agent)
         response = agent.post(
-            "/listings/api/listings/",
-            {
+            f"/crm/api/properties/{self.property.pk}/listings/",
+            current_supply_payload_for_test({
                 "title": "آگهی مسئول خودم",
+                "status": "ACTIVE",
                 "property": self.property.id,
                 "publishChannel": "WEBSITE",
-            },
+            }),
             format="json",
         )
-        self.assertEqual(response.status_code, 201, response.content[:400])
+        self.assertEqual(response.status_code, 200, response.content[:400])
         self.assertEqual(response.json()["assigned_to"], self.agent.id)
         self.assertEqual(response.json()["created_by"], self.agent.id)
         self.assertEqual(response.json()["status"], Listing.Status.ACTIVE)
 
         listing_id = response.json()["id"]
-        direct_update = agent.patch(
-            f"/listings/api/listings/{listing_id}/",
-            {"status": Listing.Status.ACTIVE},
+        direct_update = agent.post(
+            f"/crm/api/properties/{self.property.pk}/listings/",
+            {"deal_type": response.json()["dealType"], "status": Listing.Status.ACTIVE},
             format="json",
         )
         self.assertEqual(direct_update.status_code, 200)
@@ -241,13 +257,15 @@ class ListingSoldAndRevenueTests(TestCase):
         self.assertEqual(rejection.status_code, 410, rejection.content[:400])
         self.assertEqual(Listing.objects.get(pk=listing_id).status, Listing.Status.ACTIVE)
 
-        resubmitted = agent.patch(
-            f"/listings/api/listings/{listing_id}/",
-            {"description": "توضیحات اصلاح‌شده"},
+        resubmitted = agent.post(
+            f"/crm/api/properties/{self.property.pk}/listings/",
+            {"deal_type": response.json()["dealType"], "description": "توضیحات اصلاح‌شده"},
             format="json",
         )
         self.assertEqual(resubmitted.status_code, 200, resubmitted.content[:400])
         self.assertEqual(resubmitted.json()["status"], Listing.Status.ACTIVE)
+        self.assertEqual(resubmitted.json()["id"], listing_id)
+        self.assertEqual(Listing.objects.filter(property=self.property, deal_type_id=response.json()["dealType"]).count(), 1)
 
         approved = self.client.post(f"/listings/api/listings/{listing_id}/approve/")
         self.assertEqual(approved.status_code, 410, approved.content[:400])
@@ -257,6 +275,7 @@ class ListingSoldAndRevenueTests(TestCase):
             username="reassign-agent", password="pw", role="AGENT"
         )
         agent = APIClient()
+        enter_private_crm(agent)
         agent.force_authenticate(user=self.agent)
         response = agent.patch(
             f"/listings/api/listings/{self.listing_sale.id}/",
@@ -328,6 +347,7 @@ class ListingSoldAndRevenueTests(TestCase):
         self.assertEqual(res.json()["status"], "SOLD")
 
         agent = APIClient()
+        enter_private_crm(agent)
         agent.force_authenticate(user=self.agent)
         res_agent = agent.get(f"/listings/api/listings/{self.listing_sale.id}/")
         self.assertEqual(res_agent.status_code, 200, res_agent.content[:300])
@@ -397,6 +417,7 @@ class ListingSoldAndRevenueTests(TestCase):
             username="reassign-agent", password="pw", role="AGENT"
         )
         agent = APIClient()
+        enter_private_crm(agent)
         agent.force_authenticate(user=self.agent)
         response = agent.patch(
             f"/listings/api/listings/{self.listing_sale.id}/",
@@ -468,6 +489,7 @@ class ListingSoldAndRevenueTests(TestCase):
         self.assertEqual(res.json()["status"], "SOLD")
 
         agent = APIClient()
+        enter_private_crm(agent)
         agent.force_authenticate(user=self.agent)
         res_agent = agent.get(f"/listings/api/listings/{self.listing_sale.id}/")
         self.assertEqual(res_agent.status_code, 200, res_agent.content[:300])
@@ -623,10 +645,12 @@ class MonthlyRevenueJalaliTests(TestCase):
             name="mortgage_rent",
             defaults={"display_name": "رهن و اجاره", "sort_order": 2},
         )
+        # A deposit-only rental is an explicit current behavior, with zero rent.
         deal_full_mortgage, _ = DealType.objects.get_or_create(
             name="full_mortgage",
             defaults={"display_name": "رهن کامل", "sort_order": 3},
         )
+        mortgage_version = published_version_for_test(deal_full_mortgage, "RENT")
 
         p1 = Property.objects.create(
             title="ملک فروش", internal_code="C1", consultant=self.agent,
@@ -636,6 +660,8 @@ class MonthlyRevenueJalaliTests(TestCase):
             property=p1, title="فروش", publish_channel="WEBSITE",
             created_by=self.agent, status=Listing.Status.SOLD,
             sale_price=Decimal("3000000000"), deal_type=deal_sale,
+            deal_type_version=published_version_for_test(deal_sale),
+            terms={"sale_price": 3000000000},
         )
         self._force_updated(l1, (jtoday.year, jtoday.month))
 
@@ -648,6 +674,8 @@ class MonthlyRevenueJalaliTests(TestCase):
             created_by=self.agent, status=Listing.Status.SOLD,
             deposit=Decimal("500000000"), monthly_rent=Decimal("10000000"),
             deal_type=deal_mortgage_rent,
+            deal_type_version=published_version_for_test(deal_mortgage_rent, "RENT"),
+            terms={"deposit": 500000000, "monthly_rent": 10000000},
         )
         self._force_updated(l2, (jtoday.year, jtoday.month))
 
@@ -656,9 +684,10 @@ class MonthlyRevenueJalaliTests(TestCase):
             area=100, address="تهران", status=Property.Status.SOLD,
         )
         l3 = Listing.objects.create(
-            property=p3, title="رهن", publish_channel="WEBSITE",
-            created_by=self.agent, status=Listing.Status.SOLD,
-            deposit=Decimal("2000000000"), deal_type=deal_full_mortgage,
+            property_id=p3.pk, title="رهن", publish_channel="WEBSITE",
+            created_by_id=self.agent.pk, status=Listing.Status.SOLD,
+            deposit=Decimal("2000000000"), deal_type_id=deal_full_mortgage.pk,
+            deal_type_version_id=mortgage_version.pk, terms={"deposit": 2000000000, "monthly_rent": 0},
         )
         self._force_updated(l3, (jtoday.year, jtoday.month))
 
@@ -690,6 +719,7 @@ class ListingListSerializerShapeTests(TestCase):
             username="lls-agent", password="pw", role="AGENT"
         )
         self.client = APIClient()
+        enter_private_crm(self.client)
         self.client.force_authenticate(user=self.admin)
 
         self.property = Property.objects.create(
@@ -823,6 +853,7 @@ class ListingListQueryCountTests(TestCase):
             username="lqc-admin", password="pw", role="ADMIN"
         )
         self.client = APIClient()
+        enter_private_crm(self.client)
         self.client.force_authenticate(user=self.admin)
 
     @staticmethod
@@ -923,7 +954,7 @@ class ListingExploreAndRecommendationTests(TestCase):
             neighborhood="مرکز شهر",
             review_status=Property.ReviewStatus.APPROVED,
         )
-        self.sale = DealType.objects.create(name="sale", display_name="فروش")
+        self.sale, _ = DealType.objects.get_or_create(name="sale", defaults={"display_name": "فروش"})
         self.rent = DealType.objects.create(name="rent", display_name="اجاره")
         self.sale_listing = self._listing(
             "فروش آپارتمان مرکز شهر",
@@ -957,14 +988,20 @@ class ListingExploreAndRecommendationTests(TestCase):
             self.sale,
         )
         self.client = APIClient()
+        enter_private_crm(self.client)
         self.admin_client = APIClient()
+        enter_private_crm(self.admin_client)
+        self.admin_client.force_login(self.admin)
+        enter_private_crm(self.admin_client)
         self.admin_client.force_authenticate(user=self.admin)
         self.agent_client = APIClient()
+        enter_private_crm(self.agent_client)
         self.agent_client.force_authenticate(user=self.agent)
 
     def _listing(self, title, channel, consultant, deal_type, status=Listing.Status.ACTIVE):
         from apps.basics.models import DealType
 
+        preset = "RENT" if deal_type.pk == self.rent.pk else "SALE"
         if Listing.objects.filter(property=self.property, deal_type=deal_type).exists():
             suffix = Listing.objects.count() + DealType.objects.count()
             deal_type = DealType.objects.create(name=f"{deal_type.name}-{suffix}", display_name=deal_type.display_name)
@@ -974,17 +1011,26 @@ class ListingExploreAndRecommendationTests(TestCase):
             publish_channel=channel,
             status=status,
             deal_type=deal_type,
+            deal_type_version=published_version_for_test(deal_type, preset),
+            terms={"deposit": 1, "monthly_rent": 1} if preset == "RENT" else {"sale_price": 1},
             created_by=consultant,
             assigned_to=consultant,
         )
 
-    def test_public_explore_page_is_available_without_login(self):
+    def test_explore_page_and_apis_require_login(self):
         response = self.client.get("/listings/explore/")
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response['Location'].startswith('/accounts/login/'))
+        for url in ["/listings/api/explore/", f"/listings/api/public/{self.sale_listing.id}/"]:
+            self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_authenticated_explore_page_is_available(self):
+        response = self.admin_client.get("/listings/explore/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "public-property-files-root")
 
     def test_public_explore_only_returns_active_website_listings(self):
-        response = self.client.get("/listings/api/explore/?page_size=100")
+        response = self.admin_client.get("/listings/api/explore/?page_size=100")
         self.assertEqual(response.status_code, 200, response.content[:400])
         payload = response.json()
         rows = payload["results"]
@@ -1002,15 +1048,15 @@ class ListingExploreAndRecommendationTests(TestCase):
         self.property.status = Property.Status.DRAFT
         self.property.save(update_fields=["status", "updated_at"])
 
-        response = self.client.get("/listings/api/explore/?page_size=100")
+        response = self.admin_client.get("/listings/api/explore/?page_size=100")
         self.assertEqual(response.status_code, 200, response.content[:400])
         self.assertEqual(response.json()["count"], 0)
 
-        detail = self.client.get(f"/listings/api/public/{self.sale_listing.id}/")
+        detail = self.admin_client.get(f"/listings/api/public/{self.sale_listing.id}/")
         self.assertEqual(detail.status_code, 404)
 
     def test_public_explore_filters_using_listing_deal_type(self):
-        response = self.client.get(
+        response = self.admin_client.get(
             "/listings/api/explore/?dealType=rent&page_size=100"
         )
         self.assertEqual(response.status_code, 200, response.content[:400])
@@ -1032,7 +1078,7 @@ class ListingExploreAndRecommendationTests(TestCase):
             "note": "توضیحات داخلی",
         }
         self.sale_listing.save(update_fields=["price_details"])
-        response = self.client.get(f"/listings/api/public/{self.sale_listing.id}/")
+        response = self.admin_client.get(f"/listings/api/public/{self.sale_listing.id}/")
         self.assertEqual(response.status_code, 200, response.content[:400])
         self.assertEqual(response.json()["priceDetails"], {
             "sale_price": 125000,
@@ -1042,7 +1088,7 @@ class ListingExploreAndRecommendationTests(TestCase):
     def test_public_price_details_with_non_dictionary_payload_are_empty(self):
         self.sale_listing.price_details = [125000]
         self.sale_listing.save(update_fields=["price_details"])
-        response = self.client.get(f"/listings/api/public/{self.sale_listing.id}/")
+        response = self.admin_client.get(f"/listings/api/public/{self.sale_listing.id}/")
         self.assertEqual(response.status_code, 200, response.content[:400])
         self.assertEqual(response.json()["priceDetails"], {})
 
@@ -1054,12 +1100,12 @@ class ListingExploreAndRecommendationTests(TestCase):
             "internal_code": "PRIVATE-1",
         }
         self.sale_listing.save(update_fields=["price_details"])
-        page = self.client.get(f"/listings/{self.sale_listing.id}/")
+        page = self.admin_client.get(f"/listings/{self.sale_listing.id}/")
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, "public-property-file-detail-root")
         self.assertContains(page, self.sale_listing.title)
 
-        response = self.client.get(f"/listings/api/public/{self.sale_listing.id}/")
+        response = self.admin_client.get(f"/listings/api/public/{self.sale_listing.id}/")
         self.assertEqual(response.status_code, 200, response.content[:400])
         payload = response.json()
         self.assertEqual(payload["title"], self.sale_listing.title)
@@ -1085,7 +1131,7 @@ class ListingExploreAndRecommendationTests(TestCase):
 
     def test_public_listing_detail_is_limited_to_active_website_listings(self):
         for listing in (self.rent_social_listing, self.paused_website_listing):
-            response = self.client.get(f"/listings/api/public/{listing.id}/")
+            response = self.admin_client.get(f"/listings/api/public/{listing.id}/")
             self.assertEqual(response.status_code, 404)
 
     def test_public_listing_detail_filters_property_attributes_by_property_type(self):
@@ -1175,7 +1221,7 @@ class ListingExploreAndRecommendationTests(TestCase):
         listing_condition_value.set_value("واگذاری مستقیم")
         listing_condition_value.save()
 
-        response = self.client.get(f"/listings/api/public/{self.sale_listing.id}/")
+        response = self.admin_client.get(f"/listings/api/public/{self.sale_listing.id}/")
         self.assertEqual(response.status_code, 200, response.content[:400])
         payload = response.json()
         self.assertEqual(payload["area"], self.property.area)
@@ -1283,24 +1329,23 @@ class ListingDraftReviewWorkflowTests(TestCase):
             review_status=Property.ReviewStatus.APPROVED,
         )
         self.client = APIClient()
+        enter_private_crm(self.client)
 
-    def _create_draft_listing(self):
+    def _create_active_listing(self):
         self.client.force_authenticate(user=self.agent)
         response = self.client.post(
-            "/listings/api/listings/",
-            {
+            f"/crm/api/properties/{self.property.pk}/listings/",
+            current_supply_payload_for_test({
                 "title": "آگهی پیش‌نویس",
                 "property": self.property.id,
                 "publishChannel": "WEBSITE",
+                "status": "ACTIVE",
                 "salePrice": 4000000000,
-            },
+            }),
+            format="json",
         )
-        self.assertEqual(response.status_code, 201, response.content[:400])
+        self.assertEqual(response.status_code, 200, response.content[:400])
         return Listing.objects.get(pk=response.json()["id"])
-
-    def _approve(self, listing):
-        listing.refresh_from_db()
-        return listing
 
     def _pending_review_notifications(self):
         return Notification.objects.filter(
@@ -1308,10 +1353,10 @@ class ListingDraftReviewWorkflowTests(TestCase):
         )
 
     def test_consultant_creation_is_active_without_listing_review(self):
-        listing = self._create_draft_listing()
+        listing = self._create_active_listing()
 
         self.assertEqual(listing.status, Listing.Status.ACTIVE)
-        self.assertIsNone(listing.review_requested_at)
+        self.assertEqual(listing.property.review_status, Property.ReviewStatus.APPROVED)
         self.assertFalse(self._pending_review_notifications().exists())
 
     def test_sold_action_never_overrides_a_draft_property(self):
@@ -1343,7 +1388,7 @@ class ListingDraftReviewWorkflowTests(TestCase):
         self.assertEqual(draft_property.status, Property.Status.DRAFT)
 
     def test_listing_review_endpoints_are_removed(self):
-        listing = self._create_draft_listing()
+        listing = self._create_active_listing()
 
         self.client.force_authenticate(user=self.admin)
         response = self.client.post(f"/listings/api/listings/{listing.id}/approve/")
@@ -1359,30 +1404,34 @@ class ListingDraftReviewWorkflowTests(TestCase):
         self.assertEqual(listing.status, Listing.Status.ACTIVE)
 
     def test_consultant_edit_of_a_published_listing_keeps_it_active(self):
-        listing = self._approve(self._create_draft_listing())
+        listing = self._create_active_listing()
         self.assertEqual(listing.status, Listing.Status.ACTIVE)
-        self.assertIsNone(listing.review_requested_at)
+        self.assertEqual(listing.property.review_status, Property.ReviewStatus.APPROVED)
         Notification.objects.all().delete()
 
         self.client.force_authenticate(user=self.agent)
-        response = self.client.patch(
-            f"/listings/api/listings/{listing.id}/", {"title": "آگهی بازبینی‌شده"}
+        response = self.client.post(
+            f"/crm/api/properties/{self.property.pk}/listings/",
+            {"deal_type": listing.deal_type_id, "title": "آگهی بازبینی‌شده", "version": listing.version},
+            format="json",
         )
         self.assertEqual(response.status_code, 200, response.content[:400])
 
         listing.refresh_from_db()
         self.assertEqual(listing.status, Listing.Status.ACTIVE)
-        self.assertIsNone(listing.review_requested_at)
+        self.assertEqual(listing.property.review_status, Property.ReviewStatus.APPROVED)
         self.assertFalse(self._pending_review_notifications().exists())
 
     def test_saving_a_published_listing_unchanged_keeps_it_published(self):
-        listing = self._approve(self._create_draft_listing())
+        listing = self._create_active_listing()
         Notification.objects.all().delete()
 
         self.client.force_authenticate(user=self.agent)
-        response = self.client.patch(
-            f"/listings/api/listings/{listing.id}/",
-            {"title": listing.title, "publishChannel": listing.publish_channel},
+        response = self.client.post(
+            f"/crm/api/properties/{self.property.pk}/listings/",
+            {"deal_type": listing.deal_type_id, "title": listing.title,
+             "publish_channel": listing.publish_channel, "version": listing.version},
+            format="json",
         )
         self.assertEqual(response.status_code, 200, response.content[:400])
 
@@ -1391,22 +1440,24 @@ class ListingDraftReviewWorkflowTests(TestCase):
         self.assertFalse(self._pending_review_notifications().exists())
 
     def test_editing_a_listing_does_not_create_a_review_request(self):
-        listing = self._create_draft_listing()
+        listing = self._create_active_listing()
         Notification.objects.all().delete()
 
         self.client.force_authenticate(user=self.agent)
-        response = self.client.patch(
-            f"/listings/api/listings/{listing.id}/", {"description": "توضیحات تکمیل شد."}
+        response = self.client.post(
+            f"/crm/api/properties/{self.property.pk}/listings/",
+            {"deal_type": listing.deal_type_id, "description": "توضیحات تکمیل شد.", "version": listing.version},
+            format="json",
         )
         self.assertEqual(response.status_code, 200, response.content[:400])
 
         listing.refresh_from_db()
         self.assertEqual(listing.status, Listing.Status.ACTIVE)
-        self.assertIsNone(listing.review_requested_at)
+        self.assertEqual(listing.property.review_status, Property.ReviewStatus.APPROVED)
         self.assertFalse(self._pending_review_notifications().exists())
 
     def test_admin_listing_decision_endpoints_are_gone(self):
-        listing = self._create_draft_listing()
+        listing = self._create_active_listing()
         Notification.objects.all().delete()
 
         self.client.force_authenticate(user=self.admin)
@@ -1433,6 +1484,7 @@ class ListingDraftReviewWorkflowTests(TestCase):
             assigned_to=other_agent,
         )
         agent = APIClient()
+        enter_private_crm(agent)
         agent.force_authenticate(user=self.agent)
         response = agent.get("/listings/api/listings/?include_sold=true&page_size=100")
         self.assertEqual(response.status_code, 200)
@@ -1442,25 +1494,27 @@ class ListingDraftReviewWorkflowTests(TestCase):
 
     def test_consultant_create_assigns_listing_to_self(self):
         agent = APIClient()
+        enter_private_crm(agent)
         agent.force_authenticate(user=self.agent)
         response = agent.post(
-            "/listings/api/listings/",
-            {
+            f"/crm/api/properties/{self.property.pk}/listings/",
+            current_supply_payload_for_test({
                 "title": "آگهی مسئول خودم",
+                "status": "ACTIVE",
                 "property": self.property.id,
                 "publishChannel": "WEBSITE",
-            },
+            }),
             format="json",
         )
-        self.assertEqual(response.status_code, 201, response.content[:400])
+        self.assertEqual(response.status_code, 200, response.content[:400])
         self.assertEqual(response.json()["assigned_to"], self.agent.id)
         self.assertEqual(response.json()["created_by"], self.agent.id)
         self.assertEqual(response.json()["status"], Listing.Status.ACTIVE)
 
         listing_id = response.json()["id"]
-        direct_update = agent.patch(
-            f"/listings/api/listings/{listing_id}/",
-            {"status": Listing.Status.ACTIVE},
+        direct_update = agent.post(
+            f"/crm/api/properties/{self.property.pk}/listings/",
+            {"deal_type": response.json()["dealType"], "status": Listing.Status.ACTIVE},
             format="json",
         )
         self.assertEqual(direct_update.status_code, 200)
@@ -1475,13 +1529,15 @@ class ListingDraftReviewWorkflowTests(TestCase):
         self.assertEqual(rejection.status_code, 410, rejection.content[:400])
         self.assertEqual(Listing.objects.get(pk=listing_id).status, Listing.Status.ACTIVE)
 
-        resubmitted = agent.patch(
-            f"/listings/api/listings/{listing_id}/",
-            {"description": "توضیحات اصلاح‌شده"},
+        resubmitted = agent.post(
+            f"/crm/api/properties/{self.property.pk}/listings/",
+            {"deal_type": response.json()["dealType"], "description": "توضیحات اصلاح‌شده"},
             format="json",
         )
         self.assertEqual(resubmitted.status_code, 200, resubmitted.content[:400])
         self.assertEqual(resubmitted.json()["status"], Listing.Status.ACTIVE)
+        self.assertEqual(resubmitted.json()["id"], listing_id)
+        self.assertEqual(Listing.objects.filter(property=self.property, deal_type_id=response.json()["dealType"]).count(), 1)
 
         approved = self.client.post(f"/listings/api/listings/{listing_id}/approve/")
         self.assertEqual(approved.status_code, 410, approved.content[:400])

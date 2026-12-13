@@ -1,3 +1,7 @@
+import { FieldHint } from "../../../shared/components/ui/FieldHint";
+import { formatJalaliDateTime } from "../../../shared/lib/jdate";
+import { TaskDeadline } from "../../../shared/components/TaskDeadline";
+import { TaskRelatedLink } from "../../../shared/components/TaskRelatedLink";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
 import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV } from "../../../shared/lib/types";
@@ -62,7 +66,8 @@ function calendarTaskTone(task: { status?: string; isOverdue?: boolean; due?: st
   return CALENDAR_TONES.pending;
 }
 
-function TasksCalendar({ tasks }: { tasks: any[] }) {
+function TasksCalendar({ tasks, onOpenTask }: { tasks: any[]; onOpenTask?: (id: string) => void }) {
+  const openTask = (id: string | number) => { setDayModal(null); onOpenTask?.(String(id)); };
   const t = todayJalali();
   const [viewYear, setViewYear] = useState(t.jy);
   const [viewMonth, setViewMonth] = useState(t.jm);
@@ -132,14 +137,14 @@ function TasksCalendar({ tasks }: { tasks: any[] }) {
   return (
     <div className="p-6 max-w-5xl mx-auto">
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-bold">تقویم وظایف</h1>
+        <h1 className="text-page-title font-bold">تقویم وظایف</h1>
         <div className="flex items-center gap-1 bg-card border border-border rounded-xl px-2 py-1">
           <button onClick={prevMonth} className="p-1.5 hover:bg-secondary rounded-lg">
-            <ChevronRight size={14} />
+            <ChevronRight size="1rem" />
           </button>
           <span className="text-sm font-semibold px-2">{monthLabel}</span>
           <button onClick={nextMonth} className="p-1.5 hover:bg-secondary rounded-lg">
-            <ChevronLeft size={14} />
+            <ChevronLeft size="1rem" />
           </button>
         </div>
       </div>
@@ -147,15 +152,15 @@ function TasksCalendar({ tasks }: { tasks: any[] }) {
       <Card className="p-3.5 mb-4">
         <div className="flex flex-wrap items-center gap-2">
           {CALENDAR_LEGEND.map((item) => (
-            <span key={item.key} className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-              {item.status ? <TaskStatusIcon status={item.status} size={14} /> : <span className={cx("w-2.5 h-2.5 rounded-full flex-shrink-0", item.dot)} />}
+            <span key={item.key} className="inline-flex items-center gap-1.5 text-[0.875rem] text-muted-foreground">
+              {item.status ? <TaskStatusIcon status={item.status} size="1rem" /> : <span className={cx("w-2.5 h-2.5 rounded-full flex-shrink-0", item.dot)} />}
               {item.label}
             </span>
           ))}
         </div>
-        <p className="text-[11px] text-muted-foreground mt-2 leading-relaxed">
+        <FieldHint className="mt-2">
           رنگ هر وظیفه وضعیت آن را نشان می‌دهد. اگر مهلت گذشته و هنوز انجام نشده باشد، کنار عنوان علامت «!» می‌آید. برای دیدن همه وظایف یک روز، روی همان روز کلیک کنید.
-        </p>
+        </FieldHint>
       </Card>
 
       <Card className="overflow-hidden">
@@ -170,7 +175,7 @@ function TasksCalendar({ tasks }: { tasks: any[] }) {
           {cells.map(({ key, day, inMonth, dayTasks, isToday }) => (
             <div
               key={key}
-              role={inMonth ? "button" : undefined}
+              role={inMonth ? "group" : undefined}
               tabIndex={inMonth ? 0 : undefined}
               onClick={() => inMonth && openDay(day, dayTasks)}
               onKeyDown={(e) => {
@@ -189,26 +194,32 @@ function TasksCalendar({ tasks }: { tasks: any[] }) {
             >
               {inMonth && (
                 <>
-                  <div
+                  <button
+                    type="button" aria-label={`کارهای روز ${faNum(day)}`}
+                    onClick={event => { event.stopPropagation(); openDay(day, dayTasks); }}
                     className={cx(
                       "w-6 h-6 rounded-full flex items-center justify-center text-xs mb-1 font-medium",
                       isToday ? "bg-primary text-primary-foreground font-bold" : "text-foreground"
                     )}
                   >
                     {day.toLocaleString("fa-IR")}
-                  </div>
+                  </button>
                   {dayTasks.slice(0, CALENDAR_DAY_PREVIEW).map((task: any) => (
-                    <div
-                      key={task.id}
-                      className={cx("flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-lg mb-0.5 font-medium", calendarTaskTone(task))}
+                    <button
+                      key={task.id} type="button" disabled={!onOpenTask}
+                      aria-label={`مشاهده ${task.title}`}
+                      onClick={event => { event.stopPropagation(); openTask(task.id); }}
+                      onKeyDown={event => event.stopPropagation()}
+                      className={cx("flex w-full text-right items-center gap-1 text-xs px-1.5 py-0.5 rounded-lg mb-0.5 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring", calendarTaskTone(task))}
                     >
-                      <TaskStatusIcon status={task.status} size={13} />
+                      <TaskStatusIcon status={task.status} size="1rem" />
                       <span className="truncate min-w-0 flex-1">{(task.title || "").slice(0, 16)}</span>
+                      <span className="shrink-0 text-xs">{(formatJalaliDateTime(task.dueAt || task.due_at).time || "بدون ساعت").replace(/[0-9]/g, digit => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)])}</span>
                       {isTaskOverdue(task) ? <span className="flex-shrink-0 font-bold leading-none">!</span> : null}
-                    </div>
+                    </button>
                   ))}
                   {dayTasks.length > CALENDAR_DAY_PREVIEW && (
-                    <p className="text-[10px] text-muted-foreground px-1 mt-0.5">
+                    <p className="text-[0.875rem] text-muted-foreground px-1 mt-0.5">
                       +{(dayTasks.length - CALENDAR_DAY_PREVIEW).toLocaleString("fa-IR")} مورد دیگر
                     </p>
                   )}
@@ -221,7 +232,7 @@ function TasksCalendar({ tasks }: { tasks: any[] }) {
 
       {emptyNotice && (
         <div className="fixed bottom-6 left-6 z-[60] flex items-center gap-3 px-4 py-3 rounded-xl border border-blue-200 dark:border-blue-500/35 bg-card shadow-lg text-sm font-medium min-w-72">
-          <Info size={15} className="text-blue-600 dark:text-blue-300 flex-shrink-0" />
+          <Info size="1rem" className="text-blue-600 dark:text-blue-300 flex-shrink-0" />
           <span>{emptyNotice}</span>
         </div>
       )}
@@ -240,19 +251,20 @@ function TasksCalendar({ tasks }: { tasks: any[] }) {
                 </p>
               </div>
               <button type="button" onClick={() => setDayModal(null)} className="p-1.5 hover:bg-secondary rounded-lg transition-colors flex-shrink-0">
-                <X size={15} />
+                <X size="1rem" />
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-2">
               {dayModal.tasks.map((task: any) => (
                 <div key={task.id} className="flex items-start justify-between gap-3 px-3 py-3 rounded-xl hover:bg-secondary/50">
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold leading-snug">{task.title || "—"}</p>
+                    <p className="text-sm font-semibold leading-snug"><button type="button" disabled={!onOpenTask} className="text-right hover:text-primary focus-visible:outline focus-visible:outline-2" onClick={() => openTask(task.id)}>{task.title || "—"}</button></p>
+                    <TaskRelatedLink task={task} onOpen={() => setDayModal(null)} />
                     <p className="text-xs text-muted-foreground mt-1">
                       کارشناس: {task.assignee || task.assigned_to_detail?.name || "واگذار نشده"}
                     </p>
                   </div>
-                  <div className="flex-shrink-0">{statusBadge(task.status)}</div>
+                  <div className="flex-shrink-0 space-y-2">{statusBadge(task.status)}<TaskDeadline task={task}/></div>
                 </div>
               ))}
             </div>

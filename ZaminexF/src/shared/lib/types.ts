@@ -1,6 +1,6 @@
 import type React from "react";
 
-type Role = "admin" | "range_manager" | "consultant" | "finance";
+type Role = "admin" | "general_manager" | "internal_manager" | "range_manager" | "consultant" | "finance";
 type Page =
   | "login" | "forgot"
   | "admin-dashboard" | "properties" | "property-detail" | "add-property" | "edit-property"
@@ -10,8 +10,8 @@ type Page =
   | "follow-ups" | "create-followup" | "edit-followup"
   | "tickets-sent" | "tickets-received" | "tickets-all" | "create-ticket"
   | "property-reports"
-  | "activity"
-  | "settings-workspace" | "settings-permissions" | "settings-ranges" | "settings-login-options" | "manage-districts" | "districts" | "manage-attributes"
+  | "activity" | "document-search"
+  | "settings-ai" | "settings-numbering" | "settings-contract-templates" | "settings-workspace" | "settings-permissions" | "settings-ranges" | "settings-notifications" | "settings-login-options" | "manage-property-types" | "manage-districts" | "manage-channels" | "districts" | "manage-attributes"
   | "consultant-dashboard" | "my-properties" | "all-properties" | "my-property-files" | "my-tasks" | "my-followups"
   | "my-profile" | "my-profile-edit" | "my-profile-security"
   | "crm-dashboard" | "crm-inbox" | "crm-property-register" | "crm-property-cases" | "crm-reviews" | "crm-inquiries" | "crm-inquiry-register" | "crm-introductions" | "crm-viewings" | "crm-contacts" | "crm-pipelines" | "crm-explore" | "crm-deals" | "crm-contracts" | "crm-finance" | "crm-deal-types" | "crm-reports" | "crm-settings" | "guide";
@@ -37,12 +37,36 @@ type ConsultantItem = {
     role: string;
   };
   extra_roles?: string[];
+  can_set_password?: boolean;
 };
 
 type FollowUpType = "Call" | "Meeting" | "Email" | "Site Visit";
 type FollowUpStatus = "scheduled" | "completed" | "cancelled";
 
 type FollowUp = {
+  managedByWorkflow?: boolean;
+  purpose?: string;
+  viewingId?: string | number | null;
+  supplyFileId?: string | number | null;
+  contactId?: string | number | null;
+  createdById?: string | number | null;
+  createdByRole?: string | null;
+  creator?: string | null;
+  origin?: "self" | "assigned" | "unknown";
+  canReschedule?: boolean;
+  linkedTaskId?: string | number | null;
+  propertyCaseId?: string | number | null;
+  inquiryId?: string | number | null;
+  version?: number;
+  next_action?: string;
+  next_action_at?: string | null;
+  completed_at?: string | null;
+  result_source?: "crm" | "public" | "workflow" | "";
+  resolved_at?: string | null;
+  resolved_by?: string | number | null;
+  cancelled_at?: string | null;
+  cancellation_reason?: string | null;
+  reschedule_history?: Record<string, unknown>[];
   id: string;
   type: FollowUpType;
   title: string;
@@ -62,6 +86,7 @@ type FollowUp = {
 };
 
 type FollowUpCreatePayload = {
+  contactId?: string | number | null;
   title: string;
   type: FollowUpType;
   contact: string;
@@ -111,6 +136,10 @@ type Property = {
   consultantName?: string;
   consultantId?: string | number;
   consultantRole?: string | null;
+  can_manage_listings?: boolean;
+  supply_deal_type_ids?: number[];
+  supply_responsibilities?: SupplyResponsibility[];
+  can_edit_appraisal?: boolean;
   ownerFirstName?: string;
   ownerLastName?: string;
   ownerPhone?: string;
@@ -145,7 +174,7 @@ type AppraisalReport = {
 
 type BadgeV = "default" | "success" | "warning" | "danger" | "info" | "purple" | "muted" | "teal";
 
-type TicketSubjectType = "PROPERTY" | "PROPERTY_FILE" | "FOLLOWUP" | "TASK" | "TICKET";
+type TicketSubjectType = "PROPERTY" | "LISTING" | "PROPERTY_FILE" | "FOLLOWUP" | "TASK" | "TICKET";
 type TicketType = "QUESTION" | "REQUEST" | "ALERT" | "ISSUE" | "COMPLAINT" | "ANNOUNCEMENT" | "OTHER";
 type TicketPriority = "NORMAL" | "IMPORTANT" | "URGENT";
 type TicketStatus = "OPEN" | "WAITING_REPLY" | "ANSWERED" | "CLOSED";
@@ -221,7 +250,18 @@ type TicketRow = {
 
 type TicketDetail = TicketRow & { messages: TicketMessage[] };
 
+type SupplyResponsibility = {
+  listing_id: number; deal_type_name: string; status: string; assigned_to_name: string | null;
+  sales_range_name: string | null; state_label: string;
+  history: {at: string; actor_name: string; from_name: string | null; to_name: string | null; reason: string}[];
+};
+
 type PropertyFile = {
+  can_edit_supply?: boolean;
+  can_change_supply_status?: boolean;
+  can_delete_supply?: boolean;
+  supply_period_ended?: boolean;
+  supply_hold_reason?: "NEGOTIATION" | "CONTRACT" | "";
   id: string | number;
   title: string;
   description: string;
@@ -241,6 +281,7 @@ type PropertyFile = {
     id: number;
     title: string;
     district: string;
+    district_id?: number | null;
     price: number;
     area: number;
     floor: number;
@@ -270,7 +311,7 @@ type PropertyFile = {
   terms?: Record<string, unknown>;
   version?: number;
   dealTypeVersion?: number | null;
-  termsSchema?: { fields: { key: string; label: string; type: string; unit?: string; required?: boolean }[] };
+  termsSchema?: import("../../features/crm/lib/supplyDomain").DealTermsSchema;
 };
 
 interface NavSection {
@@ -300,7 +341,7 @@ type ActivityLogUserOption = {
   logCount: number;
 };
 
-type ConsultantRole = "AGENT" | "RANGE_MANAGER";
+type ConsultantRole = "AGENT" | "RANGE_MANAGER" | "GENERAL_MANAGER" | "INTERNAL_MANAGER";
 
 type AddConsultantFormState = {
   firstName: string;
@@ -375,8 +416,8 @@ interface PropertyDetailProps {
   role: Role;
   property?: Property;
   currentUserId?: string | number | null;
-  onArchive: (id: string) => void;
-  onDelete: (id: string) => void;
+  onArchive?: (id: string) => void;
+  onDelete?: (id: string) => void;
   onUpdateStatus?: (id: string, status: string) => Promise<boolean>;
   onApprove?: (id: string) => Promise<boolean>;
   onReject?: (id: string, reason: string) => Promise<boolean>;

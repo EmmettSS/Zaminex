@@ -1,8 +1,13 @@
 from rest_framework.routers import DefaultRouter
 
-from . import foundation_api, views
+from . import foundation_api, views, sms_api
+
+from apps.basics.deal_behavior_api import DealBehaviorViewSet, DealBehaviorRevisionViewSet, DealPartyRoleViewSet
 
 router = DefaultRouter()
+router.register("deal-behaviors", DealBehaviorViewSet, basename="deal-behaviors")
+router.register("deal-behavior-revisions", DealBehaviorRevisionViewSet, basename="deal-behavior-revisions")
+router.register("deal-party-roles", DealPartyRoleViewSet, basename="deal-party-roles")
 router.register("deal-types", foundation_api.DealTypeViewSet, basename="crm-deal-types")
 router.register("me", foundation_api.MeViewSet, basename="crm-me")
 router.register("staff", foundation_api.StaffViewSet, basename="crm-staff")
@@ -23,6 +28,7 @@ router.register("reschedules", views.RescheduleViewSet, basename="reschedules")
 router.register("introductions", views.IntroductionViewSet, basename="introductions")
 router.register("viewings", views.ViewingViewSet, basename="viewings")
 router.register("deals", views.DealViewSet, basename="deals")
+router.register("contract-templates", views.ContractTermsTemplateViewSet, basename="contract-templates")
 router.register("contracts", views.ContractViewSet, basename="contracts")
 router.register("commission-policies", views.CommissionPolicyViewSet, basename="commission-policies")
 router.register("commissions", views.CommissionViewSet, basename="commissions")
@@ -33,5 +39,8 @@ router.register("reports", views.ReportsViewSet, basename="crm-reports")
 router.register("pipelines", views.PipelinesViewSet, basename="crm-pipelines")
 router.register("finance", views.FinanceViewSet, basename="crm-finance")
 router.register("workflow-settings", views.WorkflowSettingsViewSet, basename="workflow-settings")
+
+router.register("sms-settings", sms_api.SmsSettingsViewSet, basename="sms-settings")
+router.register("sms-archive", sms_api.SmsArchiveViewSet, basename="sms-archive")
 
 urlpatterns = router.urls

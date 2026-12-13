@@ -17,7 +17,6 @@ class PropertyPartyInline(admin.TabularInline):
 @admin.register(Property)
 class PropertyAdmin(admin.ModelAdmin):
     readonly_fields = ("legacy_data", "internal_code", "review_version", "submitted_review_version", "review_requested_at")
-    exclude = ("is_shared",)
     list_display = (
         "title",
         "internal_code",
@@ -54,6 +53,24 @@ class PropertyAdmin(admin.ModelAdmin):
     ordering = ("-created_at",)
 
     inlines = [PropertyImageInline, PropertyPartyInline]
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        # Reassignment belongs to the CRM workflow so case and property cannot diverge.
+        return (*fields, "consultant") if obj is not None else fields
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "consultant":
+            from django.contrib.auth import get_user_model
+            from apps.accounts.permissions import has_permission
+            from apps.crm.services import assignable_property_staff_users
+
+            candidates = get_user_model().objects.none()
+            if has_permission(request.user, "property.create") and has_permission(request.user, "case.assign"):
+                # A new standalone property has no case range to authorize a colleague assignment.
+                candidates = assignable_property_staff_users(None, actor=request.user).filter(pk=request.user.pk)
+            kwargs["queryset"] = candidates
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 @admin.register(PropertyImage)

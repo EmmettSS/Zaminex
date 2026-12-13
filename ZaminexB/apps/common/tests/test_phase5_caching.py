@@ -1,9 +1,10 @@
+from apps.common.testing import enter_private_crm
 import datetime
 from unittest import mock
 
 from django.core.cache import cache as django_cache
 from django.db import connection
-from django.test import TestCase, Client
+from django.test import TransactionTestCase, Client
 from django.test.utils import CaptureQueriesContext
 
 from apps.accounts.models import User, UserRole
@@ -32,7 +33,7 @@ class _DeadCache:
         raise ConnectionError("redis is down")
 
 
-class Phase5Base(TestCase):
+class Phase5Base(TransactionTestCase):
     def setUp(self):
         django_cache.clear()
         self.admin = User.objects.create_user(
@@ -42,7 +43,9 @@ class Phase5Base(TestCase):
             username="p5-agent", password="pw", role=UserRole.AGENT
         )
         self.client = Client(SERVER_NAME="localhost")
+        enter_private_crm(self.client)
         self.client.force_login(self.admin)
+        enter_private_crm(self.client)
 
 
 class ReferenceCatalogTests(Phase5Base):
@@ -92,7 +95,7 @@ class ReferenceCatalogTests(Phase5Base):
         self.assertEqual(r2.json()["propertyType"]["id"], t2.pk)
 
     def test_listing_form_and_search_schema_cached_per_type(self):
-        dt1 = DealType.objects.create(name="sale", display_name="فروش")
+        dt1 = DealType.objects.create(name="آزمایشی-cache-sale", display_name="فروش آزمایشی")
         dt2 = DealType.objects.create(name="rent", display_name="اجاره")
         calls = []
         with mock.patch.object(
@@ -125,7 +128,7 @@ class ReferenceInvalidationTests(Phase5Base):
         self.pt = PropertyType.objects.create(
             name="apartment", display_name="آپارتمان", property_usage=usage
         )
-        self.dt = DealType.objects.create(name="sale", display_name="فروش")
+        self.dt = DealType.objects.create(name="آزمایشی-cache-sale", display_name="فروش آزمایشی")
         self.province = Province.objects.create(name="tehran", display_name="تهران")
         self.city = City.objects.create(
             name="tehran-city", display_name="تهران", province=self.province
@@ -268,6 +271,7 @@ class PollCacheTests(Phase5Base):
             message="تست",
         )
         self.client.force_login(self.agent)
+        enter_private_crm(self.client)
         with CaptureQueriesContext(connection) as ctx1:
             r1 = self.client.get("/common/api/notifications/")
         with CaptureQueriesContext(connection) as ctx2:
@@ -292,12 +296,15 @@ class PollCacheTests(Phase5Base):
             message="b",
         )
         self.client.force_login(self.agent)
+        enter_private_crm(self.client)
         res_agent = self.client.get("/common/api/notifications/")
         agent_titles = [n["title"] for n in res_agent.json()["notifications"]]
         self.assertEqual(agent_titles, ["برای مشاور"])
 
         admin_client = Client(SERVER_NAME="localhost")
+        enter_private_crm(admin_client)
         admin_client.force_login(self.admin)
+        enter_private_crm(admin_client)
         res_admin = admin_client.get("/common/api/notifications/")
         admin_titles = [n["title"] for n in res_admin.json()["notifications"]]
         self.assertEqual(admin_titles, ["برای مدیر"])
@@ -312,6 +319,7 @@ class PollCacheTests(Phase5Base):
             message="x",
         )
         self.client.force_login(self.agent)
+        enter_private_crm(self.client)
         r1 = self.client.get("/common/api/notifications/")
         self.assertEqual(r1.json()["unreadCount"], 1)
         res = self.client.post(f"/common/api/notifications/{notif.pk}/read/")
@@ -362,6 +370,7 @@ class PollCacheTests(Phase5Base):
             is_read=False,
         )
         self.client.force_login(self.agent)
+        enter_private_crm(self.client)
         r1 = self.client.get("/tickets/api/unread-count/")
         self.assertEqual(r1.json()["count"], 1)
 
@@ -380,6 +389,7 @@ class PollCacheTests(Phase5Base):
             message="y",
         )
         self.client.force_login(self.agent)
+        enter_private_crm(self.client)
         with mock.patch.object(cache_utils, "_cache", return_value=_DeadCache()):
             r1 = self.client.get("/common/api/notifications/")
             r2 = self.client.get("/common/api/notifications/")
@@ -422,15 +432,15 @@ class CountCacheTests(Phase5Base):
         self._make_properties(25, self.agent)
 
         admin = self.admin
-        for p in self._make_properties(5, admin, offset=1000):
-            p.is_shared = False
-            p.save(update_fields=["is_shared"])
+        self._make_properties(5, admin, offset=1000)
 
         res_admin = self.client.get("/properties/api/properties/?page=1&page_size=20")
         self.assertEqual(res_admin.json()["count"], 30)
 
         agent_client = Client(SERVER_NAME="localhost")
+        enter_private_crm(agent_client)
         agent_client.force_login(self.agent)
+        enter_private_crm(agent_client)
         res_agent = agent_client.get("/properties/api/properties/?page=1&page_size=20")
         self.assertEqual(res_agent.json()["count"], 25)
 

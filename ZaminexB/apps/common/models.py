@@ -15,6 +15,8 @@ class CompanySettings(models.Model):
         SLATE = "slate", "خاکستری‌آبی"
 
     company_name = models.CharField(max_length=255, verbose_name="نام شرکت")
+    print_logo = models.ImageField(upload_to="company/letterhead/", blank=True, null=True, verbose_name="لوگوی سربرگ")
+    print_description = models.CharField(max_length=300, blank=True, verbose_name="توضیح کوتاه سربرگ")
     brand_theme = models.CharField(
         max_length=16,
         choices=BrandTheme.choices,
@@ -22,12 +24,18 @@ class CompanySettings(models.Model):
         verbose_name="رنگ سازمانی",
     )
     license_number = models.CharField(max_length=50, blank=True, verbose_name="شماره پروانه")
+    office_manager_name = models.CharField(max_length=255, blank=True, verbose_name="نام مسئول دفتر")
+    city = models.CharField(max_length=100, blank=True, verbose_name="شهر")
+    guild_id = models.CharField(max_length=50, blank=True, verbose_name="شناسه صنفی")
+    real_estate_id = models.CharField(max_length=50, blank=True, verbose_name="شناسه مشاور املاک")
     email = models.EmailField(blank=True, verbose_name="ایمیل")
     phone = models.CharField(max_length=50, blank=True, verbose_name="تلفن")
     address = models.TextField(blank=True, verbose_name="آدرس")
     ai_enabled = models.BooleanField(
         default=False, verbose_name="فعال‌سازی هوش مصنوعی"
     )
+    ai_property_enabled = models.BooleanField(default=True, verbose_name="تحلیل هوش مصنوعی ملک")
+    ai_staff_enabled = models.BooleanField(default=True, verbose_name="تحلیل هوش مصنوعی کارمندان")
     ai_api_base_url = models.CharField(
         max_length=500, blank=True,
         verbose_name="آدرس پایه API هوش مصنوعی",
@@ -111,10 +119,7 @@ class CompanySettings(models.Model):
         obj, _ = cls.objects.get_or_create(pk=1, defaults=cls.DEFAULTS)
         return obj
 
-    @classmethod
-    @property
-    def DistrictModel(cls):
-        return District
+    DistrictModel = District
 
 
 class AIConfiguration(CompanySettings):
@@ -122,3 +127,50 @@ class AIConfiguration(CompanySettings):
         proxy = True
         verbose_name = "تنظیمات هوش مصنوعی"
         verbose_name_plural = "تنظیمات هوش مصنوعی (API مرکزی)"
+
+
+class NumberingRule(models.Model):
+    """One shared sequence for all public business record numbers."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    prefix = models.CharField(max_length=12, default="ZF", verbose_name="پیشوند")
+    width = models.PositiveSmallIntegerField(default=4, verbose_name="حداقل تعداد رقم")
+    last_value = models.PositiveBigIntegerField(default=1110, editable=False, verbose_name="آخرین عدد تخصیص‌یافته")
+
+    class Meta:
+        verbose_name = "قاعده شماره‌گذاری"
+        verbose_name_plural = "قاعده شماره‌گذاری مرکزی"
+        constraints = [models.CheckConstraint(condition=models.Q(id=1), name="numbering_rule_singleton")]
+
+    def clean(self):
+        import re
+        from django.core.exceptions import ValidationError
+        super().clean()
+        if not re.fullmatch(r"[A-Z][A-Z0-9]{0,11}", self.prefix or ""):
+            raise ValidationError({"prefix": "پیشوند باید با حرف انگلیسی بزرگ شروع شود و فقط حرف بزرگ و عدد داشته باشد."})
+        if not 1 <= self.width <= 16:
+            raise ValidationError({"width": "تعداد رقم باید بین ۱ و ۱۶ باشد."})
+
+    def format_number(self, value):
+        return f"{self.prefix}-{value:0{self.width}d}"
+
+    def __str__(self):
+        return f"{self.prefix} — شماره بعدی: {self.format_number(self.last_value + 1)}"
+
+
+class BusinessNumber(models.Model):
+    number = models.CharField(max_length=32, unique=True, verbose_name="شماره")
+    sequence_value = models.PositiveBigIntegerField(unique=True, verbose_name="عدد تخصیص‌یافته")
+    target_model = models.CharField(max_length=80, verbose_name="نوع رکورد")
+    target_id = models.PositiveBigIntegerField(verbose_name="شناسه رکورد")
+    previous_number = models.CharField(max_length=60, blank=True, db_index=True, verbose_name="شماره قبلی")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="زمان تخصیص")
+
+    class Meta:
+        verbose_name = "شماره تخصیص‌یافته"
+        verbose_name_plural = "دفتر شماره‌گذاری"
+        ordering = ["-sequence_value"]
+        constraints = [models.UniqueConstraint(fields=["target_model", "target_id"], name="unique_business_number_target")]
+
+    def __str__(self):
+        return f"{self.number} ({self.target_model} / {self.target_id})"

@@ -346,13 +346,29 @@ def cache_old_consultant_active(sender, instance, **kwargs):
         try:
             old = sender.objects.get(pk=instance.pk)
             instance._old_cp_active = old.is_active
+            update_fields = kwargs.get("update_fields")
+            fields = [field for field in sender._meta.concrete_fields if not field.primary_key
+                      and (update_fields is None or field.name in update_fields or field.attname in update_fields)]
+            instance._cp_has_changes = any(
+                field.get_prep_value(getattr(old, field.attname)) != field.get_prep_value(getattr(instance, field.attname))
+                for field in fields
+            )
         except sender.DoesNotExist:
             instance._old_cp_active = None
+            instance._cp_has_changes = True
 
 
 @receiver(post_save, sender="accounts.StaffProfile")
 @skip_on_raw
 def log_consultant_save(sender, instance, created, **kwargs):
+    changed = instance.__dict__.pop("_cp_has_changes", True)
+    skip_generic = instance.__dict__.pop("_skip_generic_profile_log", False)
+    if not created and not changed:
+        return
+    if skip_generic and (
+        getattr(instance, "_old_cp_active", None) == instance.is_active
+    ):
+        return
     if created:
         log_activity(
             user=instance.user,

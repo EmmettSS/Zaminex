@@ -1,3 +1,5 @@
+from apps.accounts.names import staff_display_name
+from apps.accounts.permissions import user_is_general_manager
 import re
 
 from django.contrib.auth import get_user_model
@@ -17,7 +19,7 @@ from apps.analytics.metrics import (
     property_market_metrics,
 )
 
-from .models import Property, PropertyAppraisalReport, PropertyAttributeValue, PropertyImage
+from .models import Property, PropertyAppraisalReport, PropertyAttributeValue, PropertyImage, PropertyVideo
 
 User = get_user_model()
 
@@ -52,6 +54,17 @@ class PropertyImageSerializer(serializers.ModelSerializer):
         return ""
 
 
+class PropertyVideoSerializer(serializers.ModelSerializer):
+    url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PropertyVideo
+        fields = ['id', 'url', 'sort_order']
+
+    def get_url(self, obj):
+        return f'/properties/api/properties/{obj.property_id}/videos/{obj.pk}/content/'
+
+
 class PropertyAppraisalReportSerializer(serializers.ModelSerializer):
     url = serializers.SerializerMethodField()
     fileName = serializers.CharField(source="original_filename", read_only=True)
@@ -78,9 +91,96 @@ class PropertyAppraisalReportSerializer(serializers.ModelSerializer):
     def get_uploadedBy(self, obj):
         if not obj.uploaded_by:
             return None
-        return obj.uploaded_by.get_full_name() or obj.uploaded_by.username
+        return staff_display_name(obj.uploaded_by)
+
+class ConsultantAssignmentField(serializers.PrimaryKeyRelatedField):
+    """Keep the historical assignee; new assignments require effective scoped authority."""
+
+    def get_queryset(self):
+        from apps.accounts.permissions import has_permission
+        from apps.crm.services import assignable_property_staff_users, managed_sales_range_ids
+        from apps.crm.services.supply_access import active_actor
+
+        actor = getattr(self.context.get("request"), "user", None)
+        candidates = User.objects.none()
+        if not active_actor(actor):
+            return candidates
+        instance = getattr(self.root, "instance", None)
+        current_id = instance.consultant_id if isinstance(instance, Property) else None
+        if current_id and getattr(instance, "registration_case", None) is not None:
+            # Case responsibility and its property are reassigned together by the CRM workflow.
+            return User.objects.filter(pk=current_id)
+        from django.db.models import Q
+        authorized = Q(pk__in=assignable_property_staff_users(None, actor=actor).filter(pk=actor.pk).values("pk"))
+        if has_permission(actor, "property.assign"):
+            if user_is_general_manager(actor):
+                authorized = Q(pk__in=assignable_property_staff_users(None, actor=actor).values("pk"))
+            else:
+                for range_id in managed_sales_range_ids(actor) or ():
+                    authorized |= Q(pk__in=assignable_property_staff_users(range_id, actor=actor).values("pk"))
+        if current_id:
+            authorized |= Q(pk=current_id)
+        return User.objects.filter(authorized).distinct().order_by("first_name", "last_name", "username")
+
 
 class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
+    title = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    can_manage_listings = serializers.SerializerMethodField()
+    can_edit_appraisal = serializers.SerializerMethodField()
+
+    supply_deal_type_ids = serializers.SerializerMethodField()
+    supply_responsibilities = serializers.SerializerMethodField()
+
+    def get_supply_responsibilities(self, obj):
+        from apps.accounts.permissions import has_permission
+        from apps.crm.services.access import scoped_property_file_queryset
+        from apps.crm.models import RangeRouteEvent
+        user = getattr(self.context.get('request'), 'user', None)
+        if not user or not has_permission(user, 'listing.view'):
+            return []
+        result = []
+        listings = scoped_property_file_queryset(user).filter(property=obj).select_related('deal_type','assigned_to').prefetch_related('range_routes__sales_range','range_routes__assigned_to','range_routes__events__actor')
+        for listing in listings:
+            routes = list(listing.range_routes.filter(criteria_active=True).order_by('-updated_at','-pk'))
+            route = routes[0] if routes else None
+            events = list(RangeRouteEvent.objects.filter(route__listing=listing).select_related('actor').order_by('-created_at','-pk'))
+            people = {identifier for event in events for identifier in [event.before.get('assigned_to_id'),event.after.get('assigned_to_id')] if identifier}
+            names = {person.pk: staff_display_name(person) for person in User.objects.filter(pk__in=people)}
+            assigned = route.assigned_to if route and route.state == 'ASSIGNED' else None
+            result.append({'listing_id': listing.pk, 'deal_type_name': listing.deal_type.display_name or listing.deal_type.name if listing.deal_type else 'نامشخص',
+                'status': listing.status, 'assigned_to_name': (staff_display_name(assigned)) if assigned else None,
+                'sales_range_name': route.sales_range.name if route and route.sales_range_id else None,
+                'state_label': route.get_state_display() if route else 'نیازمند ارجاع مستقل عرضه',
+                'history': [{'at': event.created_at.isoformat(), 'actor_name': (staff_display_name(event.actor)) if event.actor else 'سیستم',
+                    'from_name': names.get(event.before.get('assigned_to_id')), 'to_name': names.get(event.after.get('assigned_to_id')), 'reason': event.reason} for event in events]})
+        return result
+
+
+    def get_supply_deal_type_ids(self, obj):
+        from apps.crm.services.supply_access import supply_deal_type_ids
+        return supply_deal_type_ids(getattr(self.context.get('request'), 'user', None), obj)
+
+    def get_can_manage_listings(self, obj):
+        from apps.crm.services.supply_access import can_create_supply
+        return can_create_supply(getattr(self.context.get('request'), 'user', None), obj)
+
+    def get_can_edit_appraisal(self, obj):
+        from apps.crm.services.supply_workflow import ensure_property_edit_access
+        from apps.common.access import can_manage_property
+        from apps.accounts.permissions import has_permission
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if not user or not has_permission(user, "property.edit"):
+            return False
+        case = getattr(obj, "registration_case", None)
+        if not case:
+            return can_manage_property(user, obj)
+        try:
+            ensure_property_edit_access(obj, user)
+            return True
+        except Exception:
+            return False
+
     attribute_value_model = PropertyAttributeValue
     attribute_owner_field = "property"
     attribute_entity = Attribute.Entity.PROPERTY
@@ -136,8 +236,8 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
     )
     locationPath = serializers.SerializerMethodField()
 
-    consultant = serializers.PrimaryKeyRelatedField(
-        queryset=User.objects.filter(groups__name__in=["AGENT", "RANGE_MANAGER"]),
+    consultant = ConsultantAssignmentField(
+        queryset=User.objects.none(),
         required=False,
         allow_null=True,
     )
@@ -172,6 +272,7 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
     date = serializers.DateTimeField(source="created_at", format="%Y-%m-%d", read_only=True)
     updatedAt = serializers.DateTimeField(source="updated_at", read_only=True)
     images = PropertyImageSerializer(many=True, read_only=True)
+    videos = PropertyVideoSerializer(many=True, read_only=True)
     appraisalReport = PropertyAppraisalReportSerializer(
         source="appraisal_report", read_only=True
     )
@@ -186,12 +287,12 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
 
     class Meta:
         model = Property
-        fields = [
+        fields = ["can_manage_listings", "can_edit_appraisal", "supply_deal_type_ids", "supply_responsibilities",
             "id", "internalCode", "title", "type", "transactionType",
             "floor", "constructionYear", "fullAddress", "propertyStatus",
             "price", "area", "beds", "district", "consultant", "consultantName",
             "consultantId", "consultantRole",
-            "date", "updatedAt", "description", "images", "appraisalReport", "status",
+            "date", "updatedAt", "description", "images", "videos", "appraisalReport", "status",
             "rejectionReason", "pricePerSqm", "imagesCount", "daysOnMarket", "spatialDensityRatio",
             "priceDeviationIndex", "geoPrecisionFlag", "engagementHeatScore", "views",
             "propertyTypeRef", "propertyTypeName", "propertyTypeDisplay",
@@ -202,13 +303,32 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
             "isShared",
             "ownerFirstName", "ownerLastName", "ownerPhone",
             "reviewStatus", "propertyCaseId", "propertyCaseCode",
-            "parties", "structuredAppraisal", "changeHistory",
+            "partiesInput", "parties", "structuredAppraisal", "changeHistory", "ownershipHistory", "ownershipVersion", "ownershipVersionInput",
         ]
 
     reviewStatus = serializers.CharField(source="review_status", read_only=True)
     propertyCaseId = serializers.SerializerMethodField()
     propertyCaseCode = serializers.SerializerMethodField()
+    partiesInput = serializers.JSONField(write_only=True, required=False)
+
+    def validate_partiesInput(self, value):
+        if self.instance is None:
+            raise serializers.ValidationError("این ورودی فقط برای ویرایش ملک است.")
+        from .party_editor import validate_parties
+        return validate_parties(value, self.instance, self.context["request"].user)
+
     parties = serializers.SerializerMethodField()
+    ownershipVersion = serializers.SerializerMethodField()
+    ownershipVersionInput = serializers.IntegerField(write_only=True, required=False, min_value=0)
+
+    def get_ownershipVersion(self, obj):
+        from apps.crm.services.ownership_transfer import ownership_version
+        return ownership_version(obj.pk)
+    ownershipHistory = serializers.SerializerMethodField()
+
+    def get_ownershipHistory(self, obj):
+        from apps.crm.services.ownership_transfer import property_ownership_history
+        return property_ownership_history(obj.pk)
     structuredAppraisal = serializers.SerializerMethodField()
     changeHistory = serializers.SerializerMethodField()
 
@@ -266,7 +386,7 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
             for item in crm_models.StageTransitionHistory.objects.select_related("changed_by").filter(
                 subject_type="PROPERTY_CASE", subject_id=case.pk
             )[:40]:
-                actor = (item.changed_by.get_full_name() or item.changed_by.username) if item.changed_by else "سامانه"
+                actor = (staff_display_name(item.changed_by)) if item.changed_by else "سامانه"
                 events.append(
                     {
                         "id": f"stage-{item.pk}",
@@ -281,7 +401,7 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
         for item in crm_models.StageTransitionHistory.objects.select_related("changed_by").filter(
             subject_type="PROPERTY", subject_id=obj.pk
         )[:30]:
-            actor = (item.changed_by.get_full_name() or item.changed_by.username) if item.changed_by else "سامانه"
+            actor = (staff_display_name(item.changed_by)) if item.changed_by else "سامانه"
             events.append(
                 {
                     "id": f"prop-{item.pk}",
@@ -295,7 +415,7 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
             )
         for rev in obj.reviews.select_related("submitted_by", "reviewed_by").all()[:20]:
             actor_user = rev.reviewed_by or rev.submitted_by
-            actor = (actor_user.get_full_name() or actor_user.username) if actor_user else "سامانه"
+            actor = (staff_display_name(actor_user)) if actor_user else "سامانه"
             events.append(
                 {
                     "id": f"review-{rev.pk}",
@@ -314,10 +434,15 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
         return False
 
     def get_price(self, obj):
-        from apps.analytics.metrics import effective_sale_price
-
-        price = effective_sale_price(obj)
-        return str(price) if price is not None else None
+        from apps.accounts.permissions import has_permission
+        from apps.crm.services.access import scoped_property_file_queryset
+        from apps.analytics.metrics import _property_file_sale_price
+        user = getattr(self.context.get('request'), 'user', None)
+        if not user or not has_permission(user, 'listing.view'):
+            return None
+        prices = [_property_file_sale_price(item) for item in scoped_property_file_queryset(user).filter(property=obj).select_related('deal_type')]
+        prices = [price for price in prices if price is not None]
+        return str(max(prices)) if prices else None
 
     def get_locationPath(self, obj):
         return obj.district.full_path if obj.district_id else None
@@ -327,7 +452,7 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
 
     def get_consultantName(self, obj):
         if not obj.consultant: return "نامشخص"
-        return obj.consultant.get_full_name() or obj.consultant.username
+        return staff_display_name(obj.consultant)
 
     def get_consultantId(self, obj):
         return obj.consultant_id
@@ -347,11 +472,20 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
         key = obj.pk
         metrics_cache = self._property_metrics_cache
         if key not in metrics_cache:
-            metrics_cache[key] = property_market_metrics(obj, cache)
+            from copy import copy
+            from apps.accounts.permissions import has_permission
+            from apps.crm.services.access import scoped_property_file_queryset
+            from apps.listings.models import PropertyFile
+            user = getattr(self.context.get('request'), 'user', None)
+            visible = scoped_property_file_queryset(user).filter(property=obj).select_related('deal_type') if user and has_permission(user, 'listing.view') else PropertyFile.objects.none()
+            scoped = copy(obj)
+            scoped._prefetched_objects_cache = {**getattr(obj, '_prefetched_objects_cache', {}), 'property_files': visible}
+            metrics_cache[key] = property_market_metrics(scoped, cache)
         return metrics_cache[key]
 
     def get_pricePerSqm(self, obj):
-        return self._market_metrics(obj).get("pricePerSqm")
+        price = self.get_price(obj)
+        return round(float(price) / obj.area, 2) if price is not None and obj.area else None
 
     def get_imagesCount(self, obj):
         return self._market_metrics(obj).get("imagesCount")
@@ -375,6 +509,8 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
         return self.get_engagementHeatScore(obj)
 
     def validate(self, attrs):
+        if "partiesInput" in attrs and any(key in attrs for key in ("owner_first_name","owner_last_name","owner_phone")):
+            raise serializers.ValidationError({"partiesInput":"اطلاعات مالک را فقط از فهرست اشخاص ارسال کنید، نه فیلدهای قدیمی مالک."})
         if "rooms" in attrs and attrs["rooms"] is None:
             attrs["rooms"] = 0
 
@@ -383,7 +519,7 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
         consultant_create = (
             self.instance is None
             and request is not None
-            and getattr(request.user, "role", "") != "ADMIN"
+            and not user_is_general_manager(request.user)
         )
         if self.instance is None and not allow_draft:
             missing = {}
@@ -418,7 +554,7 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
                 }
             )
 
-        if request and getattr(request.user, "role", "") == "ADMIN":
+        if request and user_is_general_manager(request.user):
             consultant = attrs.get(
                 "consultant",
                 self.instance.consultant if self.instance is not None else None,
@@ -469,11 +605,51 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
             data["type"] = str(data["type"]).upper()
         return super().to_internal_value(data)
 
+    def _unify_feature_values(self, instance, payload, legacy_fields):
+        """Keep the dynamic features and their legacy mirror columns equal.
+
+        ``rooms``/``floor``/``built_year`` are stored twice: as type-specific
+        attributes (the current contract) and in the legacy ``Property`` columns
+        that ``beds`` and the matching/search code still read. The attribute
+        payload wins; a value that arrives through a legacy field is written back
+        to the attribute so neither home can drift from the other.
+        """
+        from .features import (
+            LEGACY_FEATURE_FIELDS,
+            linked_feature_names,
+            mirror_feature_columns,
+            store_feature_value,
+        )
+
+        payload = payload or {}
+        dynamic_names = {name for name in LEGACY_FEATURE_FIELDS if name in payload}
+        legacy_names = {
+            name
+            for name, field in LEGACY_FEATURE_FIELDS.items()
+            if field in legacy_fields and name not in dynamic_names
+        }
+
+        if legacy_names:
+            linked = linked_feature_names(instance.property_type_ref)
+            for name in legacy_names & linked:
+                store_feature_value(
+                    instance, name, getattr(instance, LEGACY_FEATURE_FIELDS[name])
+                )
+
+        if dynamic_names:
+            mirror_feature_columns(instance, dynamic_names)
+
     @transaction.atomic
     def create(self, validated_data):
+        from .title_policy import resolve_property_title
+        request = self.context.get("request")
+        validated_data["title"] = resolve_property_title(getattr(request, "user", None), validated_data)
+        validated_data.pop("ownershipVersionInput", None)
         payload = self._pop_attribute_payload()
+        legacy_fields = set(validated_data)
         instance = super().create(validated_data)
         self._save_attribute_values(instance, payload or {})
+        self._unify_feature_values(instance, payload, legacy_fields)
         if instance.status != Property.Status.DRAFT:
             self._validate_required_attributes(
                 instance, instance.property_type_ref, "attribute_links"
@@ -482,17 +658,40 @@ class PropertySerializer(AttributeValuesMixin, serializers.ModelSerializer):
 
     @transaction.atomic
     def update(self, instance, validated_data):
+        request = self.context.get("request")
+        if request:
+            from apps.crm.services.supply_workflow import guard_property_appraisal
+            guard_property_appraisal(instance, request.user)
+        from .title_policy import resolve_property_title
+        validated_data["title"] = resolve_property_title(getattr(request, "user", None), validated_data, instance)
+        title_changed = validated_data["title"] != instance.title
+        owner_version = validated_data.pop("ownershipVersionInput", None)
+        parties = validated_data.pop("partiesInput", None)
         payload = self._pop_attribute_payload()
+        legacy_fields = set(validated_data)
         instance = super().update(instance, validated_data)
+        if title_changed:
+            from apps.crm.models import PropertyRegistrationRequest
+            case = PropertyRegistrationRequest.objects.select_for_update().filter(resulting_property=instance).first()
+            if case is not None:
+                case.property_title = instance.title
+                case.version += 1
+                case.save(update_fields=["property_title", "version", "updated_at"])
         if payload is not None:
             self._save_attribute_values(instance, payload)
+        self._unify_feature_values(instance, payload, legacy_fields)
         if instance.status != Property.Status.DRAFT:
             self._validate_required_attributes(
                 instance, instance.property_type_ref, "attribute_links"
             )
+        if parties is not None:
+            from .party_editor import save_parties
+            save_parties(instance, parties, owner_version)
         return instance
 
 _PROPERTY_LIST_EXCLUDED = {
+    "ownershipVersion", "ownershipVersionInput",
+    "ownershipHistory",
     "description",
     "images",
     "appraisalReport",

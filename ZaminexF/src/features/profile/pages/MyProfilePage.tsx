@@ -1,3 +1,5 @@
+import { formatJalali } from "../../../shared/lib/jdate";
+import { useErrorState } from "../../../shared/lib/useErrorState";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
 import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV, FollowUpCreatePayload } from "../../../shared/lib/types";
@@ -13,8 +15,7 @@ import { EmptyState } from "../../../shared/components/ui/EmptyState";
 import { PageHeader } from "../../../shared/components/ui/PageHeader";
 import { ConfirmModal } from "../../../shared/components/ConfirmModal";
 import { Pagination } from "../../../shared/components/Pagination";
-import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox";
-import { roleLabel } from "../../../shared/lib/permissions";
+import { roleLabel, usePermissions } from "../../../shared/lib/permissions";
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
 import { toast } from "../../../shared/lib/utils";
 import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, CheckCircle2, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Circle, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, MessageSquare, Sparkles, GripVertical, MoreVertical, Building, History, Flame, Image, Filter } from "lucide-react";
@@ -36,17 +37,20 @@ function MyProfilePage({
   onProfileUpdated?: (newName: string) => void;
   districtsList: string[];
 }) {
+  const { can } = usePermissions();
+  const canEditProfile = role !== "consultant" && role !== "range_manager";
+  const canEditCore = canEditProfile && can("profile.edit");
   const tabs: { label: string; page: Page }[] = [
     { label: "نمای کلی", page: "my-profile" },
-    { label: "ویرایش پروفایل", page: "my-profile-edit" },
+    ...(canEditProfile ? [{ label: "ویرایش پروفایل", page: "my-profile-edit" as Page }] : []),
     { label: "امنیت", page: "my-profile-security" },
   ];
 
-  const profileApiBase = role === "admin" ? "/accounts/admins/" : "/accounts/consultants/";
+  const profileApiBase = role === "admin" ? "/accounts/admins/" : "/accounts/staff/";
 
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorState<string | null>(null);
 
   const [editForm, setEditForm] = useState({
     firstName: "",
@@ -54,11 +58,11 @@ function MyProfilePage({
     fullName: "",
     email: "",
     mobile: "",
-    branch: "شعبه مرکزی",
+    branch: "شعبه اصلی",
     notes: "",
   });
   const [savingProfile, setSavingProfile] = useState(false);
-  const [editError, setEditError] = useState<string | null>(null);
+  const [editError, setEditError] = useErrorState<string | null>(null);
 
   const [passForm, setPassForm] = useState({
     currentPassword: "",
@@ -66,7 +70,7 @@ function MyProfilePage({
     confirmPassword: "",
   });
   const [savingPassword, setSavingPassword] = useState(false);
-  const [secError, setSecError] = useState<string | null>(null);
+  const [secError, setSecError] = useErrorState<string | null>(null);
 
   const setEdit = (k: string, v: string) => setEditForm((p) => ({ ...p, [k]: v }));
   const setPass = (k: string, v: string) => setPassForm((p) => ({ ...p, [k]: v }));
@@ -85,7 +89,7 @@ function MyProfilePage({
           fullName: data.full_name || "",
           email: data.user?.email || "",
           mobile: data.mobile || "",
-          branch: data.branch || "شعبه مرکزی",
+          branch: data.branch || "",
           notes: data.notes || "",
         });
       } else {
@@ -103,15 +107,16 @@ function MyProfilePage({
   }, [loadProfile]);
 
   const handleSaveProfile = async () => {
-    if (!editForm.firstName.trim() || !editForm.lastName.trim()) {
+    if (!canEditProfile) return;
+    if (canEditCore && (!editForm.firstName.trim() || !editForm.lastName.trim())) {
       toast({ type: "error", message: "نام و نام خانوادگی الزامی است." });
       return;
     }
-    if (editForm.mobile.trim() && !/^09\d{9}$/.test(editForm.mobile.trim())) {
+    if (canEditCore && editForm.mobile.trim() && !/^09\d{9}$/.test(editForm.mobile.trim())) {
       toast({ type: "error", message: "شماره موبایل باید با 09 شروع شود و ۱۱ رقم باشد." });
       return;
     }
-    if (editForm.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editForm.email.trim())) {
+    if (canEditCore && editForm.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editForm.email.trim())) {
       toast({ type: "error", message: "آدرس ایمیل نامعتبر است." });
       return;
     }
@@ -119,12 +124,14 @@ function MyProfilePage({
     setEditError(null);
     try {
       const payload = {
+        ...(canEditCore ? {
         first_name: editForm.firstName.trim(),
         last_name: editForm.lastName.trim(),
         full_name: editForm.fullName.trim() || `${editForm.firstName} ${editForm.lastName}`.trim(),
         email: editForm.email.trim(),
         mobile: editForm.mobile.trim(),
         branch: editForm.branch,
+        } : {}),
         notes: editForm.notes.trim(),
       };
       const res = await apiFetch(`${profileApiBase}me/`, { method: "PATCH", body: JSON.stringify(payload) }, csrfToken);
@@ -193,16 +200,16 @@ function MyProfilePage({
   return (
     <div className="p-6 max-w-3xl mx-auto">
       <PageHeader title="پروفایل من" />
-      <div className="flex gap-1 border-b border-border mb-5">{tabs.map((t) => <button key={t.page} onClick={() => navigate(t.page)} className={cx("px-4 py-2.5 text-xs font-semibold border-b-2 -mb-px transition-colors", page === t.page ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>{t.label}</button>)}</div>
+      <div className="flex gap-1 border-b border-border mb-5">{tabs.map((t) => <button key={t.page} onClick={() => navigate(t.page)} className={cx("px-4 py-2.5 text-xs font-semibold border-b-2 -mb-[0.0625rem] transition-colors", page === t.page ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>{t.label}</button>)}</div>
       {loading ? (
         <Card className="p-12 text-center text-sm text-muted-foreground">
-          <Loader2 size={24} className="animate-spin mx-auto mb-3 text-primary" />
+          <Loader2 size="1.5rem" className="animate-spin mx-auto mb-3 text-primary" />
           در حال بارگذاری اطلاعات پروفایل…
         </Card>
       ) : error && page === "my-profile" ? (
         <Card className="p-8 text-center">
           <p className="text-sm text-red-600 dark:text-red-300 mb-3">{error}</p>
-          <Btn variant="secondary" size="sm" onClick={loadProfile}><RefreshCw size={13} />تلاش مجدد</Btn>
+          <Btn variant="secondary" size="sm" onClick={loadProfile}><RefreshCw size="1rem" />تلاش مجدد</Btn>
         </Card>
       ) : page === "my-profile" ? (
         <div className="space-y-5">
@@ -212,7 +219,7 @@ function MyProfilePage({
                 <ProfileAvatar imageUrl={profile?.profile_image} initials={(profile?.full_name || userName || "U").split(" ").map((w: string) => w[0]).join("").slice(0, 2).toUpperCase()} size="lg" />
                 <div>
                   <h2 className="text-lg font-bold">{profile?.full_name || userName}</h2>
-                  <p className="text-sm text-muted-foreground">{roleLabel(role)} · {profile?.branch || "شعبه مرکزی"}</p>
+                  <p className="text-sm text-muted-foreground">{roleLabel(role)} · {profile?.branch || "شعبه اصلی"}</p>
                   <div className="flex items-center gap-2 mt-2">
                     <Badge label={profile?.is_active !== false ? "فعال" : "غیرفعال"} variant={profile?.is_active !== false ? "success" : "muted"} dot />
                     {profile?.user?.email && <span className="text-xs text-muted-foreground bg-secondary px-2.5 py-0.5 rounded-full">{profile.user.email}</span>}
@@ -220,11 +227,11 @@ function MyProfilePage({
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Btn variant="secondary" size="sm" onClick={() => navigate("my-profile-edit")}>
-                  <Edit2 size={13} />ویرایش پروفایل
-                </Btn>
+                {canEditProfile && <Btn variant="secondary" size="sm" onClick={() => navigate("my-profile-edit")}>
+                  <Edit2 size="1rem" />ویرایش پروفایل
+                </Btn>}
                 <Btn variant="outline" size="sm" onClick={() => navigate("my-profile-security")}>
-                  <Lock size={13} />تغییر رمز عبور
+                  <Lock size="1rem" />تغییر رمز عبور
                 </Btn>
               </div>
             </div>
@@ -238,8 +245,8 @@ function MyProfilePage({
                 ["نام کاربری", profile?.user?.username || "—"],
                 ["آدرس ایمیل", profile?.user?.email || "ثبت نشده"],
                 ["شماره موبایل", profile?.mobile || "ثبت نشده"],
-                ["شعبه فعالیت", profile?.branch || "شعبه مرکزی"],
-                ["تاریخ شروع همکاری", profile?.hired_at || "—"],
+                ["شعبه فعالیت", profile?.branch || "شعبه اصلی"],
+                ["تاریخ شروع همکاری", formatJalali(profile?.hired_at)],
               ].map(([lbl, val]) => (
                 <div key={lbl as string} className="p-3.5 bg-secondary rounded-xl">
                   <p className="text-xs text-muted-foreground mb-1">{lbl}</p>
@@ -249,33 +256,44 @@ function MyProfilePage({
             </div>
           </Card>
 
+          <Card className="p-6 space-y-3">
+            <h3 className="text-sm font-semibold">تاریخچه تغییرات پروفایل</h3>
+            {!profile?.profile_history?.length && <p className="text-sm text-muted-foreground">تغییری ثبت نشده است.</p>}
+            {profile?.profile_history?.map((entry: any) => <div key={entry.id} className="border-b border-border pb-3 text-sm">
+              <p>{entry.actor} · {formatJalali(entry.created_at)} · {new Date(entry.created_at).toLocaleTimeString("fa-IR")}</p>
+              {entry.changes.map((change: any) => <p key={change.field} className="whitespace-pre-wrap break-words">{change.label}: {change.old || "خالی"} ← {change.new || "خالی"}</p>)}
+            </div>)}
+          </Card>
+
           <Card className="p-6">
             <h3 className="text-sm font-semibold mb-2">یادداشت‌ها و بیوگرافی</h3>
-            <p className="text-sm text-foreground leading-relaxed bg-secondary rounded-xl p-4 min-h-[60px] whitespace-pre-line">
-              {profile?.notes || "هیچ یادداشت یا بیوگرافی برای این حساب کاربری ثبت نشده است. از طریق بخش ویرایش پروفایل می‌توانید یادداشتی اضافه کنید."}
+            <p className="text-sm text-foreground leading-relaxed bg-secondary rounded-xl p-4 min-h-[3.75rem] whitespace-pre-line">
+              {profile?.notes || "هیچ یادداشت یا بیوگرافی برای این حساب کاربری ثبت نشده است."}
             </p>
           </Card>
         </div>
+      ) : page === "my-profile-edit" && !canEditProfile ? (
+        <Card className="p-6">پروفایل شما فقط قابل مشاهده است؛ برای اصلاح اطلاعات با مدیر تماس بگیرید.</Card>
       ) : page === "my-profile-edit" ? (
         <Card className="p-6 space-y-5">
           <div>
             <h2 className="text-base font-semibold">ویرایش پروفایل کاربری</h2>
-            <p className="mt-1 text-xs text-muted-foreground">اطلاعات هویتی، شماره تماس و یادداشت‌های پروفایل خود را ویرایش کنید.</p>
+            <p className="mt-1 text-xs text-muted-foreground">بیوگرافی خود را بنویسید؛ ویرایش مشخصات اصلی به مجوز «ویرایش اطلاعات اصلی پروفایل» نیاز دارد.</p>
           </div>
           {editError && <div className="rounded-xl border border-red-200 dark:border-red-500/35 bg-red-50 dark:bg-red-500/12 p-3 text-xs text-red-600 dark:text-red-300">{editError}</div>}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Input label="نام" value={editForm.firstName} onChange={(v) => setEdit("firstName", v)} required />
-            <Input label="نام خانوادگی" value={editForm.lastName} onChange={(v) => setEdit("lastName", v)} required />
-            <Input label="نام کامل (نمایشی)" value={editForm.fullName} onChange={(v) => setEdit("fullName", v)} />
-            <Input label="آدرس ایمیل" type="email" value={editForm.email} onChange={(v) => setEdit("email", v)} />
-            <Input label="شماره موبایل" value={editForm.mobile} onChange={(v) => setEdit("mobile", v)} placeholder="۰۹1xxxxxxxx" />
-            <DistrictCombobox label="شعبه فعالیت" value={editForm.branch} onChange={(v) => setEdit("branch", v)} districtsList={districtsList} required />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-5">
+            <Input readOnly={!canEditCore} label="نام" value={editForm.firstName} onChange={(v) => setEdit("firstName", v)} required />
+            <Input readOnly={!canEditCore} label="نام خانوادگی" value={editForm.lastName} onChange={(v) => setEdit("lastName", v)} required />
+            <Input readOnly={!canEditCore} label="نام کامل (نمایشی)" value={editForm.fullName} onChange={(v) => setEdit("fullName", v)} />
+            <Input readOnly={!canEditCore} label="آدرس ایمیل" type="email" value={editForm.email} onChange={(v) => setEdit("email", v)} />
+            <Input readOnly={!canEditCore} label="شماره موبایل" value={editForm.mobile} onChange={(v) => setEdit("mobile", v)} placeholder="۰۹1xxxxxxxx" />
+            <Input readOnly={!canEditCore} label="شعبه فعالیت" value={editForm.branch} onChange={(v) => setEdit("branch", v)} />
           </div>
-          <Input label="یادداشت / بیوگرافی" value={editForm.notes} onChange={(v) => setEdit("notes", v)} textarea rows={4} placeholder="توضیحات کوتاهی درباره خود، تخصص و زمینه‌های فعالیت ملکی…" />
+          <Input label="بیوگرافی" value={editForm.notes} onChange={(v) => setEdit("notes", v)} textarea rows={4} placeholder="توضیحات کوتاهی درباره خود، تخصص و زمینه‌های فعالیت ملکی…" />
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
             <Btn variant="secondary" onClick={() => navigate("my-profile")}>انصراف</Btn>
             <Btn variant="primary" onClick={handleSaveProfile} disabled={savingProfile}>
-              <Check size={13} />{savingProfile ? "در حال ذخیره…" : "ذخیره تغییرات"}
+              <Check size="1rem" />{savingProfile ? "در حال ذخیره…" : "ذخیره تغییرات"}
             </Btn>
           </div>
         </Card>
@@ -293,7 +311,7 @@ function MyProfilePage({
             <p className="text-xs text-muted-foreground">رمز عبور جدید باید حداقل شامل ۸ کاراکتر باشد و توصیه می‌شود از ترکیب حروف و اعداد استفاده کنید.</p>
           </div>
           <div className="p-4 bg-blue-50 dark:bg-blue-500/12 border border-blue-200 dark:border-blue-500/35 rounded-xl flex items-start gap-3 mt-4">
-            <Shield className="text-blue-600 dark:text-blue-300 flex-shrink-0 mt-0.5" size={16} />
+            <Shield className="text-blue-600 dark:text-blue-300 flex-shrink-0 mt-0.5" size="1rem" />
             <div>
               <p className="text-xs font-semibold text-blue-800 dark:text-blue-300">نکته امنیتی</p>
               <p className="text-xs text-blue-700 dark:text-blue-300 mt-1 leading-relaxed">پس از تغییر موفقیت‌آمیز رمز عبور، نشست فعلی شما فعال باقی می‌ماند و نیازی به ورود مجدد نخواهید داشت.</p>
@@ -302,7 +320,7 @@ function MyProfilePage({
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
             <Btn variant="secondary" onClick={() => { setPassForm({ currentPassword: "", newPassword: "", confirmPassword: "" }); navigate("my-profile"); }}>انصراف</Btn>
             <Btn variant="primary" onClick={handleChangePassword} disabled={savingPassword}>
-              <Lock size={13} />{savingPassword ? "در حال تغییر رمز…" : "تغییر رمز عبور"}
+              <Lock size="1rem" />{savingPassword ? "در حال تغییر رمز…" : "تغییر رمز عبور"}
             </Btn>
           </div>
         </Card>

@@ -1,9 +1,9 @@
 from django.apps import apps
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase, TransactionTestCase, tag
 from django.urls import reverse
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient
 
 from django.contrib.auth.models import Group
 
@@ -37,6 +37,7 @@ class StaffUnificationTests(TestCase):
         self.assertTrue(reason)
 
 
+@tag("legacy_data")
 class StaffMigrationTests(TransactionTestCase):
     old_target = [("accounts", "0025_delete_legacymanagementscope")]
 
@@ -85,6 +86,7 @@ class StaffMigrationTests(TransactionTestCase):
         self.assertEqual(profile.legacy_metadata["admin_profile"]["mobile"], "09123456786")
         self.assertIn("mobile", profile.legacy_metadata["conflicting_fields"])
 
+@tag("legacy_data")
 class StaffLegacyReviewTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="staff-reviewer", role="ADMIN")

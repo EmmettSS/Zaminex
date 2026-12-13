@@ -1,8 +1,9 @@
+from apps.common.testing import CRMClient
 from django.apps import apps
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient
 
 from apps.accounts.models import User
 from apps.basics.models import City, District, Province
@@ -10,6 +11,7 @@ from apps.common.models import District as CompatibilityDistrict
 
 
 class DistrictUnificationTests(TestCase):
+    client_class = CRMClient
     def test_compatibility_import_is_the_canonical_model(self):
         self.assertIs(CompatibilityDistrict, District)
         self.assertNotIn("district", apps.all_models["common"])
@@ -63,6 +65,7 @@ class DistrictUnificationTests(TestCase):
 
 
 class DistrictMigrationTests(TransactionTestCase):
+    client_class = CRMClient
     def setUp(self):
         self.latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
         self.addCleanup(self.restore_latest)

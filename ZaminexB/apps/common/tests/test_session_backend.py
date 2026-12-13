@@ -1,8 +1,10 @@
+from apps.common.testing import CRMClient
 import logging
 from unittest import mock
 
 from django.contrib.sessions.backends.cached_db import SessionStore as StockSessionStore
-from django.test import Client, TestCase, override_settings
+from django.test import TestCase, override_settings
+from apps.common.testing import CRMClient as Client
 
 from apps.common import cache_utils
 from apps.common.session_backend import SessionStore, _SessionCacheGuard
@@ -39,6 +41,7 @@ class _CountingCache:
 
 
 class SessionEngineWiringTests(TestCase):
+    client_class = CRMClient
     def test_settings_name_the_module_not_the_class(self):
         from importlib import import_module
 
@@ -61,6 +64,7 @@ class SessionEngineWiringTests(TestCase):
 
 
 class SessionCacheGuardTests(TestCase):
+    client_class = CRMClient
     def setUp(self):
         cache_utils.reset_backend_availability()
         logging.getLogger("apps.common.cache_utils").setLevel(logging.CRITICAL)
@@ -101,6 +105,7 @@ class SessionCacheGuardTests(TestCase):
 
 
 class SessionSurvivesAnOutageTests(TestCase):
+    client_class = CRMClient
     def setUp(self):
         from apps.accounts.models import User
 

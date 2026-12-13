@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
+from types import SimpleNamespace
 
 from apps.common.attribute_values import BaseAttributeValue
 
@@ -19,6 +20,10 @@ class PropertyFile(models.Model):
         INSTAGRAM = "INSTAGRAM", "اینستاگرام"
         TELEGRAM = "TELEGRAM", "تلگرام"
         OTHER = "OTHER", "سایر"
+
+    def get_publish_channel_display(self):
+        from apps.basics.channels import channel_label
+        return channel_label("publish", self.publish_channel)
 
     class Priority(models.IntegerChoices):
         LOW = 1, "اولویت کم"
@@ -51,19 +56,12 @@ class PropertyFile(models.Model):
         default=Status.ACTIVE,
         verbose_name="وضعیت",
     )
+    first_publication_recorded_at = models.DateTimeField(null=True, blank=True, editable=False, verbose_name="ثبت تصمیم پیامک اولین انتشار")
     rejection_reason = models.TextField(
         blank=True, default="", verbose_name="دلیل بازگرداندن برای اصلاح"
     )
-    review_requested_at = models.DateTimeField(
-        null=True,
-        blank=True,
-        db_index=True,
-        verbose_name="زمان ارسال برای بررسی",
-    )
-
     publish_channel = models.CharField(
         max_length=30,
-        choices=PublishChannel.choices,
         verbose_name="کانال انتشار",
     )
 
@@ -189,15 +187,31 @@ class PropertyFile(models.Model):
         return values
 
     def validate_terms(self):
-        if not self.terms:
-            return
+        if not isinstance(self.terms, dict):
+            raise ValidationError({"terms": "شرایط معامله باید یک شیء باشد."})
         if self.deal_type_version_id is None:
-            raise ValidationError({"terms": "برای ثبت شرایط معامله، نسخه نوع معامله الزامی است."})
-        from apps.basics.terms import validate_terms
+            if self.terms or (self.deal_type_id and not self.pk):
+                raise ValidationError({"terms": "برای ثبت شرایط معامله، نسخه نوع معامله الزامی است."})
+            return
+        version = self.deal_type_version
+        if version.deal_type_id != self.deal_type_id or version.status != "PUBLISHED":
+            raise ValidationError({"dealTypeVersion": "نسخه باید منتشرشده و متعلق به همین نوع معامله باشد."})
+        if not (version.terms_schema or {}).get("fields"):
+            if self.pk and not self.terms:
+                return  # Only metadata may change; save checks the locked previous values.
+            from .terms_policy import validate_legacy_schema_write
+            validate_legacy_schema_write(version)
+        from apps.basics.terms import scope_terms_schema, validate_terms
 
-        validate_terms(self.deal_type_version.terms_schema, self.terms)
+        schema = scope_terms_schema(version.terms_schema, "listing")
+        if self.status == self.Status.DRAFT:
+            schema = {**schema, "fields": [{**field, "required": False} for field in schema["fields"]]}
+        validate_terms(schema, self.terms)
 
     def transition_to(self, status, reason=""):
+        if status in (self.Status.DRAFT, self.Status.ACTIVE, self.Status.PAUSED):
+            from .supply import assert_current_supply
+            assert_current_supply(self)
         if status == self.status:
             raise ValidationError({"status": "وضعیت جدید با وضعیت فعلی یکسان است."})
         if status not in self.TRANSITIONS.get(self.status, set()):
@@ -210,6 +224,8 @@ class PropertyFile(models.Model):
         return self
 
     def assert_publishable(self):
+        from .supply import assert_current_supply
+        assert_current_supply(self)
         if self.property.review_status != "APPROVED":
             raise ValidationError({"property": "انتشار فایل فقط برای ملک تأییدشده مجاز است."})
         if self.deal_type_id is None or self.deal_type_version_id is None:
@@ -218,12 +234,67 @@ class PropertyFile(models.Model):
         if version.status != "PUBLISHED" or version.deal_type_id != self.deal_type_id:
             raise ValidationError({"dealType": "نسخه انتخاب‌شده باید منتشرشده و متعلق به همین نوع معامله باشد."})
         from apps.basics.terms import validate_terms
-
-        validate_terms(version.terms_schema, self.terms)
+        from .terms_policy import validate_legacy_schema_write
+        validate_legacy_schema_write(version, publishing=True)
+        validate_terms(version.terms_schema, self.terms, usage="listing")
 
     @transaction.atomic
     def save(self, *args, **kwargs):
+        from apps.basics.identifiers import lock_identifier_graph
+        lock_identifier_graph()
+        if self.deal_type_version_id:
+            self._state.fields_cache.pop("deal_type_version", None)
         self.validate_terms()
+        if self.status == self.Status.ACTIVE:
+            from apps.crm.services.range_routing import assert_supply_routing_ready
+            assert_supply_routing_ready(self)
+        # Keep indexed finance consumers aligned with the selected-version terms.
+        # Historical money-only metadata is preserved; API paths explicitly map clears.
+        if self.deal_type_version_id and self.terms and (self.deal_type_version.terms_schema or {}).get("fields"):
+            from .terms_policy import normalize_supply_financials, FINANCIAL_KEYS
+            _, scalars = normalize_supply_financials(self.deal_type_version.terms_schema, self.terms, {})
+            changed = set()
+            for key in FINANCIAL_KEYS:
+                if getattr(self, key) != scalars[key]:
+                    setattr(self, key, scalars[key])
+                    changed.add(key)
+            if changed and kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = set(kwargs["update_fields"]) | changed
+        original = type(self).objects.filter(pk=self.pk).values("property_id", "created_at").first() if self.pk else None
+        if self.property_id:
+            from apps.properties.models import Property
+            Property.objects.select_for_update().get(pk=original["property_id"] if original else self.property_id)
+        if original:
+            original = type(self).objects.select_for_update().values("property_id", "created_at", "deal_type_id", "deal_type_version_id", "terms", "price_details", "sale_price", "deposit", "monthly_rent", "status", "first_publication_recorded_at").get(pk=self.pk)
+            from .terms_policy import validate_version_change
+            validate_version_change(original, self.deal_type_id, self.deal_type_version_id)
+            if self.deal_type_version_id:
+                from .terms_policy import validate_legacy_schema_write
+                validate_legacy_schema_write(self.deal_type_version, original, self.__dict__)
+            from apps.crm.models import Deal, Introduction
+            if original["property_id"] != self.property_id and (Deal.objects.filter(property_file_id=self.pk).exists() or Introduction.objects.filter(property_file_id=self.pk).exists()):
+                raise ValidationError({"property": "ملک فایل دارای معرفی یا مذاکره قابل تغییر نیست؛ فایل تازه بسازید."})
+            if not getattr(self, "_completing_ownership_sale", False):
+                from .supply import assert_current_supply
+                assert_current_supply(SimpleNamespace(**original))
+        if self.status in (self.Status.ACTIVE, self.Status.DRAFT, self.Status.PAUSED) and self.property_id:
+            from apps.properties.models import Property
+            Property.objects.select_for_update().get(pk=self.property_id)
+            from .supply import assert_current_supply
+            assert_current_supply(self)
+        if self.status == self.Status.ACTIVE and self.property_id and self.deal_type_id:
+            if type(self).objects.filter(property_id=self.property_id, deal_type_id=self.deal_type_id).exclude(status=self.Status.ARCHIVED).exclude(pk=self.pk).exists():
+                raise ValidationError({'status': 'برای این ملک و این نوع معامله، عرضه دیگری وجود دارد؛ ابتدا عرضه قبلی را تعیین تکلیف کنید.'})
+        # A finalized contract stops supply across every transaction type.
+        if self.status == self.Status.ACTIVE and self.property_id:
+            from apps.crm.models import Deal
+            from apps.properties.models import Property
+            Property.objects.select_for_update().get(pk=self.property_id)
+            from .supply import blocking_deals
+            if blocking_deals().filter(property_file__property_id=self.property_id, stage='FINALIZED').exists():
+                self.status = self.Status.PAUSED
+                if kwargs.get('update_fields') is not None:
+                    kwargs['update_fields'] = list(set(kwargs['update_fields']) | {'status'})
         update_fields = kwargs.get("update_fields")
         previous = None
         if self.pk:
@@ -234,7 +305,18 @@ class PropertyFile(models.Model):
                 self.version = previous["version"] + 1
                 if update_fields is not None and "version" not in update_fields:
                     kwargs["update_fields"] = list(update_fields) + ["version"]
+        # Notify once when the saved listing first becomes active.
+        from django.utils import timezone
+        recorded_at = original["first_publication_recorded_at"] if original else None
+        persists_status = kwargs.get("update_fields") is None or "status" in kwargs["update_fields"]
+        first_publication = recorded_at is None and self.status == self.Status.ACTIVE and persists_status
+        self.first_publication_recorded_at = timezone.now() if first_publication else recorded_at
+        if kwargs.get("update_fields") is not None:
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"first_publication_recorded_at"}
         super().save(*args, **kwargs)
+        if first_publication:
+            from apps.crm.services.sms_notifications import queue_listing_publication
+            queue_listing_publication(type(self).objects.get(pk=self.pk))
         if previous is None or self.version != previous["version"]:
             PropertyFileVersion.objects.get_or_create(
                 property_file=self,

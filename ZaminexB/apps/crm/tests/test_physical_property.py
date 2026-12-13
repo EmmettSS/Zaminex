@@ -1,7 +1,7 @@
 from django.apps import apps
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase, TransactionTestCase, tag
 
 from apps.accounts.models import User
 from apps.basics.models import DealType
@@ -13,7 +13,7 @@ from apps.properties.models import Property
 class PhysicalPropertyTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="physical-property-agent", role="AGENT")
-        DealType.objects.get_or_create(name="sale", defaults={"display_name": "فروش", "family": "SALE"})
+        DealType.objects.get_or_create(name="sale", defaults={"display_name": "فروش"})
 
     def create_property(self, **kwargs):
         return Property.objects.create(title="دارایی مستقل", consultant=self.user, area=90, address="نشانی", **kwargs)
@@ -62,6 +62,7 @@ class PhysicalPropertyTests(TestCase):
         self.assertIsNone(prop.price)
 
 
+@tag("legacy_data")
 class PhysicalPropertyMigrationTests(TransactionTestCase):
     old_targets = [("properties", "0027_alter_property_consultant"), ("crm", "0008_alter_propertyparty_share_percent_and_more")]
 

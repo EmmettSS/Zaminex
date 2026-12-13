@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+from apps.accounts.names import staff_display_name
+
+from apps.notifications.services import create_notification
+
 import re
 from datetime import timedelta
 from pathlib import Path
@@ -42,14 +46,7 @@ def default_sla_due_at(priority: str):
 
 
 def _user_display_name(user) -> str:
-    if not user:
-        return "سیستم"
-    profile = getattr(user, "consultant_profile", None)
-    return (
-        (getattr(profile, "full_name", "") or "").strip()
-        or (user.get_full_name() or "").strip()
-        or user.username
-    )
+    return staff_display_name(user) if user is not None else "سیستم"
 
 
 def _safe_original_name(uploaded_file) -> str:
@@ -143,12 +140,14 @@ def _notify(
     ticket: Ticket,
     *,
     folder: str,
+    event_kind=None,
 ):
     if not user or user.pk is None:
         return
-    Notification.objects.create(
+    create_notification(
         user=user,
         type=notification_type,
+        event_kind=event_kind,
         title=title,
         message=message,
         metadata={
@@ -191,6 +190,8 @@ def _set_initial_participant_state(
         for recipient in recipients
     )
     TicketParticipant.objects.bulk_create(participants)
+    from apps.notifications.realtime import inbox_changed
+    inbox_changed([participant.user_id for participant in participants])
 
 
 @transaction.atomic
@@ -399,7 +400,7 @@ def update_ticket_metadata(*, ticket: Ticket, actor, changes: dict):
                     "تغییر وضعیت تیکت",
                     f"وضعیت تیکت {locked_ticket.ticket_number} تغییر کرد.",
                     locked_ticket,
-                    folder=(
+                    event_kind=('ticket_closed' if locked_ticket.status == TicketStatus.CLOSED else 'ticket_reopened' if old_status == TicketStatus.CLOSED else 'ticket_status_updated'), folder=(
                         "sent"
                         if participant.role == TicketParticipantRole.OWNER
                         else "received"
@@ -451,7 +452,7 @@ def close_ticket(*, ticket: Ticket, actor):
                 "تغییر وضعیت تیکت",
                 f"تیکت {locked_ticket.ticket_number} بسته شد.",
                 locked_ticket,
-                folder=(
+                event_kind='ticket_closed', folder=(
                     "sent"
                     if participant.role == TicketParticipantRole.OWNER
                     else "received"
@@ -482,7 +483,7 @@ def reopen_ticket(*, ticket: Ticket, actor):
                 "بازگشایی تیکت",
                 f"تیکت {locked_ticket.ticket_number} دوباره باز شد.",
                 locked_ticket,
-                folder=(
+                event_kind='ticket_reopened', folder=(
                     "sent"
                     if participant.role == TicketParticipantRole.OWNER
                     else "received"

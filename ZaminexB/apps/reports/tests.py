@@ -7,9 +7,10 @@ from unittest import mock
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.test import TestCase
+from apps.common.testing import CRMClient as Client
 from django.utils import timezone
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient
 
 from apps.accounts.models import ConsultantProfile, UserRole
 from apps.activity.models import ActivityLog
@@ -35,7 +36,20 @@ def _priced_property(price, **kwargs):
     return prop
 
 
-class ReportsServiceTests(TestCase):
+class ReportAccessTestCase(TestCase):
+    """Report fixtures explicitly grant report/source reads; ownership is scope only."""
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        from django.contrib.auth.models import Group, Permission
+        codes = ['report.view', 'property.view', 'property.export', 'listing.view',
+                 'task.view', 'followup.view', 'activity.view']
+        grants = Permission.objects.filter(codename__in=codes)
+        for role in ('AGENT', 'RANGE_MANAGER'):
+            Group.objects.get(name=role).permissions.add(*grants)
+
+
+class ReportsServiceTests(ReportAccessTestCase):
     def setUp(self):
         self.admin = User.objects.create_user(
             username="adm", password="x" * 10, role=UserRole.ADMIN
@@ -174,7 +188,7 @@ class ReportsServiceTests(TestCase):
         self.assertEqual(r["charts"]["priceMap"], [])
 
 
-class ReportsAPITests(TestCase):
+class ReportsAPITests(ReportAccessTestCase):
     def setUp(self):
         self.client = APIClient()
         self.admin = User.objects.create_user(
@@ -203,6 +217,9 @@ class ReportsAPITests(TestCase):
 
     def test_auth_required(self):
         url = f"/api/reports/properties/{self.prop.pk}/"
+        self.assertEqual(self.client.get(url).status_code, 404)
+        from apps.common.testing import enter_private_crm
+        enter_private_crm(self.client)
         res = self.client.get(url)
         self.assertIn(res.status_code, [401, 403])
 
@@ -262,9 +279,11 @@ class ReportsAPITests(TestCase):
         self.assertEqual(data["kpis"]["propertyCount"], 1)
 
 
-class PropertyReportPrintTests(TestCase):
+class PropertyReportPrintTests(ReportAccessTestCase):
     def setUp(self):
+        from apps.common.testing import enter_private_crm
         self.client = Client()
+        enter_private_crm(self.client)
         self.admin = User.objects.create_user(
             username="pradm", password="x" * 10, role=UserRole.ADMIN
         )
@@ -299,7 +318,7 @@ class PropertyReportPrintTests(TestCase):
             area=300,
             address="addr2",
             neighborhood="N2",
-            is_shared=True,
+
         )
 
     @property
@@ -334,7 +353,7 @@ class PropertyReportPrintTests(TestCase):
         self.client.force_login(self.stranger)
         res = self.client.get(self.url)
         self.assertEqual(res.status_code, 403)
-        self.assertIn("دسترسی ندارید", self._html(res))
+        self.assertIn("اجازه ورود به این بخش را ندارید", self._html(res))
         self.assertFalse(
             ActivityLog.objects.filter(
                 action=ActivityLog.ActionType.EXPORT,
@@ -353,7 +372,7 @@ class PropertyReportPrintTests(TestCase):
         self.client.force_login(self.admin)
         res = self.client.get("/reports/properties/999999/print/")
         self.assertEqual(res.status_code, 404)
-        self.assertIn("ملک مورد نظر وجود ندارد.", self._html(res))
+        self.assertIn("صفحه پیدا نشد", self._html(res))
 
     def test_print_report_is_logged_in_activity(self):
         self.client.force_login(self.agent)
@@ -408,7 +427,7 @@ SECTION_HEADERS = [
 ]
 
 
-class PropertyPrintContentTests(TestCase):
+class PropertyPrintContentTests(ReportAccessTestCase):
     def setUp(self):
         self.client = Client()
         self.admin = User.objects.create_user(
@@ -511,7 +530,7 @@ class PropertyPrintContentTests(TestCase):
         self.assertIn("رزرو شده", html)
 
 
-class PropertyPrintEmptyHistoryTests(TestCase):
+class PropertyPrintEmptyHistoryTests(ReportAccessTestCase):
     def setUp(self):
         self.client = Client()
         self.admin = User.objects.create_user(
@@ -568,7 +587,7 @@ class _AiTripwire(BaseException):
     """"""
 
 
-class PropertyPrintHasNoAiSectionTests(TestCase):
+class PropertyPrintHasNoAiSectionTests(ReportAccessTestCase):
     def setUp(self):
         self.client = Client()
         self.admin = User.objects.create_user(
@@ -666,7 +685,7 @@ class PropertyPrintHasNoAiSectionTests(TestCase):
         self.assertNotIn("خلاصه‌ی ساختگی برای این تست.", html)
 
 
-class PropertyPrintFontTests(TestCase):
+class PropertyPrintFontTests(ReportAccessTestCase):
     FONT_FILES = (
         "fonts/eot/IRAN-Rounded.eot",
         "fonts/woff/IRAN-Rounded.woff",
@@ -710,7 +729,7 @@ class PropertyPrintFontTests(TestCase):
                 self.assertIn(rel, html)
 
 
-class PropertyReportAccessMatrixTests(TestCase):
+class PropertyReportAccessMatrixTests(ReportAccessTestCase):
     @classmethod
     def setUpTestData(cls):
         cls.admin = User.objects.create_user(
@@ -728,20 +747,20 @@ class PropertyReportAccessMatrixTests(TestCase):
         for user in (cls.a, cls.b, cls.c):
             ConsultantProfile.objects.create(user=user, full_name=user.first_name, branch="x")
 
-        def mk(title, code, owner, shared=False):
+        def mk(title, code, owner):
             prop = Property.objects.create(
                 title=title, internal_code=code, consultant=owner,
                 property_type=Property.PropertyType.APARTMENT,
                 deal_type=Property.DealType.SALE,
                 area=100, rooms=2,
-                address="addr", neighborhood="n", is_shared=shared,
+                address="addr", neighborhood="n",
             )
             Listing.objects.create(property=prop, title=f"آگهی {code}", publish_channel=Listing.PublishChannel.WEBSITE, created_by=owner, sale_price=Decimal("1000000000"))
             return prop
 
-        cls.p1 = mk("P1", "P1", cls.a, shared=False)
-        cls.p2 = mk("P2", "P2", cls.a, shared=True)
-        cls.p3 = mk("P3", "P3", cls.b, shared=False)
+        cls.p1 = mk("P1", "P1", cls.a)
+        cls.p2 = mk("P2", "P2", cls.a)
+        cls.p3 = mk("P3", "P3", cls.b)
 
     def _statuses(self, user, prop):
         client = APIClient()

@@ -1,3 +1,4 @@
+from apps.common.testing import CRMClient
 import datetime
 import io
 import json
@@ -7,7 +8,8 @@ from django.core.cache import cache as django_cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.db import connection
-from django.test import TestCase, Client
+from django.test import TestCase
+from apps.common.testing import CRMClient as Client
 from django.test.utils import CaptureQueriesContext
 
 from apps.accounts.models import ConsultantProfile, User, UserRole
@@ -41,6 +43,7 @@ class _DeadCache:
 
 
 class Phase4Base(TestCase):
+    client_class = CRMClient
     def setUp(self):
         call_command("seed_basics", stdout=io.StringIO())
         django_cache.clear()

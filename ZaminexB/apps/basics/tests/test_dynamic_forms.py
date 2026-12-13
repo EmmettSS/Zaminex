@@ -1,8 +1,10 @@
+from apps.common.testing import CRMClient
+from apps.common.test_deal_schemas import historical_registry, dynamic_version_fixture
 import io
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, tag
 
 from apps.basics.models import Attribute, DealType, PropertyType
 from apps.listings.models import Listing
@@ -12,6 +14,7 @@ User = get_user_model()
 
 
 class PropertyWizardPayloadTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())
@@ -147,6 +150,7 @@ class PropertyWizardPayloadTests(TestCase):
 
 
 class ListingPricingTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())
@@ -158,6 +162,8 @@ class ListingPricingTests(TestCase):
         )
         cls.sale = DealType.objects.get(name="sale")
         cls.rent = DealType.objects.get(name="mortgage_rent")
+        cls.sale_version = dynamic_version_fixture(cls.sale, "SALE", policy_overrides={"parallel": "keep"})
+        cls.rent_version = dynamic_version_fixture(cls.rent, "RENT", policy_overrides={"parallel": "keep"})
         cls.property = Property.objects.create(
             title="ملک دو منظوره",
             internal_code="DUAL-1",
@@ -175,17 +181,19 @@ class ListingPricingTests(TestCase):
 
     def test_a_sale_listing_records_a_sale_price(self):
         response = self.client.post(
-            "/listings/api/listings/",
+            f"/crm/api/properties/{self.property.pk}/listings/",
             {
                 "title": "فروش",
                 "property": self.property.pk,
-                "publishChannel": "WEBSITE",
-                "dealType": self.sale.pk,
-                "salePrice": 18_000_000_000,
+                "publish_channel": "WEBSITE",
+                "deal_type": self.sale.pk,
+                "deal_type_version": self.sale_version.pk,
+                "terms": {"sale_price": 18_000_000_000},
+                "sale_price": 18_000_000_000,
             },
             content_type="application/json",
         )
-        self.assertEqual(response.status_code, 201, response.content[:400])
+        self.assertEqual(response.status_code, 200, response.content[:400])
 
         body = response.json()
         self.assertEqual(body["dealTypeName"], "sale")
@@ -194,18 +202,20 @@ class ListingPricingTests(TestCase):
 
     def test_a_rental_listing_records_a_deposit_and_a_monthly_rent(self):
         response = self.client.post(
-            "/listings/api/listings/",
+            f"/crm/api/properties/{self.property.pk}/listings/",
             {
                 "title": "رهن و اجاره",
                 "property": self.property.pk,
-                "publishChannel": "WEBSITE",
-                "dealType": self.rent.pk,
+                "publish_channel": "WEBSITE",
+                "deal_type": self.rent.pk,
+                "deal_type_version": self.rent_version.pk,
+                "terms": {"deposit": 800_000_000, "monthly_rent": 45_000_000},
                 "deposit": 800_000_000,
-                "monthlyRent": 45_000_000,
+                "monthly_rent": 45_000_000,
             },
             content_type="application/json",
         )
-        self.assertEqual(response.status_code, 201, response.content[:400])
+        self.assertEqual(response.status_code, 200, response.content[:400])
 
         body = response.json()
         self.assertEqual(int(float(body["deposit"])), 800_000_000)
@@ -217,23 +227,27 @@ class ListingPricingTests(TestCase):
             {
                 "title": "فروش",
                 "property": self.property.pk,
-                "publishChannel": "WEBSITE",
-                "dealType": self.sale.pk,
-                "salePrice": 18_000_000_000,
+                "publish_channel": "WEBSITE",
+                "deal_type": self.sale.pk,
+                "deal_type_version": self.sale_version.pk,
+                "terms": {"sale_price": 18_000_000_000},
+                "sale_price": 18_000_000_000,
             },
             {
                 "title": "اجاره",
                 "property": self.property.pk,
-                "publishChannel": "WEBSITE",
-                "dealType": self.rent.pk,
+                "publish_channel": "WEBSITE",
+                "deal_type": self.rent.pk,
+                "deal_type_version": self.rent_version.pk,
+                "terms": {"deposit": 800_000_000, "monthly_rent": 45_000_000},
                 "deposit": 800_000_000,
-                "monthlyRent": 45_000_000,
+                "monthly_rent": 45_000_000,
             },
         ):
             response = self.client.post(
-                "/listings/api/listings/", payload, content_type="application/json"
+                f"/crm/api/properties/{self.property.pk}/listings/", payload, content_type="application/json"
             )
-            self.assertEqual(response.status_code, 201, response.content[:400])
+            self.assertEqual(response.status_code, 200, response.content[:400])
 
         listings = Listing.objects.filter(property=self.property)
         self.assertEqual(listings.count(), 2)
@@ -243,35 +257,53 @@ class ListingPricingTests(TestCase):
             "the same property carries two different deal types simultaneously",
         )
 
-    def test_listing_custom_fields_are_stored(self):
-        deposit_attr = Attribute.objects.create(
-            name="commission",
-            display_name="کمیسیون",
-            data_type=Attribute.DataType.DECIMAL,
-            entity=Attribute.Entity.LISTING,
+    def test_dynamic_listing_custom_term_is_stored_and_unknown_terms_are_rejected(self):
+        from apps.basics.models import DealTypeVersion
+
+        # Author the custom field before publishing, as the current form builder does.
+        schema = {"fields": [
+            *self.sale_version.terms_schema["fields"],
+            {"key": "commission", "label": "کمیسیون", "type": "decimal", "required": True},
+        ]}
+        version = DealTypeVersion.objects.create(
+            deal_type=self.sale, status="PUBLISHED",
+            behavior_revision=self.sale_version.behavior_revision, terms_schema=schema,
         )
-        response = self.client.post(
-            "/listings/api/listings/",
-            {
-                "title": "با کمیسیون",
-                "property": self.property.pk,
-                "publishChannel": "WEBSITE",
-                "dealType": self.sale.pk,
-                "attributes": {"commission": "2.5"},
-            },
-            content_type="application/json",
-        )
-        self.assertEqual(response.status_code, 201, response.content[:400])
-        self.assertEqual(float(response.json()["attributes"]["commission"]), 2.5)
+        payload = {
+            "title": "با کمیسیون",
+            "publish_channel": "WEBSITE",
+            "deal_type": self.sale.pk,
+            "deal_type_version": version.pk,
+            "terms": {"sale_price": 18_000_000_000, "commission": "2.5"},
+        }
+        url = f"/crm/api/properties/{self.property.pk}/listings/"
+        response = self.client.post(url, payload, content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        self.assertEqual(float(response.json()["terms"]["commission"]), 2.5)
+        listing = Listing.objects.get(pk=response.json()["id"])
+        self.assertEqual(float(listing.terms["commission"]), 2.5)
+        self.assertEqual(listing.sale_price, 18_000_000_000)
+        stored_terms = listing.terms.copy()
+
+        invalid = {**payload, "terms": {**payload["terms"], "unknown_commission": "9"}}
+        rejected = self.client.post(url, invalid, content_type="application/json")
+        self.assertEqual(rejected.status_code, 400, rejected.content[:400])
+        self.assertIn("unknown_commission", rejected.json())
+        listing.refresh_from_db()
+        self.assertEqual(listing.terms, stored_terms)
+        self.assertEqual(Listing.objects.filter(property=self.property).count(), 1)
 
 
+@tag("legacy_data")
 class PricingMigrationTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())
         cls.agent = User.objects.create_user(
             username="mig-agent", password="pw", role="AGENT"
         )
+        cls.legacy_listing = historical_registry().get_model("listings", "PropertyFile")
 
     def _property(self, code, deal_type, price):
         return Property.objects.create(
@@ -288,12 +320,12 @@ class PricingMigrationTests(TestCase):
 
     def test_a_sale_price_lands_on_the_listing(self):
         prop = self._property("MIG-1", "SALE", 5_000_000_000)
-        listing = Listing.objects.create(
-            property=prop,
+        listing = self.legacy_listing.objects.create(
+            property_id=prop.pk,
             title="آگهی",
             publish_channel="WEBSITE",
-            created_by=self.agent,
-            deal_type=DealType.objects.get(name="sale"),
+            created_by_id=self.agent.pk,
+            deal_type_id=DealType.objects.get(name="sale").pk,
         )
 
         call_command("move_pricing_to_listings", stdout=io.StringIO())
@@ -303,12 +335,12 @@ class PricingMigrationTests(TestCase):
 
     def test_an_ambiguous_rental_amount_is_not_inferred_as_a_deposit(self):
         prop = self._property("MIG-2", "RENT", 900_000_000)
-        listing = Listing.objects.create(
-            property=prop,
+        listing = self.legacy_listing.objects.create(
+            property_id=prop.pk,
             title="آگهی",
             publish_channel="WEBSITE",
-            created_by=self.agent,
-            deal_type=DealType.objects.get(name="mortgage_rent"),
+            created_by_id=self.agent.pk,
+            deal_type_id=DealType.objects.get(name="mortgage_rent").pk,
         )
 
         call_command("move_pricing_to_listings", stdout=io.StringIO())
@@ -330,12 +362,12 @@ class PricingMigrationTests(TestCase):
 
     def test_an_existing_price_is_never_overwritten(self):
         prop = self._property("MIG-4", "SALE", 5_000_000_000)
-        listing = Listing.objects.create(
-            property=prop,
+        listing = self.legacy_listing.objects.create(
+            property_id=prop.pk,
             title="آگهی",
             publish_channel="WEBSITE",
-            created_by=self.agent,
-            deal_type=DealType.objects.get(name="sale"),
+            created_by_id=self.agent.pk,
+            deal_type_id=DealType.objects.get(name="sale").pk,
             sale_price=9_999,
         )
 
@@ -355,6 +387,7 @@ class PricingMigrationTests(TestCase):
 
 
 class NullPriceRobustnessTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())

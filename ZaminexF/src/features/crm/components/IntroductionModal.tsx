@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AccessibleModal } from "./AccessibleModal";
 import { Badge } from "../../../shared/components/ui/Badge";
 import { Btn, Field, inputCls } from "./CrmUIKit";
@@ -18,12 +18,14 @@ export function IntroductionModal({
   busy: boolean;
 }) {
   const [confirmed, setConfirmed] = useState(false);
+  useEffect(() => { setConfirmed(false); }, [open, match?.property_file_id, match?.preference]);
   const snapshot = (match?.snapshot || {}) as Record<string, unknown>;
   const rows: Array<{ label: string; value: string }> = [
     { label: "فایل", value: match?.title || "" },
     { label: "منطقه", value: String(snapshot.district || match?.district || "نامشخص") },
     { label: "متراژ", value: `${formatFaNumber((snapshot.area as string | number) || match?.area)} متر` },
     { label: "تعداد اتاق", value: formatFaNumber(snapshot.rooms as string | number) },
+    { label: "نیاز", value: match?.preference_label || "" },
     { label: "نوع معامله", value: match?.deal_type_name || "" },
     { label: "مبلغ فروش", value: formatFaMoney((snapshot.sale_price as string | number) ?? match?.sale_price) },
     { label: "ودیعه", value: formatFaMoney((snapshot.deposit as string | number) ?? match?.deposit) },
@@ -36,7 +38,8 @@ export function IntroductionModal({
           <Badge label={`${formatFaNumber(match?.match_percent ?? 0)}٪ تطبیق`} variant={match?.matched ? "success" : "warning"} />
           {match?.already_introduced ? <Badge label="قبلاً معرفی شده" variant="info" /> : null}
         </div>
-        <dl className="grid gap-2 rounded-xl border p-3 text-sm sm:grid-cols-2">
+        {match && !match.matched ? <div role="note" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm"><p className="font-bold">این فایل با همهٔ نیازهای متقاضی منطبق نیست</p><ul className="mt-2 list-inside list-disc">{match.blockers.map(reason=><li key={reason}>{reason}</li>)}</ul><p className="mt-2">تفاوت‌ها را با متقاضی مرور کنید؛ معرفی این فایل، نیاز ثبت‌شده را تغییر نمی‌دهد.</p></div> : null}
+        <dl className="grid gap-2 rounded-xl border p-3 text-sm sm:grid-cols-2 bg-card">
           {rows.map((row) => (
             <div key={row.label} className="flex justify-between gap-3">
               <dt className="text-muted-foreground">{row.label}</dt>
@@ -44,7 +47,7 @@ export function IntroductionModal({
             </div>
           ))}
         </dl>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
           <Field label="مشاور متقاضی">
             <input readOnly value={match?.buyer_consultant_name || "تعیین نشده"} className={inputCls} />
           </Field>

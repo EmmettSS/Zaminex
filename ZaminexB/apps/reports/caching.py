@@ -34,7 +34,10 @@ def _json_stable(value: Any) -> Any:
     return value
 
 
-def cached_property_report(prop, *, filters: dict | None = None) -> dict[str, Any]:
+def cached_property_report(prop, *, filters: dict | None = None, user=None) -> dict[str, Any]:
+    if user is not None:
+        # Role or range revocation must be effective even during the shared cache TTL.
+        return _json_stable(compute_property_report(prop, filters=filters, user=user))
     key = cache_utils.make_key("report", "property", prop.pk)
     tag = _range_tag(filters)
     lock_key = key + ":lock"
@@ -55,9 +58,4 @@ def cached_property_report(prop, *, filters: dict | None = None) -> dict[str, An
 
 
 def cached_consultant_scope_report(user) -> dict[str, Any]:
-    key = cache_utils.make_key("report", "consultant", user.pk)
-
-    def compute():
-        return compute_consultant_scope_report(user)
-
-    return cache_utils.cache_or_compute(key, compute, SCOPE_REPORT_TTL)
+    return compute_consultant_scope_report(user)

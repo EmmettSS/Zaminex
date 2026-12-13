@@ -1,8 +1,9 @@
+from apps.common.test_deal_schemas import dynamic_version_fixture, versioned_listing_metadata
 from decimal import Decimal
 
 from django.test import TestCase
 from django.utils import timezone
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient
 
 from apps.accounts.models import User
 from apps.basics.models import DealType, DealTypeVersion
@@ -18,12 +19,7 @@ class CrmListingReuseTests(TestCase):
         self.deal_type = DealType.objects.create(
             name="reuse-sale", display_name="فروش"
         )
-        DealTypeVersion.objects.create(
-            deal_type=self.deal_type,
-            version_number=1,
-            status=DealTypeVersion.Status.PUBLISHED,
-            published_at=timezone.now(),
-        )
+        self.version = dynamic_version_fixture(self.deal_type, 'SALE')
         self.property = Property.objects.create(
             title="ملک استفاده مجدد",
             internal_code="P-RU-1",
@@ -34,6 +30,7 @@ class CrmListingReuseTests(TestCase):
             review_status=Property.ReviewStatus.APPROVED,
         )
         self.active_listing = Listing.objects.create(
+            **versioned_listing_metadata(self.deal_type, sale_price=1000),
             property=self.property,
             deal_type=self.deal_type,
             title="آگهی فعال",
@@ -43,6 +40,7 @@ class CrmListingReuseTests(TestCase):
             sale_price=Decimal("1000"),
         )
         self.archived_listing = Listing.objects.create(
+            **versioned_listing_metadata(self.deal_type, sale_price=2000),
             property=self.property,
             deal_type=self.deal_type,
             title="آگهی بایگانی",
@@ -59,11 +57,12 @@ class CrmListingReuseTests(TestCase):
 
     def _save_listing(self, price="3000"):
         return self.client.post(
-            "/crm/api/crm-listings/save_listing/",
+            f"/crm/api/properties/{self.property.pk}/listings/",
             {
                 "property": self.property.pk,
                 "deal_type": self.deal_type.pk,
-                "sale_price": price,
+                "deal_type_version": self.version.pk,
+                "terms": {"sale_price": price},
                 "status": Listing.Status.ACTIVE,
             },
             format="json",

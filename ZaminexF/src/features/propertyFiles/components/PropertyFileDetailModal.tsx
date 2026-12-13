@@ -1,3 +1,6 @@
+import {ListingIntroductionButton} from "./ListingIntroductionButton";
+import { useErrorState } from "../../../shared/lib/useErrorState";
+import { inquiryIntroductionLabel, type InquiryIntroductionState } from "../../../shared/lib/propertyFileExplore";
 import React, { useEffect, useRef, useState } from "react";
 import { Badge } from "../../../shared/components/ui/Badge";
 import { Btn } from "../../../shared/components/ui/Btn";
@@ -23,6 +26,8 @@ import { Building2, CheckCircle2, FileText, RefreshCw, Send, UserRound, X } from
 const PROPERTY_FILE_UNAVAILABLE_MESSAGE = "این فایل در دسترس نیست؛ ممکن است وضعیت آن تغییر کرده باشد";
 
 const attributeText = (attribute: PropertyFileExploreAttribute): string => {
+  if (attribute.value === true) return "دارد";
+  if (attribute.value === false) return "ندارد";
   const raw = attribute.displayValue ?? attribute.value;
   const text = raw === null || raw === undefined ? "" : String(raw);
   return attribute.unit ? `${text} ${attribute.unit}`.trim() : text;
@@ -30,23 +35,33 @@ const attributeText = (attribute: PropertyFileExploreAttribute): string => {
 
 function PropertyFileDetailModal({
   propertyFileId,
+  inquiryId,
   onClose,
   navigate,
   onIntroduced,
   onRefresh,
+  onSelectForInquiry,
+  selectionDisabled = false,
+  readOnly = false,
+  introductionState,
 }: {
   propertyFileId: string | number;
+  inquiryId?: string | number;
   onClose: () => void;
   navigate: (page: Page, id?: string | number) => void;
   onIntroduced?: (propertyFileId: number) => void;
   onRefresh?: () => void;
+  onSelectForInquiry?: (propertyFileId: number) => void;
+  selectionDisabled?: boolean;
+  readOnly?: boolean;
+  introductionState?: InquiryIntroductionState;
 }) {
   const [detail, setDetail] = useState<PropertyFileExploreDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(true);
-  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailError, setDetailError] = useErrorState<string | null>(null);
   const [detailRevision, setDetailRevision] = useState(0);
   const [inquiry, setInquiry] = useState<PropertyFileInquiryDraft>(EMPTY_PROPERTY_FILE_INQUIRY);
-  const [inquiryError, setInquiryError] = useState<string | null>(null);
+  const [inquiryError, setInquiryError] = useErrorState<string | null>(null);
   const [inquirySending, setInquirySending] = useState(false);
   const [ticketNumber, setTicketNumber] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -64,7 +79,7 @@ function PropertyFileDetailModal({
     setInquiryError(null);
     setInquirySending(false);
     setTicketNumber(null);
-    apiFetch(`/property-files/api/property-files/explore/${propertyFileId}/`, {
+    apiFetch(`/property-files/api/property-files/explore/${propertyFileId}/${inquiryId != null ? `?inquiry_id=${encodeURIComponent(String(inquiryId))}` : ""}`, {
       method: "GET",
       signal: controller.signal,
     })
@@ -85,7 +100,7 @@ function PropertyFileDetailModal({
         if (!controller.signal.aborted) setDetailLoading(false);
       });
     return () => controller.abort();
-  }, [propertyFileId, detailRevision]);
+  }, [propertyFileId, inquiryId, detailRevision]);
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -129,9 +144,11 @@ function PropertyFileDetailModal({
     else navigate("property-files-explore");
   };
 
+  const hideStandaloneInquiry = Boolean(detail?.isMine || detail?.isCreator);
+
   const submitInquiry = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!detail || inquirySending) return;
+    if (!detail || inquirySending || hideStandaloneInquiry) return;
     const validationError = propertyFileInquiryValidationError(inquiry);
     if (validationError) {
       setInquiryError(validationError);
@@ -156,7 +173,7 @@ function PropertyFileDetailModal({
         return;
       }
       if (!response.ok) {
-        setInquiryError(apiErrorMessage(data, "ثبت معرفی به مشتری انجام نشد."));
+        setInquiryError(apiErrorMessage(data, "ثبت استعلام برای مشتری انجام نشد."));
         return;
       }
       setTicketNumber(String(data?.ticketNumber || ""));
@@ -170,8 +187,12 @@ function PropertyFileDetailModal({
   };
 
   const detailPriceParts = detail ? propertyFilePriceParts(detail) : [];
-  const detailFacilities = (detail?.attributeDetails || []).filter((attribute) => attribute.isFacility);
-  const detailSpecs = (detail?.attributeDetails || []).filter(
+  const detailAttributes = [
+    ...(detail?.propertyAttributeDetails || []).map(attribute=>({...attribute,name:`property:${attribute.name}`})),
+    ...(detail?.attributeDetails || []).map(attribute=>({...attribute,name:`file:${attribute.name}`})),
+  ];
+  const detailFacilities = detailAttributes.filter((attribute) => attribute.isFacility && attributeText(attribute).length > 0);
+  const detailSpecs = detailAttributes.filter(
     (attribute) => !attribute.isFacility && attributeText(attribute).length > 0
   );
 
@@ -190,14 +211,14 @@ function PropertyFileDetailModal({
           tabIndex={-1}
           role="dialog"
           aria-modal="true"
-          aria-label="جزئیات فایل و معرفی به مشتری"
+          aria-label={readOnly ? "جزئیات فایل عرضه" : onSelectForInquiry ? "جزئیات فایل و معرفی به مشتری" : hideStandaloneInquiry ? "جزئیات فایل عرضه" : "جزئیات فایل و استعلام برای مشتری"}
           className="flex max-h-[calc(100vh-3rem)] flex-col"
         >
           <div className="flex items-start justify-between gap-3 border-b border-border p-4">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="truncate text-base font-bold">{detail?.title || "جزئیات فایل"}</h2>
-                {(!detail || !detail.isMine) && <Badge label="فقط‌خواندنی" variant="muted" />}
+                {(readOnly || !detail || !detail.isMine) && <Badge label="فقط‌خواندنی" variant="muted" />}
               </div>
               <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 {detail && (
@@ -215,7 +236,7 @@ function PropertyFileDetailModal({
               aria-label="بستن جزئیات فایل"
               className="rounded-lg p-2 text-muted-foreground transition hover:bg-secondary hover:text-foreground"
             >
-              <X size={16} />
+              <X size="1rem" />
             </button>
           </div>
 
@@ -231,7 +252,7 @@ function PropertyFileDetailModal({
                     تلاش دوباره
                   </Btn>
                   <Btn type="button" variant="secondary" size="sm" onClick={refreshResults}>
-                    <RefreshCw size={13} />
+                    <RefreshCw size="1rem" />
                     به‌روزرسانی نتایج
                   </Btn>
                 </div>
@@ -244,13 +265,13 @@ function PropertyFileDetailModal({
                     src={detail.property_detail.image_url}
                     alt=""
                     loading="lazy"
-                    className="h-48 w-full rounded-2xl object-cover"
+                    className="h-48 w-full rounded-2xl object-contain"
                   />
                 )}
 
                 <section className="rounded-2xl border border-border bg-secondary/20 p-4">
                   <h3 className="mb-3 flex items-center gap-2 text-sm font-bold">
-                    <Building2 size={15} className="text-primary" />
+                    <Building2 size="1rem" className="text-primary" />
                     ملک و قیمت
                   </h3>
                   <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
@@ -301,7 +322,7 @@ function PropertyFileDetailModal({
                 {detailSpecs.length > 0 && (
                   <section>
                     <h3 className="mb-2 text-sm font-bold">مشخصات ثبت‌شده</h3>
-                    <dl className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+                    <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
                       {detailSpecs.map((attribute) => (
                         <div key={attribute.name} className="rounded-xl border border-border bg-card px-3 py-2">
                           <dt className="text-muted-foreground">{attribute.displayName}</dt>
@@ -317,8 +338,8 @@ function PropertyFileDetailModal({
                     <h3 className="mb-2 text-sm font-bold">امکانات</h3>
                     <div className="flex flex-wrap gap-1.5">
                       {detailFacilities.map((attribute) => (
-                        <span key={attribute.name} className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
-                          {attribute.displayName}
+                        <span key={attribute.name} className={`rounded-full px-3 py-1.5 text-sm font-medium ${attribute.value === false ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"}`}>
+                          {`${attribute.displayName}: ${attributeText(attribute)}`}
                         </span>
                       ))}
                     </div>
@@ -334,11 +355,11 @@ function PropertyFileDetailModal({
 
                 <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="flex items-center gap-2 rounded-2xl border border-border bg-card px-3 py-2">
-                    <UserRound size={15} className="text-primary" />
+                    <UserRound size="1rem" className="text-primary" />
                     <span className="min-w-0 flex-1 truncate text-xs font-semibold">
                       {detail.consultantName || "کارشناس ثبت نشده"}
                     </span>
-                    <span className="text-[11px] text-muted-foreground">کارشناس مسئول</span>
+                    <span className="text-[0.875rem] text-muted-foreground">کارشناس مسئول</span>
                   </div>
                   <div className="rounded-2xl border border-border bg-card px-3 py-2 text-xs">
                     <span className="text-muted-foreground">انتشار: </span>
@@ -354,10 +375,12 @@ function PropertyFileDetailModal({
                   </div>
                 </section>
 
-                {ticketNumber ? (
+                {!readOnly && !onSelectForInquiry && detail.status === "ACTIVE" ? <ListingIntroductionButton propertyFileId={detail.id} title={detail.title} onIntroduced={() => onIntroduced?.(detail.id)}/> : null}
+
+                {readOnly ? null : onSelectForInquiry ? <section className="rounded-2xl border border-border bg-card p-4"><p className="mb-3 text-sm text-muted-foreground">این فایل برای همین درخواست بررسی می‌شود؛ پیش از ثبت معرفی، شرایط و تفاوت‌ها نمایش داده می‌شوند.</p><Btn variant="primary" disabled={selectionDisabled || introductionState?.already_introduced === true} onClick={()=>onSelectForInquiry(detail.id)}>{inquiryIntroductionLabel(introductionState)}</Btn></section> : hideStandaloneInquiry ? null : ticketNumber ? (
                   <section className="rounded-2xl border border-emerald-200 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-500/12 p-4">
                     <div className="flex items-start gap-3">
-                      <CheckCircle2 size={18} className="mt-0.5 text-emerald-700 dark:text-emerald-300" />
+                      <CheckCircle2 size="1.125rem" className="mt-0.5 text-emerald-700 dark:text-emerald-300" />
                       <div className="text-xs leading-6 text-emerald-900 dark:text-emerald-200">
                         <p className="text-sm font-bold">استعلام برای کارشناس مسئول ثبت شد</p>
                         {ticketNumber && (
@@ -370,7 +393,7 @@ function PropertyFileDetailModal({
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Btn variant="secondary" size="sm" onClick={() => navigate("tickets-sent")}>
-                        <FileText size={13} />
+                        <FileText size="1rem" />
                         مشاهده تیکت‌های ارسال‌شده
                       </Btn>
                       <Btn variant="secondary" size="sm" onClick={onClose}>بستن</Btn>
@@ -378,12 +401,14 @@ function PropertyFileDetailModal({
                   </section>
                 ) : (
                   <form onSubmit={submitInquiry} className="rounded-2xl border border-border bg-card p-4">
-                    <h3 className="text-sm font-bold">معرفی / استعلام به مشتری</h3>
+                    <h3 className="text-sm font-bold">استعلام فایل برای مشتری</h3>
                     <p className="mt-1 text-xs leading-5 text-muted-foreground">
                       مشخصات مشتری را وارد کنید؛ یک تیکت درخواست برای کارشناس مسئول فایل
                       ({detail.consultantName || "ثبت نشده"}) ساخته می‌شود.
+                      این اقدام معرفی در پرونده مشتری ثبت نمی‌کند؛ برای ثبت معرفی، پرونده متقاضی را باز کنید و در «فایل‌های پیشنهادی» فایل را انتخاب کنید.
                     </p>
-                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="mt-3"><Btn variant="secondary" onClick={()=>{onClose();navigate("crm-inquiries");}}>رفتن به پرونده متقاضی برای معرفی</Btn></div>
+                    <div className="mt-3 grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
                       <label className="text-xs font-medium text-muted-foreground">
                         نام مشتری
                         <input
@@ -391,7 +416,7 @@ function PropertyFileDetailModal({
                           onChange={(event) => setInquiry((current) => ({ ...current, clientName: event.target.value }))}
                           maxLength={120}
                           placeholder="نام و نام خانوادگی مشتری"
-                          className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                          className="mt-1.5 w-full rounded-xl border border-input bg-input-background px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
                         />
                       </label>
                       <label className="text-xs font-medium text-muted-foreground">
@@ -402,7 +427,7 @@ function PropertyFileDetailModal({
                           maxLength={40}
                           inputMode="tel"
                           placeholder="۰۹۱۲…"
-                          className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                          className="mt-1.5 w-full rounded-xl border border-input bg-input-background px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
                         />
                       </label>
                     </div>
@@ -413,7 +438,7 @@ function PropertyFileDetailModal({
                         onChange={(event) => setInquiry((current) => ({ ...current, message: event.target.value }))}
                         rows={3}
                         placeholder="نیاز مشتری، زمان پیشنهادی بازدید یا هر توضیح لازم"
-                        className="mt-1.5 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                        className="mt-1.5 w-full rounded-xl border border-input bg-input-background px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
                       />
                     </label>
                     {inquiryError && (
@@ -423,12 +448,12 @@ function PropertyFileDetailModal({
                     )}
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <Btn type="submit" size="sm" disabled={inquirySending}>
-                        <Send size={13} />
+                        <Send size="1rem" />
                         {inquirySending ? "در حال ارسال…" : "ثبت و ارسال به کارشناس"}
                       </Btn>
                       {detail.isMine && (
                         <Btn variant="secondary" size="sm" onClick={() => navigate("property-file-detail", detail.id)}>
-                          <FileText size={13} />
+                          <FileText size="1rem" />
                           صفحه فایل من
                         </Btn>
                       )}

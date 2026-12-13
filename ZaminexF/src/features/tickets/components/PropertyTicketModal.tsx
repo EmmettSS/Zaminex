@@ -1,3 +1,4 @@
+import { useErrorState } from "../../../shared/lib/useErrorState";
 import React, { useEffect, useRef, useState } from "react";
 import { MessageSquare, X } from "lucide-react";
 import { apiErrorMessage, apiFetch, readJson } from "../../../shared/lib/apiClient";
@@ -20,7 +21,7 @@ function PropertyTicketForm({
   autoFocus?: boolean;
 }) {
   const [message, setMessage] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const messageRef = useRef<HTMLTextAreaElement>(null);
 
@@ -74,7 +75,7 @@ function PropertyTicketForm({
   };
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="space-y-5">
       <div className="rounded-xl border border-primary/15 bg-primary/5 px-3 py-2.5 text-xs leading-6 text-muted-foreground">
         این درخواست به‌صورت خودکار برای کارشناس مسئول ملک فرستاده می‌شود. نوع تیکت «درخواست» و اولویت «عادی» است.
       </div>
@@ -91,16 +92,16 @@ function PropertyTicketForm({
           maxLength={10000}
           required
           aria-invalid={Boolean(error)}
-          className="w-full resize-y rounded-xl border border-border bg-card px-3 py-2.5 text-sm outline-none transition focus:ring-2 focus:ring-primary/30"
+          className="w-full resize-y rounded-xl border border-input bg-input-background px-3 py-2.5 text-sm outline-none transition focus:ring-2 focus:ring-primary/30"
           placeholder="درخواست خود درباره این ملک را بنویسید…"
         />
-        <span className="text-left text-[11px] text-muted-foreground">{message.length.toLocaleString("fa-IR")} / ۱۰٬۰۰۰</span>
+        <span className="text-left text-[0.875rem] text-muted-foreground">{message.length.toLocaleString("fa-IR")} / ۱۰٬۰۰۰</span>
       </div>
       {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">{error}</p>}
       <div className="flex justify-end gap-2">
         {onCancel && <Btn variant="secondary" type="button" onClick={onCancel} disabled={submitting}>انصراف</Btn>}
         <Btn variant="primary" type="submit" disabled={submitting || !message.trim()}>
-          <MessageSquare size={13} />{submitting ? "در حال ارسال…" : "ارسال تیکت"}
+          <MessageSquare size="1rem" />{submitting ? "در حال ارسال…" : "ارسال تیکت"}
         </Btn>
       </div>
     </form>
@@ -141,7 +142,7 @@ function PropertyTicketModal({
         <div className="flex items-start justify-between gap-4 p-5 border-b border-border">
           <div className="flex items-start gap-3">
             <span className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center flex-shrink-0">
-              <MessageSquare size={17} />
+              <MessageSquare size="1.0625rem" />
             </span>
             <div>
               <h2 id="property-ticket-title" className="text-base font-semibold">ثبت تیکت برای ملک</h2>
@@ -149,7 +150,7 @@ function PropertyTicketModal({
             </div>
           </div>
           <button type="button" onClick={onClose} disabled={submitting} aria-label="بستن" className="p-1.5 hover:bg-secondary rounded-lg transition-colors disabled:opacity-50">
-            <X size={16} />
+            <X size="1rem" />
           </button>
         </div>
         <div className="p-5">

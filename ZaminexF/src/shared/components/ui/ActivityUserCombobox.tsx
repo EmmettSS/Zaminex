@@ -92,16 +92,16 @@ function ActivityUserCombobox({
         )}
       >
         <span className={cx("flex-1 truncate", selected?.system && "flex items-center gap-1.5")}>
-          {selected?.system && <Settings size={12} className="text-muted-foreground flex-shrink-0" />}
+          {selected?.system && <Settings size="1rem" className="text-muted-foreground flex-shrink-0" />}
           {loading ? "در حال بارگذاری…" : selected ? selected.name : "همه کاربران"}
         </span>
         {selected && selected.count != null && (
-          <span className="text-[10px] text-muted-foreground flex-shrink-0 ml-2">
+          <span className="text-[0.875rem] text-muted-foreground flex-shrink-0 ml-2">
             {selected.count.toLocaleString("fa-IR")}
           </span>
         )}
         <ChevronDown
-          size={13}
+          size="1rem"
           className={cx("text-muted-foreground transition-transform flex-shrink-0 ml-1", open && "rotate-180")}
         />
       </button>
@@ -110,7 +110,7 @@ function ActivityUserCombobox({
         <div className="absolute z-50 w-full mt-1 bg-card rounded-xl border border-border shadow-lg overflow-hidden">
           <div className="p-2 border-b border-border">
             <div className="relative">
-              <Search size={12} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Search size="1rem" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
                 ref={inputRef}
                 value={q}
@@ -120,7 +120,7 @@ function ActivityUserCombobox({
                 }}
                 onKeyDown={handleKey}
                 placeholder="جستجوی نام کاربر…"
-                className="w-full pr-7 pl-3 py-1.5 text-xs bg-secondary rounded-lg outline-none placeholder:text-muted-foreground"
+                className="w-full pr-7 pl-3 py-1.5 text-xs border border-input bg-input-background rounded-lg outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring"
               />
             </div>
           </div>
@@ -143,16 +143,16 @@ function ActivityUserCombobox({
                   )}
                 >
                   <span className="flex items-center gap-1.5 min-w-0 flex-1">
-                    {it.system && <Settings size={12} className="text-muted-foreground flex-shrink-0" />}
+                    {it.system && <Settings size="1rem" className="text-muted-foreground flex-shrink-0" />}
                     <span className="truncate text-xs font-medium">{it.name}</span>
                   </span>
                   <span className="flex items-center gap-1.5 flex-shrink-0">
                     {it.count != null && (
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-[0.875rem] text-muted-foreground">
                         {it.count.toLocaleString("fa-IR")}
                       </span>
                     )}
-                    {String(value) === it.id && <Check size={12} className="text-primary" />}
+                    {String(value) === it.id && <Check size="1rem" className="text-primary" />}
                   </span>
                 </button>
               ))

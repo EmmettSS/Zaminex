@@ -1,3 +1,4 @@
+from apps.common.testing import enter_private_crm
 import json
 from io import BytesIO
 
@@ -37,6 +38,7 @@ def _property(code, consultant, **extra):
 
 class FollowUpAuthTests(TestCase):
     def setUp(self):
+        enter_private_crm(self.client)
         self.agent = _user("sec-agent", UserRole.AGENT)
         self.other = _user("sec-agent-2", UserRole.AGENT)
         self.admin = _user("sec-admin", UserRole.ADMIN)
@@ -45,6 +47,7 @@ class FollowUpAuthTests(TestCase):
 
     def test_anonymous_cannot_create_or_list_followups(self):
         client = APIClient()
+        enter_private_crm(client)
         listed = client.get("/followups/api/followups/")
         self.assertIn(listed.status_code, (401, 403))
         created = client.post(
@@ -64,6 +67,7 @@ class FollowUpAuthTests(TestCase):
 
     def test_consultant_cannot_create_followup_for_another_agent(self):
         client = APIClient()
+        enter_private_crm(client)
         client.force_authenticate(user=self.agent)
         resp = client.post(
             "/followups/api/followups/",
@@ -83,6 +87,7 @@ class FollowUpAuthTests(TestCase):
 
     def test_consultant_cannot_attach_followup_to_foreign_private_property(self):
         client = APIClient()
+        enter_private_crm(client)
         client.force_authenticate(user=self.agent)
         resp = client.post(
             "/followups/api/followups/",
@@ -102,14 +107,16 @@ class FollowUpAuthTests(TestCase):
 
 class PropertyIdorTests(TestCase):
     def setUp(self):
+        enter_private_crm(self.client)
         self.owner = _user("own-agent", UserRole.AGENT)
         self.other = _user("oth-agent", UserRole.AGENT)
         self.admin = _user("own-admin", UserRole.ADMIN)
-        self.shared = _property("SHR-1", self.owner, is_shared=True)
-        self.private = _property("PRV-1", self.owner, is_shared=False)
+        self.shared = _property("SHR-1", self.owner)
+        self.private = _property("PRV-1", self.owner)
 
     def test_other_consultant_cannot_delete_shared_property(self):
         client = APIClient()
+        enter_private_crm(client)
         client.force_authenticate(user=self.other)
         resp = client.delete(f"/properties/api/properties/{self.shared.id}/")
         self.assertEqual(resp.status_code, 404)
@@ -117,6 +124,7 @@ class PropertyIdorTests(TestCase):
 
     def test_owner_can_delete_own_property(self):
         client = APIClient()
+        enter_private_crm(client)
         client.force_authenticate(user=self.owner)
         resp = client.delete(f"/properties/api/properties/{self.private.id}/")
         self.assertIn(resp.status_code, (200, 204))
@@ -124,6 +132,7 @@ class PropertyIdorTests(TestCase):
 
     def test_consultant_cannot_flip_is_shared(self):
         client = APIClient()
+        enter_private_crm(client)
         client.force_authenticate(user=self.owner)
         resp = client.patch(
             f"/properties/api/properties/{self.private.id}/",
@@ -132,11 +141,11 @@ class PropertyIdorTests(TestCase):
         )
         self.assertEqual(resp.status_code, 200, resp.content[:300])
         self.private.refresh_from_db()
-        self.assertFalse(self.private.is_shared)
         self.assertFalse(resp.json()["isShared"])
 
     def test_other_consultant_cannot_archive_shared_property(self):
         client = APIClient()
+        enter_private_crm(client)
         client.force_authenticate(user=self.other)
         resp = client.patch(
             f"/properties/api/properties/{self.shared.id}/",
@@ -149,34 +158,39 @@ class PropertyIdorTests(TestCase):
 
     def test_shared_property_detail_is_hidden_from_other_consultants(self):
         client = APIClient()
+        enter_private_crm(client)
         client.force_authenticate(user=self.other)
         resp = client.get(f"/properties/api/properties/{self.shared.id}/")
         self.assertEqual(resp.status_code, 404)
 
         browser = Client()
+        enter_private_crm(browser)
         browser.force_login(self.other)
+        enter_private_crm(browser)
         page = browser.get(f"/properties/{self.shared.id}/")
         self.assertEqual(page.status_code, 404)
 
     def test_sharing_endpoint_is_disabled(self):
         client = APIClient()
+        enter_private_crm(client)
         client.force_authenticate(user=self.admin)
         resp = client.post(
             f"/properties/api/properties/{self.private.id}/toggle-shared/"
         )
         self.assertEqual(resp.status_code, 410)
         self.private.refresh_from_db()
-        self.assertFalse(self.private.is_shared)
 
 
 class ListingAndTaskScopeTests(TestCase):
     def setUp(self):
+        enter_private_crm(self.client)
         self.agent = _user("lst-agent", UserRole.AGENT)
         self.other = _user("lst-other", UserRole.AGENT)
         self.foreign = _property("LST-F", self.other)
 
     def test_consultant_cannot_create_listing_on_foreign_property(self):
         client = APIClient()
+        enter_private_crm(client)
         client.force_authenticate(user=self.agent)
         resp = client.post(
             "/listings/api/listings/",
@@ -192,6 +206,7 @@ class ListingAndTaskScopeTests(TestCase):
 
     def test_consultant_cannot_create_task_on_foreign_property(self):
         client = APIClient()
+        enter_private_crm(client)
         client.force_authenticate(user=self.agent)
         resp = client.post(
             "/tasks/api/tasks/",
@@ -211,13 +226,16 @@ class ListingAndTaskScopeTests(TestCase):
 
 class SessionInvalidationTests(TestCase):
     def setUp(self):
+        enter_private_crm(self.client)
         self.agent = _user("sess-agent", UserRole.AGENT)
         ConsultantProfile.objects.create(user=self.agent, full_name="مشاور", branch="مرکزی")
         self.admin = _user("sess-admin", UserRole.ADMIN, is_staff=True)
 
     def test_self_password_change_keeps_current_session_and_drops_others(self):
         first = Client()
+        enter_private_crm(first)
         second = Client()
+        enter_private_crm(second)
         self.assertTrue(first.login(username="sess-agent", password="pw-secret-1"))
         self.assertTrue(second.login(username="sess-agent", password="pw-secret-1"))
 
@@ -233,13 +251,17 @@ class SessionInvalidationTests(TestCase):
 
         self.assertTrue(get_user(first).is_authenticated)
         second_resp = second.get("/accounts/consultants/me/")
-        self.assertIn(second_resp.status_code, (401, 403))
+        self.assertEqual(second_resp.status_code, 404)
+        self.assertFalse(get_user(second).is_authenticated)
+        self.assertNotIn("_crm_entry_grant", second.session)
 
     def test_admin_password_change_drops_target_sessions(self):
         victim = Client()
+        enter_private_crm(victim)
         self.assertTrue(victim.login(username="sess-agent", password="pw-secret-1"))
 
         admin = APIClient()
+        enter_private_crm(admin)
         admin.force_authenticate(user=self.admin)
         resp = admin.post(
             f"/common/api/admin-password-change/{self.agent.id}/",
@@ -252,6 +274,7 @@ class SessionInvalidationTests(TestCase):
 
     def test_profile_patch_cannot_set_password(self):
         client = APIClient()
+        enter_private_crm(client)
         client.force_authenticate(user=self.agent)
         resp = client.patch(
             "/accounts/consultants/me/",
@@ -266,18 +289,23 @@ class SessionInvalidationTests(TestCase):
 
 class AdminPanelAccessTests(TestCase):
     def setUp(self):
+        enter_private_crm(self.client)
         self.admin = _user("adm-ok", UserRole.ADMIN, is_staff=True)
         self.agent_staff = _user("adm-agent", UserRole.AGENT, is_staff=True)
 
     def test_staff_agent_cannot_open_admin(self):
         client = Client()
+        enter_private_crm(client)
         client.force_login(self.agent_staff)
+        enter_private_crm(client)
         resp = client.get("/admin/")
         self.assertNotEqual(resp.status_code, 200)
 
     def test_admin_staff_can_open_admin(self):
         client = Client()
+        enter_private_crm(client)
         client.force_login(self.admin)
+        enter_private_crm(client)
         resp = client.get("/admin/")
         self.assertEqual(resp.status_code, 200)
 
@@ -290,6 +318,7 @@ class AdminPanelAccessTests(TestCase):
 
 class MediaAuthTests(TestCase):
     def setUp(self):
+        enter_private_crm(self.client)
         self.agent = _user("media-agent", UserRole.AGENT)
 
     def test_anonymous_cannot_read_media(self):
@@ -299,11 +328,14 @@ class MediaAuthTests(TestCase):
         target.write_bytes(b"secret-bytes")
 
         anon = Client()
+        enter_private_crm(anon)
         denied = anon.get("/media/sec-probe.txt")
         self.assertEqual(denied.status_code, 403)
 
         logged = Client()
+        enter_private_crm(logged)
         logged.force_login(self.agent)
+        enter_private_crm(logged)
         allowed = logged.get("/media/sec-probe.txt")
         self.assertEqual(allowed.status_code, 403)
 
@@ -336,6 +368,9 @@ class MediaRootConfigurationTests(TestCase):
 
 
 class PublicEndpointTests(TestCase):
+    def setUp(self):
+        enter_private_crm(self.client)
+
     def test_login_stats_remain_public(self):
         resp = self.client.get("/common/api/login-stats/")
         self.assertEqual(resp.status_code, 200)
@@ -365,6 +400,11 @@ class AIUrlGuardTests(TestCase):
 
 class ProtectedMediaTests(TestCase):
     def setUp(self):
+        from django.contrib.auth.models import Group, Permission
+        Group.objects.get(name="AGENT").permissions.add(Permission.objects.get(codename="property.view"))
+        from apps.basics.models import MarketingChannel
+        MarketingChannel.objects.get_or_create(kind="publish", code="WEBSITE", defaults={"label":"وب‌سایت آزمایشی"})
+        enter_private_crm(self.client)
         from django.core.files.base import ContentFile
         from apps.properties.models import PropertyImage, PropertyAppraisalReport
 
@@ -422,56 +462,66 @@ class ProtectedMediaTests(TestCase):
 
     def test_other_consultant_cannot_download_image(self):
         self.client.force_login(self.other)
+        enter_private_crm(self.client)
         resp = self.client.get(f"/media/{self.rel_path}")
         self.assertEqual(resp.status_code, 403)
 
     def test_owner_and_admin_can_download(self):
         self.client.force_login(self.owner)
+        enter_private_crm(self.client)
         resp = self.client.get(f"/media/{self.rel_path}")
         self.assertEqual(resp.status_code, 200)
         self.client.force_login(self.admin)
+        enter_private_crm(self.client)
         resp = self.client.get(f"/media/{self.rel_path}")
         self.assertEqual(resp.status_code, 200)
 
     def test_path_traversal_is_rejected(self):
         self.client.force_login(self.admin)
+        enter_private_crm(self.client)
         resp = self.client.get("/media/properties/images/../../config/settings.py")
         self.assertIn(resp.status_code, (400, 403, 404))
 
-    def test_shared_property_does_not_grant_media_access(self):
-        self.prop.is_shared = True
-        self.prop.save(update_fields=["is_shared"])
+    def test_other_consultant_has_no_media_access(self):
         self.client.force_login(self.other)
+        enter_private_crm(self.client)
         resp = self.client.get(f"/media/{self.rel_path}")
         self.assertEqual(resp.status_code, 403)
 
     def test_other_consultant_cannot_download_appraisal_pdf(self):
         self.client.force_login(self.other)
+        enter_private_crm(self.client)
         resp = self.client.get(f"/media/{self.appraisal_rel_path}")
         self.assertEqual(resp.status_code, 403)
 
     def test_owner_and_admin_can_download_appraisal_pdf(self):
         self.client.force_login(self.owner)
+        enter_private_crm(self.client)
         resp = self.client.get(f"/media/{self.appraisal_rel_path}")
         self.assertEqual(resp.status_code, 200)
         self.client.force_login(self.admin)
+        enter_private_crm(self.client)
         resp = self.client.get(f"/media/{self.appraisal_rel_path}")
         self.assertEqual(resp.status_code, 200)
 
     def test_other_consultant_cannot_download_avatar(self):
         self.client.force_login(self.other)
+        enter_private_crm(self.client)
         resp = self.client.get(f"/media/{self.avatar_rel_path}")
         self.assertEqual(resp.status_code, 403)
 
     def test_owner_and_admin_can_download_avatar(self):
         self.client.force_login(self.owner)
+        enter_private_crm(self.client)
         resp = self.client.get(f"/media/{self.avatar_rel_path}")
         self.assertEqual(resp.status_code, 200)
         self.client.force_login(self.admin)
+        enter_private_crm(self.client)
         resp = self.client.get(f"/media/{self.avatar_rel_path}")
         self.assertEqual(resp.status_code, 200)
 
     def test_unknown_media_path_is_denied(self):
         self.client.force_login(self.other)
+        enter_private_crm(self.client)
         resp = self.client.get("/media/properties/images/does-not-exist.png")
         self.assertEqual(resp.status_code, 403)

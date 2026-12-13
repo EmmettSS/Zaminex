@@ -1,3 +1,6 @@
+import { assertRequestPermission } from "./requestPermissions";
+import { toast } from "./utils";
+
 const CSRF_ERROR_MESSAGE =
   "نشست شما منقضی شده است. لطفاً صفحه را تازه‌سازی کنید و دوباره تلاش کنید.";
 
@@ -30,6 +33,8 @@ let sessionExpiryNotified = false;
 
 let intentionalLogoutInProgress = false;
 
+const cancelIntentionalLogout = () => { intentionalLogoutInProgress = false; };
+
 const beginIntentionalLogout = () => {
   intentionalLogoutInProgress = true;
 };
@@ -56,21 +61,31 @@ const getCsrfToken = (fallback?: string): string => {
   return fallback || "";
 };
 
-const apiFetch = async (url: string, opts: RequestInit = {}, csrfToken?: string) => {
+const apiFetch = async (url: string, options: RequestInit & { notifyErrors?: boolean; retryCsrf?: boolean } = {}, csrfToken?: string) => {
+  const { notifyErrors = true, retryCsrf = true, ...opts } = options;
   const method = String(opts.method || "GET").toUpperCase();
+  assertRequestPermission(url, method, opts.body);
   const isWrite = !["GET", "HEAD", "OPTIONS"].includes(method);
 
   const isFormData =
     typeof FormData !== "undefined" && opts.body instanceof FormData;
 
   const send = (): Promise<Response> => {
+    assertRequestPermission(url, method, opts.body);
     const headers: Record<string, string> = {
       ...(isFormData ? {} : { "Content-Type": "application/json" }),
       ...(opts.headers as Record<string, string> | undefined),
     };
     const token = getCsrfToken(csrfToken);
     if (token) headers["X-CSRFToken"] = token;
-    return fetch(url, { credentials: "include", ...opts, headers });
+    return fetch(url, { credentials: "include", ...opts, headers }).catch((error: unknown) => {
+      if (!opts.signal?.aborted && !(error instanceof Error && error.name === "AbortError")) {
+        const message = "ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.";
+        if (notifyErrors) toast({ type: "error", message });
+        throw new Error(message, { cause: error });
+      }
+      throw error;
+    });
   };
 
   const isCsrfRejection = async (res: Response): Promise<boolean> => {
@@ -86,16 +101,19 @@ const apiFetch = async (url: string, opts: RequestInit = {}, csrfToken?: string)
 
   let res = await send();
 
-  if (isWrite && res.status === 403 && (await isCsrfRejection(res))) {
+  if (retryCsrf && isWrite && res.status === 403 && (await isCsrfRejection(res))) {
+    opts.signal?.throwIfAborted();
     try {
       await fetch("/accounts/login/", {
         method: "GET",
         credentials: "include",
         cache: "no-store",
+        signal: opts.signal,
       });
     } catch {
       // The original response is kept and reported if the refresh fails.
     }
+    opts.signal?.throwIfAborted();
     res = await send();
   }
 
@@ -108,16 +126,37 @@ const apiFetch = async (url: string, opts: RequestInit = {}, csrfToken?: string)
     }
   }
 
+  if (!res.ok && !opts.signal?.aborted && notifyErrors) {
+    const fallback = `خطای سرور (کد ${res.status}). لطفاً دوباره تلاش کنید.`;
+    let message = fallback;
+    try {
+      const data = await res.clone().json();
+      message = apiErrorMessage(data, fallback);
+    } catch {
+      // Never expose server HTML or tracebacks in user notifications.
+    }
+    toast({ type: "error", message });
+  }
   return res;
 };
 
-const readJson = async (res: Response) => {
-  const text = await res.text();
+const readJson = async (res: Response, { notifyErrors = true }: { notifyErrors?: boolean } = {}) => {
+  let text: string;
+  try {
+    text = await res.text();
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") throw error;
+    const message = "دریافت پاسخ سرور کامل نشد. لطفاً دوباره تلاش کنید.";
+    if (notifyErrors) toast({ type: "error", message });
+    throw new Error(message, { cause: error });
+  }
   if (!text) return null;
   try {
     return JSON.parse(text);
   } catch {
-    throw new Error(`خطای سرور (کد ${res.status}). لطفاً دوباره تلاش کنید.`);
+    const message = `خطای سرور (کد ${res.status}). لطفاً دوباره تلاش کنید.`;
+    if (res.ok && notifyErrors) toast({ type: "error", message });
+    throw new Error(message);
   }
 };
 
@@ -182,8 +221,10 @@ export {
   readJson,
   apiErrorMessage,
   onSessionExpired,
+  notifySessionExpired,
   isSessionExpired,
   beginIntentionalLogout,
+  cancelIntentionalLogout,
   setSessionAuthenticated,
   SESSION_EXPIRED_MESSAGE,
 };

@@ -1,3 +1,5 @@
+import {dealFinancialRanges} from "../../../shared/lib/dealFinancialRanges";
+import { useErrorState } from "../../../shared/lib/useErrorState";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Btn } from "../../../shared/components/ui/Btn";
 import { ProfileAvatar } from "../../../shared/components/ui/ProfileAvatar";
@@ -17,7 +19,6 @@ import {
   propertyFilePriceLabel,
   matchBriefToCriteria,
   matchCriteriaBudgetText,
-  matchDealKind,
   rankPropertyFileMatches,
 } from "../../../shared/lib/propertyFileExplore";
 import type {
@@ -99,7 +100,7 @@ const summarizeCriteria = (
 
 const scoreTone = (score: number): string => {
   if (score >= 85) return "text-emerald-700 dark:text-emerald-300";
-  if (score >= 70) return "text-purple-700 dark:text-purple-300";
+  if (score >= 70) return "text-primary dark:text-primary";
   return "text-amber-700 dark:text-amber-300";
 };
 
@@ -155,7 +156,7 @@ function MatchAssistantDrawer({
   const [ranked, setRanked] = useState<RankedPropertyFileMatch<ExplorePropertyFile>[]>([]);
   const [engineTotal, setEngineTotal] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorState<string | null>(null);
   const [resultPage, setResultPage] = useState(1);
   const mineOnly = canFilterMine && onlyMine;
 
@@ -261,7 +262,7 @@ function MatchAssistantDrawer({
     };
   }, [criteria, mineOnly, refreshKey, runRevision]);
 
-  const dealKind = matchDealKind(brief.dealType, dealTypes);
+  const financialRanges = dealFinancialRanges(brief.dealType ? dealTypes.find(type=>String(type.id)===brief.dealType) || {financialFields:[]} : undefined);
   const areaMinValue = Number(normalizePriceDigits(brief.areaMin, 6) || 0);
   const areaMaxValue = Number(normalizePriceDigits(brief.areaMax, 6) || 0);
   const areaError =
@@ -281,13 +282,13 @@ function MatchAssistantDrawer({
     setBrief((current) => ({ ...current, [key]: value }));
 
   const selectDealType = (value: string) => {
-    const kind = matchDealKind(value, dealTypes);
+    const allowed = new Set(dealFinancialRanges(value ? dealTypes.find(type=>String(type.id)===value) || {financialFields:[]} : undefined).map(field=>field.prefix));
     setBrief((current) => ({
       ...current,
       dealType: value,
-      saleMaxMillion: kind === "sale" || kind === "all" ? current.saleMaxMillion : "",
-      depositMaxMillion: kind === "sale" ? "" : current.depositMaxMillion,
-      rentMaxMillion: kind === "rent" || kind === "all" ? current.rentMaxMillion : "",
+      saleMaxMillion: allowed.has("sale") ? current.saleMaxMillion : "",
+      depositMaxMillion: allowed.has("deposit") ? current.depositMaxMillion : "",
+      rentMaxMillion: allowed.has("rent") ? current.rentMaxMillion : "",
     }));
   };
 
@@ -321,36 +322,12 @@ function MatchAssistantDrawer({
     safeResultPage * RESULT_PAGE_SIZE
   );
 
-  const budgetFields: Array<{
-    key: keyof MatchBrief;
-    label: string;
-    placeholder: string;
-    presets: string[];
-  }> = [];
-  if (dealKind === "sale" || dealKind === "all") {
-    budgetFields.push({
-      key: "saleMaxMillion",
-      label: "سقف بودجهٔ خرید",
-      placeholder: "مثلاً ۱۲۰۰۰",
-      presets: ["3000", "5000", "8000", "12000", "20000"],
-    });
-  }
-  if (dealKind === "rent" || dealKind === "mortgage" || dealKind === "all") {
-    budgetFields.push({
-      key: "depositMaxMillion",
-      label: "سقف ودیعه",
-      placeholder: "مثلاً ۵۰۰",
-      presets: ["100", "300", "500", "1000"],
-    });
-  }
-  if (dealKind === "rent" || dealKind === "all") {
-    budgetFields.push({
-      key: "rentMaxMillion",
-      label: "سقف اجارهٔ ماهانه",
-      placeholder: "مثلاً ۳۰",
-      presets: ["10", "20", "30", "50"],
-    });
-  }
+  const budgetFields = financialRanges.map(field=>({
+    key: ({sale:'saleMaxMillion',deposit:'depositMaxMillion',rent:'rentMaxMillion'} as const)[field.prefix],
+    label: `سقف ${field.label}`,
+    placeholder: field.prefix === 'sale' ? 'مثلاً ۱۲۰۰۰' : field.prefix === 'deposit' ? 'مثلاً ۵۰۰' : 'مثلاً ۳۰',
+    presets: field.prefix === 'sale' ? ['3000','5000','8000','12000','20000'] : field.prefix === 'deposit' ? ['100','300','500','1000'] : ['10','20','30','50'],
+  }));
 
   return (
     <div
@@ -367,24 +344,24 @@ function MatchAssistantDrawer({
         aria-label="دستیار تطبیقی"
         onClick={(event) => event.stopPropagation()}
         dir="rtl"
-        className="flex h-full w-full max-w-xl animate-in flex-col border-l border-purple-200/60 bg-card shadow-2xl outline-none duration-300 slide-in-from-right dark:border-purple-500/25"
+        className="flex h-full w-full max-w-xl animate-in flex-col border-l border-primary/60 bg-card shadow-2xl outline-none duration-300 slide-in-from-right dark:border-primary/25"
       >
-        <div className="relative flex-shrink-0 overflow-hidden bg-gradient-to-br from-purple-600 via-violet-600 to-fuchsia-600 px-5 py-5 text-white">
+        <div className="relative flex-shrink-0 overflow-hidden bg-gradient-to-br from-primary/80 via-primary/80 to-primary/80 px-5 py-5 text-primary-foreground">
           <div className="pointer-events-none absolute -left-8 -top-10 h-32 w-32 rounded-full bg-white/10 blur-2xl" />
-          <div className="pointer-events-none absolute -bottom-12 right-10 h-28 w-28 rounded-full bg-fuchsia-300/20 blur-2xl" />
+          <div className="pointer-events-none absolute -bottom-12 right-10 h-28 w-28 rounded-full bg-primary/20 blur-2xl" />
           <div className="relative flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
               <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl bg-white/15 shadow-inner ring-1 ring-white/25">
-                <WandSparkles size={22} />
+                <WandSparkles size="1.375rem" />
               </span>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base font-bold">دستیار تطبیقی</h2>
-                  <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold ring-1 ring-white/25">
+                  <span className="rounded-full bg-white/15 px-2 py-0.5 text-[0.875rem] font-semibold ring-1 ring-white/25">
                     تحلیل هوشمند
                   </span>
                 </div>
-                <p className="mt-1 max-w-sm text-[11px] leading-5 text-white/80">
+                <p className="mt-1 max-w-sm text-[0.875rem] leading-5 text-primary-foreground/80">
                   نیاز مشتری را در چند گام کوتاه مشخص کنید؛ فایل‌های فعال با درصد تطبیق و دلیل مرتب می‌شوند.
                 </p>
               </div>
@@ -393,9 +370,9 @@ function MatchAssistantDrawer({
               type="button"
               onClick={onClose}
               aria-label="بستن دستیار تطبیقی"
-              className="flex-shrink-0 rounded-lg p-1.5 text-white/80 transition hover:bg-white/15 hover:text-white"
+              className="flex-shrink-0 rounded-lg p-1.5 text-primary-foreground/80 transition hover:bg-white/15 hover:text-primary-foreground"
             >
-              <X size={17} />
+              <X size="1.0625rem" />
             </button>
           </div>
         </div>
@@ -408,9 +385,9 @@ function MatchAssistantDrawer({
                   {summarizeCriteria(criteria, dealTypes, propertyTypes, "همهٔ معاملات").map((chip) => (
                     <span
                       key={chip}
-                      className="inline-flex items-center gap-1 rounded-full border border-purple-200/80 bg-purple-50 px-2.5 py-1 text-[11px] font-medium text-purple-700 dark:border-purple-500/30 dark:bg-purple-500/12 dark:text-purple-300"
+                      className="inline-flex items-center gap-1 rounded-full border border-primary/80 bg-primary/5 px-2.5 py-1 text-[0.875rem] font-medium text-primary dark:border-primary/30 dark:bg-primary/12 dark:text-primary"
                     >
-                      <Check size={10} />
+                      <Check size="1rem" />
                       {chip}
                     </span>
                   ))}
@@ -418,13 +395,13 @@ function MatchAssistantDrawer({
                 <button
                   type="button"
                   onClick={editCriteria}
-                  className="text-[11px] font-medium text-primary transition hover:underline"
+                  className="text-[0.875rem] font-medium text-primary transition hover:underline"
                 >
                   ویرایش معیارها
                 </button>
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[0.875rem] text-muted-foreground">
                   {loading
                     ? "در حال امتیازدهی به فایل‌ها…"
                     : engineTotal > ranked.length
@@ -433,7 +410,7 @@ function MatchAssistantDrawer({
                 </p>
                 <div className="flex items-center gap-3">
                   {canFilterMine && (
-                    <label className="flex cursor-pointer select-none items-center gap-1.5 text-[11px] font-medium">
+                    <label className="flex cursor-pointer select-none items-center gap-1.5 text-[0.875rem] font-medium">
                       <input
                         type="checkbox"
                         checked={onlyMine}
@@ -446,7 +423,7 @@ function MatchAssistantDrawer({
                   <button
                     type="button"
                     onClick={startOver}
-                    className="text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
+                    className="text-[0.875rem] font-medium text-muted-foreground transition hover:text-foreground"
                   >
                     شروع دوباره
                   </button>
@@ -475,16 +452,16 @@ function MatchAssistantDrawer({
 
               {loading ? (
                 <div className="flex flex-col items-center gap-3 py-16 text-center text-xs text-muted-foreground">
-                  <Loader2 size={22} className="animate-spin text-purple-500 dark:text-purple-400" />
+                  <Loader2 size="1.375rem" className="animate-spin text-primary dark:text-primary" />
                   در حال بررسی فایل‌های فعال و محاسبهٔ امتیاز…
                 </div>
               ) : ranked.length === 0 && !error ? (
                 <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-secondary/20 py-14 text-center">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-100 text-purple-600 dark:bg-purple-500/15 dark:text-purple-300">
-                    <Target size={22} />
+                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary dark:bg-primary/15 dark:text-primary">
+                    <Target size="1.375rem" />
                   </span>
                   <p className="text-sm font-semibold">فایل فعالی با این مشخصات پیدا نشد</p>
-                  <p className="max-w-sm text-[11px] leading-5 text-muted-foreground">
+                  <p className="max-w-sm text-[0.875rem] leading-5 text-muted-foreground">
                     بازهٔ متراژ یا سقف بودجه را کمی بازتر کنید تا گزینه‌های نزدیک‌تر هم بررسی شوند.
                   </p>
                   <Btn type="button" variant="secondary" size="xs" onClick={editCriteria}>
@@ -502,18 +479,18 @@ function MatchAssistantDrawer({
                           <button
                             type="button"
                             onClick={() => onOpenPropertyFile(propertyFile)}
-                            className="group flex w-full items-stretch gap-3 rounded-2xl border border-border bg-card p-3 text-right transition hover:border-purple-300 hover:shadow-md hover:shadow-purple-500/10 dark:hover:border-purple-500/40"
+                            className="group flex w-full items-stretch gap-3 rounded-2xl border border-border bg-card p-3 text-right transition hover:border-primary/30 hover:shadow-md hover:shadow-primary/10 dark:hover:border-primary/40"
                           >
                             <span className="flex flex-col items-center gap-2">
                               <span
-                                className="flex h-12 w-12 items-center justify-center rounded-full p-[3px]"
+                                className="flex h-12 w-12 items-center justify-center rounded-full p-[0.1875rem]"
                                 style={{ background: scoreRing(entry.score) }}
                               >
-                                <span className={cx("flex h-full w-full items-center justify-center rounded-full bg-card text-[11px] font-extrabold", scoreTone(entry.score))}>
+                                <span className={cx("flex h-full w-full items-center justify-center rounded-full bg-card text-[0.875rem] font-extrabold", scoreTone(entry.score))}>
                                   {persianNumber(entry.score)}٪
                                 </span>
                               </span>
-                              <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[9px] font-semibold text-muted-foreground">
+                              <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[0.875rem] font-semibold text-muted-foreground">
                                 رتبهٔ {persianNumber(rank)}
                               </span>
                             </span>
@@ -524,25 +501,25 @@ function MatchAssistantDrawer({
                                   {propertyFile.title}
                                 </span>
                                 {rank === 1 && (
-                                  <span className="flex flex-shrink-0 items-center gap-1 rounded-full bg-gradient-to-l from-purple-600 to-violet-600 px-2 py-0.5 text-[9px] font-bold text-white">
-                                    <Sparkles size={9} />
+                                  <span className="flex flex-shrink-0 items-center gap-1 rounded-full bg-gradient-to-l from-primary/80 to-primary/80 px-2 py-0.5 text-[0.875rem] font-bold text-primary-foreground">
+                                    <Sparkles size="1rem" />
                                     بهترین گزینه
                                   </span>
                                 )}
                               </span>
-                              <span className="mt-1 block truncate text-[11px] text-muted-foreground">
+                              <span className="mt-1 block truncate text-[0.875rem] text-muted-foreground">
                                 {propertyFile.propertyTitle}
                               </span>
-                              <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-muted-foreground">
+                              <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.875rem] text-muted-foreground">
                                 {(propertyFile.city || propertyFile.district) && (
                                   <span className="inline-flex items-center gap-1">
-                                    <MapPin size={10} />
+                                    <MapPin size="1rem" />
                                     {[propertyFile.city, propertyFile.district].filter(Boolean).join("، ")}
                                   </span>
                                 )}
                                 {propertyFile.area > 0 && (
                                   <span className="inline-flex items-center gap-1">
-                                    <Ruler size={10} />
+                                    <Ruler size="1rem" />
                                     {persianNumber(propertyFile.area)} متر
                                   </span>
                                 )}
@@ -552,15 +529,15 @@ function MatchAssistantDrawer({
                                 {entry.reasons.map((reason) => (
                                   <span
                                     key={reason}
-                                    className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-medium text-emerald-700 dark:bg-emerald-500/12 dark:text-emerald-300"
+                                    className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[0.875rem] font-medium text-emerald-700 dark:bg-emerald-500/12 dark:text-emerald-300"
                                   >
-                                    <CircleCheck size={9} />
+                                    <CircleCheck size="1rem" />
                                     {reason}
                                   </span>
                                 ))}
                               </span>
                               <span className="mt-2 flex items-center justify-between gap-2 border-t border-border pt-2">
-                                <span className="truncate text-[11px] font-bold text-primary">
+                                <span className="truncate text-[0.875rem] font-bold text-primary">
                                   {propertyFilePriceLabel(propertyFile)}
                                 </span>
                                 <span className="flex flex-shrink-0 items-center gap-1.5">
@@ -569,10 +546,10 @@ function MatchAssistantDrawer({
                                     initials={consultantInitials(propertyFile.consultantName)}
                                     size="xs"
                                   />
-                                  <span className="max-w-24 truncate text-[10px] text-muted-foreground">
+                                  <span className="max-w-24 truncate text-[0.875rem] text-muted-foreground">
                                     {propertyFile.consultantName || "کارشناس ثبت نشده"}
                                   </span>
-                                  <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[9px] font-semibold text-foreground">
+                                  <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[0.875rem] font-semibold text-foreground">
                                     {propertyFile.isMine ? "فایل من" : "فقط‌خواندنی"}
                                   </span>
                                 </span>
@@ -593,10 +570,10 @@ function MatchAssistantDrawer({
                         disabled={safeResultPage <= 1}
                         onClick={() => setResultPage((current) => Math.max(1, current - 1))}
                       >
-                        <ChevronRight size={12} />
+                        <ChevronRight size="1rem" />
                         قبلی
                       </Btn>
-                      <span className="text-[11px] text-muted-foreground">
+                      <span className="text-[0.875rem] text-muted-foreground">
                         صفحهٔ {persianNumber(safeResultPage)} از {persianNumber(totalResultPages)}
                       </span>
                       <Btn
@@ -607,7 +584,7 @@ function MatchAssistantDrawer({
                         onClick={() => setResultPage((current) => Math.min(totalResultPages, current + 1))}
                       >
                         بعدی
-                        <ChevronLeft size={12} />
+                        <ChevronLeft size="1rem" />
                       </Btn>
                     </div>
                   )}
@@ -616,8 +593,8 @@ function MatchAssistantDrawer({
             </div>
 
             <div className="flex-shrink-0 border-t border-border bg-secondary/20 px-5 py-3">
-              <p className="flex items-start gap-1.5 text-[10px] leading-4 text-muted-foreground">
-                <BrainCircuit size={12} className="mt-0.5 flex-shrink-0 text-purple-500 dark:text-purple-400" />
+              <p className="flex items-start gap-1.5 text-[0.875rem] leading-4 text-muted-foreground">
+                <BrainCircuit size="1rem" className="mt-0.5 flex-shrink-0 text-primary dark:text-primary" />
                 امتیاز تطبیق با همان موتور جست‌وجوی فایل‌ها محاسبه می‌شود؛ فایل‌ها کمی بازتر از معیارها بررسی و سپس بر پایهٔ بودجه، متراژ و موقعیت مرتب می‌شوند.
               </p>
             </div>
@@ -630,28 +607,28 @@ function MatchAssistantDrawer({
                   <div key={item.title} className="flex flex-1 items-center last:flex-none">
                     <span
                       className={cx(
-                        "flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-[10px] font-bold transition",
+                        "flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-[0.875rem] font-bold transition",
                         index < step
-                          ? "bg-purple-600 text-white"
+                          ? "bg-primary text-primary-foreground"
                           : index === step
-                            ? "bg-purple-100 text-purple-700 ring-2 ring-purple-400 dark:bg-purple-500/20 dark:text-purple-200"
+                            ? "bg-primary/10 text-primary ring-2 ring-ring dark:bg-primary/20 dark:text-primary"
                             : "bg-secondary text-muted-foreground"
                       )}
                     >
-                      {index < step ? <Check size={12} /> : persianNumber(index + 1)}
+                      {index < step ? <Check size="1rem" /> : persianNumber(index + 1)}
                     </span>
                     {index < MATCH_STEPS.length - 1 && (
                       <span
                         className={cx(
                           "mx-1.5 h-0.5 flex-1 rounded-full transition",
-                          index < step ? "bg-purple-400" : "bg-border"
+                          index < step ? "bg-primary" : "bg-border"
                         )}
                       />
                     )}
                   </div>
                 ))}
               </div>
-              <p className="mt-2 text-[10px] font-medium text-muted-foreground">
+              <p className="mt-2 text-[0.875rem] font-medium text-muted-foreground">
                 گام {persianNumber(step + 1)} از {persianNumber(MATCH_STEPS.length)} · {MATCH_STEPS[step].title}
               </p>
             </div>
@@ -661,7 +638,7 @@ function MatchAssistantDrawer({
 
               {step === 0 && (
                 <div className="mt-3 space-y-4">
-                  <p className="text-[11px] leading-5 text-muted-foreground">
+                  <p className="text-[0.875rem] leading-5 text-muted-foreground">
                     نوع معامله را انتخاب کنید تا گام بودجه با همان نوع هماهنگ شود.
                   </p>
                   <div className="grid grid-cols-2 gap-2">
@@ -671,12 +648,12 @@ function MatchAssistantDrawer({
                       className={cx(
                         "flex flex-col items-start gap-1 rounded-2xl border p-3 text-right transition",
                         brief.dealType === ""
-                          ? "border-purple-400 bg-purple-50 ring-2 ring-purple-300 dark:border-purple-500/50 dark:bg-purple-500/12 dark:ring-purple-500/30"
-                          : "border-border bg-card hover:border-purple-200 dark:hover:border-purple-500/40 hover:bg-purple-50/40 dark:hover:bg-purple-500/5"
+                          ? "border-primary/30 bg-primary/5 ring-2 ring-ring dark:border-primary/50 dark:bg-primary/12 dark:ring-ring"
+                          : "border-border bg-card hover:border-primary/30 dark:hover:border-primary/40 hover:bg-primary/5 dark:hover:bg-primary/5"
                       )}
                     >
                       <span className="text-sm font-semibold">همهٔ معاملات</span>
-                      <span className="text-[10px] text-muted-foreground">بدون محدودیت در نوع معامله</span>
+                      <span className="text-[0.875rem] text-muted-foreground">بدون محدودیت در نوع معامله</span>
                     </button>
                     {dealTypes.map((dealType) => (
                       <button
@@ -686,28 +663,28 @@ function MatchAssistantDrawer({
                         className={cx(
                           "flex flex-col items-start gap-1 rounded-2xl border p-3 text-right transition",
                           String(dealType.id) === brief.dealType
-                            ? "border-purple-400 bg-purple-50 ring-2 ring-purple-300 dark:border-purple-500/50 dark:bg-purple-500/12 dark:ring-purple-500/30"
-                            : "border-border bg-card hover:border-purple-200 dark:hover:border-purple-500/40 hover:bg-purple-50/40 dark:hover:bg-purple-500/5"
+                            ? "border-primary/30 bg-primary/5 ring-2 ring-ring dark:border-primary/50 dark:bg-primary/12 dark:ring-ring"
+                            : "border-border bg-card hover:border-primary/30 dark:hover:border-primary/40 hover:bg-primary/5 dark:hover:bg-primary/5"
                         )}
                       >
                         <span className="text-sm font-semibold">{dealType.displayName}</span>
-                        <span className="text-[10px] text-muted-foreground">فایل‌های فعال این نوع معامله</span>
+                        <span className="text-[0.875rem] text-muted-foreground">فایل‌های فعال این نوع معامله</span>
                       </button>
                     ))}
                   </div>
 
                   {propertyTypes.length > 0 && (
                     <div>
-                      <p className="mb-2 text-[11px] font-medium text-muted-foreground">نوع ملک (اختیاری)</p>
+                      <p className="mb-2 text-[0.875rem] font-medium text-muted-foreground">نوع ملک (اختیاری)</p>
                       <div className="flex flex-wrap gap-1.5">
                         <button
                           type="button"
                           onClick={() => setBriefField("propertyTypeRef", "")}
                           className={cx(
-                            "rounded-full border px-2.5 py-1 text-[11px] font-medium transition",
+                            "rounded-full border px-2.5 py-1 text-[0.875rem] font-medium transition",
                             brief.propertyTypeRef === ""
-                              ? "border-purple-400 bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-200"
-                              : "border-border bg-card text-muted-foreground hover:border-purple-200 dark:hover:border-purple-500/40"
+                              ? "border-primary/30 bg-primary/10 text-primary dark:bg-primary/20 dark:text-primary"
+                              : "border-border bg-card text-muted-foreground hover:border-primary/30 dark:hover:border-primary/40"
                           )}
                         >
                           همه
@@ -718,10 +695,10 @@ function MatchAssistantDrawer({
                             type="button"
                             onClick={() => setBriefField("propertyTypeRef", String(propertyType.id))}
                             className={cx(
-                              "rounded-full border px-2.5 py-1 text-[11px] font-medium transition",
+                              "rounded-full border px-2.5 py-1 text-[0.875rem] font-medium transition",
                               String(propertyType.id) === brief.propertyTypeRef
-                                ? "border-purple-400 bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-200"
-                                : "border-border bg-card text-muted-foreground hover:border-purple-200 dark:hover:border-purple-500/40"
+                                ? "border-primary/30 bg-primary/10 text-primary dark:bg-primary/20 dark:text-primary"
+                                : "border-border bg-card text-muted-foreground hover:border-primary/30 dark:hover:border-primary/40"
                             )}
                           >
                             {propertyType.displayName}
@@ -735,18 +712,12 @@ function MatchAssistantDrawer({
 
               {step === 1 && (
                 <div className="mt-3 space-y-4">
-                  <p className="text-[11px] leading-5 text-muted-foreground">
-                    {dealKind === "rent"
-                      ? "ودیعه و اجارهٔ ماهانه را به میلیون تومان وارد کنید. هر دو مورد اختیاری است."
-                      : dealKind === "mortgage"
-                        ? "سقف ودیعه را به میلیون تومان وارد کنید. خالی گذاشتن یعنی بدون سقف."
-                        : dealKind === "sale"
-                          ? "سقف بودجهٔ خرید را به میلیون تومان وارد کنید. خالی گذاشتن یعنی بدون سقف."
-                          : "برای هر بخشی که محدودیت دارید سقف را به میلیون تومان وارد کنید."}
+                  <p className="text-[0.875rem] leading-5 text-muted-foreground">
+                    {budgetFields.length ? "برای فیلدهای مبلغ همین نوع معامله، سقف را به میلیون تومان وارد کنید؛ خالی یعنی بدون سقف." : "این نوع معامله فیلد مبلغی برای بودجه ندارد."}
                   </p>
-                  <div className="rounded-2xl border border-purple-200/70 bg-purple-50/50 p-3 dark:border-purple-500/25 dark:bg-purple-500/8">
-                    <div className="flex items-start gap-2 text-[10px] leading-5 text-purple-800 dark:text-purple-200">
-                      <Wallet size={13} className="mt-0.5 flex-shrink-0" />
+                  <div className="rounded-2xl border border-primary/70 bg-primary/5 p-3 dark:border-primary/25 dark:bg-primary/8">
+                    <div className="flex items-start gap-2 text-[0.875rem] leading-5 text-primary dark:text-primary">
+                      <Wallet size="1rem" className="mt-0.5 flex-shrink-0" />
                       <span>
                         برای نمونه «۱۲۰۰۰» یعنی دوازده هزار میلیون تومان؛ معادل دوازده میلیارد تومان.
                       </span>
@@ -757,7 +728,7 @@ function MatchAssistantDrawer({
                     <div key={field.key}>
                       <label className="block">
                         <span className="text-xs font-medium text-muted-foreground">{field.label}</span>
-                        <span className="mt-1.5 flex items-center rounded-xl border border-border bg-card focus-within:ring-2 focus-within:ring-purple-300">
+                        <span className="mt-1.5 flex items-center rounded-xl border border-input bg-input-background focus-within:ring-2 focus-within:ring-ring">
                           <input
                             value={formatPriceWithCommas(brief[field.key])}
                             onChange={(event) =>
@@ -767,12 +738,12 @@ function MatchAssistantDrawer({
                             placeholder={field.placeholder}
                             className="w-full bg-transparent px-3 py-2.5 text-sm font-semibold text-foreground outline-none"
                           />
-                          <span className="whitespace-nowrap px-3 text-[10px] text-muted-foreground">میلیون تومان</span>
+                          <span className="whitespace-nowrap px-3 text-[0.875rem] text-muted-foreground">میلیون تومان</span>
                         </span>
                       </label>
                       <div className="mt-1 flex min-h-4 flex-wrap items-center gap-1.5">
                         {budgetPreview(brief[field.key]) && (
-                          <span className="text-[10px] font-medium text-purple-700 dark:text-purple-300">
+                          <span className="text-[0.875rem] font-medium text-primary dark:text-primary">
                             {budgetPreview(brief[field.key])}
                           </span>
                         )}
@@ -784,10 +755,10 @@ function MatchAssistantDrawer({
                             type="button"
                             onClick={() => setBriefField(field.key, preset)}
                             className={cx(
-                              "rounded-full border px-2 py-0.5 text-[10px] transition",
+                              "rounded-full border px-2 py-0.5 text-[0.875rem] transition",
                               brief[field.key] === preset
-                                ? "border-purple-400 bg-purple-100 font-semibold text-purple-700 dark:bg-purple-500/20 dark:text-purple-200"
-                                : "border-border bg-card text-muted-foreground hover:border-purple-200 dark:hover:border-purple-500/40"
+                                ? "border-primary/30 bg-primary/10 font-semibold text-primary dark:bg-primary/20 dark:text-primary"
+                                : "border-border bg-card text-muted-foreground hover:border-primary/30 dark:hover:border-primary/40"
                             )}
                           >
                             {persianNumber(preset)}
@@ -801,13 +772,13 @@ function MatchAssistantDrawer({
 
               {step === 2 && (
                 <div className="mt-3 space-y-4">
-                  <p className="text-[11px] leading-5 text-muted-foreground">
+                  <p className="text-[0.875rem] leading-5 text-muted-foreground">
                     بازهٔ متراژ را مشخص کنید؛ فایل‌های کمی بزرگ‌تر و کوچک‌تر هم بررسی می‌شوند اما امتیاز کمتری می‌گیرند.
                   </p>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-5">
                     <label className="block">
                       <span className="text-xs font-medium text-muted-foreground">از متراژ</span>
-                      <span className="mt-1.5 flex items-center rounded-xl border border-border bg-card focus-within:ring-2 focus-within:ring-purple-300">
+                      <span className="mt-1.5 flex items-center rounded-xl border border-input bg-input-background focus-within:ring-2 focus-within:ring-ring">
                         <input
                           value={brief.areaMin}
                           onChange={(event) => setBriefField("areaMin", normalizePriceDigits(event.target.value, 4))}
@@ -815,12 +786,12 @@ function MatchAssistantDrawer({
                           placeholder="۸۰"
                           className="w-full bg-transparent px-3 py-2.5 text-sm font-semibold outline-none"
                         />
-                        <span className="px-3 text-[10px] text-muted-foreground">متر</span>
+                        <span className="px-3 text-[0.875rem] text-muted-foreground">متر</span>
                       </span>
                     </label>
                     <label className="block">
                       <span className="text-xs font-medium text-muted-foreground">تا متراژ</span>
-                      <span className="mt-1.5 flex items-center rounded-xl border border-border bg-card focus-within:ring-2 focus-within:ring-purple-300">
+                      <span className="mt-1.5 flex items-center rounded-xl border border-input bg-input-background focus-within:ring-2 focus-within:ring-ring">
                         <input
                           value={brief.areaMax}
                           onChange={(event) => setBriefField("areaMax", normalizePriceDigits(event.target.value, 4))}
@@ -828,12 +799,12 @@ function MatchAssistantDrawer({
                           placeholder="۱۲۰"
                           className="w-full bg-transparent px-3 py-2.5 text-sm font-semibold outline-none"
                         />
-                        <span className="px-3 text-[10px] text-muted-foreground">متر</span>
+                        <span className="px-3 text-[0.875rem] text-muted-foreground">متر</span>
                       </span>
                     </label>
                   </div>
                   {areaError && (
-                    <p role="alert" className="text-[11px] font-medium text-red-600 dark:text-red-300">
+                    <p role="alert" className="text-[0.875rem] font-medium text-red-600 dark:text-red-300">
                       {areaError}
                     </p>
                   )}
@@ -846,10 +817,10 @@ function MatchAssistantDrawer({
                           setBrief((current) => ({ ...current, areaMin: preset.min, areaMax: preset.max }))
                         }
                         className={cx(
-                          "rounded-full border px-2.5 py-1 text-[11px] font-medium transition",
+                          "rounded-full border px-2.5 py-1 text-[0.875rem] font-medium transition",
                           brief.areaMin === preset.min && brief.areaMax === preset.max
-                            ? "border-purple-400 bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-200"
-                            : "border-border bg-card text-muted-foreground hover:border-purple-200 dark:hover:border-purple-500/40"
+                            ? "border-primary/30 bg-primary/10 text-primary dark:bg-primary/20 dark:text-primary"
+                            : "border-border bg-card text-muted-foreground hover:border-primary/30 dark:hover:border-primary/40"
                         )}
                       >
                         {preset.label}
@@ -861,13 +832,13 @@ function MatchAssistantDrawer({
 
               {step === 3 && (
                 <div className="mt-3 space-y-4">
-                  <p className="text-[11px] leading-5 text-muted-foreground">
+                  <p className="text-[0.875rem] leading-5 text-muted-foreground">
                     شهر را وارد کنید تا جست‌وجو روی همان شهر انجام شود. محله اختیاری است و به امتیاز تطبیق اضافه می‌شود.
                   </p>
                   <label className="block">
                     <span className="text-xs font-medium text-muted-foreground">شهر</span>
-                    <span className="mt-1.5 flex items-center gap-2 rounded-xl border border-border bg-card px-3 focus-within:ring-2 focus-within:ring-purple-300">
-                      <MapPin size={14} className="flex-shrink-0 text-purple-500 dark:text-purple-400" />
+                    <span className="mt-1.5 flex items-center gap-2 rounded-xl border border-input bg-input-background px-3 focus-within:ring-2 focus-within:ring-ring">
+                      <MapPin size="1rem" className="flex-shrink-0 text-primary dark:text-primary" />
                       <input
                         value={brief.city}
                         onChange={(event) => setBriefField("city", event.target.value)}
@@ -878,8 +849,8 @@ function MatchAssistantDrawer({
                   </label>
                   <label className="block">
                     <span className="text-xs font-medium text-muted-foreground">محله</span>
-                    <span className="mt-1.5 flex items-center gap-2 rounded-xl border border-border bg-card px-3 focus-within:ring-2 focus-within:ring-purple-300">
-                      <Target size={14} className="flex-shrink-0 text-purple-500 dark:text-purple-400" />
+                    <span className="mt-1.5 flex items-center gap-2 rounded-xl border border-input bg-input-background px-3 focus-within:ring-2 focus-within:ring-ring">
+                      <Target size="1rem" className="flex-shrink-0 text-primary dark:text-primary" />
                       <input
                         value={brief.district}
                         onChange={(event) => setBriefField("district", event.target.value)}
@@ -890,16 +861,16 @@ function MatchAssistantDrawer({
                   </label>
 
                   {draftChips.length > 0 && (
-                    <div className="rounded-2xl border border-purple-200/70 bg-gradient-to-br from-purple-50/70 to-white p-3 dark:border-purple-500/25 dark:from-purple-500/8 dark:to-card">
-                      <p className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold text-purple-700 dark:text-purple-300">
-                        <Sparkles size={11} />
+                    <div className="rounded-2xl border border-primary/70 bg-gradient-to-br from-primary/5 to-card p-3 dark:border-primary/25 dark:from-primary/8 dark:to-card">
+                      <p className="mb-2 flex items-center gap-1.5 text-[0.875rem] font-semibold text-primary dark:text-primary">
+                        <Sparkles size="1rem" />
                         خلاصهٔ درخواست
                       </p>
                       <div className="flex flex-wrap gap-1.5">
                         {draftChips.map((chip) => (
                           <span
                             key={chip}
-                            className="rounded-full border border-purple-200 bg-card px-2 py-0.5 text-[10px] text-foreground dark:border-purple-500/30"
+                            className="rounded-full border border-primary/30 bg-card px-2 py-0.5 text-[0.875rem] text-foreground dark:border-primary/30"
                           >
                             {chip}
                           </span>
@@ -923,7 +894,7 @@ function MatchAssistantDrawer({
                     "انصراف"
                   ) : (
                     <>
-                      <ChevronRight size={14} />
+                      <ChevronRight size="1rem" />
                       مرحلهٔ قبل
                     </>
                   )}
@@ -933,24 +904,24 @@ function MatchAssistantDrawer({
                   size="sm"
                   disabled={step === 2 && !!areaError}
                   onClick={goNext}
-                  className="bg-gradient-to-l from-purple-600 via-violet-600 to-fuchsia-600 text-white shadow-md shadow-purple-500/25 hover:opacity-95"
+                  className="bg-gradient-to-l from-primary/80 via-primary/80 to-primary/80 text-primary-foreground shadow-md shadow-primary/25 hover:opacity-95"
                 >
                   {step < MATCH_STEPS.length - 1 ? (
                     <>
                       ادامه
-                      <ChevronLeft size={14} />
+                      <ChevronLeft size="1rem" />
                     </>
                   ) : (
                     <>
-                      <Sparkles size={14} />
+                      <Sparkles size="1rem" />
                       تحلیل و پیشنهاد فایل
                     </>
                   )}
                 </Btn>
               </div>
-              <p className="mt-2 flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                <FileText size={11} className="flex-shrink-0" />
-                این دستیار فقط پیشنهاد می‌دهد؛ برای معرفی مشتری از دکمهٔ «معرفی به مشتری» در جزئیات هر فایل استفاده کنید.
+              <p className="mt-2 flex items-center gap-1.5 text-[0.875rem] text-muted-foreground">
+                <FileText size="1rem" className="flex-shrink-0" />
+                این دستیار فقط پیشنهاد می‌دهد؛ برای پرسش دربارهٔ فایل از دکمهٔ «استعلام فایل برای مشتری» استفاده کنید. معرفی رسمی در پروندهٔ درخواست مشتری ثبت می‌شود.
               </p>
             </div>
           </>

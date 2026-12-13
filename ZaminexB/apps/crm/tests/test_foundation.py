@@ -1,7 +1,8 @@
+from apps.common.test_deal_schemas import schema_for_family, dynamic_version_fixture
 from django.contrib.auth.models import Group
 from django.db import IntegrityError, transaction
-from django.test import TestCase
-from rest_framework.test import APIClient
+from django.test import TestCase, tag
+from apps.common.testing import CRMAPIClient as APIClient
 
 from apps.accounts.models import StaffProfile, User
 from apps.accounts.permissions import permission_codes_for_user
@@ -30,7 +31,7 @@ class FoundationApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("staff.manage", response.data["permissions"])
         self.assertTrue(response.data["capabilities"]["staff.manage"])
-        self.assertEqual(response.data["groups"][0]["name"], "GENERAL_MANAGER")
+        self.assertEqual(response.data["groups"][0]["name"], "SYSTEM_MANAGER")
         self.assertEqual(response.data["scopes"], [])
 
     def test_staff_is_distinct_from_contacts_and_legacy_profile_is_preserved(self):
@@ -73,15 +74,26 @@ class FoundationApiTests(TestCase):
         self.assertEqual(response.status_code, 400, response.data)
         self.assertFalse(Contact.objects.filter(full_name="شخص نمونه").exists())
 
-    def test_contact_phones_allow_shared_numbers_but_are_unique_per_contact(self):
+    def test_contact_landlines_allow_sharing_but_are_unique_per_contact(self):
+        from django.core.exceptions import ValidationError
         one = Contact.objects.create(full_name="شخص اول")
         two = Contact.objects.create(full_name="شخص دوم")
+        ContactPhone.objects.create(contact=one, phone="۰۲۱۱۲۳۴۵۶۷۸")
+        ContactPhone.objects.create(contact=two, phone="02112345678")
+        self.assertEqual(normalize_phone("٠٢١١٢٣٤٥٦٧٨"), "02112345678")
+        self.assertEqual(ContactPhone.objects.filter(normalized_phone="02112345678").count(), 2)
+        with self.assertRaises(ValidationError), transaction.atomic():
+            ContactPhone.objects.create(contact=one, phone="02112345678")
+
+    def test_duplicate_mobile_rejection_rolls_back_new_contact(self):
+        one = Contact.objects.create(full_name="صاحب موبایل", created_by=self.admin)
         ContactPhone.objects.create(contact=one, phone="۰۹۱۲۳۴۵۶۷۸۹")
-        ContactPhone.objects.create(contact=two, phone="0098 912 345 6789")
-        self.assertEqual(normalize_phone("٠٩١٢٣٤٥٦٧٨٩"), "09123456789")
-        self.assertEqual(ContactPhone.objects.filter(normalized_phone="09123456789").count(), 2)
-        with self.assertRaises(IntegrityError), transaction.atomic():
-            ContactPhone.objects.create(contact=one, phone="+98 912 345 6789")
+        before = Contact.objects.count()
+        response = self.client.post("/crm/api/contacts/", {"full_name": "تکراری آزمایشی",
+            "phones": [{"phone": "+98 912 345 6789"}]}, format="json")
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertEqual(Contact.objects.count(), before)
+        self.assertEqual(ContactPhone.objects.filter(normalized_phone="09123456789").count(), 1)
 
     def test_pagination_search_and_boolean_filter(self):
         StaffProfile.objects.create(user=self.agent, full_name="مشاور روشن", branch="مرکز", is_active=False)
@@ -91,7 +103,7 @@ class FoundationApiTests(TestCase):
         self.assertEqual(len(response.data["results"]), 1)
 
     def test_membership_revocation_via_reverse_relation_is_immediate(self):
-        group = Group.objects.get(name="GENERAL_MANAGER")
+        group = Group.objects.get(name="SYSTEM_MANAGER")
         self.assertEqual(self.admin.role, "ADMIN")
         group.user_set.remove(self.admin)
         self.assertEqual(self.admin.role, "")
@@ -100,8 +112,8 @@ class FoundationApiTests(TestCase):
     def test_phone_duplicate_hints_do_not_disclose_other_ranges(self):
         visible = Contact.objects.create(full_name="شخص قابل مشاهده", created_by=self.agent)
         hidden = Contact.objects.create(full_name="شخص خارج از حوزه", created_by=self.finance)
-        ContactPhone.objects.create(contact=visible, phone="09123456789")
-        ContactPhone.objects.create(contact=hidden, phone="+98 912 345 6789")
+        ContactPhone.objects.create(contact=visible, phone="02112345678")
+        ContactPhone.objects.create(contact=hidden, phone="02112345678")
         self.client.force_authenticate(self.agent)
         response = self.client.get(f"/crm/api/contacts/{visible.pk}/")
         self.assertEqual(response.status_code, 200, response.data)
@@ -110,7 +122,7 @@ class FoundationApiTests(TestCase):
     def test_staff_update_ignores_group_assignment(self):
         profile = StaffProfile.objects.create(user=self.agent, full_name="کارمند", branch="مرکز")
         before = set(self.agent.groups.values_list("name", flat=True))
-        response = self.client.patch(f"/crm/api/staff/{profile.pk}/", {"version": 1, "groups": [Group.objects.get(name="GENERAL_MANAGER").pk]}, format="json")
+        response = self.client.patch(f"/crm/api/staff/{profile.pk}/", {"version": 1, "groups": [Group.objects.get(name="SYSTEM_MANAGER").pk]}, format="json")
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(set(self.agent.groups.values_list("name", flat=True)), before)
 
@@ -151,71 +163,118 @@ class FoundationApiTests(TestCase):
         self.assertEqual(response.data["properties"][0]["role"], "OWNER")
         self.client.force_authenticate(self.agent)
         hidden = self.client.get(f"/crm/api/contacts/{party.contact_id}/related/")
-        self.assertEqual(hidden.status_code, 404)
+        self.assertEqual(hidden.status_code, 200)
+        self.assertFalse(hidden.data["properties"][0]["can_view_detail"])
+        self.assertNotIn("title", hidden.data["properties"][0])
         self.assertFalse(Contact.objects.filter(pk=contact.pk, property_links__isnull=False).count() > 1)
 
 
 class DealTypeSchemaTests(TestCase):
-    def test_all_six_schemas_have_labels_types_and_required_fields(self):
-        from apps.basics.terms import BEHAVIOR_FIELDS, default_terms_schema, validate_terms_schema
+    def test_all_four_supported_fixtures_have_labels_types_and_required_fields(self):
+        from apps.basics.terms import validate_terms_schema
 
-        self.assertEqual(len(BEHAVIOR_FIELDS), 6)
-        for behavior in BEHAVIOR_FIELDS:
-            schema = default_terms_schema(behavior)
+        for behavior in ("SALE", "RENT", "PRE_SALE", "PARTNERSHIP"):
+            schema = schema_for_family(behavior)
             self.assertEqual(validate_terms_schema(schema), schema)
             self.assertTrue(all(field["label"] and isinstance(field["required"], bool) for field in schema["fields"]))
 
-    def test_published_versions_are_immutable(self):
+    def test_unused_versions_are_editable_and_used_snapshots_are_immutable(self):
         from django.core.exceptions import ValidationError
         from apps.basics.models import DealType, DealTypeVersion
 
-        deal_type = DealType.objects.create(name="schema-sale", display_name="فروش", family="SALE")
-        version = DealTypeVersion.objects.create(deal_type=deal_type, version_number=1, family="SALE", status="PUBLISHED")
-        self.assertEqual(version.terms_schema["fields"][0]["key"], "sale_price")
+        deal_type = DealType.objects.create(name="schema-sale", display_name="فروش")
+        version = dynamic_version_fixture(deal_type, "SALE")
+        version.rules = {"note": "ویرایش نسخه استفاده‌نشده"}
+        version.terms_schema["fields"][0]["label"] = "مبلغ آزمایشی سفارشی"
+        version.save()
+        version.refresh_from_db()
+        self.assertEqual(version.rules["note"], "ویرایش نسخه استفاده‌نشده")
+        from apps.properties.models import Property
+        from apps.listings.models import PropertyFile
+        owner = User.objects.create_user(username="schema-snapshot-owner", role="ADMIN")
+        from apps.accounts.models import SalesRange
+        from apps.basics.models import Province, City, District, MarketingChannel
+        from apps.crm.models import RangeRoute
+        province = Province.objects.create(name='استان آزمایشی نسخه')
+        city = City.objects.create(name='شهر آزمایشی نسخه', province=province)
+        district = District.objects.create(name='محله آزمایشی نسخه', city=city)
+        scope = SalesRange.objects.create(name='رنج آزمایشی نسخه')
+        scope.members.add(owner); scope.deal_types.add(deal_type); scope.districts.add(district)
+        MarketingChannel.objects.get_or_create(kind='publish', code='WEBSITE', defaults={'label':'وب‌سایت آزمایشی'})
+        prop = Property.objects.create(title="آزمایشی قفل نسخه", consultant=owner, area=80, address="آزمایشی", district=district, review_status='APPROVED')
+        listing = PropertyFile.objects.create(property=prop, title="آزمایشی", created_by=owner,
+            assigned_to=owner, publish_channel='WEBSITE', deal_type=deal_type, deal_type_version=version,
+            terms={"sale_price": 1000}, sale_price=1000, status='DRAFT')
+        RangeRoute.objects.create(listing=listing, deal_type=deal_type, district=district,
+            sales_range=scope, assigned_to=owner, state='ASSIGNED')
+        listing.status='ACTIVE'; listing.save()
+        version.refresh_from_db()
+        from apps.basics.version_usage import usage_for_version
+        self.assertTrue(usage_for_version(version)["has_been_used"])
+        snapshot = version.terms_schema.copy()
+        version.rules = {"note": "بازنویسی غیرمجاز"}
+        with self.assertRaises(ValidationError):
+            version.save()
+        version.refresh_from_db()
+        self.assertEqual(version.rules["note"], "ویرایش نسخه استفاده‌نشده")
+        self.assertEqual(version.terms_schema, snapshot)
         version.terms_schema = {"fields": []}
         with self.assertRaises(ValidationError):
             version.save()
         version.refresh_from_db()
-        self.assertEqual(version.terms_schema["fields"][0]["key"], "sale_price")
+        self.assertEqual(version.terms_schema, snapshot)
+        self.assertEqual(listing.terms, {"sale_price": 1000})
+        # Persist the sticky cache on a permitted metadata-only save, even with update_fields.
+        version.save(update_fields=["updated_at"])
+        version.refresh_from_db()
+        self.assertTrue(version.has_been_used)
+        version.has_been_used = False
+        version.save(update_fields=["has_been_used"])
+        version.refresh_from_db()
+        self.assertTrue(version.has_been_used)
 
     def test_integer_toman_and_required_fields_are_validated(self):
         from django.core.exceptions import ValidationError
-        from apps.basics.terms import default_terms_schema, validate_terms
+        from apps.basics.terms import validate_terms
 
-        schema = default_terms_schema("RENT")
+        schema = schema_for_family("RENT")
+        schema["financial_mapping"] = {"deposit": "deposit", "monthly_rent": "monthly_rent"}
         for invalid in [{}, {"deposit": "1.5", "monthly_rent": 10}, {"deposit": -1, "monthly_rent": 10}, {"deposit": "NaN", "monthly_rent": 10}]:
             with self.assertRaises(ValidationError):
                 validate_terms(schema, invalid)
         self.assertEqual(validate_terms(schema, {"deposit": 0, "monthly_rent": "1000"})["deposit"], 0)
 
+    def test_deal_type_list_exposes_only_the_latest_published_version(self):
+        from apps.basics.models import DealType, DealTypeVersion
 
-class DemoSeedTests(TestCase):
-    def test_seed_is_idempotent_and_preserves_existing_passwords(self):
-        from io import StringIO
-        from django.core.management import call_command
-        from apps.accounts.models import SalesRange
-        from apps.crm import models
-        from apps.listings.models import PropertyFile
-        from apps.properties.models import Property
-        from apps.notifications.models import Notification
-        from apps.basics.models import DealTypeVersion
+        client = APIClient()
+        client.force_authenticate(User.objects.create_user(username="dealtype-reader", password="test-password", role="AGENT"))
 
-        output = StringIO()
-        call_command("seed_crm_demo", password="DemoPasswordForTests329!", stdout=output)
-        tracked = [User, StaffProfile, SalesRange, Contact, ContactPhone, models.PropertyParty, models.PropertyRegistrationRequest, Property, PropertyFile, models.Inquiry, models.Introduction, models.Viewing, models.Deal, models.Contract, models.Commission, models.Payment, models.PaymentAllocation, Notification, DealTypeVersion]
-        counts = {model._meta.label: model.objects.count() for model in tracked}
-        self.assertEqual(User.objects.filter(username__startswith="demo.").count(), 8)
-        self.assertEqual(SalesRange.objects.count(), 3)
-        self.assertEqual(Contact.objects.count(), 10)
-        self.assertEqual(models.PropertyRegistrationRequest.objects.count(), 12)
-        self.assertEqual(Property.objects.count(), 10)
-        self.assertEqual(PropertyFile.objects.count(), 6)
-        self.assertEqual(DealTypeVersion.objects.filter(status="PUBLISHED").count(), 6)
-        password = User.objects.get(username="demo.general").password
-        call_command("seed_crm_demo", password="DifferentPassword498!", stdout=output)
-        self.assertEqual(counts, {model._meta.label: model.objects.count() for model in tracked})
-        self.assertEqual(User.objects.get(username="demo.general").password, password)
-        self.assertNotIn("DemoPasswordForTests", output.getvalue())
+        released_twice = DealType.objects.create(name="ops-sale", display_name="فروش", sort_order=1)
+        dynamic_version_fixture(released_twice, "SALE")
+        latest = dynamic_version_fixture(released_twice, "SALE")
+        # A newer draft must never be offered to the registration wizard.
+        DealTypeVersion.objects.create(deal_type=released_twice, version_number=3, behavior_revision=latest.behavior_revision, status="DRAFT", terms_schema=schema_for_family("SALE"))
+
+        unreleased = DealType.objects.create(name="ops-rent", display_name="رهن و اجاره", sort_order=2)
+        DealTypeVersion.objects.create(deal_type=unreleased, version_number=1, behavior_snapshot=latest.behavior_snapshot, status="DRAFT", terms_schema=schema_for_family("SALE"))
+
+        response = client.get("/crm/api/deal-types/")
+        self.assertEqual(response.status_code, 200, response.data)
+        rows = {row["name"]: row for row in response.data["results"]}
+        self.assertIn("ops-sale", rows)
+        self.assertIn("ops-rent", rows)
+
+        published = rows["ops-sale"]["published_version"]
+        self.assertIsNotNone(published)
+        self.assertEqual(published["id"], latest.id)
+        self.assertEqual(published["version_number"], 2)
+        self.assertEqual(published["status"], "PUBLISHED")
+        self.assertTrue(published["terms_schema"]["fields"])
+
+        self.assertIsNone(rows["ops-rent"]["published_version"])
+
+
 
 
 class GroupRevocationTests(TestCase):
@@ -238,6 +297,7 @@ class GroupRevocationTests(TestCase):
         self.assertFalse(User.objects.filter(username="invalid-staff").exists())
 
 
+@tag("legacy_data")
 class IntegerTomanMigrationTests(TestCase):
     def test_fractional_legacy_amounts_stop_before_column_conversion(self):
         from decimal import Decimal

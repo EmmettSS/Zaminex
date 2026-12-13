@@ -1,0 +1,18 @@
+{
+  "candidate": "zaminex-2026-11-11-rc2",
+  "status": "backend verified; manual desktop and deployment acceptance pending",
+  "path": "output/releases/zaminex-2026-11-11-rc2.tar.gz",
+  "sha256": "80dd7b5d447f6361594946ec6ffca414d5d66b15bf4759f82ad31ef4390dbc9d",
+  "bytes": 3192391,
+  "files": 1182,
+  "source_files": 1176,
+  "all_archive_entries_verified": true,
+  "source_manifest_sha256": "27d513135b0c1619924baca10e2b24eec33650ca21ed9fb62dea1c2b5003db63",
+  "excluded": [
+    "runtime environment and credentials",
+    "database and user media",
+    "venv and node_modules",
+    "raw logs",
+    "staticfiles; rebuild with collectstatic at destination"
+  ]
+}

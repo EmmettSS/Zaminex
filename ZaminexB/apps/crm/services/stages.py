@@ -10,11 +10,10 @@ def pipeline_stage(obj):
         return "LEAD"
     if obj.acceptance_status == models.AcceptanceStatus.UNASSIGNED:
         return "ASSIGNMENT"
-    if obj.acceptance_status in (
-        models.AcceptanceStatus.PENDING,
+    if isinstance(obj, models.Inquiry) and obj.acceptance_status in (
         models.AcceptanceStatus.WITHDRAWAL_PENDING,
     ):
-        return "ACCEPTANCE"
+        return "ASSIGNMENT"
     if isinstance(obj, models.Inquiry):
         if obj.deals.filter(stage=models.Deal.Stage.FINALIZED).exists():
             return "COMPLETED"

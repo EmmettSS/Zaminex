@@ -1,3 +1,4 @@
+import {dealFinancialRanges} from "./dealFinancialRanges";
 import { describe, expect, it } from "vitest";
 import {
   EMPTY_PROPERTY_FILE_EXPLORE_FILTERS,
@@ -15,7 +16,6 @@ import {
   propertyFilePriceParts,
   matchBriefToCriteria,
   matchCriteriaBudgetText,
-  matchDealKind,
   rankPropertyFileMatches,
   scorePropertyFileMatch,
 } from "./propertyFileExplore";
@@ -98,8 +98,8 @@ describe("propertyFilePriceParts", () => {
       Object.freeze({}),
     ];
     expect(propertyFiles.map(propertyFilePriceLabel)).toEqual([
-      "قیمت فروش ۹ میلیارد تومان",
-      "برای رهن ۲ میلیارد تومان",
+      "مبلغ کل ۹ میلیارد تومان",
+      "ودیعه ۲ میلیارد تومان",
       "قیمت توافقی",
     ]);
   });
@@ -112,7 +112,7 @@ describe("propertyFilePriceParts", () => {
 
   it("labels mortgage only deals", () => {
     expect(propertyFilePriceParts({ deposit: "2000000000", dealTypeDisplay: "رهن کامل" })).toEqual([
-      { label: "برای رهن", value: 2000000000 },
+      { label: "ودیعه", value: 2000000000 },
     ]);
   });
 
@@ -131,13 +131,13 @@ describe("propertyFilePriceParts", () => {
 
   it("labels sale and pre sale deals", () => {
     expect(propertyFilePriceParts({ salePrice: "9000000000", dealTypeDisplay: "فروش" })).toEqual([
-      { label: "قیمت فروش", value: 9000000000 },
+      { label: "مبلغ کل", value: 9000000000 },
     ]);
     expect(propertyFilePriceParts({ salePrice: "9000000000", dealTypeDisplay: "پیش‌فروش" })).toEqual([
-      { label: "پیش‌فروش", value: 9000000000 },
+      { label: "مبلغ کل", value: 9000000000 },
     ]);
     expect(propertyFilePriceParts({ salePrice: "9000000000", dealTypeName: "sale" })).toEqual([
-      { label: "قیمت فروش", value: 9000000000 },
+      { label: "مبلغ کل", value: 9000000000 },
     ]);
   });
 });
@@ -215,23 +215,15 @@ describe("propertyFile channel labels", () => {
     expect(toPersianChannel(null)).toBe("—");
   });
 });
-describe("matchDealKind", () => {
-  const dealTypes = [
-    { id: 1, displayName: "فروش", name: "sale" },
-    { id: 2, displayName: "رهن و اجاره", name: "rent" },
-    { id: 3, displayName: "رهن کامل", name: "mortgage" },
-  ];
-
-  it("derives the budget shape from the selected deal type", () => {
-    expect(matchDealKind("1", dealTypes)).toBe("sale");
-    expect(matchDealKind("2", dealTypes)).toBe("rent");
-    expect(matchDealKind("3", dealTypes)).toBe("mortgage");
-  });
-
-  it("falls back to a free brief without a known deal type", () => {
-    expect(matchDealKind("", dealTypes)).toBe("all");
-    expect(matchDealKind("99", dealTypes)).toBe("all");
-  });
+describe('financial range capabilities',()=>{
+ it('uses declared meanings independently of a misleading transaction name',()=>{
+  const type={name:'sale',displayName:'فروش',financialFields:[{target:'deposit' as const,key:'security',label:'وجه تضمین',unit:'تومان'}]};
+  expect(dealFinancialRanges(type)).toEqual([{prefix:'deposit',label:'وجه تضمین'}]);
+ });
+ it('offers all amount meanings only when no type is selected, and none for a field-free type',()=>{
+  expect(dealFinancialRanges().map(field=>field.prefix)).toEqual(['sale','deposit','rent']);
+  expect(dealFinancialRanges({financialFields:[]})).toEqual([]);
+ });
 });
 
 describe("matchBriefToCriteria", () => {

@@ -4,7 +4,8 @@ from django.db import transaction
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 
 from apps.accounts.models import StaffProfile, User
-from apps.accounts.permissions import require_permission
+from apps.accounts.permissions import require_permission, staff_operation_permission
+from apps.accounts.scoping import can_manage_team_member
 from apps.activity.models import ActivityLog
 
 
@@ -23,8 +24,12 @@ def require_version(instance, payload):
 
 @transaction.atomic
 def save_staff(actor, serializer, payload):
-    require_permission(actor, "staff.manage")
     profile = serializer.instance
+    require_permission(actor, staff_operation_permission("partial_update" if profile else "create", payload))
+    if profile and "is_active" in payload and payload["is_active"] != profile.is_active:
+        require_permission(actor, "staff.status")
+    if profile and not can_manage_team_member(actor, profile.user):
+        raise PermissionDenied("شما اجازه تغییر این حساب مدیریتی را ندارید.")
     if profile:
         locked = StaffProfile.objects.select_for_update().select_related("user").get(pk=profile.pk)
         User.objects.select_for_update().get(pk=locked.user_id)

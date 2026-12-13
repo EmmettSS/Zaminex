@@ -1,8 +1,9 @@
+import { marketingChannelLabel } from "../../lib/marketingChannelLabels";
 import React from "react";
 import { cx } from "../../lib/utils";
 import type { BadgeV } from "../../lib/types";
 
-function Badge({ label, variant = "default", dot, leadingIcon }: { label: string; variant?: BadgeV; dot?: boolean; leadingIcon?: React.ReactNode }) {
+function Badge({ label, variant = "default", dot, leadingIcon, size = "default" }: { label: string; variant?: BadgeV; dot?: boolean; leadingIcon?: React.ReactNode; size?: "default" | "comfortable" }) {
   const s: Record<BadgeV, string> = {
     default: "bg-secondary text-foreground",
     success: "bg-emerald-50 dark:bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/35",
@@ -11,11 +12,11 @@ function Badge({ label, variant = "default", dot, leadingIcon }: { label: string
     info: "bg-blue-50 dark:bg-blue-500/12 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/35",
     purple: "bg-purple-50 dark:bg-purple-500/12 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/35",
     muted: "bg-muted text-muted-foreground",
-    teal: "bg-emerald-50 dark:bg-emerald-500/12 text-emerald-600 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/35",
+    teal: "bg-primary/10 text-primary border border-primary/30",
   };
-  const dc: Record<BadgeV, string> = { default: "bg-foreground", success: "bg-emerald-500", warning: "bg-amber-500", danger: "bg-red-500", info: "bg-blue-500", purple: "bg-purple-500", muted: "bg-muted-foreground", teal: "bg-emerald-500" };
+  const dc: Record<BadgeV, string> = { default: "bg-foreground", success: "bg-emerald-500", warning: "bg-amber-500", danger: "bg-red-500", info: "bg-blue-500", purple: "bg-purple-500", muted: "bg-muted-foreground", teal: "bg-primary" };
   return (
-    <span className={cx("inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap", s[variant])}>
+    <span className={cx("inline-flex items-center gap-1.5 rounded-full font-medium whitespace-nowrap", size === "comfortable" ? "min-h-9 px-3 py-1.5 text-base" : "px-2.5 py-1 text-xs", s[variant])}>
       {leadingIcon ? <span className="inline-flex flex-shrink-0">{leadingIcon}</span> : dot && <span className={cx("w-1.5 h-1.5 rounded-full flex-shrink-0", dc[variant])} />}
       {label}
     </span>
@@ -122,7 +123,7 @@ export const toPersianChannel = (ch?: string | null): string => {
     "TELEGRAM": "کانال تلگرام", "Telegram": "کانال تلگرام", "تلگرام": "کانال تلگرام",
     "OTHER": "سایر کانال‌های بازاریابی", "Other": "سایر کانال‌های بازاریابی", "سایر": "سایر کانال‌های بازاریابی",
   };
-  return map[String(ch || "").trim()] || ch || "—";
+  return marketingChannelLabel(String(ch || "")) || map[String(ch || "").trim()] || ch || "—";
 };
 
 export { Badge };

@@ -1,3 +1,5 @@
+import { ContractContactPicker } from "../../crm/components/ContractContactPicker";
+import {Time24Input} from "../../../shared/components/ui/Time24Input";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
 import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV, FollowUpCreatePayload } from "../../../shared/lib/types";
@@ -21,18 +23,17 @@ import { toast } from "../../../shared/lib/utils";
 import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Settings, Bell, Search, LogOut, Plus, ChevronLeft, ChevronDown, ChevronRight, Clock, CheckCircle2, AlertCircle, MoreHorizontal, MapPin, Eye, Edit2, Trash2, Archive, Phone, Mail, Calendar, TrendingUp, Activity, Command, Star, List, LayoutGrid, Download, Shield, User, Lock, Key, RefreshCw, Circle, Zap, Target, Award, Upload, Check, AlertTriangle, Info, XCircle, Loader2, CircleCheck, TriangleAlert, Columns, Send, BellRing, X, ChevronUp, SlidersHorizontal, ArrowUpRight, Layers, MessageSquare, Sparkles, GripVertical, MoreVertical, Building, History, Flame, Image, Filter } from "lucide-react";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, ReferenceLine } from "recharts";
 import { PropertyCombobox } from "../../../shared/components/ui/PropertyCombobox";
+import { formatJalaliDateTime } from "../../../shared/lib/jdate";
+import { localDateTimeParts, localDateTimeToIso } from "../../../shared/lib/dateTime";
 function toLocalDateTimeValue(iso?: string | null): string {
   if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) {
-    return iso.includes("T") ? iso.slice(0, 16) : iso;
-  }
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const parts = localDateTimeParts(iso);
+  return parts.date ? `${parts.date}T${parts.time}` : "";
 }
 
 function CreateFollowUp({
   navigate,
+  csrfToken = "",
   role,
   onSubmit,
   isSubmitting,
@@ -44,6 +45,7 @@ function CreateFollowUp({
   editingFollowup,
 }: {
   navigate: (p: Page) => void;
+  csrfToken?: string;
   role?: Role;
   onSubmit: (payload: FollowUpCreatePayload, followupId?: string | null) => Promise<void>;
   isSubmitting: boolean;
@@ -56,26 +58,30 @@ function CreateFollowUp({
 }) {
   const isConsultant = role === "consultant";
   const isEdit = Boolean(editingFollowup);
+  const [contactPickerOpen, setContactPickerOpen] = useState(false);
+  const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
 
+  const [selectedTime, setSelectedTime] = useState(() => toLocalDateTimeValue(editingFollowup?.date).split("T")[1] || "");
   const [form, setForm] = useState({
     title: editingFollowup?.title || "",
     type: (editingFollowup?.type || "Call") as FollowUp["type"],
     contact: editingFollowup?.contact || "",
     date: toLocalDateTimeValue(editingFollowup?.date),
     propertyId: editingFollowup?.propertyId != null ? String(editingFollowup.propertyId) : "",
-    consultantId: isConsultant ? (currentUserId || "") : (editingFollowup?.consultantId != null ? String(editingFollowup.consultantId) : ""),
+    consultantId: editingFollowup ? String(editingFollowup.consultantId ?? "") : isConsultant ? (currentUserId || "") : "",
     notes: editingFollowup?.notes || "",
   });
 
   useEffect(() => {
     if (!editingFollowup) return;
+    setSelectedTime(toLocalDateTimeValue(editingFollowup.date).split("T")[1] || "");
     setForm({
       title: editingFollowup.title || "",
       type: (editingFollowup.type || "Call") as FollowUp["type"],
       contact: editingFollowup.contact || "",
       date: toLocalDateTimeValue(editingFollowup.date),
       propertyId: editingFollowup.propertyId != null ? String(editingFollowup.propertyId) : "",
-      consultantId: isConsultant ? (currentUserId || "") : (editingFollowup.consultantId != null ? String(editingFollowup.consultantId) : ""),
+      consultantId: String(editingFollowup.consultantId ?? ""),
       notes: editingFollowup.notes || "",
     });
   }, [editingFollowup, isConsultant, currentUserId]);
@@ -100,7 +106,9 @@ function CreateFollowUp({
       toast({ type: "error", message: "نام مخاطب الزامی است." });
       return;
     }
-    if (!form.date) {
+    const date = form.date.split("T")[0];
+    const scheduledAt = localDateTimeToIso(date, selectedTime);
+    if (!scheduledAt) {
       toast({ type: "error", message: "تاریخ و زمان پیگیری الزامی است." });
       return;
     }
@@ -113,7 +121,8 @@ function CreateFollowUp({
         title: form.title,
         type: form.type,
         contact: form.contact,
-        date: form.date,
+        ...(!isEdit && selectedContactId ? {contactId:selectedContactId} : {}),
+        date: scheduledAt,
         propertyId: form.propertyId || null,
         consultantId: form.consultantId || null,
         notes: form.notes,
@@ -129,31 +138,31 @@ function CreateFollowUp({
     <div className="p-6 max-w-2xl mx-auto">
       <div className="flex items-center gap-1.5 mb-6 text-xs text-muted-foreground">
         <button onClick={() => navigate(isConsultant ? "my-followups" : "follow-ups")} className="hover:text-foreground">پیگیری‌ها</button>
-        <ChevronRight size={12} /><span className="text-foreground font-medium">{isEdit ? "ویرایش پیگیری" : "ایجاد پیگیری"}</span>
+        <ChevronRight size="1rem" /><span className="text-foreground font-medium">{isEdit ? "ویرایش پیگیری" : "ایجاد پیگیری"}</span>
       </div>
       <Card className="p-6 space-y-4">
-        <h1 className="text-base font-semibold">{isEdit ? "ویرایش پیگیری" : "پیگیری جدید"}</h1>
+        <h1 className="text-page-title font-semibold">{isEdit ? "ویرایش پیگیری" : "پیگیری جدید"}</h1>
         <Input label="عنوان" placeholder="مثال: تماس پیگیری پس از بازدید ملک" value={form.title} onChange={(v) => set("title", v)} required />
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-5">
           <SelectField label="نوع" value={form.type} onChange={(v) => set("type", v)} options={["Call", "Meeting", "Email", "Site Visit"].map((t) => ({ label: toPersianFollowupType(t), value: t }))} required />
-          <Input label="نام مخاطب" placeholder="مثال: علیرضا محمدی" value={form.contact} onChange={(v) => set("contact", v)} required />
+          {isEdit ? <div className="text-sm"><p className="font-medium">نام مخاطب</p><p className="mt-1 text-muted-foreground">{form.contact}</p><p className="mt-1 text-xs text-muted-foreground">مخاطب پیگیری در ویرایش تغییر نمی‌کند.</p></div> : <div className="space-y-2"><Input label="نام مخاطب" placeholder="مثال: علیرضا محمدی" value={form.contact} onChange={(v) => {setSelectedContactId(null);set("contact", v);}} required /><div className="flex flex-wrap gap-2"><Btn variant="secondary" size="sm" onClick={()=>setContactPickerOpen(true)}>انتخاب از اشخاص</Btn>{selectedContactId ? <Btn variant="ghost" size="sm" onClick={()=>{setSelectedContactId(null);set("contact", "");}}>ورود نام بدون اتصال به شخص</Btn> : null}</div><p className="text-xs text-muted-foreground">{selectedContactId ? "این پیگیری به شخص انتخاب‌شده متصل می‌شود؛ تغییر نام این اتصال را برمی‌دارد." : "نام را مستقیم بنویسید یا شخص موجود را انتخاب کنید."}</p></div>}
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        {isEdit ? <p className="text-sm text-muted-foreground">زمان پیگیری: {formatJalaliDateTime(editingFollowup?.date).full}؛ تغییر زمان فقط از گزینه «تعویق» در فهرست پیگیری‌ها انجام می‌شود.</p> : <div className="grid grid-cols-2 gap-x-4 gap-y-5">
           <JalaliDateInput
             label="تاریخ برنامه‌ریزی"
             value={form.date.split("T")[0] || ""}
-            onChange={(v) => set("date", form.date.includes("T") ? `${v}T${form.date.split("T")[1]}` : v)}
+            onChange={(v) => set("date", v)}
             required
           />
-          <Input
-            label="زمان"
-            type="time"
-            value={form.date.includes("T") ? form.date.split("T")[1].slice(0, 5) : ""}
-            onChange={(v) => set("date", form.date.split("T")[0] ? `${form.date.split("T")[0]}T${v}` : v)}
+          <Time24Input
+            required
+            label="زمان (به وقت تهران)"
+            value={selectedTime}
+            onChange={setSelectedTime}
           />
-        </div>
+        </div>}
 
-        {isConsultant ? (
+        {isEdit ? <div className="text-sm"><p className="font-medium">کارشناس مسئول</p><p className="mt-1 text-muted-foreground">{editingFollowup?.consultant || consultants.find(c => String(c.user?.id || c.id) === form.consultantId)?.full_name || "نامشخص"}</p><p className="mt-1 text-xs text-muted-foreground">مسئول پیگیری در ویرایش تغییر نمی‌کند.</p></div> : isConsultant ? (
           <div className="flex flex-col gap-1.5">
             <label className="text-sm font-medium text-foreground">واگذار به</label>
             <div className="flex items-center gap-2.5 rounded-xl border border-border bg-muted px-3.5 py-2.5 opacity-75 cursor-not-allowed">
@@ -173,7 +182,7 @@ function CreateFollowUp({
           })} required consultants={consultants}/>
         )}
 
-        <PropertyCombobox label="ملک مرتبط" value={form.propertyId} onChange={(v) => set("propertyId", v)} properties={consultantProperties} />
+        {isEdit ? <div className="text-sm"><p className="font-medium">ملک مرتبط</p><p className="mt-1 text-muted-foreground">{form.propertyId ? properties.find(p => String(p.id) === form.propertyId)?.title || `ملک با شناسه ${form.propertyId}` : "بدون ملک مرتبط"}</p><p className="mt-1 text-xs text-muted-foreground">ارتباط ملک در ویرایش تغییر نمی‌کند.</p></div> : <PropertyCombobox label="ملک مرتبط" value={form.propertyId} onChange={(v) => set("propertyId", v)} properties={consultantProperties} />}
 
         <Input label="یادداشت‌ها" placeholder="یادداشت‌های آمادگی یا زمینه…" value={form.notes} onChange={(v) => set("notes", v)} textarea rows={3} />
         <div className="flex gap-2 justify-end pt-2">
@@ -182,6 +191,7 @@ function CreateFollowUp({
         </div>
         {submitError && <div className="text-red-500 dark:text-red-300 text-xs">{submitError}</div>}
       </Card>
+      {!isEdit ? <ContractContactPicker open={contactPickerOpen} csrfToken={csrfToken} subtitle="مخاطب این پیگیری را از اشخاص انتخاب کنید." onClose={()=>setContactPickerOpen(false)} onSelect={person=>{setSelectedContactId(String(person.id));set("contact",person.full_name || "");setContactPickerOpen(false);}}/> : null}
     </div>
   );
 }

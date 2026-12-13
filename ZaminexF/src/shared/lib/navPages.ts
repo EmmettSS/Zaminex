@@ -1,5 +1,5 @@
 import type { Page, Role } from "./types";
-import { getNavigationGroups, getSettingsEntries, PROFILE_ENTRIES } from "./navigation";
+import { getNavigationGroups, getNavigationShortcuts, getSettingsEntries, PROFILE_ENTRIES } from "./navigation";
 import { pageIsAllowed } from "./permissions";
 
 export type NavPageItem = {
@@ -33,5 +33,9 @@ export function getRoleNavPages(role?: Role, permissions?: string[] | null): Nav
       section: "پروفایل",
       keywords: entry.keywords,
     }));
-  return [...groups, ...settings, ...profile];
+  const listed = new Set([...groups, ...settings, ...profile].map(entry => entry.page));
+  const shortcuts = getNavigationShortcuts(role, permissions)
+    .filter(entry => !listed.has(entry.page))
+    .map(entry => ({ page: entry.page, label: entry.label, keywords: entry.keywords, section: "صفحات بیشتر" }));
+  return [...groups, ...settings, ...profile, ...shortcuts];
 }

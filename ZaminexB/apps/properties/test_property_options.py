@@ -3,7 +3,7 @@ from django.test.utils import CaptureQueriesContext
 from django.db import connection
 from django.utils import timezone
 
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient, enter_private_crm
 
 from apps.accounts.models import User
 from apps.listings.models import Listing
@@ -69,6 +69,7 @@ class _OptionsBase(TestCase):
 
 class OptionsShapeTests(_OptionsBase):
     def test_requires_authentication(self):
+        enter_private_crm(self.client)
         self.assertIn(self.client.get(self.url).status_code, (401, 403))
 
     def test_returns_a_bare_list_not_a_paginated_envelope(self):
@@ -161,7 +162,6 @@ class OptionsAgreementTests(_OptionsBase):
         )
 
     def test_legacy_sharing_is_not_exposed(self):
-        Property.objects.filter(pk=self.priced.pk).update(is_shared=True)
         for title in ("قیمت‌دار", "بدون آگهی"):
             self.assertIs(self._option(title)["isShared"], False)
             self.assertIs(self._list_row(title)["isShared"], False)
@@ -182,7 +182,7 @@ class OptionsAccessTests(_OptionsBase):
         self.assertEqual(self._titles(client), {"مال من"})
 
     def test_consultant_cannot_see_shared_properties_of_others(self):
-        _make_property(self.other, title="اشتراکی دیگری", is_shared=True)
+        _make_property(self.other, title="اشتراکی دیگری")
         client = APIClient()
         client.force_authenticate(user=self.agent)
         self.assertEqual(self._titles(client), {"مال من"})

@@ -53,7 +53,7 @@ function ReviewReasonModal({
             aria-label="بستن پنجره"
             className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-50"
           >
-            <X size={16} />
+            <X size="1rem" />
           </button>
         </div>
         <label htmlFor="review-reason" className="mt-5 block text-sm font-medium">دلیل بازگرداندن</label>
@@ -67,7 +67,7 @@ function ReviewReasonModal({
           required
           aria-required="true"
           aria-describedby="review-reason-help review-reason-count"
-          className="mt-2 w-full resize-y rounded-xl border border-border bg-background px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+          className="mt-2 w-full resize-y rounded-xl border border-input bg-input-background px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
           placeholder="شرح دهید چه مواردی باید اصلاح شوند."
         />
         <div className="mt-1 flex items-center justify-between gap-3">
@@ -82,7 +82,7 @@ function ReviewReasonModal({
             onClick={() => void onConfirm(normalizedReason)}
             disabled={busy || normalizedReason.length === 0}
           >
-            <Check size={13} />
+            <Check size="1rem" />
             {busy ? "در حال ثبت…" : submitLabel}
           </Btn>
         </div>

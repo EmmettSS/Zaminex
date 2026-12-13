@@ -1,3 +1,4 @@
+import { mapTileOptions } from "../../../shared/lib/mapTiles";
 import React, { useEffect } from "react";
 import { MapContainer, TileLayer, Marker, useMap } from "react-leaflet";
 import L from "leaflet";
@@ -6,7 +7,7 @@ import { MapPin } from "lucide-react";
 
 const pinIcon = L.divIcon({
   className: "zaminex-map-pin",
-  html: `<div style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;">
+  html: `<div style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;">
            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.2">
              <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/>
              <circle cx="12" cy="10" r="3" fill="var(--card)" stroke="var(--primary)"/>
@@ -43,30 +44,31 @@ function PropertyLocationMap({ latitude, longitude }: { latitude: number; longit
           center={position}
           zoom={15}
           scrollWheelZoom
-          dragging={false}
+          // The pin is read-only, the map is not: pans with the mouse and with a finger, exactly
+          // like the picker. Disabling `dragging` here left only wheel/pinch zoom, so the map
+          // looked frozen and the page scrolled underneath it instead of moving.
+          dragging
           doubleClickZoom
           touchZoom
           boxZoom={false}
-          keyboard={false}
+          keyboard
           className="zaminex-map-picker zaminex-map-readonly"
-          style={{ height: "100%", width: "100%", cursor: "default" }}
+          // No inline cursor: Leaflet swaps `leaflet-grab` for `leaflet-grabbing` while panning.
+          style={{ height: "100%", width: "100%" }}
         >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
+          <TileLayer {...mapTileOptions} />
           <FitMapSize />
           <Marker position={position} icon={pinIcon} interactive={false} keyboard={false} />
         </MapContainer>
-        <div className="pointer-events-none absolute bottom-2 left-2 bg-card/95 backdrop-blur rounded-lg px-2.5 py-1.5 text-[11px] text-muted-foreground shadow-sm font-mono">
+        <div className="pointer-events-none absolute bottom-2 left-2 bg-card/95 backdrop-blur rounded-lg px-2.5 py-1.5 text-[0.875rem] text-muted-foreground shadow-sm font-mono">
           {lat.toFixed(6)}, {lng.toFixed(6)}
         </div>
-        <div className="pointer-events-none absolute top-2 right-2 bg-card/95 rounded-lg px-2 py-1 text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-1 shadow-sm">
-          <MapPin size={11} />موقعیت ثبت شد
+        <div className="pointer-events-none absolute top-2 right-2 bg-card/95 rounded-lg px-2 py-1 text-[0.875rem] text-primary font-semibold flex items-center gap-1 shadow-sm">
+          <MapPin size="1rem" />موقعیت ثبت شد
         </div>
       </div>
-      <div className="flex flex-wrap gap-3 text-[11px] text-muted-foreground">
-        <span>فقط نمایش موقعیت ثبت‌شده</span>
+      <div className="flex flex-wrap gap-3 text-[0.875rem] text-muted-foreground">
+        <span>کشیدن نقشه (ماوس یا لمس) برای جابه‌جایی</span>
         <span>·</span>
         <span>دکمه‌های + و − برای زوم</span>
         <span>·</span>

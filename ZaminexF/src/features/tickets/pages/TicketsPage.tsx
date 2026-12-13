@@ -1,5 +1,7 @@
+import { useErrorState } from "../../../shared/lib/useErrorState";
+import {Time24Input} from "../../../shared/components/ui/Time24Input";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Archive, Check, CheckCircle2, ChevronDown, Clock3, Download, FileText, Filter, Loader2, MessageSquare, Paperclip, Plus, RefreshCw, Search, Send, Tag, UserRound, X, XCircle } from "lucide-react";
+import { AlertCircle, Archive, Check, CheckCircle2, ChevronDown, Clock3, Download, ExternalLink, FileText, Filter, Loader2, MessageSquare, Paperclip, Plus, RefreshCw, Search, Send, Tag, UserRound, X, XCircle } from "lucide-react";
 
 import type {
   Page,
@@ -12,6 +14,8 @@ import type {
   TicketType,
   TicketUser,
 } from "../../../shared/lib/types";
+import { buildAppPath } from "../../../shared/lib/appRouting";
+import { workTargetPath } from "../../../shared/lib/notificationTarget";
 import { apiErrorMessage, apiFetch, readJson } from "../../../shared/lib/apiClient";
 import { cx } from "../../../shared/lib/utils";
 import { formatJalaliDT } from "../../../shared/lib/jdate";
@@ -83,7 +87,26 @@ const statusTone = (status: TicketStatus): "default" | "info" | "success" | "war
   return "info";
 };
 
-const displayUser = (user?: TicketUser | null) => user?.name || user?.username || "کاربر";
+const displayUser = (user?: TicketUser | null) => user?.name || "نام و نام خانوادگی ثبت نشده";
+
+function ticketSubjectPath(detail: TicketDetail): string | null {
+  const subject = detail.subject;
+  if (!subject || subject.restricted || !/^[1-9]\d*$/.test(String(subject.id ?? ""))) return null;
+  const id = String(subject.id);
+  switch (subject.type) {
+    case "PROPERTY": return buildAppPath("property-detail", id);
+    case "LISTING":
+    case "PROPERTY_FILE": return buildAppPath("property-file-detail", id);
+    case "FOLLOWUP": return workTargetPath({ page: "follow-ups", id, query: "followup" });
+    case "TASK": return workTargetPath({ page: "my-tasks", id, query: "task" });
+    case "TICKET": return buildAppPath("tickets-received", id);
+    default: return null;
+  }
+}
+
+function TicketParties({ ticket }: { ticket: TicketRow }) {
+  return <><span>از: {displayUser(ticket.createdBy)}</span><span>به: {ticket.recipients?.map(displayUser).join("، ") || "—"}</span></>;
+}
 
 const formatBytes = (bytes: number) => {
   if (!bytes) return "۰ بایت";
@@ -118,7 +141,7 @@ function RemoteSubjectSelect({
   const [query, setQuery] = useState("");
   const [options, setOptions] = useState<Array<{ id: string | number; label: string }>>([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorState<string | null>(null);
   const [labelMap, setLabelMap] = useState<Record<string, string>>({});
   const ref = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -197,20 +220,20 @@ function RemoteSubjectSelect({
           ) : (
             <span className="flex-1 text-muted-foreground">رکورد را انتخاب کنید…</span>
           )}
-          <ChevronDown size={14} className={cx("text-muted-foreground transition-transform flex-shrink-0", open && "rotate-180")} />
+          <ChevronDown size="1rem" className={cx("text-muted-foreground transition-transform flex-shrink-0", open && "rotate-180")} />
         </button>
 
         {open && (
           <div className="absolute z-50 w-full mt-1 bg-card rounded-xl border border-border shadow-lg overflow-hidden">
             <div className="p-2 border-b border-border">
               <div className="relative">
-                <Search size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Search size="1rem" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <input
                   ref={inputRef}
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder={`جستجو در ${subjectLabel(type)}…`}
-                  className="w-full pr-8 pl-3 py-2 text-sm bg-secondary rounded-lg outline-none placeholder:text-muted-foreground"
+                  className="w-full pr-8 pl-3 py-2 text-sm border border-input bg-input-background rounded-lg outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring"
                 />
               </div>
             </div>
@@ -235,7 +258,7 @@ function RemoteSubjectSelect({
                     )}
                   >
                     <span className="text-sm truncate">{option.label}</span>
-                    {String(value) === String(option.id) && <Check size={13} className="text-primary flex-shrink-0" />}
+                    {String(value) === String(option.id) && <Check size="1rem" className="text-primary flex-shrink-0" />}
                   </button>
                 ))
               )}
@@ -244,7 +267,7 @@ function RemoteSubjectSelect({
         )}
       </div>
       {error ? <p className="text-xs text-destructive">{error}</p> : (
-        <p className="text-[11px] text-muted-foreground">فقط رکوردهایی که به آن‌ها دسترسی دارید نمایش داده می‌شوند.</p>
+        <p className="text-[0.875rem] text-muted-foreground">فقط رکوردهایی که به آن‌ها دسترسی دارید نمایش داده می‌شوند.</p>
       )}
     </div>
   );
@@ -340,20 +363,20 @@ function RemoteRecipientPicker({
           <span className={cx("flex-1 truncate", values.length === 0 && "text-muted-foreground")}>
             {values.length > 0 ? `انتخاب شده (${values.length.toLocaleString("fa-IR")})` : "انتخاب گیرنده…"}
           </span>
-          <ChevronDown size={14} className={cx("text-muted-foreground transition-transform flex-shrink-0", open && "rotate-180")} />
+          <ChevronDown size="1rem" className={cx("text-muted-foreground transition-transform flex-shrink-0", open && "rotate-180")} />
         </button>
 
         {open && (
           <div className="absolute z-50 w-full mt-1 bg-card rounded-xl border border-border shadow-lg overflow-hidden">
             <div className="p-2 border-b border-border">
               <div className="relative">
-                <Search size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Search size="1rem" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <input
                   ref={inputRef}
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="جستجوی نام کارشناس یا مدیر…"
-                  className="w-full pr-8 pl-3 py-2 text-sm bg-secondary rounded-lg outline-none placeholder:text-muted-foreground"
+                  className="w-full pr-8 pl-3 py-2 text-sm border border-input bg-input-background rounded-lg outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring"
                 />
               </div>
             </div>
@@ -376,11 +399,11 @@ function RemoteRecipientPicker({
                       )}
                     >
                       <span className={cx("w-4 h-4 rounded border flex items-center justify-center flex-shrink-0", selected ? "bg-primary border-primary text-primary-foreground" : "border-border")}>
-                        {selected && <Check size={11} />}
+                        {selected && <Check size="1rem" />}
                       </span>
                       <span className="flex-1 min-w-0">
                         <span className="block text-sm truncate">{displayUser(option)}</span>
-                        <span className="block text-[11px] text-muted-foreground">{userRoleLabel(option.role)} · {option.username}</span>
+                        <span className="block text-[0.875rem] text-muted-foreground">{userRoleLabel(option.role)}</span>
                       </span>
                     </button>
                   );
@@ -395,12 +418,12 @@ function RemoteRecipientPicker({
           {values.map((id) => (
             <span key={id} className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-2.5 py-1 text-xs">
               {nameMap[id] || `کاربر ${id}`}
-              <button type="button" onClick={() => toggle(id)} aria-label="حذف گیرنده"><X size={11} /></button>
+              <button type="button" onClick={() => toggle(id)} aria-label="حذف گیرنده"><X size="1rem" /></button>
             </span>
           ))}
         </div>
       ) : (
-        <p className="text-[11px] text-muted-foreground">امکان انتخاب یک یا چند گیرنده وجود دارد.</p>
+        <p className="text-[0.875rem] text-muted-foreground">امکان انتخاب یک یا چند گیرنده وجود دارد.</p>
       )}
     </div>
   );
@@ -471,20 +494,20 @@ function MultiUserFilter({
               ? `انتخاب شده (${values.length.toLocaleString("fa-IR")})`
               : "همه کاربران"}
           </span>
-          <ChevronDown size={14} className={cx("text-muted-foreground transition-transform flex-shrink-0", open && "rotate-180")} />
+          <ChevronDown size="1rem" className={cx("text-muted-foreground transition-transform flex-shrink-0", open && "rotate-180")} />
         </button>
 
         {open && !loading && (
           <div className="absolute z-50 w-full mt-1 bg-card rounded-xl border border-border shadow-lg overflow-hidden">
             <div className="p-2 border-b border-border">
               <div className="relative">
-                <Search size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Search size="1rem" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <input
                   ref={inputRef}
                   value={q}
                   onChange={(event) => setQ(event.target.value)}
                   placeholder="جستجوی نام کاربر…"
-                  className="w-full pr-8 pl-3 py-2 text-sm bg-secondary rounded-lg outline-none placeholder:text-muted-foreground"
+                  className="w-full pr-8 pl-3 py-2 text-sm border border-input bg-input-background rounded-lg outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring"
                 />
               </div>
             </div>
@@ -505,11 +528,11 @@ function MultiUserFilter({
                       )}
                     >
                       <span className={cx("w-4 h-4 rounded border flex items-center justify-center flex-shrink-0", selected ? "bg-primary border-primary text-primary-foreground" : "border-border")}>
-                        {selected && <Check size={11} />}
+                        {selected && <Check size="1rem" />}
                       </span>
                       <span className="flex-1 min-w-0">
                         <span className="block text-sm truncate">{displayUser(user)}</span>
-                        <span className="block text-[11px] text-muted-foreground">{userRoleLabel(user.role)} · {user.username}</span>
+                        <span className="block text-[0.875rem] text-muted-foreground">{userRoleLabel(user.role)}</span>
                       </span>
                     </button>
                   );
@@ -534,10 +557,11 @@ function TicketCreateForm({
 }) {
   const { can } = usePermissions();
   const canViewAllTickets = can("ticket.view_all");
+  const canCreatePropertyTicket = ["admin", "general_manager", "internal_manager"].includes(role || "");
   const [ticketType, setTicketType] = useState<TicketType>("REQUEST");
   const [priority, setPriority] = useState<TicketPriority>("NORMAL");
-  const [subjectType, setSubjectType] = useState<TicketSubjectType>(canViewAllTickets ? "PROPERTY" : "TASK");
-  const subjectOptions = canViewAllTickets ? SUBJECT_OPTIONS : SUBJECT_OPTIONS.filter((option) => option.value !== "PROPERTY");
+  const [subjectType, setSubjectType] = useState<TicketSubjectType>(canCreatePropertyTicket ? "PROPERTY" : "TASK");
+  const subjectOptions = canCreatePropertyTicket ? SUBJECT_OPTIONS : SUBJECT_OPTIONS.filter((option) => option.value !== "PROPERTY");
   const [subjectId, setSubjectId] = useState("");
   const [recipientIds, setRecipientIds] = useState<string[]>([]);
   const [title, setTitle] = useState("");
@@ -547,7 +571,7 @@ function TicketCreateForm({
   const [slaDueTime, setSlaDueTime] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorState<string | null>(null);
 
   const onSubjectTypeChange = (value: string) => {
     setSubjectType(value as TicketSubjectType);
@@ -583,7 +607,7 @@ function TicketCreateForm({
 
   const submit = async () => {
     setError(null);
-    const propertyAutoRoute = canViewAllTickets && subjectType === "PROPERTY";
+    const propertyAutoRoute = canCreatePropertyTicket && subjectType === "PROPERTY";
     if (!subjectId) return setError("انتخاب رکورد مرتبط الزامی است.");
     if (!propertyAutoRoute && recipientIds.length === 0) return setError("حداقل یک گیرنده انتخاب کنید.");
     if (!message.trim()) return setError("متن پیام الزامی است.");
@@ -632,16 +656,17 @@ function TicketCreateForm({
       </div>
       <PageHeader title="ثبت تیکت جدید" subtitle={canViewAllTickets ? "ارسال پیام مدیریتی به یک یا چند کاربر فعال" : "ارسال درخواست یا پیام به ادمین یا کارشناسان دیگر"} />
       <Card className="p-6 space-y-5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {!canCreatePropertyTicket && <p className="text-xs leading-6 text-muted-foreground">ثبت تیکت مرتبط با ملک فقط برای مدیر کل مجاز است؛ برای پیگیری سایر موضوع‌ها از گزینه‌های زیر استفاده کنید.</p>}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-5">
           <SelectField label="نوع تیکت" value={ticketType} onChange={(value) => setTicketType(value as TicketType)} options={TYPE_OPTIONS} required />
           <SelectField label="اولویت" value={priority} onChange={(value) => setPriority(value as TicketPriority)} options={PRIORITY_OPTIONS} required />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-5">
           <SelectField label="موضوع تیکت" value={subjectType} onChange={onSubjectTypeChange} options={subjectOptions} required />
           <Input label="عنوان تیکت (اختیاری)" value={title} onChange={setTitle} placeholder="مثلاً درخواست بررسی فایل" />
         </div>
         <RemoteSubjectSelect type={subjectType} value={subjectId} onChange={setSubjectId} csrfToken={csrfToken} />
-        {canViewAllTickets && subjectType === "PROPERTY" ? (
+        {canCreatePropertyTicket && subjectType === "PROPERTY" ? (
           <div className="rounded-xl border border-primary/15 bg-primary/5 px-3 py-2.5 text-xs leading-6 text-muted-foreground">
             این تیکت به‌صورت خودکار برای کارشناس مسئول ملک فرستاده می‌شود.
           </div>
@@ -650,29 +675,28 @@ function TicketCreateForm({
         )}
         <Input label="متن پیام" value={message} onChange={setMessage} textarea rows={7} placeholder="متن تیکت را بنویسید…" required />
         <Input label="برچسب‌ها" value={tagsInput} onChange={setTagsInput} placeholder="مثلاً فایل، فوری (با ویرگول جدا کنید)" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-5">
           <JalaliDateInput
             label="مهلت پاسخ سفارشی (تاریخ)"
             value={slaDueDate}
             onChange={setSlaDueDate}
             placeholder="انتخاب تاریخ مهلت پاسخ…"
           />
-          <Input
+          <Time24Input
             label="مهلت پاسخ سفارشی (ساعت)"
-            type="time"
             value={slaDueTime}
             onChange={setSlaDueTime}
           />
         </div>
         <div className="rounded-xl border border-dashed border-border bg-secondary/40 p-4">
           <div className="flex items-center gap-2 mb-2">
-            <Paperclip size={15} className="text-primary" />
+            <Paperclip size="1rem" className="text-primary" />
             <p className="text-sm font-medium">پیوست‌ها</p>
-            <span className="text-[11px] text-muted-foreground">حداکثر ۵ فایل، هر فایل ۱۰ مگابایت</span>
+            <span className="text-[0.875rem] text-muted-foreground">حداکثر ۵ فایل، هر فایل ۱۰ مگابایت</span>
           </div>
           <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={onFilesChange} className="block w-full text-xs text-muted-foreground file:ml-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-2 file:text-xs file:font-medium file:text-primary-foreground" />
           {files.length > 0 && <div className="mt-3 space-y-1.5">
-            {files.map((file, index) => <div key={`${file.name}-${index}`} className="flex items-center gap-2 text-xs bg-card rounded-lg px-2.5 py-2 border border-border"><FileText size={13} className="text-muted-foreground" /><span className="flex-1 truncate">{file.name}</span><span className="text-muted-foreground">{formatBytes(file.size)}</span><button type="button" onClick={() => removeFile(file.name, index)} className="text-destructive"><X size={13} /></button></div>)}
+            {files.map((file, index) => <div key={`${file.name}-${index}`} className="flex items-center gap-2 text-xs bg-card rounded-lg px-2.5 py-2 border border-border"><FileText size="1rem" className="text-muted-foreground" /><span className="flex-1 truncate">{file.name}</span><span className="text-muted-foreground">{formatBytes(file.size)}</span><button type="button" onClick={() => removeFile(file.name, index)} className="text-destructive"><X size="1rem" /></button></div>)}
           </div>}
         </div>
         <div className="rounded-xl bg-primary/5 border border-primary/10 p-3 text-xs text-muted-foreground leading-6">
@@ -712,10 +736,10 @@ function TicketFilters({
   return (
     <Card className="p-4 mb-5">
       <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2 text-sm font-semibold"><Filter size={15} className="text-primary" />فیلترها</div>
+        <div className="flex items-center gap-2 text-sm font-semibold"><Filter size="1rem" className="text-primary" />فیلترها</div>
         <button type="button" onClick={clear} disabled={!hasFilters} className={`text-xs ${hasFilters ? "text-destructive hover:underline" : "text-muted-foreground/50 cursor-not-allowed"}`}>پاک کردن فیلترها</button>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-5 items-end">
         <SelectField label="وضعیت" value={filters.status || "all"} onChange={(value) => setFilter("status", value === "all" ? "" : value)} options={STATUS_OPTIONS} />
         <SelectField label="وضعیت پاسخ" value={filters.response || "all"} onChange={(value) => setFilter("response", value === "all" ? "" : value)} options={[{ value: "all", label: "همه" }, { value: "no_reply", label: "بدون هیچ پاسخ" }, { value: "answered", label: "پاسخ‌داده‌شده" }, { value: "waiting_for_me", label: "در انتظار پاسخ من" }]} />
         <SelectField label="خوانده‌شدن" value={filters.read || "all"} onChange={(value) => setFilter("read", value === "all" ? "" : value)} options={[{ value: "all", label: "همه" }, { value: "unread", label: "خوانده‌نشده" }, { value: "read", label: "خوانده‌شده" }]} />
@@ -770,9 +794,13 @@ function TicketDetailPanel({
   const [target, setTarget] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorState<string | null>(null);
+
+  const openedTicketId = useRef<string | number | null>(null);
 
   useEffect(() => {
+    if (openedTicketId.current === detail?.id) return;
+    openedTicketId.current = detail?.id ?? null;
     const recipients = detail?.recipients || [];
     const ownerId = detail?.createdBy?.id;
     const viewerIsOwner = String(ownerId || "") === String(currentUserId || "");
@@ -788,9 +816,10 @@ function TicketDetailPanel({
   }, [detail?.id, detail?.createdBy?.id, detail?.recipients, currentUserId]);
 
   if (!detail) {
-    return <Card className="min-h-[32rem] flex items-center justify-center"><EmptyState icon={<MessageSquare size={28} />} title="یک تیکت را انتخاب کنید" description="برای مشاهده رشته پیام‌ها، یکی از تیکت‌های فهرست را باز کنید." /></Card>;
+    return <Card className="min-h-[32rem] flex items-center justify-center"><EmptyState icon={<MessageSquare size="1.75rem" />} title="یک تیکت را انتخاب کنید" description="برای مشاهده رشته پیام‌ها، یکی از تیکت‌های فهرست را باز کنید." /></Card>;
   }
 
+  const subjectPath = ticketSubjectPath(detail);
   const isOwner = String(detail.createdBy?.id || "") === String(currentUserId || "");
   const isRecipient = detail.recipients.some((recipient) => String(recipient.id) === String(currentUserId || ""));
   const canTarget = isOwner || (canViewAllTickets && !isRecipient);
@@ -852,13 +881,15 @@ function TicketDetailPanel({
     <Card className="min-h-[32rem] overflow-hidden flex flex-col">
       <div className="p-4 border-b border-border bg-secondary/30">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center flex-shrink-0"><MessageSquare size={18} /></div>
+          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center flex-shrink-0"><MessageSquare size="1.125rem" /></div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap"><span className="text-xs font-mono text-muted-foreground">{detail.ticketNumber}</span><Badge label={detail.statusLabel} variant={statusTone(detail.status)} /><Badge label={detail.priorityLabel} variant={priorityTone(detail.priority)} /></div>
             <h2 className="text-base font-semibold mt-1 truncate">{detail.title}</h2>
-            <p className="text-xs text-muted-foreground mt-1">{detail.subject?.restricted ? "موضوع مرتبط با دسترسی محدود" : detail.subject?.label} · ایجاد توسط {displayUser(detail.createdBy)}</p>
+            <p className="text-xs text-muted-foreground mt-1">{detail.subject?.restricted ? "موضوع مرتبط با دسترسی محدود" : detail.subject?.label}</p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground mt-2"><TicketParties ticket={detail} /></div>
           </div>
-          {canClose && <button type="button" disabled={busy} onClick={() => changeStatus(detail.status === "CLOSED" ? "reopen" : "close")} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-2 text-xs hover:bg-card disabled:opacity-50">{detail.status === "CLOSED" ? <RefreshCw size={13} /> : <Archive size={13} />}{detail.status === "CLOSED" ? "بازگشایی" : "بستن"}</button>}
+          {subjectPath && <a href={subjectPath} target="_blank" rel="noopener noreferrer" aria-label="مشاهده موضوع مرتبط در تب جدید" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-2.5 py-2 text-xs text-primary hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">مشاهده<ExternalLink aria-hidden="true" size="1rem" /></a>}
+          {canClose && <button type="button" disabled={busy} onClick={() => changeStatus(detail.status === "CLOSED" ? "reopen" : "close")} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-2 text-xs hover:bg-card disabled:opacity-50">{detail.status === "CLOSED" ? <RefreshCw size="1rem" /> : <Archive size="1rem" />}{detail.status === "CLOSED" ? "بازگشایی" : "بستن"}</button>}
         </div>
         <div className="flex flex-wrap gap-1.5 mt-3">
           {(detail.tags || []).flatMap((tag: string) =>
@@ -867,12 +898,12 @@ function TicketDetailPanel({
               .map((t) => t.trim())
               .filter(Boolean)
           ).map((tag, i) => (
-            <span key={`${tag}-${i}`} className="inline-flex items-center gap-1 rounded-full bg-card border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
-              <Tag size={10} />{tag}
+            <span key={`${tag}-${i}`} className="inline-flex items-center gap-1 rounded-full bg-card border border-border px-2 py-0.5 text-[0.875rem] text-muted-foreground">
+              <Tag size="1rem" />{tag}
             </span>
           ))}
           {detail.isOverdue && <Badge label={SLA_OVERDUE_LABEL} variant="danger" />}
-          {detail.slaDueAt && !detail.isOverdue && <span className="text-[11px] text-muted-foreground flex items-center gap-1"><Clock3 size={11} />مهلت {formatJalaliDT(detail.slaDueAt)}</span>}
+          {detail.slaDueAt && !detail.isOverdue && <span className="text-[0.875rem] text-muted-foreground flex items-center gap-1"><Clock3 size="1rem" />مهلت {formatJalaliDT(detail.slaDueAt)}</span>}
         </div>
       </div>
       <div className="flex-1 overflow-y-auto p-4 space-y-3 max-h-[34rem]">
@@ -880,9 +911,9 @@ function TicketDetailPanel({
           const own = String(item.sender?.id || "") === String(currentUserId || "");
           return <div key={String(item.id)} className={`flex ${own ? "justify-start" : "justify-end"}`}>
             <div className={`max-w-[88%] rounded-2xl border px-3.5 py-3 ${own ? "bg-primary/5 border-primary/15 rounded-br-md" : "bg-secondary/70 border-border rounded-bl-md"}`}>
-              <div className="flex items-center gap-2 mb-1.5"><span className="text-xs font-semibold">{displayUser(item.sender)}</span>{item.isInitial && <Badge label="پیام اولیه" variant="info" />}<span className="text-[10px] text-muted-foreground">{formatJalaliDT(item.createdAt)}</span></div>
+              <div className="flex items-center gap-2 mb-1.5"><span className="text-xs font-semibold">{displayUser(item.sender)}</span>{item.isInitial && <Badge label="پیام اولیه" variant="info" />}<span className="text-[0.875rem] text-muted-foreground">{formatJalaliDT(item.createdAt)}</span></div>
               <p className="text-sm leading-7 whitespace-pre-wrap break-words">{item.body}</p>
-              {item.attachments?.length > 0 && <div className="mt-2 space-y-1.5 border-t border-border/70 pt-2">{item.attachments.map((attachment) => <a key={String(attachment.id)} href={attachment.downloadUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-xs text-primary hover:underline"><Paperclip size={12} />{attachment.originalName}<span className="text-muted-foreground">({formatBytes(attachment.size)})</span></a>)}</div>}
+              {item.attachments?.length > 0 && <div className="mt-2 space-y-1.5 border-t border-border/70 pt-2">{item.attachments.map((attachment) => <a key={String(attachment.id)} href={attachment.downloadUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-xs text-primary hover:underline"><Paperclip size="1rem" />{attachment.originalName}<span className="text-muted-foreground">({formatBytes(attachment.size)})</span></a>)}</div>}
             </div>
           </div>;
         })}
@@ -890,8 +921,8 @@ function TicketDetailPanel({
       <div className="p-4 border-t border-border bg-card">
         {detail.recipients.length > 1 && canTarget && <SelectField label="پاسخ به رشته" value={target} onChange={setTarget} options={detail.recipients.map((recipient) => ({ value: String(recipient.id), label: displayUser(recipient) }))} placeholder="گیرنده پاسخ را انتخاب کنید" required />}
         {detail.status === "CLOSED" && <div className="mb-3 rounded-lg bg-amber-50 dark:bg-amber-500/12 border border-amber-200 dark:border-amber-500/35 text-amber-700 dark:text-amber-300 px-3 py-2 text-xs">ارسال پاسخ، تیکت بسته را دوباره باز می‌کند.</div>}
-        <textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={3} maxLength={10000} placeholder="پاسخ خود را بنویسید…" className="w-full resize-y rounded-xl border border-border bg-input-background p-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
-        <div className="flex items-center gap-2 mt-2"><label className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-2 text-xs cursor-pointer hover:bg-secondary"><Paperclip size={13} />پیوست<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={onReplyFiles} className="hidden" /></label>{files.length > 0 && <span className="text-xs text-muted-foreground">{files.length.toLocaleString("fa-IR")} فایل آماده ارسال</span>}<span className="mr-auto text-[11px] text-muted-foreground">{message.length.toLocaleString("fa-IR")} / ۱۰٬۰۰۰</span><Btn variant="primary" onClick={reply} disabled={busy}><Send size={13} />{busy ? "در حال ارسال…" : "ارسال پاسخ"}</Btn></div>
+        <textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={3} maxLength={10000} placeholder="پاسخ خود را بنویسید…" className="w-full resize-y rounded-xl border border-input bg-input-background p-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
+        <div className="flex items-center gap-2 mt-2"><label className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-2 text-xs cursor-pointer hover:bg-secondary"><Paperclip size="1rem" />پیوست<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={onReplyFiles} className="hidden" /></label>{files.length > 0 && <span className="text-xs text-muted-foreground">{files.length.toLocaleString("fa-IR")} فایل آماده ارسال</span>}<span className="mr-auto text-[0.875rem] text-muted-foreground">{message.length.toLocaleString("fa-IR")} / ۱۰٬۰۰۰</span><Btn variant="primary" onClick={reply} disabled={busy}><Send size="1rem" />{busy ? "در حال ارسال…" : "ارسال پاسخ"}</Btn></div>
         {error && <p className="text-xs text-destructive mt-2">{error}</p>}
       </div>
     </Card>
@@ -918,13 +949,17 @@ function TicketListPage({
   const { can } = usePermissions();
   const canViewAllTickets = can("ticket.view_all");
   const canExportTickets = can("ticket.export");
+  const canCreateTicket = can("ticket.create");
   const folder = getFolder(page);
   const [rows, setRows] = useState<TicketRow[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(initialTicketId ? String(initialTicketId) : null);
   const [detail, setDetail] = useState<TicketDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
+  const [error, setError] = useErrorState<string | null>(null);
   const [total, setTotal] = useState(0);
   const [listPage, setListPage] = useState(1);
   const [userOptions, setUserOptions] = useState<TicketUser[]>([]);
@@ -935,6 +970,7 @@ function TicketListPage({
   });
   const currentFilterKey = useMemo(() => JSON.stringify(filters), [filters]);
   const listAbortRef = useRef<AbortController | null>(null);
+  const detailAbortRef = useRef<AbortController | null>(null);
 
   const setFilter = (key: string, value: string) => {
     setFilters((current) => ({ ...current, [key]: value }));
@@ -968,6 +1004,7 @@ function TicketListPage({
       const res = await apiFetch(`/tickets/api/tickets/?${buildQuery().toString()}`, { method: "GET", signal: controller.signal }, csrfToken);
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(apiErrorMessage(data, "خطا در دریافت تیکت‌ها"));
+      if (controller.signal.aborted) return;
       setRows(data?.results || (Array.isArray(data) ? data : []));
       setTotal(data?.count ?? (Array.isArray(data) ? data.length : 0));
     } catch (err: unknown) {
@@ -978,19 +1015,27 @@ function TicketListPage({
   };
 
   const loadDetail = async (id: string) => {
-    setSelectedId(id);
+    if (selectedIdRef.current !== id) return;
+    detailAbortRef.current?.abort();
+    const controller = new AbortController();
+    detailAbortRef.current = controller;
     setDetailLoading(true);
+    setDetailError(null);
     try {
-      const res = await apiFetch(`/tickets/api/tickets/${id}/`, { method: "GET" }, csrfToken);
+      const res = await apiFetch(`/tickets/api/tickets/${id}/`, { method: "GET", signal: controller.signal }, csrfToken);
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(apiErrorMessage(data, "خطا در دریافت جزئیات تیکت"));
+      if (controller.signal.aborted || selectedIdRef.current !== id) return;
       setDetail(data);
       setRows((current) => current.map((row) => String(row.id) === String(id) ? { ...row, isRead: true, isUnread: false } : row));
       onUnreadChanged?.();
     } catch (err: unknown) {
-      toast({ type: "error", message: err instanceof Error ? err.message : "خطا در دریافت جزئیات تیکت" });
+      if (!controller.signal.aborted && selectedIdRef.current === id) {
+        setDetail(null);
+        setDetailError(err instanceof Error ? err.message : "خطا در دریافت جزئیات تیکت");
+      }
     } finally {
-      setDetailLoading(false);
+      if (!controller.signal.aborted) setDetailLoading(false);
     }
   };
 
@@ -1010,9 +1055,29 @@ function TicketListPage({
   }, [folder, listPage, currentFilterKey, csrfToken]);
 
   useEffect(() => {
-    if (!selectedId) return;
+    setDetailError(null);
+    setDetail((current) => String(current?.id) === selectedId ? current : null);
+    if (!selectedId) {
+      setDetailLoading(false);
+      return;
+    }
     void loadDetail(selectedId);
+    return () => detailAbortRef.current?.abort();
   }, [selectedId]);
+
+  const latestLoadRows = useRef(loadRows);
+  latestLoadRows.current = loadRows;
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState !== "hidden") void latestLoadRows.current(); };
+    window.addEventListener("zaminex:tickets-updated", refresh);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("zaminex:tickets-updated", refresh);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
 
   useEffect(() => {
     if (!canViewAllTickets) return;
@@ -1062,16 +1127,16 @@ function TicketListPage({
       <PageHeader
         title={pageTitle}
         subtitle={`${total.toLocaleString("fa-IR")} تیکت`}
-        actions={<div className="flex items-center gap-2">{canExportTickets && <Btn variant="secondary" onClick={exportCsv}><Download size={14} />خروجی CSV</Btn>}<Btn variant="primary" onClick={() => navigate("create-ticket")}><Plus size={14} />ثبت تیکت جدید</Btn></div>}
+        actions={<div className="flex items-center gap-2">{canExportTickets && <Btn variant="secondary" onClick={exportCsv}><Download size="1rem" />خروجی CSV</Btn>}{canCreateTicket && <Btn variant="primary" onClick={() => navigate("create-ticket")}><Plus size="1rem" />ثبت تیکت جدید</Btn>}</div>}
       />
       <div className="flex items-center gap-2 mb-5 flex-wrap border-b border-border pb-3">
         <div className="relative w-full sm:w-72">
-          <Search size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Search size="1rem" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
             value={filters.q}
             onChange={(event) => setFilter("q", event.target.value)}
             placeholder="شماره، عنوان، پیام یا کاربر…"
-            className="w-full pr-8 pl-3 py-2 rounded-xl border border-border bg-card text-sm outline-none focus:ring-2 focus:ring-ring"
+            className="w-full pr-8 pl-3 py-2 rounded-xl border border-input bg-input-background text-sm outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
         <div className="flex gap-1.5 flex-wrap">
@@ -1085,28 +1150,28 @@ function TicketListPage({
             filtersOpen || activeFilterCount > 0 ? "border-primary/40 bg-primary/5 text-primary" : "border-border bg-card text-muted-foreground hover:bg-secondary"
           )}
         >
-          <Filter size={13} />
+          <Filter size="1rem" />
           فیلتر
           {activeFilterCount > 0 && (
-            <span className="bg-primary text-primary-foreground text-[10px] leading-none rounded-full min-w-[1.1rem] h-[1.1rem] px-1 inline-flex items-center justify-center">
+            <span className="bg-primary text-primary-foreground text-[0.875rem] leading-none rounded-full min-w-[1.1rem] h-[1.1rem] px-1 inline-flex items-center justify-center">
               {activeFilterCount.toLocaleString("fa-IR")}
             </span>
           )}
-          <ChevronDown size={12} className={cx("transition-transform", filtersOpen && "rotate-180")} />
+          <ChevronDown size="1rem" className={cx("transition-transform", filtersOpen && "rotate-180")} />
         </button>
       </div>
       {filtersOpen && <TicketFilters role={role} filters={filters} setFilter={setFilter} clear={clearFilters} userOptions={userOptions} userLoading={userLoading} />}
-      {filters.createdFrom && filters.createdTo && filters.createdFrom > filters.createdTo ? <EmptyState icon={<AlertCircle size={28} />} title="بازه تاریخ نامعتبر است" description="تاریخ شروع را پیش از تاریخ پایان انتخاب کنید." /> : <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(24rem,0.95fr)] gap-4 items-start">
+      {filters.createdFrom && filters.createdTo && filters.createdFrom > filters.createdTo ? <EmptyState icon={<AlertCircle size="1.75rem" />} title="بازه تاریخ نامعتبر است" description="تاریخ شروع را پیش از تاریخ پایان انتخاب کنید." /> : <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(24rem,0.95fr)] gap-4 items-start">
         <Card className="overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-border"><div className="flex items-center gap-2 text-sm font-semibold"><MessageSquare size={15} className="text-primary" />{pageTitle}</div><button type="button" onClick={() => void loadRows()} className="text-muted-foreground hover:text-primary" title="بروزرسانی"><RefreshCw size={14} /></button></div>
-          {loading ? <div className="p-8 flex justify-center text-muted-foreground"><Loader2 size={20} className="animate-spin" /></div> : error ? <div className="m-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">{error}</div> : rows.length === 0 ? <EmptyState icon={<MessageSquare size={26} />} title="تیکتی یافت نشد" description="با فیلترهای فعلی تیکتی برای نمایش وجود ندارد." /> : <div className="divide-y divide-border">{rows.map((row) => <button type="button" key={String(row.id)} onClick={() => setSelectedId(String(row.id))} className={`w-full text-right p-4 transition-colors hover:bg-secondary/50 ${selectedId === String(row.id) ? "bg-primary/[0.04]" : ""} ${row.isUnread ? "font-semibold border-r-4 border-r-primary bg-primary/[0.035]" : ""}`}>
+          <div className="flex items-center justify-between px-4 py-3 border-b border-border"><div className="flex items-center gap-2 text-sm font-semibold"><MessageSquare size="1rem" className="text-primary" />{pageTitle}</div><button type="button" onClick={() => void loadRows()} className="text-muted-foreground hover:text-primary" title="بروزرسانی"><RefreshCw size="1rem" /></button></div>
+          {loading ? <div className="p-8 flex justify-center text-muted-foreground"><Loader2 size="1.25rem" className="animate-spin" /></div> : error ? <div className="m-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">{error}</div> : rows.length === 0 ? <EmptyState icon={<MessageSquare size="1.625rem" />} title="تیکتی یافت نشد" description="با فیلترهای فعلی تیکتی برای نمایش وجود ندارد." /> : <div className="divide-y divide-border">{rows.map((row) => <button type="button" key={String(row.id)} onClick={() => setSelectedId(String(row.id))} className={`w-full text-right p-4 transition-colors hover:bg-secondary/50 ${selectedId === String(row.id) ? "bg-primary/[0.04]" : ""} ${row.isUnread ? "font-semibold border-r-4 border-r-primary bg-primary/[0.035]" : ""}`}>
             <div className="flex items-start gap-3"><div className={`mt-1 w-2.5 h-2.5 rounded-full flex-shrink-0 ${row.isUnread ? "bg-primary ring-4 ring-primary/10" : "bg-border"}`} />
-              <div className="flex-1 min-w-0"><div className="flex items-center gap-2 flex-wrap"><span className="font-mono text-[11px] text-muted-foreground">{row.ticketNumber}</span><span className="text-sm truncate">{row.title}</span>{row.isUnread && <Badge label="جدید" variant="info" />}</div><div className="flex items-center gap-1.5 mt-2 flex-wrap"><Badge label={row.statusLabel} variant={statusTone(row.status)} /><Badge label={row.priorityLabel} variant={priorityTone(row.priority)} /><span className="text-[11px] text-muted-foreground">{typeLabel(row.ticketType)} · {row.subject?.restricted ? "موضوع محدود" : row.subject?.label}</span></div><div className="flex items-center gap-3 mt-2 text-[11px] text-muted-foreground flex-wrap"><span className="flex items-center gap-1"><UserRound size={11} />{folder === "sent" ? `به ${row.recipients?.map(displayUser).join("، ") || "—"}` : `از ${displayUser(row.createdBy)}`}</span><span>{formatJalaliDT(row.lastMessageAt || row.createdAt)}</span><span>{row.replyCount.toLocaleString("fa-IR")} پاسخ</span>{row.needsResponse && <span className="text-amber-600 dark:text-amber-300">در انتظار پاسخ من</span>}{row.isOverdue && <span className="text-destructive">{SLA_OVERDUE_LABEL}</span>}</div></div>
+              <div className="flex-1 min-w-0"><div className="flex items-center gap-2 flex-wrap"><span className="font-mono text-[0.875rem] text-muted-foreground">{row.ticketNumber}</span><span className="text-sm truncate">{row.title}</span>{row.isUnread && <Badge label="جدید" variant="info" />}</div><div className="flex items-center gap-1.5 mt-2 flex-wrap"><Badge label={row.statusLabel} variant={statusTone(row.status)} /><Badge label={row.priorityLabel} variant={priorityTone(row.priority)} /><span className="text-[0.875rem] text-muted-foreground">{typeLabel(row.ticketType)} · {row.subject?.restricted ? "موضوع محدود" : row.subject?.label}</span></div><div className="flex items-center gap-3 mt-2 text-[0.875rem] text-muted-foreground flex-wrap"><span className="inline-flex items-center gap-1"><UserRound aria-hidden="true" size="1rem" /></span><TicketParties ticket={row} /><span>{formatJalaliDT(row.lastMessageAt || row.createdAt)}</span><span>{row.replyCount.toLocaleString("fa-IR")} پاسخ</span>{row.needsResponse && <span className="text-amber-600 dark:text-amber-300">در انتظار پاسخ من</span>}{row.isOverdue && <span className="text-destructive">{SLA_OVERDUE_LABEL}</span>}</div></div>
             </div>
           </button>)}</div>}
           {!loading && total > 0 && <div className="p-3 border-t border-border"><Pagination page={listPage} total={total} pageSize={PAGE_SIZE} onPageChange={setListPage} /></div>}
         </Card>
-        {detailLoading ? <Card className="min-h-[32rem] flex items-center justify-center text-muted-foreground"><Loader2 size={22} className="animate-spin" /></Card> : <TicketDetailPanel detail={detail} currentUserId={currentUserId} role={role} csrfToken={csrfToken} onRefresh={refreshDetail} />}
+        {detailLoading && (!detail || String(detail.id) !== selectedId) ? <Card className="min-h-[32rem] flex items-center justify-center text-muted-foreground"><Loader2 size="1.375rem" className="animate-spin" /></Card> : detailError ? <Card className="min-h-[32rem] p-4"><div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{detailError}</div><Btn variant="secondary" className="mt-3" onClick={() => selectedId && void loadDetail(selectedId)}>تلاش دوباره</Btn></Card> : <TicketDetailPanel detail={detail} currentUserId={currentUserId} role={role} csrfToken={csrfToken} onRefresh={refreshDetail} />}
       </div>}
     </div>
   );

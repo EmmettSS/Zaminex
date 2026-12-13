@@ -44,6 +44,22 @@ function GalleryTab({
   onReorderImages?: (propertyId: string, order: { id: string | number; sort_order: number }[]) => Promise<void>;
   readOnly?: boolean;
 }) {
+  const [videos, setVideos] = useState<Array<{id: number; url: string}>>([]);
+  const [videoError, setVideoError] = useState("");
+  const [videoRevision, setVideoRevision] = useState(0);
+  const [deleteVideoId, setDeleteVideoId] = useState<number | null>(null);
+  const videoKeys = useRef(new Map<string, string>());
+  useEffect(() => {
+    const controller = new AbortController();
+    setVideos([]); setVideoError("");
+    apiFetch(`/properties/api/properties/${propertyId}/`, {signal: controller.signal}, getCsrfToken()).then(async response => {
+      const data = await readJson(response);
+      if (!response.ok) throw new Error("دریافت ویدئوهای ملک انجام نشد.");
+      if (!controller.signal.aborted) setVideos(Array.isArray(data?.videos) ? data.videos : []);
+    }).catch(err => {if (!controller.signal.aborted) setVideoError(err instanceof Error ? err.message : "دریافت ویدئوها انجام نشد.");});
+    return () => controller.abort();
+  }, [propertyId, videoRevision]);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -68,8 +84,16 @@ function GalleryTab({
   };
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (!files.length || !onUploadImages) return;
+    const selectedFiles = Array.from(e.target.files || []);
+    if (readOnly || uploading || !selectedFiles.length) return;
+    const videoFiles = selectedFiles.filter(file => file.type.startsWith("video/") || /\.(mp4|webm|mov|avi|mkv)$/i.test(file.name));
+    const files = selectedFiles.filter(file => !videoFiles.includes(file));
+    if (files.length && !onUploadImages) return;
+    if (videos.length + videoFiles.length > 3 || videoFiles.some(file => !/\.(mp4|webm)$/i.test(file.name) || !file.size || file.size > 50 * 1024 * 1024)) {
+      toast({type: "error", message: "حداکثر سه ویدئوی MP4 یا WebM؛ هر فایل حداکثر ۵۰ مگابایت."});
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
     if (gallery.length + files.length > MAX_PROPERTY_IMAGES) {
       toast({ type: "error", message: `حداکثر ${MAX_PROPERTY_IMAGES.toLocaleString("fa-IR")} تصویر برای هر ملک مجاز است.` });
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -84,12 +108,21 @@ function GalleryTab({
     }
     setUploading(true);
     try {
-      const result = await onUploadImages(propertyId, files);
+      const result = files.length ? await onUploadImages!(propertyId, files) : null;
       if (result?.data) {
         const newImages = Array.isArray(result.data) ? result.data : [result.data];
         setGallery((g) => [...g, ...newImages]);
       }
-      toast({ type: "success", message: `${files.length} تصویر با موفقیت آپلود شد.` });
+      for (const file of videoFiles) {
+        const body = new FormData(); body.append("videos", file);
+        const identity = `${file.name}:${file.size}:${file.lastModified}`;
+        if (!videoKeys.current.has(identity)) videoKeys.current.set(identity, crypto.randomUUID());
+        const response = await apiFetch(`/properties/api/properties/${propertyId}/videos/`, {method: "POST", body, headers: {"Idempotency-Key": videoKeys.current.get(identity)!}}, getCsrfToken());
+        const data = await readJson(response);
+        if (!response.ok) throw new Error(apiErrorMessage(data, "بارگذاری ویدئو انجام نشد."));
+        setVideos(previous => [...previous.filter(video => !data.some((item: {id: number}) => item.id === video.id)), ...data]);
+      }
+      toast({ type: "success", message: "عکس و ویدئوهای انتخابی بارگذاری شدند." });
     } catch (err: any) {
       toast({ type: "error", message: err?.message || "خطا در آپلود تصاویر" });
     } finally {
@@ -144,9 +177,9 @@ function GalleryTab({
   };
 
   return (
-    <div className="max-w-4xl">
-      <div className="flex items-center justify-between mb-4">
-        <p className="text-sm font-semibold">{gallery.length.toLocaleString("fa-IR")} تصویر</p>
+    <div className="w-full min-w-0">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-semibold">{gallery.length.toLocaleString("fa-IR")} عکس · {videos.length.toLocaleString("fa-IR")} ویدئو</p>
         {gallery.length > 0 && (
           <p className="text-xs text-muted-foreground">
             {readOnly ? "نمایش‌فقط — شما امکان ویرایش تصاویر این ملک را ندارید" : "برای حذف، روی تصویر هاور کنید · برای تغییر ترتیب بکشید"}
@@ -156,7 +189,7 @@ function GalleryTab({
       {gallery.length === 0 && (
         <div className="mb-4 py-12 text-center flex flex-col items-center gap-3">
           <div className="w-12 h-12 rounded-xl bg-secondary flex items-center justify-center">
-            <Image size={20} className="text-muted-foreground" />
+            <Image size="1.25rem" className="text-muted-foreground" />
           </div>
           <p className="text-sm font-medium">هنوز تصویری برای این ملک ثبت نشده است</p>
         </div>
@@ -164,7 +197,7 @@ function GalleryTab({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,.mp4,.webm"
         multiple
         className="hidden"
         onChange={handleUpload}
@@ -194,7 +227,7 @@ function GalleryTab({
               <img
                 src={imgUrl}
                 alt={`تصویر ${i + 1}`}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 pointer-events-none"
+                className="w-full h-full object-contain transition-transform duration-300 pointer-events-none"
               />
               <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
               {!readOnly && (
@@ -203,20 +236,22 @@ function GalleryTab({
                 disabled={isDeleting}
                 className="absolute top-2 right-2 w-6 h-6 bg-card/90 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-50"
               >
-                {isDeleting ? <Loader2 size={11} className="text-red-600 dark:text-red-300 animate-spin" /> : <X size={11} className="text-red-600 dark:text-red-300" />}
+                {isDeleting ? <Loader2 size="1rem" className="text-red-600 dark:text-red-300 animate-spin" /> : <X size="1rem" className="text-red-600 dark:text-red-300" />}
               </button>
               )}
               {!readOnly && (
               <div className="absolute top-2 left-2 w-6 h-6 bg-card/90 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-grab active:cursor-grabbing">
-                <GripVertical size={11} className="text-muted-foreground" />
+                <GripVertical size="1rem" className="text-muted-foreground" />
               </div>
               )}
-              <div className="absolute bottom-1.5 left-1.5 bg-black/50 text-white text-[10px] px-1.5 py-0.5 rounded font-mono">{i + 1}</div>
+              <div className="absolute bottom-1.5 left-1.5 bg-black/50 text-white text-[0.875rem] px-1.5 py-0.5 rounded font-mono">{i + 1}</div>
             </div>
           );
         })}
-        {!readOnly && gallery.length < MAX_PROPERTY_IMAGES && (
-        <div
+        {!readOnly && (gallery.length < MAX_PROPERTY_IMAGES || videos.length < 3) && (
+        <button
+          type="button"
+          disabled={uploading}
           onClick={() => fileInputRef.current?.click()}
           className={cx(
             "aspect-square rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center cursor-pointer hover:border-primary hover:bg-primary/5 transition-colors",
@@ -224,13 +259,26 @@ function GalleryTab({
           )}
         >
           {uploading ? (
-            <><Loader2 size={20} className="text-primary animate-spin mb-2" /><span className="text-xs text-muted-foreground">در حال آپلود…</span></>
+            <><Loader2 size="1.25rem" className="text-primary animate-spin mb-2" /><span className="text-xs text-muted-foreground">در حال آپلود…</span></>
           ) : (
-            <><Upload size={20} className="text-muted-foreground mb-2" /><span className="text-xs text-muted-foreground">افزودن تصویر</span></>
+            <><Upload size="1.25rem" className="text-muted-foreground mb-2" /><span className="text-xs text-muted-foreground">افزودن عکس و ویدئو</span></>
           )}
-        </div>
+        </button>
         )}
       </div>
+      <p className="mb-3 text-xs text-muted-foreground">عکس: JPG/PNG/WebP تا ۵ مگابایت؛ ویدئو: MP4/WebM تا ۵۰ مگابایت، حداکثر سه ویدئو.</p>
+      {videoError ? <div role="alert" className="mb-4 text-sm text-destructive">{videoError}<button type="button" onClick={() => setVideoRevision(value => value + 1)} className="mr-3 underline">تلاش دوباره دریافت ویدئوها</button></div> : null}
+      <div className="grid gap-3 sm:grid-cols-2">{videos.map((video, index) => <div key={video.id} className="space-y-2 rounded-xl border border-border p-3 bg-card"><video src={video.url} controls playsInline preload="metadata" aria-label={`ویدئوی ملک ${index + 1}`} className="aspect-video w-full rounded-lg bg-black"/>{!readOnly ? <button type="button" disabled={uploading} onClick={() => setDeleteVideoId(video.id)} className="rounded-lg border border-border px-3 py-2 text-sm">حذف ویدئو {index + 1}</button> : null}</div>)}</div>
+      <ConfirmModal open={deleteVideoId !== null} title="حذف ویدئو؟" danger message="این ویدئو از گالری ملک حذف می‌شود." onCancel={() => setDeleteVideoId(null)} onConfirm={async () => {
+        if (readOnly || deleteVideoId === null || uploading) return;
+        setUploading(true);
+        try {
+          const response = await apiFetch(`/properties/api/properties/${propertyId}/videos/${deleteVideoId}/`, {method: "DELETE"}, getCsrfToken());
+          if (!response.ok) throw new Error(apiErrorMessage(await readJson(response), "حذف ویدئو انجام نشد."));
+          setVideos(previous => previous.filter(video => video.id !== deleteVideoId)); setDeleteVideoId(null);
+        } catch (err) {toast({type: "error", message: err instanceof Error ? err.message : "حذف ویدئو انجام نشد."});}
+        finally {setUploading(false);}
+      }}/>
       <ConfirmModal
         open={!!confirmDeleteImg}
         title="حذف تصویر؟"
