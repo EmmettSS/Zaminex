@@ -1,0 +1,657 @@
+INFO:     Started server process [31066]
+INFO:     Waiting for application startup.
+INFO:     ASGI 'lifespan' protocol appears unsupported.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)
+Not Found: /
+INFO:     127.0.0.1:60720 - "GET / HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:60728 - "GET /common/api/notifications/stream/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33746 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33730 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33760 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58142 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58146 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58142 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49896 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49882 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49912 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39778 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39776 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39784 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55016 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55036 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55056 - "GET /tickets/api/unread-count/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55046 - "GET /common/api/notifications/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55016 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55046 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55056 - "GET /crm/api/reviews/?decision=PENDING&page_size=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55016 - "POST /common/api/navigation-usage/ HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:55046 - "GET /property-files/api/property-files/?page=1&page_size=20&responsibility=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55016 - "GET /common/api/notifications/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55056 - "GET /properties/api/properties/options/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55036 - "GET /accounts/staff/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "GET /basics/api/catalog/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55046 - "GET /property-files/api/property-files/?page=1&page_size=1&responsibility=all&status=ACTIVE HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55046 - "GET /basics/api/catalog/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55036 - "GET /basics/api/locations/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55016 - "GET /crm/api/reviews/?decision=PENDING&page_size=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "POST /common/api/navigation-usage/ HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:55056 - "GET /properties/api/properties/?page=1&page_size=20&responsibility=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55016 - "GET /common/api/notifications/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "GET /properties/api/properties/options/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55046 - "GET /properties/api/properties/?page=1&page_size=20&responsibility=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55046 - "GET /app/properties/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55046 - "GET /static/js/theme-init.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55016 - "GET /static/frontend/assets/main-CQ6PWHfX.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "GET /static/frontend/assets/main-BNyY2I4S.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55062 - "GET /static/frontend/assets/main-CQ6PWHfX.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "GET /static/frontend/assets/UnifiedSelect-CRuym2nK.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55016 - "GET /static/frontend/assets/App-CyK8pJoj.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55046 - "GET /static/frontend/assets/AccessibleModal-BPqLiDZM.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55056 - "GET /static/frontend/assets/jdate-BEMgZGmc.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55036 - "GET /static/frontend/assets/ThemeModeSwitch-C_Z_grvy.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55070 - "GET /static/frontend/assets/IRANYekanXFaNum-Bold-DnKohisb.woff2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "GET /static/frontend/assets/IRANYekanXFaNum-Regular-NJOSFezJ.woff2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "GET /static/frontend/assets/PropertiesPage-DwUBF2Ks.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55070 - "GET /static/frontend/assets/EmptyState-DX62RXqt.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55016 - "GET /static/frontend/assets/PageHeader-De5VYLzA.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55056 - "GET /static/frontend/assets/chevron-left-DDrUaTm7.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55036 - "GET /static/frontend/assets/Pagination-DvSDkObI.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55046 - "GET /static/frontend/assets/chevron-right-BF2h119f.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "GET /static/frontend/assets/ActionMenu-BqL4-JrQ.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55016 - "GET /static/frontend/assets/archive-BUzoPIus.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55070 - "GET /static/frontend/assets/BulkActionBar-yubSgxWk.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55056 - "GET /static/frontend/assets/trash-2-D87JFIBl.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55036 - "GET /static/frontend/assets/download-Cd57-iuU.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "GET /static/frontend/assets/Input-BYkRTYWs.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55046 - "GET /static/frontend/assets/useSearchPanel-BldvdMGz.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55016 - "GET /static/frontend/assets/FieldHint-kNt5k--p.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55070 - "GET /static/frontend/assets/SelectField-LrUUmkmu.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55056 - "GET /static/frontend/assets/DistrictCombobox-DsJoU8Lx.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55036 - "GET /static/frontend/assets/LocationSelect-7UnhsCC3.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "GET /static/frontend/assets/useAttributeSchema-DsRsjNjg.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55046 - "GET /static/frontend/assets/JalaliDateInput-DOekaI0Z.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55016 - "GET /static/frontend/assets/list-Ds6dT-X6.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55070 - "GET /static/frontend/assets/eye-CzYAC_R1.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55056 - "GET /static/frontend/assets/pen-C8apchIc.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55036 - "GET /static/favicon.svg HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55036 - "GET /static/frontend/assets/IRANYekanXFaNum-DemiBold-DOu07JpD.woff2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55056 - "GET /static/frontend/assets/IRANYekanXFaNum-Medium-DtIGUAVZ.woff2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55056 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55036 - "GET /basics/api/catalog/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "GET /basics/api/marketing-channels/?all=1&include_retired=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55016 - "POST /common/api/navigation-usage/ HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:55046 - "GET /crm/api/reviews/?decision=PENDING&page_size=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55056 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55036 - "GET /tasks/api/tasks/types/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "GET /common/api/districts/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55070 - "GET /properties/api/properties/?page=1&page_size=20&responsibility=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55016 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55070 - "GET /common/api/notifications/stream/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55036 - "GET /properties/api/properties/options/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55056 - "GET /accounts/staff/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "GET /common/api/notifications/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55056 - "GET /media/properties/images/ezgif-1b1ce306fc3ff366.jpg HTTP/1.1" 200 OK
+/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/asgi.py:336: Warning: StreamingHttpResponse must consume synchronous iterators in order to serve them asynchronously. Use an asynchronous iterator instead.
+  async for part in content:
+INFO:     127.0.0.1:55032 - "GET /media/properties/images/ezgif-1b1ce306fc3ff366_BvMeKB7.jpg HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55046 - "GET /accounts/staff/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55062 - "GET /static/frontend/assets/UnifiedSelect-CRuym2nK.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55072 - "GET /static/frontend/assets/jdate-BEMgZGmc.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55112 - "GET /static/frontend/assets/App-CyK8pJoj.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55086 - "GET /static/frontend/assets/AccessibleModal-BPqLiDZM.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55100 - "GET /static/frontend/assets/ThemeModeSwitch-C_Z_grvy.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55122 - "GET /static/frontend/assets/PropertiesPage-DwUBF2Ks.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55072 - "GET /static/frontend/assets/EmptyState-DX62RXqt.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55062 - "GET /static/frontend/assets/PageHeader-De5VYLzA.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55112 - "GET /static/frontend/assets/chevron-right-BF2h119f.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55100 - "GET /static/frontend/assets/Pagination-DvSDkObI.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55122 - "GET /static/frontend/assets/ActionMenu-BqL4-JrQ.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55072 - "GET /static/frontend/assets/archive-BUzoPIus.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55086 - "GET /static/frontend/assets/chevron-left-DDrUaTm7.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55062 - "GET /static/frontend/assets/BulkActionBar-yubSgxWk.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55046 - "GET /common/api/notifications/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "GET /tickets/api/unread-count/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55112 - "GET /static/frontend/assets/trash-2-D87JFIBl.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55100 - "GET /static/frontend/assets/download-Cd57-iuU.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55072 - "GET /static/frontend/assets/Input-BYkRTYWs.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55086 - "GET /static/frontend/assets/FieldHint-kNt5k--p.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55122 - "GET /static/frontend/assets/useSearchPanel-BldvdMGz.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55062 - "GET /static/frontend/assets/SelectField-LrUUmkmu.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55112 - "GET /static/frontend/assets/DistrictCombobox-DsJoU8Lx.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55100 - "GET /static/frontend/assets/LocationSelect-7UnhsCC3.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55072 - "GET /static/frontend/assets/JalaliDateInput-DOekaI0Z.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55032 - "GET /basics/api/locations/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49644 - "GET /basics/api/schema/search/?propertyType=33 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49644 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40746 - "GET /basics/api/schema/search/?propertyType=21 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40746 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40754 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40754 - "GET /basics/api/schema/search/?propertyType=17 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58460 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45964 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45980 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45996 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45998 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45998 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45996 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45980 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45964 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45980 - "GET /tickets/api/unread-count/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45964 - "GET /common/api/notifications/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40278 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45294 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45302 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45314 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45326 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45314 - "GET /common/api/notifications/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45302 - "GET /tickets/api/unread-count/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45302 - "GET /static/frontend/assets/PropertyFilesPage-DObegM-D.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45314 - "GET /static/frontend/assets/ListingIntroductionButton-DcUbzB5G.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45294 - "GET /static/frontend/assets/commercialDomain-CgWgvhVb.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45336 - "GET /static/frontend/assets/send-BWolMe-w.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45326 - "GET /static/frontend/assets/crmApi-THvwRasX.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45302 - "GET /static/frontend/assets/KpiCard-g5JzI-UI.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45314 - "GET /static/frontend/assets/PropertyCombobox-CgscNVEi.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45294 - "GET /static/frontend/assets/ConsultantCombobox-B1UPFo7v.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45336 - "GET /static/frontend/assets/tag-Dv3NPNPt.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45326 - "GET /static/frontend/assets/StatusChangeModal-DVVueqCv.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45302 - "GET /static/frontend/assets/PropertyFileExplorer-C_QS4S-F.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45326 - "GET /static/frontend/assets/target-7tOJ_8ly.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45314 - "GET /static/frontend/assets/ruler-KrcyRUnQ.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45336 - "GET /static/frontend/assets/loader-circle-etnzS6Nh.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45294 - "GET /static/frontend/assets/user-round-Bvm7L5cC.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45302 - "GET /static/frontend/assets/sparkles-27twNBbX.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45326 - "GET /static/frontend/assets/wallet-C62FtPkE.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45338 - "GET /static/frontend/assets/PropertyFilesPage-DObegM-D.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45314 - "GET /static/frontend/assets/layers-D9XpKpnH.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45348 - "GET /static/frontend/assets/ListingIntroductionButton-DcUbzB5G.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45372 - "GET /static/frontend/assets/send-BWolMe-w.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45364 - "GET /static/frontend/assets/commercialDomain-CgWgvhVb.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45386 - "GET /static/frontend/assets/crmApi-THvwRasX.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45388 - "GET /static/frontend/assets/KpiCard-g5JzI-UI.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45338 - "GET /static/frontend/assets/PropertyCombobox-CgscNVEi.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45348 - "GET /static/frontend/assets/ConsultantCombobox-B1UPFo7v.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45372 - "GET /static/frontend/assets/tag-Dv3NPNPt.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45386 - "GET /static/frontend/assets/PropertyFileExplorer-C_QS4S-F.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45388 - "GET /static/frontend/assets/target-7tOJ_8ly.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45364 - "GET /static/frontend/assets/StatusChangeModal-DVVueqCv.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45338 - "GET /static/frontend/assets/ruler-KrcyRUnQ.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45348 - "GET /static/frontend/assets/loader-circle-etnzS6Nh.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45336 - "POST /common/api/navigation-usage/ HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:45372 - "GET /static/frontend/assets/user-round-Bvm7L5cC.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45386 - "GET /static/frontend/assets/sparkles-27twNBbX.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45302 - "GET /properties/api/properties/options/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45294 - "GET /crm/api/reviews/?decision=PENDING&page_size=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45314 - "GET /basics/api/catalog/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45294 - "GET /common/api/notifications/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45326 - "GET /property-files/api/property-files/?page=1&page_size=20&responsibility=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45326 - "GET /property-files/api/property-files/?page=1&page_size=1&responsibility=all&status=ACTIVE HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45386 - "GET /static/frontend/assets/wallet-C62FtPkE.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45386 - "GET /static/frontend/assets/layers-D9XpKpnH.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45326 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45294 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37944 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53968 - "GET /property-files/api/property-files/?page=1&page_size=20&responsibility=all&dealType=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53968 - "GET /property-files/api/property-files/?page=1&page_size=1&responsibility=all&dealType=1&status=ACTIVE HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36162 - "GET /property-files/api/property-files/?page=1&page_size=20&responsibility=all&dealType=2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36162 - "GET /property-files/api/property-files/?page=1&page_size=1&responsibility=all&dealType=2&status=ACTIVE HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36162 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36176 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36186 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36190 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36190 - "GET /property-files/api/property-files/?page=1&page_size=20&responsibility=all&dealType=4 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36190 - "GET /property-files/api/property-files/?page=1&page_size=1&responsibility=all&dealType=4&status=ACTIVE HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36190 - "GET /property-files/api/property-files/?page=1&page_size=20&responsibility=all&dealType=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:36190 - "GET /property-files/api/property-files/?page=1&page_size=1&responsibility=all&dealType=1&status=ACTIVE HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49446 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49448 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49462 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49470 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49470 - "GET /common/api/notifications/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49462 - "GET /tickets/api/unread-count/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49462 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47976 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47984 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52186 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54538 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54550 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54558 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54566 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54558 - "GET /common/api/notifications/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54550 - "GET /tickets/api/unread-count/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57846 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57862 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57868 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57884 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55030 - "GET /property-files/api/property-files/?page=1&page_size=20&responsibility=all&property=37&dealType=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55030 - "GET /property-files/api/property-files/?page=1&page_size=1&responsibility=all&property=37&dealType=1&status=ACTIVE HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55030 - "GET /property-files/api/property-files/?page=1&page_size=20&responsibility=all&property=36&dealType=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55030 - "GET /property-files/api/property-files/?page=1&page_size=1&responsibility=all&property=36&dealType=1&status=ACTIVE HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51146 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51146 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51154 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51166 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51162 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51166 - "GET /tickets/api/unread-count/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51162 - "GET /common/api/notifications/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38496 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38508 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57788 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32846 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32854 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32868 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:32872 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40122 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40128 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40134 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40162 - "GET /tickets/api/unread-count/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40148 - "GET /common/api/notifications/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40122 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34830 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34830 - "GET /basics/api/catalog/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60336 - "GET /properties/api/properties/options/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60332 - "GET /crm/api/reviews/?decision=PENDING&page_size=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60306 - "POST /common/api/navigation-usage/ HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:60322 - "GET /properties/api/properties/?page=1&page_size=20&responsibility=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60306 - "GET /common/api/notifications/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60340 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60348 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60348 - "GET /basics/api/catalog/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60362 - "GET /crm/api/reviews/?decision=PENDING&page_size=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60366 - "GET /properties/api/properties/options/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60340 - "POST /common/api/navigation-usage/ HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:60360 - "GET /property-files/api/property-files/?page=1&page_size=20&responsibility=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60340 - "GET /common/api/notifications/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60340 - "GET /property-files/api/property-files/?page=1&page_size=1&responsibility=all&status=ACTIVE HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39410 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39410 - "GET /basics/api/catalog/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39414 - "POST /common/api/navigation-usage/ HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:39418 - "GET /crm/api/reviews/?decision=PENDING&page_size=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39426 - "GET /properties/api/properties/options/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39416 - "GET /properties/api/properties/?page=1&page_size=20&responsibility=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39426 - "GET /common/api/notifications/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39426 - "GET /crm/api/reviews/?decision=PENDING&page_size=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39426 - "GET /common/api/notifications/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39416 - "GET /properties/api/properties/36/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39416 - "GET /static/frontend/assets/PropertyDetail-DWk6q_Yc.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39426 - "GET /static/frontend/assets/PropertyListingForm-O34_Xpmx.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39418 - "GET /static/frontend/assets/CrmUIKit-CYwxfxBn.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39414 - "GET /static/frontend/assets/VersionedTermsFields-TOC7zv8P.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39410 - "GET /static/frontend/assets/useCrmLoad-BknBfVJK.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39426 - "GET /static/frontend/assets/OwnershipTransferPanel-PoKL4aqy.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39414 - "GET /static/frontend/assets/leaflet-CzZGVlni.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39416 - "GET /static/frontend/assets/image-B2usb42T.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39418 - "GET /static/frontend/assets/upload-D_gVFgbi.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39410 - "GET /static/frontend/assets/AIDescription-DhgsaRLT.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39426 - "GET /static/frontend/assets/message-square-FF0GIgyk.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39418 - "GET /static/frontend/assets/phone-CT94MecS.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39416 - "GET /static/frontend/assets/chart-column-D8mg7RcG.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39414 - "GET /static/frontend/assets/lock-MtxLVY_w.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39410 - "GET /static/frontend/assets/mail-R26Ej22p.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39426 - "GET /static/frontend/assets/arrow-up-right-BDkDJMm9.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39418 - "GET /static/frontend/assets/history-fJoHYhZY.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39426 - "GET /basics/api/schema/property-form/?propertyType=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39430 - "GET /static/frontend/assets/PropertyDetail-DWk6q_Yc.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39454 - "GET /static/frontend/assets/useCrmLoad-BknBfVJK.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39448 - "GET /static/frontend/assets/VersionedTermsFields-TOC7zv8P.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39440 - "GET /static/frontend/assets/CrmUIKit-CYwxfxBn.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39458 - "GET /static/frontend/assets/OwnershipTransferPanel-PoKL4aqy.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39428 - "GET /static/frontend/assets/PropertyListingForm-O34_Xpmx.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39454 - "GET /static/frontend/assets/leaflet-CzZGVlni.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39448 - "GET /static/frontend/assets/upload-D_gVFgbi.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39428 - "GET /static/frontend/assets/phone-CT94MecS.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39458 - "GET /static/frontend/assets/message-square-FF0GIgyk.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39440 - "GET /static/frontend/assets/AIDescription-DhgsaRLT.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39430 - "GET /static/frontend/assets/image-B2usb42T.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39454 - "GET /static/frontend/assets/chart-column-D8mg7RcG.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39458 - "GET /static/frontend/assets/arrow-up-right-BDkDJMm9.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39428 - "GET /static/frontend/assets/mail-R26Ej22p.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39448 - "GET /static/frontend/assets/lock-MtxLVY_w.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39440 - "GET /static/frontend/assets/history-fJoHYhZY.js HTTP/1.1" 200 OK
+AI analysis request failed unexpectedly
+Traceback (most recent call last):
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/apps/analytics/views.py", line 954, in post
+    description = get_cached_description(
+        data, entity=entity, entity_id=entity_id
+    )
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/apps/analytics/ai_service.py", line 588, in get_cached_description
+    description = {**generate_description(data, entity=entity), "provider": provider}
+                     ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/apps/analytics/ai_service.py", line 429, in generate_description
+    raw = _chat_completion(system, user)
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/apps/analytics/ai_service.py", line 249, in _chat_completion
+    with _urlopen(req, timeout=timeout) as resp:
+         ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/apps/analytics/ai_service.py", line 214, in _urlopen
+    return opener.open(req, timeout=timeout)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/urllib/request.py", line 493, in open
+    response = meth(req, response)
+  File "/usr/lib/python3.14/urllib/request.py", line 602, in http_response
+    response = self.parent.error(
+        'http', request, response, code, msg, hdrs)
+  File "/usr/lib/python3.14/urllib/request.py", line 531, in error
+    return self._call_chain(*args)
+           ~~~~~~~~~~~~~~~~^^^^^^^
+  File "/usr/lib/python3.14/urllib/request.py", line 464, in _call_chain
+    result = func(*args)
+  File "/usr/lib/python3.14/urllib/request.py", line 611, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 403: Forbidden
+Bad Gateway: /common/api/ai/property/36/
+INFO:     127.0.0.1:39418 - "POST /common/api/ai/property/36/ HTTP/1.1" 502 Bad Gateway
+INFO:     127.0.0.1:56458 - "GET /property-files/api/property-files/?property=36&page=1&page_size=100&include_sold=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56458 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56466 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56478 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56488 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56488 - "GET /tickets/api/unread-count/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55070 - "GET /common/api/notifications/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55070 - "GET /common/api/notifications/stream/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56478 - "GET /tickets/api/unread-count/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56488 - "GET /common/api/notifications/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41636 - "GET /tasks/api/tasks/?propertyId=36 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41636 - "GET /followups/api/followups/?propertyId=36 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41640 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+AI analysis request failed unexpectedly
+Traceback (most recent call last):
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/apps/analytics/views.py", line 954, in post
+    description = get_cached_description(
+        data, entity=entity, entity_id=entity_id
+    )
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/apps/analytics/ai_service.py", line 588, in get_cached_description
+    description = {**generate_description(data, entity=entity), "provider": provider}
+                     ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/apps/analytics/ai_service.py", line 429, in generate_description
+    raw = _chat_completion(system, user)
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/apps/analytics/ai_service.py", line 249, in _chat_completion
+    with _urlopen(req, timeout=timeout) as resp:
+         ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/apps/analytics/ai_service.py", line 214, in _urlopen
+    return opener.open(req, timeout=timeout)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/urllib/request.py", line 493, in open
+    response = meth(req, response)
+  File "/usr/lib/python3.14/urllib/request.py", line 602, in http_response
+    response = self.parent.error(
+        'http', request, response, code, msg, hdrs)
+  File "/usr/lib/python3.14/urllib/request.py", line 531, in error
+    return self._call_chain(*args)
+           ~~~~~~~~~~~~~~~~^^^^^^^
+  File "/usr/lib/python3.14/urllib/request.py", line 464, in _call_chain
+    result = func(*args)
+  File "/usr/lib/python3.14/urllib/request.py", line 611, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 403: Forbidden
+CancelledError exception in shielded future
+future: <Future finished exception=CancelledError()>
+Traceback (most recent call last):
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/asgiref/sync.py", line 580, in __call__
+    ret = await asyncio.shield(exec_coro)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+asyncio.exceptions.CancelledError
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/concurrent/futures/thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "/usr/lib/python3.14/concurrent/futures/thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/asgiref/sync.py", line 635, in thread_handler
+    return func(*args, **kwargs)
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/asgiref/sync.py", line 562, in func
+    return context.run(run_child)
+           ~~~~~~~~~~~^^^^^^^^^^^
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/asgiref/sync.py", line 560, in run_child
+    return child()
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/exception.py", line 55, in inner
+    response = get_response(request)
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/utils/deprecation.py", line 120, in __call__
+    response = response or self.get_response(request)
+                           ~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/exception.py", line 55, in inner
+    response = get_response(request)
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/utils/deprecation.py", line 120, in __call__
+    response = response or self.get_response(request)
+                           ~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/exception.py", line 55, in inner
+    response = get_response(request)
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/config/error_pages.py", line 51, in __call__
+    response = self.get_response(request)
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/exception.py", line 55, in inner
+    response = get_response(request)
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/apps/accounts/crm_entry_middleware.py", line 56, in __call__
+    return private_response(self.get_response(request), referrer_policy='same-origin')
+                            ~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/exception.py", line 55, in inner
+    response = get_response(request)
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/utils/deprecation.py", line 120, in __call__
+    response = response or self.get_response(request)
+                           ~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/exception.py", line 55, in inner
+    response = get_response(request)
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/utils/deprecation.py", line 120, in __call__
+    response = response or self.get_response(request)
+                           ~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/exception.py", line 55, in inner
+    response = get_response(request)
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/utils/deprecation.py", line 120, in __call__
+    response = response or self.get_response(request)
+                           ~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/exception.py", line 55, in inner
+    response = get_response(request)
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/apps/accounts/middleware.py", line 29, in __call__
+    return self.get_response(request)
+           ~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/exception.py", line 55, in inner
+    response = get_response(request)
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/apps/common/middleware.py", line 11, in __call__
+    return self.get_response(request)
+           ~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/exception.py", line 55, in inner
+    response = get_response(request)
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/utils/deprecation.py", line 120, in __call__
+    response = response or self.get_response(request)
+                           ~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/exception.py", line 55, in inner
+    response = get_response(request)
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/utils/deprecation.py", line 120, in __call__
+    response = response or self.get_response(request)
+                           ~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/exception.py", line 55, in inner
+    response = get_response(request)
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/apps/common/middleware.py", line 36, in __call__
+    response = self.get_response(request)
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/asgiref/sync.py", line 376, in __call__
+    return call_result.result()
+           ~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 395, in __get_result
+    raise self._exception
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/asgiref/sync.py", line 416, in main_wrap
+    result = await awaitable
+             ^^^^^^^^^^^^^^^
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/exception.py", line 42, in inner
+    response = await get_response(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/base.py", line 253, in _get_response_async
+    response = await wrapped_callback(
+               ^^^^^^^^^^^^^^^^^^^^^^^
+        request, *callback_args, **callback_kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/sajjad/Projects/Zaminex/ZaminexB/venv/lib/python3.14/site-packages/asgiref/sync.py", line 597, in __call__
+    ret = await exec_coro
+          ^^^^^^^^^^^^^^^
+asyncio.exceptions.CancelledError
+INFO:     127.0.0.1:41640 - "GET /static/frontend/assets/CrmPages-Cb4i7YLT.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58428 - "GET /static/frontend/assets/FollowUpResolution-D1wJLInu.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58442 - "GET /static/frontend/assets/Time24Input-NDTnX0xj.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58450 - "GET /static/frontend/assets/PropertyMapPicker-DedNQjZR.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58460 - "GET /static/frontend/assets/PropertyMarkerPopup-CUU0Phtt.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41640 - "GET /static/frontend/assets/ActionError-mG_oVcM5.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58428 - "GET /static/frontend/assets/ContractContactPicker-DLlL9oZU.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58450 - "GET /static/frontend/assets/external-link-BdZxSfl3.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58460 - "GET /static/frontend/assets/arrow-left-xp0UNSwy.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58442 - "GET /static/frontend/assets/DynamicAttributeFields-CJZf2Xen.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41640 - "GET /static/frontend/assets/file-search-DpSKCfSI.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58428 - "GET /static/frontend/assets/file-pen-line-Cd9xW4KA.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58464 - "GET /static/frontend/assets/CrmPages-Cb4i7YLT.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58450 - "GET /static/frontend/assets/handshake-BpC2gAtm.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58460 - "GET /static/frontend/assets/circle-alert-aLKijvZD.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58442 - "GET /static/frontend/assets/calendar-days-sM5Iw-DH.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58474 - "GET /static/frontend/assets/FollowUpResolution-D1wJLInu.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58490 - "GET /static/frontend/assets/PropertyMapPicker-DedNQjZR.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58476 - "GET /static/frontend/assets/Time24Input-NDTnX0xj.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41640 - "GET /static/frontend/assets/funnel-B4V1-1Hv.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58504 - "GET /static/frontend/assets/PropertyMarkerPopup-CUU0Phtt.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58510 - "GET /static/frontend/assets/ActionError-mG_oVcM5.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58428 - "GET /static/frontend/assets/undo-2-CCnDKhut.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58450 - "GET /static/frontend/assets/checkbox-dGFFQkwT.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58464 - "GET /static/frontend/assets/ContractContactPicker-DLlL9oZU.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58476 - "GET /static/frontend/assets/DynamicAttributeFields-CJZf2Xen.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58490 - "GET /static/frontend/assets/arrow-left-xp0UNSwy.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58474 - "GET /static/frontend/assets/external-link-BdZxSfl3.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58504 - "GET /static/frontend/assets/file-search-DpSKCfSI.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58460 - "GET /crm/api/reviews/?decision=PENDING&page_size=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58450 - "GET /common/api/company-settings/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58428 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58428 - "GET /common/api/notifications/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41640 - "GET /crm/api/property-cases/25/?page_size=100 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41640 - "GET /crm/api/property-cases/?page_size=100 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41640 - "GET /crm/api/scopes/?page_size=100 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58504 - "GET /static/frontend/assets/file-pen-line-Cd9xW4KA.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41640 - "GET /crm/api/property-cases/25/assignable-staff/?page_size=100 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41640 - "GET /crm/api/property-cases/25/timeline/?page_size=100 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58504 - "GET /static/frontend/assets/handshake-BpC2gAtm.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58490 - "GET /static/frontend/assets/funnel-B4V1-1Hv.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58464 - "GET /static/frontend/assets/undo-2-CCnDKhut.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58504 - "GET /static/frontend/assets/circle-alert-aLKijvZD.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58476 - "GET /static/frontend/assets/checkbox-dGFFQkwT.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58474 - "GET /static/frontend/assets/calendar-days-sM5Iw-DH.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41640 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58428 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58948 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51132 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51132 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51140 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51142 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51154 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51154 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51142 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51140 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51132 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51154 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51142 - "GET /tickets/api/unread-count/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51140 - "GET /common/api/notifications/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51140 - "GET /basics/api/catalog/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51154 - "POST /common/api/navigation-usage/ HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:51132 - "GET /crm/api/reviews/?decision=PENDING&page_size=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51140 - "GET /basics/api/catalog/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51142 - "GET /property-files/api/property-files/explore/?page=1&page_size=12 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51142 - "GET /common/api/notifications/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37378 - "GET /accounts/staff/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37378 - "GET /basics/api/locations/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49476 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49476 - "GET /basics/api/schema/search/?propertyType=21 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51596 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51602 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46746 - "POST /common/api/navigation-usage/ HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:46762 - "GET /properties/api/properties/options/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46752 - "GET /crm/api/reviews/?decision=PENDING&page_size=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46730 - "GET /property-files/api/property-files/?page=1&page_size=20&responsibility=all HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46752 - "GET /common/api/notifications/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46752 - "GET /property-files/api/property-files/?page=1&page_size=1&responsibility=all&status=ACTIVE HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46752 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42694 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42710 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42720 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42724 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42720 - "GET /tickets/api/unread-count/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:42724 - "GET /common/api/notifications/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33340 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33350 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33356 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:33372 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54970 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54978 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54994 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55002 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54978 - "GET /tickets/api/unread-count/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54994 - "GET /common/api/notifications/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54994 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37242 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:37244 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46308 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39480 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39490 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39502 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47058 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49534 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49542 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49552 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49120 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49106 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49130 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55070 - "GET /common/api/notifications/stream/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35082 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35088 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35080 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35092 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35082 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35088 - "GET /tickets/api/unread-count/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35096 - "GET /common/api/notifications/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35080 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35096 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55170 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41340 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41342 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51044 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46842 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46852 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46858 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46870 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46870 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46858 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46852 - "GET /crm/api/dashboard/actions/?mine=1&reminders=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46842 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46858 - "GET /tickets/api/unread-count/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46852 - "GET /common/api/notifications/?fresh=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49052 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40012 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40024 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35150 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59144 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59146 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59160 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49996 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49990 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50008 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40306 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40304 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40314 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55070 - "GET /common/api/notifications/stream/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51610 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51626 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51610 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39530 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39520 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:39546 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38980 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38974 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:38988 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58516 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58508 - "GET /crm/api/me/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58522 - "GET /crm/api/workflow-settings/policy/ HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for connections to close. (CTRL+C to force quit)
