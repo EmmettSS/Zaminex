@@ -25,7 +25,7 @@ describe("staff propertyFile explorer routes", () => {
     expect(propertyFilesPage).toContain('initialTab?: "mine" | "explore"');
     expect(propertyFilesPage).toContain("const activeTab = initialTab");
     expect(propertyFilesPage).toContain("فایل‌های من");
-    expect(propertyFilesPage).toContain("اکسپلور فایل‌های عرضه");
+    expect(propertyFilesPage).toContain("جست‌وجوی فایل‌های عرضه");
     expect(propertyFilesPage).toContain("<PropertyFileExplorer navigate={navigate} />");
     expect(propertyFilesPage).not.toContain('role="tablist"');
     expect(propertyFilesPage).not.toContain('role="tab"');
@@ -46,11 +46,14 @@ describe("staff propertyFile explorer routes", () => {
     expect(app).toContain('initialTab={page === "property-files-explore" || page === "crm-explore" ? "explore" : "mine"}');
     expect(app).toContain("navigate={navigate}");
     for (const role of ["admin", "range_manager", "consultant"] as const) {
-      expect(getRoleNavPages(role).some((item) => item.page === "property-files-explore")).toBe(true);
+      expect(getRoleNavPages(role,["listing.view"]).some((item) => item.page === "property-files-explore")).toBe(true);
     }
-    expect(sidebar).toContain("navigate(item.page)");
+    expect(sidebar).toContain("href={buildAppPath(item.page)}");
+    expect(sidebar).toContain("navigateLink(event, item.page)");
+    expect(sidebar).toContain("navigate(target)");
     expect(routing).toContain('return "/app/property-files/explore/"');
-    expect(app).toContain('window.history.pushState({ page: nextPage }, "", destination)');
+    expect(app).toContain('pushAppHistory(navigationState, destination)');
+    expect(app).toContain('requestAppNavigation(() => {');
     expect(app).toContain('window.addEventListener("popstate", handlePopState)');
     expect(app).toContain("setPage(nextRoute.page)");
   });
@@ -80,7 +83,7 @@ describe("explore tab wiring", () => {
     expect(propertyFileDetailModal).toContain("/property-files/api/property-files/explore/${propertyFileId}/");
     expect(propertyFileExplorer).toContain("<PropertyFileDetailModal");
     expect(propertyFileExplorer).toContain("buildPropertyFileExploreParams(");
-    expect(propertyFileExplorer).toContain("PROPERTY_FILE_CHANNEL_CODES");
+    expect(propertyFileExplorer).toContain("useMarketingChannels");
   });
 
   it("shows the responsible consultant of every propertyFile", () => {
@@ -94,7 +97,7 @@ describe("explore tab wiring", () => {
     expect(propertyFileDetailModal).toContain("/tickets/api/property-file-inquiries/");
     expect(propertyFileDetailModal).toContain("buildPropertyFileInquiryPayload(");
     expect(propertyFileDetailModal).toContain("propertyFileInquiryValidationError(");
-    expect(propertyFileExplorer).toContain("معرفی به مشتری");
+    expect(propertyFileExplorer).toContain("استعلام فایل برای مشتری");
     expect(propertyFileDetailModal).toContain("ticketNumber");
     expect(propertyFileDetailModal).toContain("نام مشتری");
     expect(propertyFileDetailModal).toContain("شماره تماس مشتری");
@@ -120,7 +123,7 @@ describe("customer recommendation card targets", () => {
     expect(propertyFilesPage).toContain("const target = propertyFileCardTarget(propertyFile)");
     expect(propertyFilesPage).toContain('if (target.kind === "property-file-detail")');
     expect(propertyFileDetailPage).toContain('can("property_file.edit")');
-    expect(propertyFileDetailPage).toContain('can("property_file.review")');
+    expect(propertyFileDetailPage).not.toContain('can("property_file.review")');
     expect(propertyFileDetailPage).toContain('can("property_file.status")');
   });
 });
@@ -154,6 +157,6 @@ describe("propertyFile route rendering", () => {
     expect(html).toContain("دستیار تطبیقی");
     expect(html).not.toContain('role="region" aria-label="فایل‌های من"');
     expect(html).not.toContain('role="tablist"');
-    expect(html).not.toContain("نمایش فایل‌های فروخته‌شده");
+    expect(html).not.toContain("نمایش فایل‌های موفق‌شده");
   });
 });

@@ -53,6 +53,33 @@ class InsightsTests(Phase4FixtureMixin, TestCase):
         for column in ("active_listings", "new_leads", "overdue_followups", "calls", "viewings", "open_deals", "won_deals"):
             self.assertIn(column, row)
 
+    def test_overdue_report_matches_authorized_task_list_for_all_roles(self):
+        from apps.crm.services.access import scoped_task_queryset
+        yesterday = timezone.now().date() - timedelta(days=1)
+        for assignee, creator, status in (
+            (self.agent, self.manager, Task.Status.IN_PROGRESS),
+            (self.manager, self.admin, Task.Status.PENDING),
+            (self.agent, self.manager, Task.Status.COMPLETED),
+            (self.agent, self.manager, Task.Status.CANCELLED),
+        ):
+            Task.objects.create(title="آزمایشی تطبیق گزارش", assigned_to=assignee,
+                                created_by=creator, due_date=yesterday, status=status)
+        for user in (self.admin, self.manager, self.agent):
+            with self.subTest(role=user.role):
+                self.auth(user)
+                response = self.client.get(f"/crm/api/dashboard/summary/{self.range_query}")
+                self.assertEqual(response.status_code, 200, response.content)
+                personal = response.data["role"] == "consultant"
+                listed = self.client.get("/tasks/api/tasks/?page_size=1000" + ("&scope=mine" if personal else ""))
+                self.assertEqual(listed.status_code, 200, listed.content)
+                expected = sum(row["status"] in ("PENDING", "IN_PROGRESS") and row["due"] is not None and row["due"] < timezone.now().date().isoformat() for row in listed.data["results"])
+                key = "overdue_tasks" if personal else "overdue_followups"
+                metric = next(row for row in response.data["metrics"] if row["key"] == key)
+                self.assertEqual(metric["value"], expected)
+                all_rows = self.client.get("/tasks/api/tasks/?page_size=1000").data["results"]
+                self.assertEqual(set(scoped_task_queryset(user).values_list("id", flat=True)),
+                                 {row["id"] for row in all_rows})
+
     def test_reports_are_scoped_and_separate_finance_from_deal_value(self):
         self.auth(self.agent)
         self.assertEqual(self.client.get(f"/crm/api/reports/{self.range_query}").status_code, 403)
@@ -65,12 +92,12 @@ class InsightsTests(Phase4FixtureMixin, TestCase):
         self.assertEqual(response.data["funnel"]["contracts"], 0)
         self.assertEqual(response.data["finance"]["claimed"], "0")
 
-    def test_pipelines_cover_six_boards_and_reject_unknown_kind(self):
+    def test_pipelines_cover_five_boards_and_reject_unknown_kind(self):
         self.auth(self.admin)
         listing = self.client.get("/crm/api/pipelines/")
         self.assertEqual(listing.status_code, 200, listing.content)
         kinds = [item["kind"] for item in listing.data["available"]]
-        self.assertEqual(kinds, ["leads", "listings", "inquiries", "deals", "contracts", "tasks"])
+        self.assertEqual(kinds, ["leads", "listings", "inquiries", "deals", "contracts"])
         board = self.client.get("/crm/api/pipelines/listings/")
         self.assertEqual(board.status_code, 200, board.content)
         active = next(column for column in board.data["stages"] if column["code"] == "ACTIVE")
@@ -110,31 +137,37 @@ class InsightsTests(Phase4FixtureMixin, TestCase):
         active = next(column for column in board.data["stages"] if column["code"] == "ACTIVE")
         self.assertTrue(active["cards"][0]["stalled"])
 
-    def test_task_board_lists_overdue_items_and_filters_by_owner(self):
-        Task.objects.create(
-            title="تماس عقب‌افتاده",
-            assigned_to=self.agent,
-            created_by=self.manager,
-            due_date=timezone.localdate() - timedelta(days=2),
-        )
-        self.auth(self.agent)
-        board = self.client.get("/crm/api/pipelines/tasks/?mine=1&overdue=1")
-        self.assertEqual(board.status_code, 200, board.content)
-        pending = next(column for column in board.data["stages"] if column["code"] == "PENDING")
-        self.assertEqual(pending["count"], 1)
-        self.assertTrue(pending["cards"][0]["stalled"])
-        self.assertEqual(pending["cards"][0]["transitions"][0]["to"], "IN_PROGRESS")
+    def test_duplicate_task_pipeline_is_retired_for_managers(self):
+        self.auth(self.manager)
+        self.assertEqual(self.client.get("/crm/api/pipelines/tasks/").status_code, 400)
+        self.assertEqual(self.client.get("/tasks/api/tasks/?scope=mine").status_code, 200)
 
-    def test_finance_role_sees_contract_board_only_with_finance_permission(self):
+    def test_finance_does_not_enter_management_pipeline(self):
         self.auth(self.finance)
-        listing = self.client.get("/crm/api/pipelines/")
-        kinds = [item["kind"] for item in listing.data["available"]]
-        self.assertIn("contracts", kinds)
-        self.assertNotIn("leads", kinds)
-        self.assertEqual(self.client.get("/crm/api/pipelines/leads/").data["kind"], "contracts")
+        self.assertEqual(self.client.get("/crm/api/pipelines/").status_code, 403)
+        self.assertEqual(self.client.get("/crm/api/pipelines/contracts/").status_code, 403)
 
-    def test_listing_board_is_open_to_the_roles_that_manage_files(self):
-        self.auth(self.agent)
+    def test_range_manager_can_monitor_authorized_cases(self):
+        self.auth(self.manager)
         board = self.client.get("/crm/api/pipelines/listings/")
         self.assertEqual(board.status_code, 200, board.content)
         self.assertEqual(board.data["kind"], "listings")
+
+    def test_manager_without_membership_cannot_see_another_ranges_listing(self):
+        from apps.accounts.models import User
+        other_manager = User.objects.create_user(username="isolated-manager-p4", role="RANGE_MANAGER")
+        self.auth(other_manager)
+        board = self.client.get("/crm/api/pipelines/listings/")
+        self.assertEqual(board.status_code, 200, board.content)
+        ids = {card["id"] for column in board.data["stages"] for card in column["cards"]}
+        self.assertNotIn(self.listing.pk, ids)
+
+
+class ConsultantPipelineTests(Phase4FixtureMixin, TestCase):
+    def test_consultant_cannot_enter_pipeline_even_by_direct_api(self):
+        self.auth(self.agent)
+        self.assertEqual(self.client.get("/crm/api/pipelines/").status_code, 403)
+        for kind in ("leads", "listings", "inquiries", "deals", "contracts", "tasks"):
+            with self.subTest(kind=kind):
+                self.assertEqual(self.client.get(f"/crm/api/pipelines/{kind}/").status_code, 403)
+        self.assertEqual(self.client.get("/tasks/api/tasks/?scope=mine").status_code, 200)

@@ -1,3 +1,4 @@
+import { useErrorState } from "./useErrorState";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "./apiClient";
 
@@ -19,7 +20,7 @@ export function formErrors(value: unknown): FormErrors {
 export function useResource<T>(url: string | null) {
   const [data, setData] = useState<T | null>(null);
   const [pending, setPending] = useState(Boolean(url));
-  const [error, setError] = useState("");
+  const [error, setError] = useErrorState("");
   const [forbidden, setForbidden] = useState(false);
   const [revision, setRevision] = useState(0);
   const reload = useCallback(() => setRevision((value) => value + 1), []);

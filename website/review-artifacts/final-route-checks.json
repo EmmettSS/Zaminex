@@ -1,0 +1,646 @@
+[
+  {
+    "broken": 0,
+    "heading": "اعتماد امروز به ما!سرمایه فردای شماست",
+    "route": "?page=home",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "خرید ملک در ساری",
+    "route": "?page=search",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "خانه‌های رهن و اجاره",
+    "route": "?page=search&mode=rent",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "فایل‌های کلان",
+    "route": "?page=search&premium=1",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "آپارتمان روشن در بلوار فرهنگ",
+    "route": "?page=property&id=ZF-1024",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "درخواست بازدید",
+    "route": "?page=visit&id=ZF-1024",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "خانه‌های ذخیره‌شده",
+    "route": "?page=favorites",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "مقایسه املاک",
+    "route": "?page=compare",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "ملک مناسب من",
+    "route": "?page=need",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "پیشنهادهای مناسب شما",
+    "route": "?page=matches&id=N-mvt8jmzk",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "یادداشت و بازخورد بازدید",
+    "route": "?page=feedback&id=V-MVSYCPS1",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "زمینکس هوشمند",
+    "route": "?page=assistant",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "حساب من",
+    "route": "?page=account",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "حساب من",
+    "route": "?page=account&section=requests",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "حساب من",
+    "route": "?page=account&section=messages",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "حساب من",
+    "route": "?page=account&section=alerts",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "ورود به حساب نمایشی",
+    "route": "?page=login",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "ملک خود را به زمینکس بسپارید",
+    "route": "?page=owner&step=1",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "ملک خود را به زمینکس بسپارید",
+    "route": "?page=owner&step=2",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "ملک خود را به زمینکس بسپارید",
+    "route": "?page=owner&step=4",
+    "scroll": 313,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "پرونده فروش ملک من",
+    "route": "?page=owner-dashboard",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "کارشناسی قیمت ملک",
+    "route": "?page=valuation",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "فروش فوری؛ طرح ۷۲ ساعته",
+    "route": "?page=fast-sale",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "سازندگان برتر",
+    "route": "?page=builders",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "گروه سازه سبز",
+    "route": "?page=builder&id=sazeh-sabz",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "برگزیده معماری و ساخت سال",
+    "route": "?page=awards",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "برگزیده معماری و ساخت سال",
+    "route": "?page=awards&year=1403",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "فرصت‌های مشارکت و سرمایه‌گذاری",
+    "route": "?page=investment",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "پروژه حیاط سبز",
+    "route": "?page=opportunity&id=green-court",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "سرمایه‌گذاران بالقوه",
+    "route": "?page=investors",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "درخواست مشارکت",
+    "route": "?page=partnership",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "مقایسه سناریوهای سرمایه‌گذاری",
+    "route": "?page=scenarios",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "محله‌شناس ساری",
+    "route": "?page=neighborhoods",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "حومه ساری",
+    "route": "?page=neighborhoods&id=outskirts",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "مقایسه محله‌ها",
+    "route": "?page=compare-neighborhoods",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "نبض بازار",
+    "route": "?page=market",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "نبض بازار",
+    "route": "?page=market&tab=materials",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "مجله زمینکس",
+    "route": "?page=magazine",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "قبل از خرید اولین خانه، چه چیزهایی را بررسی کنیم؟",
+    "route": "?page=article&id=first-home",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "درباره زمینکس",
+    "route": "?page=about",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "ارتباط با زمینکس",
+    "route": "?page=contact",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "همکاری با زمینکس",
+    "route": "?page=cooperate",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "پرسش‌های متداول",
+    "route": "?page=faq",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "حریم خصوصی نسخه نمایشی",
+    "route": "?page=privacy",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "صفحه پیدا نشد",
+    "route": "?page=unknown",
+    "scroll": 320,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "ملک خود را به زمینکس بسپارید",
+    "route": "?page=owner&step=3",
+    "scroll": 305,
+    "width": 320
+  },
+  {
+    "broken": 0,
+    "heading": "اعتماد امروز به ما!سرمایه فردای شماست",
+    "route": "?page=home",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "خرید ملک در ساری",
+    "route": "?page=search",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "خانه‌های رهن و اجاره",
+    "route": "?page=search&mode=rent",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "فایل‌های کلان",
+    "route": "?page=search&premium=1",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "آپارتمان روشن در بلوار فرهنگ",
+    "route": "?page=property&id=ZF-1024",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "درخواست بازدید",
+    "route": "?page=visit&id=ZF-1024",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "خانه‌های ذخیره‌شده",
+    "route": "?page=favorites",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "مقایسه املاک",
+    "route": "?page=compare",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "ملک مناسب من",
+    "route": "?page=need",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "پیشنهادهای مناسب شما",
+    "route": "?page=matches&id=N-mvt8jmzk",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "یادداشت و بازخورد بازدید",
+    "route": "?page=feedback&id=V-MVSYCPS1",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "زمینکس هوشمند",
+    "route": "?page=assistant",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "حساب من",
+    "route": "?page=account",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "حساب من",
+    "route": "?page=account&section=requests",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "حساب من",
+    "route": "?page=account&section=messages",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "حساب من",
+    "route": "?page=account&section=alerts",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "ورود به حساب نمایشی",
+    "route": "?page=login",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "ملک خود را به زمینکس بسپارید",
+    "route": "?page=owner&step=1",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "ملک خود را به زمینکس بسپارید",
+    "route": "?page=owner&step=2",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "ملک خود را به زمینکس بسپارید",
+    "route": "?page=owner&step=3",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "ملک خود را به زمینکس بسپارید",
+    "route": "?page=owner&step=4",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "پرونده فروش ملک من",
+    "route": "?page=owner-dashboard",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "کارشناسی قیمت ملک",
+    "route": "?page=valuation",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "فروش فوری؛ طرح ۷۲ ساعته",
+    "route": "?page=fast-sale",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "سازندگان برتر",
+    "route": "?page=builders",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "گروه سازه سبز",
+    "route": "?page=builder&id=sazeh-sabz",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "برگزیده معماری و ساخت سال",
+    "route": "?page=awards",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "برگزیده معماری و ساخت سال",
+    "route": "?page=awards&year=1403",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "فرصت‌های مشارکت و سرمایه‌گذاری",
+    "route": "?page=investment",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "پروژه حیاط سبز",
+    "route": "?page=opportunity&id=green-court",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "سرمایه‌گذاران بالقوه",
+    "route": "?page=investors",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "درخواست مشارکت",
+    "route": "?page=partnership",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "مقایسه سناریوهای سرمایه‌گذاری",
+    "route": "?page=scenarios",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "محله‌شناس ساری",
+    "route": "?page=neighborhoods",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "حومه ساری",
+    "route": "?page=neighborhoods&id=outskirts",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "مقایسه محله‌ها",
+    "route": "?page=compare-neighborhoods",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "نبض بازار",
+    "route": "?page=market",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "نبض بازار",
+    "route": "?page=market&tab=materials",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "مجله زمینکس",
+    "route": "?page=magazine",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "قبل از خرید اولین خانه، چه چیزهایی را بررسی کنیم؟",
+    "route": "?page=article&id=first-home",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "درباره زمینکس",
+    "route": "?page=about",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "ارتباط با زمینکس",
+    "route": "?page=contact",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "همکاری با زمینکس",
+    "route": "?page=cooperate",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "پرسش‌های متداول",
+    "route": "?page=faq",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "حریم خصوصی نسخه نمایشی",
+    "route": "?page=privacy",
+    "scroll": 1425,
+    "width": 1440
+  },
+  {
+    "broken": 0,
+    "heading": "صفحه پیدا نشد",
+    "route": "?page=unknown",
+    "scroll": 1440,
+    "width": 1440
+  }
+]

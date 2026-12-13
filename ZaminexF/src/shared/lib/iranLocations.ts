@@ -1,3 +1,5 @@
+import { toast } from "./utils";
+import { apiFetch } from "./apiClient";
 export type LatLng = [number, number];
 
 export const IRAN_PROVINCE_CENTERS: Record<string, LatLng> = {
@@ -113,17 +115,19 @@ function centerFrom(table: Record<string, LatLng>, name: string): LatLng | undef
 }
 
 type SearchOutcome =
-  | { status: "found"; hit: GeocodeHit }
+  | { status: "found"; hit: GeocodeHit; hits: GeocodeHit[] }
   | { status: "not_found" }
   | { status: "unavailable" };
 
 async function geocodeSearch(
   query: string,
   viewbox: string | null,
-  bounded: boolean
+  bounded: boolean,
+  limit = 1
 ): Promise<SearchOutcome> {
   const params = new URLSearchParams();
   params.set("q", query);
+  if (limit > 1) params.set("limit", String(limit));
   if (viewbox) {
     params.set("viewbox", viewbox);
     if (bounded) params.set("bounded", "1");
@@ -131,7 +135,7 @@ async function geocodeSearch(
 
   let res: Response;
   try {
-    res = await fetch(`/common/api/geocode/?${params.toString()}`, {
+    res = await apiFetch(`/common/api/geocode/?${params.toString()}`, {
       headers: { Accept: "application/json" },
       credentials: "include",
     });
@@ -144,19 +148,23 @@ async function geocodeSearch(
   try {
     data = await res.json();
   } catch {
+    toast({ type: "error", message: "پاسخ سرویس موقعیت‌یابی معتبر نیست. موقعیت را دستی انتخاب کنید." });
     return { status: "unavailable" };
   }
-  if (!Array.isArray(data)) return { status: "unavailable" };
-
-  const row = data[0] as
-    | { lat?: unknown; lon?: unknown; address?: Record<string, string> }
-    | undefined;
-  const lat = Number(row?.lat);
-  const lon = Number(row?.lon);
-  if (!row || !Number.isFinite(lat) || !Number.isFinite(lon)) {
-    return { status: "not_found" };
+  if (!Array.isArray(data)) {
+    toast({ type: "error", message: "پاسخ سرویس موقعیت‌یابی معتبر نیست. موقعیت را دستی انتخاب کنید." });
+    return { status: "unavailable" };
   }
-  return { status: "found", hit: { lat, lon, address: row.address || undefined } };
+
+  const hits: GeocodeHit[] = data.slice(0, limit).flatMap((row) => {
+    if (!row || row.lat == null || row.lon == null) return [];
+    const lat = Number(row.lat), lon = Number(row.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return [];
+    return [{lat, lon, address: row.address && typeof row.address === "object"
+      ? Object.fromEntries(Object.entries(row.address).filter((entry): entry is [string, string] => typeof entry[1] === "string")) : undefined,
+      displayName: typeof row.displayName === "string" ? row.displayName : undefined}];
+  });
+  return hits.length ? {status: "found", hit: hits[0], hits} : {status: "not_found"};
 }
 
 function provinceViewbox(provinceName?: string): string | null {
@@ -174,6 +182,7 @@ function provinceViewbox(provinceName?: string): string | null {
 }
 
 export type GeocodeHit = {
+  displayName?: string;
   lat: number;
   lon: number;
   address?: Record<string, string>;
@@ -298,4 +307,31 @@ export async function resolvePlaceCoordinates(
 ): Promise<LatLng | null> {
   const outcome = await resolvePlace(name, kind, context, options);
   return outcome.status === "found" ? outcome.location : null;
+}
+
+
+export type PlaceCandidate = { location: LatLng; label: string };
+export type CandidateOutcome =
+  | { status: "found"; candidates: PlaceCandidate[] }
+  | { status: "not_found" | "unavailable" };
+
+/** Candidate searches retain the selected city/province; they never resolve an exact point silently. */
+export async function searchPlaceCandidates(
+  name: string,
+  context?: { provinceName?: string; cityName?: string }
+): Promise<CandidateOutcome> {
+  const query = [name.trim(), context?.cityName?.trim(), context?.provinceName?.trim()].filter(Boolean).join(", ");
+  if (!name.trim()) return {status: "not_found"};
+  const outcome = await geocodeSearch(query, provinceViewbox(context?.provinceName), true, 5);
+  if (outcome.status !== "found") return outcome;
+  const matches = (value: string, wanted: string) => normalizePlaceKey(value.replace(/^(استان|شهر)\s+/, "")) === normalizePlaceKey(wanted.replace(/^(استان|شهر)\s+/, ""));
+  const candidates = outcome.hits.filter(hit => {
+    const a = hit.address || {};
+    const province = a.state || a.province;
+    const city = a.city || a.town || a.village || a.municipality;
+    return (!context?.provinceName || (Boolean(province) && matches(province, context.provinceName))) &&
+      (!context?.cityName || (Boolean(city) && matches(city, context.cityName)));
+  }).map(hit => ({location: [hit.lat,hit.lon] as LatLng,
+    label: hit.displayName?.trim() || Object.values(hit.address || {}).filter(v=>typeof v === "string" && v.trim()).join("، ") || `${hit.lat.toFixed(6)}, ${hit.lon.toFixed(6)}`}));
+  return candidates.length ? {status: "found", candidates} : {status: "not_found"};
 }

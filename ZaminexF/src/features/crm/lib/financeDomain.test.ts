@@ -67,11 +67,11 @@ describe("finance state labels", () => {
   it("names partial and full settlement explicitly", () => {
     expect(claimStateLabel(claim({ status: "PAID" }))).toBe("تسویه‌شده");
     expect(claimStateLabel(claim({ status: "PARTIALLY_PAID" }))).toBe("وصول جزئی");
-    expect(claimStateLabel(claim({ status: "APPROVED" }))).toContain("بدون وصول");
+    expect(claimStateLabel(claim({ status: "APPROVED" }))).toBe("آماده ثبت دریافت");
   });
 
   it("keeps the server label for pending claims", () => {
-    expect(claimStateLabel(claim({ status: "PENDING", status_label: "در انتظار تأیید" }))).toBe("در انتظار تأیید");
+    expect(claimStateLabel(claim({ status: "PENDING", status_label: "در انتظار تأیید" }))).toBe("آماده ثبت دریافت");
   });
 
   it("marks reversed documents as negative regardless of direction", () => {

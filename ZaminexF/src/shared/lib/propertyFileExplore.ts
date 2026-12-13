@@ -11,6 +11,12 @@ type PropertyFileExploreFilters = {
   district: string;
   areaMin: string;
   areaMax: string;
+  saleMin: string;
+  saleMax: string;
+  depositMin: string;
+  depositMax: string;
+  rentMin: string;
+  rentMax: string;
 };
 
 type PropertyFileMatchCriteria = {
@@ -26,9 +32,8 @@ type PropertyFileMatchCriteria = {
   rentMax: string;
 };
 
-type MatchDealKind = "all" | "sale" | "rent" | "mortgage";
-
 type MatchDealTypeOption = {
+  financialFields?: import("./dealFinancialRanges").FinancialRangeField[];
   id: string | number;
   displayName: string;
   name?: string;
@@ -70,6 +75,7 @@ const EMPTY_PROPERTY_FILE_EXPLORE_FILTERS: PropertyFileExploreFilters = {
   district: "",
   areaMin: "",
   areaMax: "",
+  saleMin: "", saleMax: "", depositMin: "", depositMax: "", rentMin: "", rentMax: "",
 };
 
 const EMPTY_PROPERTY_FILE_MATCH_CRITERIA: PropertyFileMatchCriteria = {
@@ -114,6 +120,7 @@ const EMPTY_PROPERTY_FILE_INQUIRY: PropertyFileInquiryDraft = {
 };
 
 type PropertyFilePriceSource = {
+  financialValues?: {key:string;label:string;value:string|number;unit:string}[];
   salePrice?: string | number | null;
   deposit?: string | number | null;
   monthlyRent?: string | number | null;
@@ -122,6 +129,8 @@ type PropertyFilePriceSource = {
 };
 
 type PropertyFileExploreItem = PropertyFilePriceSource & {
+  already_introduced?: boolean;
+  previously_introduced?: boolean;
   id: number;
   title: string;
   description: string;
@@ -139,6 +148,7 @@ type PropertyFileExploreItem = PropertyFilePriceSource & {
   channelDisplay: string;
   propertyId: number;
   isMine: boolean;
+  isCreator?: boolean;
 };
 
 type PropertyFileExploreAttribute = {
@@ -166,6 +176,7 @@ type PropertyFileExploreDetail = PropertyFilePriceSource & {
   city: string;
   consultantName: string;
   isMine: boolean;
+  isCreator?: boolean;
   property_detail: {
     id: number;
     title: string;
@@ -177,6 +188,7 @@ type PropertyFileExploreDetail = PropertyFilePriceSource & {
     image_url: string | null;
   } | null;
   attributeDetails: PropertyFileExploreAttribute[];
+  propertyAttributeDetails?: PropertyFileExploreAttribute[];
 };
 
 type PropertyFilePricePart = { label: string; value: number };
@@ -201,7 +213,7 @@ const asAmount = (value: string | number | null | undefined): number => {
 const filledEntries = (source: Record<string, string>): [string, string][] =>
   Object.entries(source)
     .map(([key, value]) => [key, String(value ?? "").trim()] as [string, string])
-    .filter(([, value]) => value.length > 0);
+    .filter(([key, value]) => !key.startsWith('_') && value.length > 0);
 
 const buildPagedParams = (
   source: Record<string, string>,
@@ -231,19 +243,6 @@ const buildPropertyFileMatchParams = (
   const params = buildPagedParams({ ...criteria }, page, pageSize);
   if (onlyMine) params.set("scope", "mine");
   return params;
-};
-
-const matchDealKind = (
-  dealTypeId: string,
-  dealTypes: MatchDealTypeOption[] = []
-): MatchDealKind => {
-  const selected = dealTypes.find((dealType) => String(dealType.id) === String(dealTypeId));
-  if (!selected) return "all";
-  const label = `${selected.displayName || ""} ${selected.name || ""}`.toLowerCase();
-  if (/فروش|پیش|sale|pre/.test(label)) return "sale";
-  if (/اجاره|rent/.test(label)) return "rent";
-  if (/رهن|mortgage|deposit/.test(label)) return "mortgage";
-  return "all";
 };
 
 const briefMillionToToman = (value: string): string => {
@@ -433,21 +432,14 @@ const rankPropertyFileMatches = <T extends PropertyFileMatchCandidate>(
     .sort((first, second) => second.score - first.score);
 
 const propertyFilePriceParts = (propertyFile: PropertyFilePriceSource): PropertyFilePricePart[] => {
-  const dealDisplay = String(propertyFile.dealTypeDisplay || propertyFile.dealTypeName || "");
+  if (propertyFile.financialValues) return propertyFile.financialValues.map(field=>({label:field.label,value:asAmount(field.value)}));
   const salePrice = asAmount(propertyFile.salePrice);
   const deposit = asAmount(propertyFile.deposit);
   const monthlyRent = asAmount(propertyFile.monthlyRent);
   const parts: PropertyFilePricePart[] = [];
-
-  if (monthlyRent > 0) parts.push({ label: "اجاره ماهانه", value: monthlyRent });
-  if (deposit > 0) {
-    const rentOnly = dealDisplay.includes("رهن") && !dealDisplay.includes("اجاره");
-    parts.push({ label: rentOnly ? "برای رهن" : "ودیعه", value: deposit });
-  }
-  if (salePrice > 0) {
-    const label = dealDisplay.includes("پیش") ? "پیش‌فروش" : "قیمت فروش";
-    parts.push({ label, value: salePrice });
-  }
+  if (monthlyRent > 0) parts.push({ label: 'اجاره ماهانه', value: monthlyRent });
+  if (deposit > 0) parts.push({ label: 'ودیعه', value: deposit });
+  if (salePrice > 0) parts.push({ label: 'مبلغ کل', value: salePrice });
   return parts;
 };
 
@@ -479,7 +471,6 @@ export {
   EMPTY_PROPERTY_FILE_EXPLORE_FILTERS,
   EMPTY_PROPERTY_FILE_MATCH_CRITERIA,
   EMPTY_MATCH_BRIEF,
-  matchDealKind,
   matchBriefToCriteria,
   matchCriteriaBudgetText,
   buildMatchEngineParams,
@@ -500,7 +491,6 @@ export type {
   PropertyFileExploreFilters,
   PropertyFileMatchCriteria,
   MatchBrief,
-  MatchDealKind,
   MatchDealTypeOption,
   PropertyFileMatchCandidate,
   PropertyFileMatchScore,
@@ -512,3 +502,8 @@ export type {
   PropertyFileExploreAttribute,
   PropertyFileExploreDetail,
 };
+
+export type InquiryIntroductionState = {already_introduced?: boolean; previously_introduced?: boolean};
+export function inquiryIntroductionLabel(state?: InquiryIntroductionState): string {
+  return state?.already_introduced ? "قبلاً معرفی شده" : state?.previously_introduced ? "معرفی مجدد" : "معرفی به این متقاضی";
+}

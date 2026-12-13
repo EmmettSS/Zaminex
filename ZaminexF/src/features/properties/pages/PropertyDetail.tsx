@@ -1,3 +1,12 @@
+import {CaseSupplyReferralsPanel} from "../../crm/components/CaseSupplyReferralsPanel";
+import {PropertySupplyResponsibilities} from "../../propertyFiles/components/PropertySupplyResponsibilities";
+import {PropertyListingForm} from "../../propertyFiles/components/PropertyListingForm";
+import {AccessibleModal} from "../../crm/components/AccessibleModal";
+import { propertyHistoryPresentation } from "../propertyHistory";
+import { TaskDeadline } from "../../../shared/components/TaskDeadline";
+import {OwnershipHistory, type OwnershipSummary} from "../../crm/components/OwnershipTransferPanel";
+import { persianStatus } from "../../../shared/components/ui/StatusBadge";
+import { UnifiedSelect } from "../../../shared/components/ui/UnifiedSelect";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
 import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV, PropertyDetailProps } from "../../../shared/lib/types";
@@ -41,6 +50,7 @@ const PROPERTY_DETAIL_SECTIONS: Record<string, string> = {
   "مالکان و نمایندگان": "property-parties",
   "گالری": "property-gallery",
   "فایل‌ها": "property-propertyFiles",
+  "مسئولیت عرضه‌ها": "property-supply-responsibilities",
   "وظایف": "property-tasks",
   "پیگیری‌ها": "property-followups",
   "گزارش": "property-report",
@@ -49,8 +59,27 @@ const PROPERTY_DETAIL_SECTIONS: Record<string, string> = {
   "تیکت": "property-tickets",
 };
 
-function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, onArchive, onDelete, onUpdateStatus, onApprove, onReject, openPropertyEdit, onDeleteImage, onUploadImages, onReorderImages, onUploadAppraisalReport, onDeleteAppraisalReport, openPropertyReport }: PropertyDetailProps & { openPropertyReport?: (id: string) => void; }) {
-  const [tab, setTab] = useState("نمای کلی");
+const PROPERTY_DETAIL_SECTION_CLASS = "w-full min-w-0 scroll-mt-28";
+
+function PropertyDetail({ preview = false, navigate, role, property, currentUserId, csrfToken, onArchive, onDelete, onUpdateStatus, onApprove, onReject, openPropertyEdit, onDeleteImage, onUploadImages, onReorderImages, onUploadAppraisalReport, onDeleteAppraisalReport, openPropertyReport }: PropertyDetailProps & { preview?: boolean; openPropertyReport?: (id: string) => void; }) {
+  const { can } = usePermissions();
+  const supplyCaseId = Number((property as Record<string, unknown>).propertyCaseId);
+  const canViewListings = can("listing.view");
+  const showSupplyManagement = !preview && canViewListings && can("case.view") && Number.isSafeInteger(supplyCaseId) && supplyCaseId > 0;
+  const [tab, setTab] = useState(() => !preview && canViewListings && new URLSearchParams(window.location.search).get("tab") === "supplies" ? "فایل‌ها" : "نمای کلی");
+  useEffect(() => {
+    const applySupplyTab = () => {
+      if (!preview && canViewListings && new URLSearchParams(window.location.search).get("tab") === "supplies") setTab("فایل‌ها");
+    };
+    applySupplyTab();
+    window.addEventListener("popstate", applySupplyTab);
+    return () => window.removeEventListener("popstate", applySupplyTab);
+  }, [property.id, preview, canViewListings]);
+  const [listingFormOpen,setListingFormOpen]=useState(false);
+  const [listingDirty,setListingDirty]=useState(false);
+  const [listingBusy,setListingBusy]=useState(false);
+  const [discardListing,setDiscardListing]=useState(false);
+  const [listingsRefresh,setListingsRefresh]=useState(0);
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [reviewSaving, setReviewSaving] = useState(false);
   const propertyTypeForSchema = (property as any)?.propertyTypeRef ?? (property as any)?.property_type_ref ?? (property as any)?.propertyTypeName ?? (property as any)?.propertyTypeDisplay ?? (property?.type ? String(property.type).toLowerCase() : null);
@@ -77,7 +106,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   const [followupsLoading, setFollowupsLoading] = useState(false);
 
   const tabs = Object.keys(PROPERTY_DETAIL_SECTIONS).filter(
-    (label) => label !== "تیکت" || role !== "consultant"
+    (label) => (label !== "تیکت" || (!preview && role !== "consultant")) && (label !== "مسئولیت عرضه‌ها" || canViewListings)
   );
   const selectTab = (label: string) => {
     setTab(label);
@@ -114,7 +143,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   });
 
   useEffect(() => {
-    if (!propertyKey || tab !== "فایل‌ها") return;
+    if (!propertyKey || tab !== "فایل‌ها" || !canViewListings || showSupplyManagement) return;
     if (loadedTabsRef.current.propertyFiles === propertyKey) return;
     let cancelled = false;
     setPropertyFilesLoading(true);
@@ -151,7 +180,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
     return () => {
       cancelled = true;
     };
-  }, [propertyKey, tab]);
+  }, [propertyKey, tab, listingsRefresh, canViewListings, showSupplyManagement]);
 
   useEffect(() => {
     if (!propertyKey || tab !== "وظایف") return;
@@ -248,14 +277,12 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
     if (raw) return userRoleLabel(raw);
     return consultantRef ? "کارشناس" : "";
   })();
-  const { can } = usePermissions();
-  const canEditProperty = can("property.edit");
-  const canArchiveProperty = can("property.archive");
-  const canDeleteProperty = can("property.delete");
-  const canReviewProperty = can("property.review");
-  const canCreatePropertyFile = can("property_file.create");
-  const canManageTasks = can("task.manage");
-  const canManageFollowUps = can("followup.manage");
+  const canEditProperty = !preview && can("property.edit");
+  const canArchiveProperty = !preview && can("property.archive");
+  const canDeleteProperty = !preview && can("property.delete");
+  const canReviewProperty = !preview && can("property.review");
+  const canManageTasks = !preview && can("task.manage");
+  const canManageFollowUps = !preview && can("followup.manage");
 
   const isStaffUser = role !== "consultant";
   const isOwnerProperty =
@@ -263,9 +290,10 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
     String(property?.consultantId ?? property?.consultant ?? "") === String(currentUserId);
 
   const isOwn = isStaffUser || isOwnerProperty;
-  const canModifyProperty = canEditProperty && isOwn;
+  const canModifyProperty = canEditProperty && property.can_edit_appraisal === true;
+  const canManageListings = !preview && can("listing.create") && can("property_file.assign") && property.can_manage_listings === true;
   const canManageProperty = isOwn;
-  const canViewPrivateInfo = canModifyProperty;
+  const canViewPrivateInfo = can("property.edit") && isOwn;
   const statusOptions = [
     ...(propStatus === "Draft" ? ["Draft"] : []),
     ...(canManageProperty
@@ -274,9 +302,9 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   ];
     
   const canManageAppraisal =
-    can("property.appraisal") && isOwn;
+    !preview && can("property.appraisal") && isOwn;
 
-  const canDownloadAppraisal = canManageAppraisal;
+  const canDownloadAppraisal = can("property.appraisal") && isOwn;
   const showConsultantDetails = Boolean(consultantRef && isOwn);
   const openConsultantDetails = () => {
     if (!showConsultantDetails) return;
@@ -300,18 +328,18 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
   }
 
   return (
-    <div className="flex flex-col">
+    <div className="flex min-w-0 flex-col">
       <div className="border-b border-border bg-card px-6 py-4">
-        <div className="flex items-start justify-between gap-4">
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 mb-2 text-xs text-muted-foreground">
               <button onClick={() => navigate("properties")} className="hover:text-foreground">
                 املاک
               </button>
-              <ChevronRight size={12} />
+              <ChevronRight size="1rem" />
               <span className="text-foreground font-medium">{property.internalCode || '—'}</span>
             </div>
-            <h1 className="text-lg font-bold">{property.title}</h1>
+            <h1 className="break-words text-page-title font-bold">{property.title}</h1>
             <div className="flex flex-wrap items-center gap-2 mt-1">
               {(() => {
                 const reviewMeta = supplyStatusBadgeMeta("property_review", (property as Record<string, unknown>).reviewStatus as string | undefined);
@@ -320,7 +348,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
               {statusBadge(propStatus)}
               <Badge label={toPersianDeal(property.transactionType || 'sale')} variant="muted" />
               <span className="text-xs text-muted-foreground flex items-center gap-1">
-                <MapPin size={10} />
+                <MapPin size="1rem" />
                 {(property as any).locationPath || [(property as any).provinceName, (property as any).cityName, property.district || property.neighborhood].filter(Boolean).join(" / ") || property.district || 'نامشخص'}
               </span>
               <span className="text-xs text-muted-foreground">
@@ -328,10 +356,10 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
               </span>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2 flex-shrink-0">
+          <div className="flex max-w-full flex-wrap gap-2">
             {(property as Record<string, unknown>).propertyCaseId ? (
               <Btn variant="secondary" size="sm" onClick={() => navigate("crm-property-cases", Number((property as Record<string, unknown>).propertyCaseId))}>
-                <FileText size={13} />پروندهٔ تأمین ({String((property as Record<string, unknown>).propertyCaseCode || (property as Record<string, unknown>).propertyCaseId)})
+                <FileText size="1rem" />پروندهٔ تأمین ({String((property as Record<string, unknown>).propertyCaseCode || (property as Record<string, unknown>).propertyCaseId)})
               </Btn>
             ) : null}
             {canReviewProperty && propStatus === "Draft" && (
@@ -341,21 +369,21 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                   setReviewSaving(true);
                   try { await onApprove(String(property.id)); } finally { setReviewSaving(false); }
                 }}>
-                  <Check size={13} />{reviewSaving ? "در حال بررسی…" : "تأیید ملک"}
+                  <Check size="1rem" />{reviewSaving ? "در حال بررسی…" : "تأیید ملک"}
                 </Btn>
                 <Btn variant="outline" size="sm" disabled={reviewSaving || !onReject} onClick={() => setShowRejectModal(true)}>
-                  <X size={13} />بازگرداندن برای اصلاح
+                  <X size="1rem" />بازگرداندن برای اصلاح
                 </Btn>
               </>
             )}
-            {canEditProperty && isOwn && (
+            {canModifyProperty && (
               <Btn variant="secondary" size="sm" onClick={() => { if (openPropertyEdit) openPropertyEdit(String(property.id)); else navigate("edit-property"); }}>
-                <Edit2 size={13} />ویرایش
+                <Edit2 size="1rem" />ویرایش
               </Btn>
             )}
-            {role !== "consultant" && (
+            {!preview && role !== "consultant" && (
               <Btn variant="secondary" size="sm" onClick={() => selectTab("تیکت")}>
-                <MessageSquare size={13} />ثبت تیکت
+                <MessageSquare size="1rem" />ثبت تیکت
               </Btn>
             )}
             {canArchiveProperty && isOwn && (
@@ -366,17 +394,12 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                 title={propStatus === "Draft" && !canReviewProperty ? "ملک پیش‌نویس تا تأیید مدیر قابل بایگانی نیست" : undefined}
                 onClick={() => setConfirmArchive(true)}
               >
-                <Archive size={13} />بایگانی
+                <Archive size="1rem" />بایگانی
               </Btn>
             )}
             {canDeleteProperty && isOwn && (
               <Btn variant="danger" size="sm" onClick={() => setConfirmDelete(true)}>
-                <Trash2 size={13} />حذف
-              </Btn>
-            )}
-            {canCreatePropertyFile && canModifyProperty && (
-              <Btn variant="primary" size="sm" disabled={propStatus === "Draft"} onClick={() => navigate("create-property-file", property.id)}>
-                <Plus size={13} />ساخت فایل
+                <Trash2 size="1rem" />حذف
               </Btn>
             )}
           </div>
@@ -393,7 +416,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
         </div>
       )}
 
-      <nav aria-label="بخش‌های جزئیات ملک" className="sticky top-0 z-30 border-b border-border bg-background/95 px-3 backdrop-blur">
+      <nav aria-label="بخش‌های جزئیات ملک" className="sticky top-0 z-30 border-b border-border bg-background px-3">
         <div className="flex gap-1 overflow-x-auto">
           {tabs.map((t) => (
             <button
@@ -413,34 +436,35 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
         </div>
       </nav>
 
-      <div className="flex-1 space-y-8 bg-background p-6">
+      <div className="min-w-0 flex-1 space-y-6 bg-background p-6">
+
         {tab === "نمای کلی" && (
-          <section id={PROPERTY_DETAIL_SECTIONS["نمای کلی"]} aria-label="نمای کلی" className="scroll-mt-28">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 max-w-6xl">
-                          <div className="lg:col-span-2 space-y-5">
+          <section id={PROPERTY_DETAIL_SECTIONS["نمای کلی"]} aria-label="نمای کلی" className={PROPERTY_DETAIL_SECTION_CLASS}>
+            <div className="grid w-full min-w-0 grid-cols-1 lg:grid-cols-3 gap-5">
+                          <div className="min-w-0 lg:col-span-2 space-y-5">
                 <Card className="p-5">
-                  <div className="flex items-center justify-between mb-4">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                     <h3 className="text-sm font-semibold">جزئیات ملک</h3>
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-muted-foreground">وضعیت:</span>
                       {canModifyProperty && propStatus !== "Draft" ? (
                         <>
-                          <select
+                          <UnifiedSelect
                             value={propStatus}
                             onChange={(e) => setPropStatus(e.target.value)}
-                            className="text-xs rounded-lg border border-border bg-input-background px-2.5 py-1.5 outline-none focus:ring-2 focus:ring-ring"
+                            className="min-h-10 rounded-lg border border-input bg-input-background px-2.5 py-1.5 text-xs outline-none focus:ring-2 focus:ring-ring"
                           >
                             {statusOptions.map((st) => <option key={st} value={st}>{toPersianPropertyStatus(st)}</option>)}
-                          </select>
+                          </UnifiedSelect>
                           <Btn variant="primary" size="xs" onClick={handleSaveStatus} disabled={statusSaving}>
-                            <Check size={11} />{statusSaving ? "در حال ذخیره..." : "ذخیره"}
+                            <Check size="1rem" />{statusSaving ? "در حال ذخیره..." : "ذخیره"}
                           </Btn>
                         </>
                       ) : (
                         <span className="text-xs font-medium">
                           {toPersianPropertyStatus(propStatus)}
                           {propStatus === "Draft" && !canReviewProperty ? (
-                            <span className="mr-2 text-[11px] font-normal text-muted-foreground">
+                            <span className="mr-2 text-[0.875rem] font-normal text-muted-foreground">
                               پس از تأیید مدیر قابل تغییر است.
                             </span>
                           ) : null}
@@ -454,7 +478,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                     ["کد داخلی", property.internalCode || null],
                     ["نوع ملک", property.type ? toPersianType(property.type) : (property as any).propertyTypeDisplay || (property as any).propertyTypeName || null],
                     ["کاربری", (property as any).propertyUsageName || (property as any).propertyUsage?.displayName || (property as any).property_usage?.displayName || (property as any).usage || null],
-                    ["نوع معامله", (property.transactionType || (property as any).deal_type) ? toPersianDeal(property.transactionType || (property as any).deal_type) : null],
+                    ["نوع معامله اولیه ملک", (property.transactionType || (property as any).deal_type) ? toPersianDeal(property.transactionType || (property as any).deal_type) : null],
                     ["مساحت", property.area ? `${(property.area as number).toLocaleString("fa-IR")} متر مربع` : null],
                     ["قیمت", effectivePrice],
                     ["تعداد خواب", (property.beds ?? (property as any).rooms) != null ? String(property.beds ?? (property as any).rooms) : null],
@@ -467,9 +491,9 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                     ["محله", (property as any).district || property.neighborhood || (typeof (property as any).district === 'object' ? ((property as any).district?.displayName || (property as any).district?.display_name || (property as any).district?.name) : null) || (property as any).locationPath?.split(" / ")?.slice(-1)?.[0] || null],
                     ["مسیر کامل موقعیت", (property as any).locationPath || ((property as any).provinceName && (property as any).cityName && (property as any).district ? `${(property as any).provinceName} / ${(property as any).cityName} / ${(property as any).district}` : null)],
                   ].filter(([, v]) => v !== null && v !== undefined && v !== '')).map(([k, v]) => (
-                    <div key={k} className="p-3 bg-secondary rounded-xl">
+                    <div key={k} className="min-w-0 rounded-xl bg-secondary p-3">
                       <p className="text-xs text-muted-foreground mb-1">{k}</p>
-                      <p className="text-sm font-semibold">{v as string}</p>
+                      <p className="break-words text-sm font-semibold">{v as string}</p>
                     </div>
                   ))}
                 </div>
@@ -495,7 +519,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                       const displayText = Array.isArray(val) ? val.join("، ") : (asDate && isoDate ? isoDate : `${val}${unit}`);
                       const finalText = typeof displayText === 'boolean' ? (displayText ? 'بله' : 'خیر') : displayText;
                       return (
-                        <div key={attr.name || label} className="p-3 bg-secondary rounded-xl">
+                        <div key={attr.name || label} className="min-w-0 rounded-xl bg-secondary p-3">
                           <p className="text-xs text-muted-foreground mb-1">{label}</p>
                           <p className="text-sm font-semibold">{finalText}</p>
                         </div>
@@ -505,7 +529,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                       const field = [...(propertySchema?.fields || []), ...(propertySchema?.facilities || [])].find((item) => item.name === name);
                       const display = value === true || value === 'true' ? 'بله' : value === false || value === 'false' ? 'خیر' : Array.isArray(value) ? value.join("، ") : String(value);
                       return (
-                        <div key={name} className="p-3 bg-secondary rounded-xl">
+                        <div key={name} className="min-w-0 rounded-xl bg-secondary p-3">
                           <p className="text-xs text-muted-foreground mb-1">{field?.displayName || name}</p>
                           <p className="text-sm font-semibold">{display}{field?.unit ? ` ${field.unit}` : ''}</p>
                         </div>
@@ -523,16 +547,16 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                   <Card className="p-5">
                     <div className="flex items-center gap-2 mb-3">
                       <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                        <User size={14} />
+                        <User size="1rem" />
                       </div>
                       <h3 className="text-sm font-semibold">اطلاعات مالک</h3>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className="p-3 bg-secondary rounded-xl">
+                      <div className="min-w-0 rounded-xl bg-secondary p-3">
                         <p className="text-xs text-muted-foreground mb-1">نام مالک</p>
                         <p className="text-sm font-semibold">{ownerName || "—"}</p>
                       </div>
-                      <div className="p-3 bg-secondary rounded-xl">
+                      <div className="min-w-0 rounded-xl bg-secondary p-3">
                         <p className="text-xs text-muted-foreground mb-1">شماره موبایل</p>
                         <p className="text-sm font-semibold text-right" dir="ltr">{ownerPhone || "—"}</p>
                       </div>
@@ -545,7 +569,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                 <h3 className="text-sm font-semibold mb-2">آدرس کامل</h3>
                 {(property.fullAddress || property.address || (property as any).locationPath) && (
                 <p className="text-sm text-foreground flex items-start gap-2">
-                  <MapPin size={14} className="text-muted-foreground mt-0.5 flex-shrink-0" />
+                  <MapPin size="1rem" className="text-muted-foreground mt-0.5 flex-shrink-0" />
                   <span>
                     {(property as any).locationPath ? `${(property as any).locationPath} - ` : ''}{property.fullAddress || property.address || "—"}
                   </span>
@@ -567,8 +591,8 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
               )}
             </div>
 
-            <div className="space-y-4">
-              <Card className="p-4">
+            <div className="min-w-0 space-y-4">
+              <Card className="p-5">
                 <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">کارشناس</h3>
                 <div className={cx("flex items-center gap-3", showConsultantDetails && "mb-3")}>
                   <Avatar 
@@ -588,7 +612,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                 </div>
                 {showConsultantDetails && (
                   <Btn variant="secondary" size="sm" className="w-full justify-center" onClick={openConsultantDetails}>
-                    <Eye size={12} />جزئیات
+                    <Eye size="1rem" />جزئیات
                   </Btn>
                 )}
               </Card>
@@ -619,7 +643,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                       <span className="text-sm font-bold font-mono">{(v as number).toLocaleString("fa-IR")}</span>
                     </div>
                   ))}
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  <p className="text-[0.875rem] text-muted-foreground leading-relaxed">
                     بر اساس پیگیری‌ها و وظایف ثبت‌شده در ۳۰ روز اخیر محاسبه می‌شود.
                   </p>
                 </div>
@@ -630,7 +654,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
         )}
 
         {tab === "گالری" && (
-          <section id={PROPERTY_DETAIL_SECTIONS["گالری"]} aria-label="گالری" className="scroll-mt-28">
+          <section id={PROPERTY_DETAIL_SECTIONS["گالری"]} aria-label="گالری" className={PROPERTY_DETAIL_SECTION_CLASS}>
             <GalleryTab
               propertyId={String(property.id)}
               gallery={gallery}
@@ -644,11 +668,11 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
         )}
 
         {tab === "گزارش کارشناسی" && (
-          <section id={PROPERTY_DETAIL_SECTIONS["گزارش کارشناسی"]} aria-label="گزارش کارشناسی" className="scroll-mt-28">
+          <section id={PROPERTY_DETAIL_SECTIONS["گزارش کارشناسی"]} aria-label="گزارش کارشناسی" className={PROPERTY_DETAIL_SECTION_CLASS}>
             {!isOwn ? (
-              <div className="max-w-5xl">
+              <div className="w-full min-w-0">
                 <EmptyState
-                  icon={<Lock size={28} />}
+                  icon={<Lock size="1.75rem" />}
                   title="دسترسی محدود"
                   description="شما به گزارش کارشناسی این ملک دسترسی ندارید"
                 />
@@ -667,8 +691,8 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
         )}
 
         {tab === "گزارش" && (
-          <section id={PROPERTY_DETAIL_SECTIONS["گزارش"]} aria-label="گزارش" className="scroll-mt-28">
-            <div className="max-w-4xl space-y-4">
+          <section id={PROPERTY_DETAIL_SECTIONS["گزارش"]} aria-label="گزارش" className={PROPERTY_DETAIL_SECTION_CLASS}>
+            <div className="w-full min-w-0 space-y-4">
               <Card className="p-5">
                 <div className="flex items-start justify-between gap-4 flex-wrap">
                   <div>
@@ -680,7 +704,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                 
                   {openPropertyReport && canViewPrivateInfo && (
                     <Btn variant="primary" size="sm" onClick={() => openPropertyReport(String(property.id))}>
-                      <BarChart3 size={13} />مشاهده گزارش کامل
+                      <BarChart3 size="1rem" />مشاهده گزارش کامل
                     </Btn>
                   )}
               </div>
@@ -709,48 +733,57 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
         </section>
         )}
 
+        {tab === "مسئولیت عرضه‌ها" && canViewListings && (
+          <section id={PROPERTY_DETAIL_SECTIONS["مسئولیت عرضه‌ها"]} aria-label="مسئولیت عرضه‌ها" className={PROPERTY_DETAIL_SECTION_CLASS}>
+            {property.supply_responsibilities?.length ? <PropertySupplyResponsibilities property={property} navigate={navigate}/> : <EmptyState icon={<FileText size="1.75rem"/>} title="سابقهٔ عرضه‌ای وجود ندارد" description="هنوز عرضه‌ای برای نمایش مسئولیت و سابقه وجود ندارد."/>}
+          </section>
+        )}
+
         {tab === "فایل‌ها" && (
-          <section id={PROPERTY_DETAIL_SECTIONS["فایل‌ها"]} aria-label="فایل‌ها" className="scroll-mt-28">
-            {!isOwn ? (
-              <div className="max-w-5xl">
+          <section id={PROPERTY_DETAIL_SECTIONS["فایل‌ها"]} aria-label="فایل‌ها" className={PROPERTY_DETAIL_SECTION_CLASS}>
+            {!can("listing.view") && !canManageListings ? (
+              <div className="w-full min-w-0">
                 <EmptyState
-                  icon={<Lock size={28} />}
+                  icon={<Lock size="1.75rem" />}
                   title="دسترسی محدود"
                   description="شما به فایل‌های این ملک دسترسی ندارید"
                 />
               </div>
+            ) : showSupplyManagement ? (
+              <div className="w-full min-w-0"><CaseSupplyReferralsPanel key={`${property.id}:${supplyCaseId}`} caseId={supplyCaseId} title="مدیریت فایل‌های عرضه" hidePropertySummary csrfToken={csrfToken} role={role} currentUserId={currentUserId} navigate={navigate} onChanged={()=>{loadedTabsRef.current.propertyFiles=null;setListingsRefresh(value=>value+1);}}/></div>
             ) : (
-            <div className="max-w-5xl space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold">فایل‌های این ملک</h3>
-                {canCreatePropertyFile && canModifyProperty && (
-                  <Btn variant="primary" size="sm" disabled={propStatus === "Draft"} onClick={() => navigate("create-property-file", property.id)}>
-                    <Plus size={13} />ساخت فایل جدید
-                  </Btn>
-                )}
+            <div className="w-full min-w-0 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                {canManageListings?<Btn variant="primary" size="sm" onClick={()=>setListingFormOpen(true)}><Plus size="1rem"/>افزودن فایل عرضه</Btn>:null}
+                <div><h3 className="text-sm font-semibold">فایل‌های این ملک</h3><p className="mt-1 text-xs text-muted-foreground">کارشناسی ملک مستقل است؛ مسئول و شرایط فروش یا اجاره در هر عرضه جداگانه تعیین می‌شوند.</p></div>
             </div>
+            {canManageListings?<AccessibleModal open={listingFormOpen} title="افزودن فایل عرضه" maxWidthClass="max-w-5xl" onClose={()=>{if(listingBusy)return;if(listingDirty)setDiscardListing(true);else setListingFormOpen(false);}}>
+              <PropertyListingForm propertyId={property.id} propertyDistrictId={property.districtId} prepareDraft onOpenExisting={id=>navigate("property-file-detail",id)} allowedDealTypeIds={property.supply_deal_type_ids || []} csrfToken={csrfToken} onDirtyChange={setListingDirty} onBusyChange={setListingBusy} onSaved={()=>{loadedTabsRef.current.propertyFiles=null;setListingsRefresh(value=>value+1);setListingFormOpen(false);}}/>
+            </AccessibleModal>:null}
+            <AccessibleModal open={discardListing} title="کنارگذاشتن تغییرات عرضه؟" onClose={()=>setDiscardListing(false)}>
+              <p className="mb-4 text-sm">ورودی‌های ذخیره‌نشده کنار گذاشته می‌شوند.</p><div className="flex gap-2"><Btn variant="secondary" onClick={()=>setDiscardListing(false)}>ادامه ویرایش</Btn><Btn variant="danger" onClick={()=>{setDiscardListing(false);setListingDirty(false);setListingFormOpen(false);}}>کنارگذاشتن تغییرات</Btn></div>
+            </AccessibleModal>
             {propertyFilesLoading ? (
               <div className="flex items-center justify-center py-12">
-                <Loader2 size={24} className="animate-spin text-primary" />
+                <Loader2 size="1.5rem" className="animate-spin text-primary" />
               </div>
             ) : propertyPropertyFiles.length === 0 ? (
               <EmptyState
-                icon={<FileText size={28} />}
+                icon={<FileText size="1.75rem" />}
                 title="فایل‌ای وجود ندارد"
                 description="هنوز فایل برای این ملک ثبت نشده است."
-                action={canCreatePropertyFile && canModifyProperty ? <Btn variant="primary" size="sm" disabled={propStatus === "Draft"} onClick={() => navigate("create-property-file", property.id)}><Plus size={13} />ایجاد اولین فایل</Btn> : undefined}
               />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {propertyPropertyFiles.map((l) => {
-                  const consultantName = l.assigned_to_detail?.name || property.consultantName || "نامشخص";
+                  const consultantName = l.assigned_to_detail?.name || "در انتظار تعیین مسئول عرضه";
                   return (
-                    <Card key={l.id} hover={canModifyProperty} onClick={() => { if (canModifyProperty) navigate("property-file-detail", l.id); }} className="overflow-hidden">
+                    <Card key={l.id} hover onClick={() => navigate("property-file-detail", l.id)} className="overflow-hidden">
                       <div 
                         className="h-28 relative flex items-end p-4 bg-gradient-to-br from-slate-400 to-slate-600"
                         style={
                           l.property_detail?.image_url || (property.images && property.images.length > 0 ? property.images[0].url : undefined)
-                            ? { backgroundImage: `url(${l.property_detail?.image_url || property.images?.[0]?.url})`, backgroundSize: 'cover', backgroundPosition: 'center' }
+                            ? { backgroundImage: `url(${l.property_detail?.image_url || property.images?.[0]?.url})`, backgroundSize: 'contain', backgroundRepeat: 'no-repeat', backgroundPosition: 'center' }
                             : undefined
                         }
                       >
@@ -832,35 +865,35 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
         )}
 
         {tab === "وظایف" && (
-          <section id={PROPERTY_DETAIL_SECTIONS["وظایف"]} aria-label="وظایف" className="scroll-mt-28">
+          <section id={PROPERTY_DETAIL_SECTIONS["وظایف"]} aria-label="وظایف" className={PROPERTY_DETAIL_SECTION_CLASS}>
             {!isOwn ? (
-              <div className="max-w-5xl">
+              <div className="w-full min-w-0">
                 <EmptyState
-                  icon={<Lock size={28} />}
+                  icon={<Lock size="1.75rem" />}
                   title="دسترسی محدود"
                   description="شما به وظایف این ملک دسترسی ندارید"
                 />
               </div>
             ) : (
-            <div className="max-w-5xl space-y-4">
-              <div className="flex items-center justify-between">
+            <div className="w-full min-w-0 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="text-sm font-semibold">وظایف مرتبط با این ملک</h3>
                 {canManageTasks && canModifyProperty && (
                   <Btn variant="primary" size="sm" onClick={() => navigate("tasks-kanban")}>
-                    <Plus size={13} />ایجاد وظیفه
+                    <Plus size="1rem" />ایجاد وظیفه
                   </Btn>
                 )}
             </div>
             {tasksLoading ? (
               <div className="flex items-center justify-center py-12">
-                <Loader2 size={24} className="animate-spin text-primary" />
+                <Loader2 size="1.5rem" className="animate-spin text-primary" />
               </div>
             ) : propertyTasks.length === 0 ? (
               <EmptyState
-                icon={<CheckSquare size={28} />}
+                icon={<CheckSquare size="1.75rem" />}
                 title="وظیفه‌ای وجود ندارد"
                 description="هنوز وظیفه‌ای برای این ملک ثبت نشده است."
-                action={canManageTasks && canModifyProperty ? <Btn variant="primary" size="sm" onClick={() => navigate("tasks-kanban")}><Plus size={13} />ایجاد اولین وظیفه</Btn> : undefined}
+                action={canManageTasks && canModifyProperty ? <Btn variant="primary" size="sm" onClick={() => navigate("tasks-kanban")}><Plus size="1rem" />ایجاد اولین وظیفه</Btn> : undefined}
               />
             ) : (
               <div className="space-y-3">
@@ -874,7 +907,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                         {statusBadge(t.priority)}
                         <Badge label={t.taskType || toPersianTaskType(t.task_type)} variant="muted" />
                         {isTaskOverdue(t) && <Badge label="از تاریخ گذشته" variant="danger" />}
-                        <span className="text-xs text-muted-foreground flex items-center gap-1"><Clock size={10} />سررسید {t.due || t.due_date || "—"}</span>
+                        <TaskDeadline task={t}/>
                         {t.assigned_to_detail?.name && (
                           <div className="flex items-center gap-1.5">
                             <ProfileAvatar imageUrl={t.assigned_to_detail.profile_image} initials={(t.assigned_to_detail.name || "?").split(" ").map((w: string) => w[0]).join("").slice(0, 2)} size="xs" />
@@ -893,50 +926,50 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
         )}
 
         {tab === "پیگیری‌ها" && (
-          <section id={PROPERTY_DETAIL_SECTIONS["پیگیری‌ها"]} aria-label="پیگیری‌ها" className="scroll-mt-28">
+          <section id={PROPERTY_DETAIL_SECTIONS["پیگیری‌ها"]} aria-label="پیگیری‌ها" className={PROPERTY_DETAIL_SECTION_CLASS}>
             {!isOwn ? (
-              <div className="max-w-5xl">
+              <div className="w-full min-w-0">
                 <EmptyState
-                  icon={<Lock size={28} />}
+                  icon={<Lock size="1.75rem" />}
                   title="دسترسی محدود"
                   description="شما به پیگیری‌های این ملک دسترسی ندارید"
                 />
               </div>
             ) : (
-            <div className="max-w-5xl space-y-4">
-              <div className="flex items-center justify-between">
+            <div className="w-full min-w-0 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="text-sm font-semibold">پیگیری‌های این ملک</h3>
                 {canManageFollowUps && canModifyProperty && (
                   <Btn variant="primary" size="sm" onClick={() => navigate("create-followup")}>
-                    <Plus size={13} />ثبت پیگیری
+                    <Plus size="1rem" />ثبت پیگیری
                   </Btn>
                 )}
             </div>
             {followupsLoading ? (
               <div className="flex items-center justify-center py-12">
-                <Loader2 size={24} className="animate-spin text-primary" />
+                <Loader2 size="1.5rem" className="animate-spin text-primary" />
               </div>
             ) : propertyFollowups.length === 0 ? (
               <EmptyState
-                icon={<BellRing size={28} />}
+                icon={<BellRing size="1.75rem" />}
                 title="پیگیری‌ای وجود ندارد"
                 description="هنوز پیگیری برای این ملک ثبت نشده است."
-                action={canManageFollowUps && canModifyProperty ? <Btn variant="primary" size="sm" onClick={() => navigate("create-followup")}><Plus size={13} />ثبت اولین پیگیری</Btn> : undefined}
+                action={canManageFollowUps && canModifyProperty ? <Btn variant="primary" size="sm" onClick={() => navigate("create-followup")}><Plus size="1rem" />ثبت اولین پیگیری</Btn> : undefined}
               />
             ) : (
               <div className="relative">
-                <div className="absolute right-5 top-0 bottom-0 w-px bg-border" />
+                <div className="absolute right-5 top-0 bottom-0 w-[0.0625rem] bg-border" />
                 <div className="space-y-4">
                   {propertyFollowups.map((fu) => (
                     <div key={fu.id} className="flex gap-4">
                       <div className="relative z-10 flex-shrink-0">
                         <div className={cx("w-10 h-10 rounded-xl flex items-center justify-center text-white", fu.type === "Call" ? "bg-blue-500" : fu.type === "Meeting" ? "bg-purple-500" : fu.type === "Email" ? "bg-slate-600" : "bg-emerald-500")}>
-                          {fu.type === "Call" ? <Phone size={14} /> : fu.type === "Meeting" ? <Users size={14} /> : fu.type === "Email" ? <Mail size={14} /> : <MapPin size={14} />}
+                          {fu.type === "Call" ? <Phone size="1rem" /> : fu.type === "Meeting" ? <Users size="1rem" /> : fu.type === "Email" ? <Mail size="1rem" /> : <MapPin size="1rem" />}
                         </div>
                       </div>
-                      <Card className="flex-1 p-4">
+                      <Card className="min-w-0 flex-1 p-4">
                         <div className="flex items-start justify-between gap-3">
-                          <div className="flex-1">
+                          <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2 mb-1 flex-wrap">{statusBadge(fu.type)}{statusBadge(fu.status)}{isFollowUpOverdue(fu) && <Badge label="از تاریخ گذشته" variant="danger" />}</div>
                             <h3 className="text-sm font-semibold">{fu.title}</h3>
                             <p className="text-xs text-muted-foreground mt-1">مخاطب: <strong>{fu.contact}</strong> · {fu.consultant} · {fu.date}</p>
@@ -955,12 +988,12 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
         )}
 
         {role !== "consultant" && tab === "تیکت" && (
-          <section id={PROPERTY_DETAIL_SECTIONS["تیکت"]} aria-label="تیکت" className="scroll-mt-28">
-            <div className="max-w-4xl space-y-4">
+          <section id={PROPERTY_DETAIL_SECTIONS["تیکت"]} aria-label="تیکت" className={PROPERTY_DETAIL_SECTION_CLASS}>
+            <div className="w-full min-w-0 space-y-4">
               <Card className="p-5">
                 <div className="flex items-center gap-2 mb-4">
                   <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                    <MessageSquare size={14} />
+                    <MessageSquare size="1rem" />
                   </div>
                   <div>
                     <h3 className="text-sm font-semibold">ثبت تیکت برای این ملک</h3>
@@ -969,40 +1002,40 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                     </p>
                   </div>
                 </div>
-                <PropertyTicketForm
+                {["admin", "general_manager", "internal_manager"].includes(role || "") ? <PropertyTicketForm
                   propertyId={property.id}
                   csrfToken={csrfToken}
                   onCreated={() => {
                     void loadPropertyTickets();
                   }}
-                />
+                /> : <p className="text-xs leading-6 text-muted-foreground">ثبت تیکت مرتبط با ملک فقط برای مدیر کل مجاز است. تیکت‌های قابل دسترس را در فهرست زیر می‌توانید بخوانید.</p>}
               </Card>
               <Card className="p-5">
-                <div className="flex items-center justify-between mb-4">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                   <h3 className="text-sm font-semibold">تیکت‌های این ملک</h3>
                   <Btn variant="secondary" size="sm" onClick={() => navigate("tickets-all")}>
-                    <ArrowUpRight size={13} />همه تیکت‌ها
+                    <ArrowUpRight size="1rem" />همه تیکت‌ها
                   </Btn>
                 </div>
                 {ticketsLoading ? (
                   <div className="flex items-center justify-center py-10">
-                    <Loader2 size={22} className="animate-spin text-primary" />
+                    <Loader2 size="1.375rem" className="animate-spin text-primary" />
                   </div>
                 ) : propertyTickets.length === 0 ? (
                   <EmptyState
-                    icon={<MessageSquare size={28} />}
+                    icon={<MessageSquare size="1.75rem" />}
                     title="تیکتی ثبت نشده است"
                     description="برای این ملک تا حالا تیکتی ثبت نشده است."
                   />
                 ) : (
                   <div className="space-y-3">
                     {propertyTickets.map((ticket) => (
-                      <div key={ticket.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-border p-3">
-                        <span className="font-mono text-[11px] text-muted-foreground">{ticket.ticketNumber || `#${ticket.id}`}</span>
+                      <div key={ticket.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-border p-3 bg-card">
+                        <span className="font-mono text-[0.875rem] text-muted-foreground">{ticket.ticketNumber || `#${ticket.id}`}</span>
                         <span className="text-sm font-medium truncate flex-1 min-w-32">{ticket.title}</span>
-                        <Badge label={ticket.statusLabel || ticket.status} variant="muted" />
+                        <Badge label={persianStatus(ticket.statusLabel || ticket.status)} variant="muted" />
                         <Badge label={ticket.priorityLabel || ticket.priority} variant="muted" />
-                        <span className="text-[11px] text-muted-foreground">
+                        <span className="text-[0.875rem] text-muted-foreground">
                           {formatJalaliDT(ticket.createdAt)}
                         </span>
                       </div>
@@ -1015,10 +1048,10 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
         )}
 
         {tab === "مالکان و نمایندگان" && (
-          <section id={PROPERTY_DETAIL_SECTIONS["مالکان و نمایندگان"]} aria-label="مالکان و نمایندگان" className="scroll-mt-28 max-w-4xl">
+          <section id={PROPERTY_DETAIL_SECTIONS["مالکان و نمایندگان"]} aria-label="مالکان و نمایندگان" className={PROPERTY_DETAIL_SECTION_CLASS}>
             <Card className="p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold">مالکان و نمایندگان ثبت‌شده (PropertyParty)</h3>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="text-sm font-semibold">مالکان و نمایندگان ثبت‌شده</h3>
                 {(property as Record<string, unknown>).propertyCaseId ? (
                   <Btn variant="secondary" size="sm" onClick={() => navigate("crm-property-register", Number((property as Record<string, unknown>).propertyCaseId))}>
                     ویرایش در کارشناسی پرونده
@@ -1030,16 +1063,16 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                 if (!rawParties.length) {
                   return (
                     <EmptyState
-                      icon={<Users size={26} />}
+                      icon={<Users size="1.625rem" />}
                       title="شخص مرتبطی ثبت نشده است"
-                      description="اطلاعات مالکان و نمایندگان از طریق مرحلهٔ کارشناسی پرونده ثبت می‌شود."
+                      description="اطلاعات مالکان و نمایندگان از مرحلهٔ کارشناسی پرونده یا فرم ویرایش ملک ثبت می‌شود."
                     />
                   );
                 }
                 return (
                   <div className="space-y-2.5">
                     {rawParties.map((party, idx) => (
-                      <div key={String(party.id || idx)} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3.5 text-xs">
+                      <div key={String(party.id || idx)} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3.5 text-xs bg-card">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             <strong className="text-sm font-semibold text-foreground">{String(party.fullName || party.full_name || "نامشخص")}</strong>
@@ -1061,12 +1094,13 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                   </div>
                 );
               })()}
+              <OwnershipHistory events={((property as Record<string, unknown>).ownershipHistory as OwnershipSummary[]|undefined)||[]}/>
             </Card>
           </section>
         )}
 
         {tab === "تاریخچه تغییرات" && (
-          <section id={PROPERTY_DETAIL_SECTIONS["تاریخچه تغییرات"]} aria-label="تاریخچه تغییرات" className="scroll-mt-28 max-w-4xl">
+          <section id={PROPERTY_DETAIL_SECTIONS["تاریخچه تغییرات"]} aria-label="تاریخچه تغییرات" className={PROPERTY_DETAIL_SECTION_CLASS}>
             <Card className="p-5 space-y-4">
               <h3 className="text-sm font-semibold">تاریخچهٔ تغییرات کارشناسی و بررسی ملک</h3>
               {(() => {
@@ -1076,7 +1110,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                 if (!historyRows.length && !archivedReports.length) {
                   return (
                     <EmptyState
-                      icon={<History size={26} />}
+                      icon={<History size="1.625rem" />}
                       title="تاریخچه‌ای ثبت نشده است"
                       description="سوابق بررسی مدیر و گزارش‌های بایگانی‌شدهٔ کارشناسی در این بخش نمایش داده می‌شوند."
                     />
@@ -1084,20 +1118,22 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
                 }
                 return (
                   <div className="space-y-3">
-                    {historyRows.map((entry, idx) => (
-                      <div key={String(entry.id || idx)} className="rounded-xl border border-border p-3.5 text-xs space-y-1">
+                    {historyRows.map((entry, idx) => {
+                      const history = propertyHistoryPresentation(entry);
+                      return (
+                      <div key={String(entry.id || idx)} className="rounded-xl border border-border p-3.5 text-xs space-y-1 bg-card">
                         <div className="flex flex-wrap justify-between gap-2 font-semibold text-foreground">
-                          <span>{String(entry.title || entry.decisionDisplay || entry.decision || "رویداد بررسی")}</span>
+                          <span>{history.title}</span>
                           <span className="text-muted-foreground">
-                            {entry.at ? formatJalaliDT(String(entry.at)) : "نامشخص"}
+                            {history.at ? formatJalaliDT(String(history.at)) : "نامشخص"}
                           </span>
                         </div>
                         <div className="text-muted-foreground">
-                          نسخه: {formatFaInt(entry.version as number | string | null)} · ثبت‌کننده: {String(entry.actor || entry.reviewedBy || entry.submittedBy || "سامانه")}
+                          نسخه: {formatFaInt(history.version as number | string | null)} · ثبت‌کننده: {history.actor}
                           {entry.reason ? ` · توضیح: ${String(entry.reason)}` : ""}
                         </div>
                       </div>
-                    ))}
+                    );})}
                     {archivedReports.map((rep, idx) => (
                       <div key={`arch-${idx}`} className="rounded-xl border border-amber-500/35 bg-amber-500/5 p-3.5 text-xs space-y-1">
                         <div className="flex flex-wrap justify-between gap-2 font-semibold text-foreground">
@@ -1140,7 +1176,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
         title="بایگانی ملک؟" 
         message="این ملک بایگانی شده و از فایل‌های فعال مخفی می‌شود. بعداً قابل بازیابی است." 
         onConfirm={() => { 
-          if (property) onArchive(String(property.id));
+          if (property) onArchive?.(String(property.id));
           setConfirmArchive(false); 
         }} 
         onCancel={() => setConfirmArchive(false)} 
@@ -1151,7 +1187,7 @@ function PropertyDetail({ navigate, role, property, currentUserId, csrfToken, on
         title="حذف ملک؟" 
         message="این ملک و تمام داده‌های مرتبط با آن برای همیشه حذف خواهند شد. این عملیات غیرقابل بازگشت است." 
         onConfirm={() => { 
-          if (property) onDelete(String(property.id));
+          if (property) onDelete?.(String(property.id));
           setConfirmDelete(false); 
         }} 
         onCancel={() => setConfirmDelete(false)} 

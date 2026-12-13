@@ -1,10 +1,13 @@
 from decimal import Decimal
+import uuid
 
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.utils import timezone
 
 from apps.accounts.models import ScopeAlias
+from apps.common.numbering import NumberedModelMixin
 
 
 class LegacyReviewStatus(models.TextChoices):
@@ -38,16 +41,39 @@ class Contact(models.Model):
 
 
 class ContactPhone(models.Model):
+    def validate_phone_uniqueness(self, policy):
+        from django.core.exceptions import ValidationError
+        from .phones import is_contact_mobile
+        if self.contact_id and type(self).objects.filter(contact_id=self.contact_id, normalized_phone=self.normalized_phone).exclude(pk=self.pk).exists():
+            raise ValidationError({"phone": "یک شماره تماس بیش از یک بار برای این شخص وارد شده است."})
+        previous = type(self).objects.filter(pk=self.pk).values("contact_id", "normalized_phone").first() if self.pk else None
+        unchanged = previous and previous["contact_id"] == self.contact_id and previous["normalized_phone"] == self.normalized_phone
+        if policy.prevent_duplicate_contact_mobile and is_contact_mobile(self.normalized_phone) and not unchanged:
+            if type(self).objects.filter(normalized_phone=self.normalized_phone).exclude(contact_id=self.contact_id).exists():
+                raise ValidationError({"phone": "این شماره موبایل قبلاً برای شخص دیگری ثبت شده است؛ شخص موجود را انتخاب کنید یا شماره دیگری وارد کنید."})
+
+    def clean(self):
+        from .phones import normalize_phone
+        from .workflow_policy import cached_settings
+        super().clean()
+        self.normalized_phone = normalize_phone(self.phone)
+        self.validate_phone_uniqueness(cached_settings())
+
     def save(self, *args, **kwargs):
         from django.core.exceptions import ValidationError
+        from django.db import transaction
         from .phones import normalize_phone
+        from .workflow_policy import locked_settings
 
         self.normalized_phone = normalize_phone(self.phone)
         if not self.normalized_phone:
             raise ValidationError({"phone": "شماره تماس باید شامل رقم باشد."})
         if kwargs.get("update_fields") is not None:
             kwargs["update_fields"] = set(kwargs["update_fields"]) | {"normalized_phone"}
-        super().save(*args, **kwargs)
+        with transaction.atomic():
+            policy = locked_settings()
+            self.validate_phone_uniqueness(policy)
+            super().save(*args, **kwargs)
 
     contact = models.ForeignKey(Contact, on_delete=models.CASCADE, related_name="phones", verbose_name="شخص")
     phone = models.CharField(max_length=32, verbose_name="شماره تماس")
@@ -91,6 +117,8 @@ class LeadSource(models.TextChoices):
     OWNER_REFERRAL = "OWNER_REFERRAL", "مراجعه یا تماس مالک"
     ADVISOR_NETWORK = "ADVISOR_NETWORK", "شبکه ارتباطی مشاور"
     PORTAL = "PORTAL", "پرتال و آگهی"
+    DIVAR = "DIVAR", "دیوار"
+    SHEYPOOR = "SHEYPOOR", "شیپور"
     REFERRAL = "REFERRAL", "معرفی"
     WALK_IN = "WALK_IN", "حضوری"
     OTHER = "OTHER", "سایر"
@@ -117,20 +145,29 @@ class AcceptanceStatus(models.TextChoices):
     WITHDRAWAL_PENDING = "WITHDRAWAL_PENDING", "در انتظار تصمیم انصراف"
 
 
-class PropertyRegistrationRequest(ScopeAlias, models.Model):
+class PropertyRegistrationRequest(NumberedModelMixin, ScopeAlias, models.Model):
+    def get_lead_source_display(self):
+        from apps.basics.channels import channel_label
+        return channel_label("incoming", self.lead_source)
+
     code = models.CharField(max_length=40, unique=True, db_index=True, verbose_name="کد پرونده")
     contact = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name="property_cases", verbose_name="شخص مرتبط")
     description = models.TextField(blank=True, verbose_name="شرح اولیه")
-    lead_source = models.CharField(max_length=30, choices=LeadSource.choices, default=LeadSource.OWNER_REFERRAL, blank=True, verbose_name="منبع سرنخ")
+    lead_source = models.CharField(max_length=30, default=LeadSource.OWNER_REFERRAL, blank=True, verbose_name="منبع سرنخ")
     property_title = models.CharField(max_length=255, blank=True, verbose_name="عنوان ملک")
     legacy_scope_id = models.PositiveIntegerField(null=True, blank=True, editable=False)
     sales_range = models.ForeignKey("accounts.SalesRange", on_delete=models.PROTECT, null=True, blank=True, related_name="property_cases", verbose_name="رنج مسئول")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_property_cases", verbose_name="ثبت‌کننده")
     lead_status = models.CharField(max_length=20, choices=LeadStatus.choices, default=LeadStatus.PENDING, verbose_name="وضعیت پذیرش مدیر")
     lead_accepted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="accepted_property_cases", verbose_name="پذیرنده اولیه")
+    lead_auto_accepted = models.BooleanField(default=False, editable=False, verbose_name="پذیرش خودکار بر اساس تنظیمات")
     lead_accepted_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان پذیرش اولیه")
     acceptance_status = models.CharField(max_length=30, choices=AcceptanceStatus.choices, default=AcceptanceStatus.UNASSIGNED, verbose_name="وضعیت پذیرش مسئول")
     assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="assigned_property_cases", verbose_name="مسئول فعلی")
+    case_owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="owned_property_cases")
+    completed_at = models.DateTimeField(null=True, blank=True)
+    completed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="completed_property_cases")
+    appraisal_cycle = models.PositiveIntegerField(default=1)
     assigned_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان ارجاع")
     accepted_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان پذیرش مسئول")
     due_at = models.DateTimeField(null=True, blank=True, verbose_name="موعد انجام")
@@ -158,14 +195,37 @@ class PropertyRegistrationRequest(ScopeAlias, models.Model):
         return self.code
 
 
-class RegistrationRequestDealType(models.Model):
-    registration_request = models.ForeignKey(PropertyRegistrationRequest, on_delete=models.CASCADE, related_name="desired_deal_types", verbose_name="پرونده ثبت ملک")
-    deal_type = models.ForeignKey("basics.DealType", on_delete=models.PROTECT, related_name="registration_requests", verbose_name="نوع معامله")
+class UnrangedAppraisalInstruction(models.Model):
+    """Explicit new one-shot commission, independent of historical/ranged cases."""
+    case = models.OneToOneField(PropertyRegistrationRequest, on_delete=models.CASCADE, related_name='unranged_instruction')
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='unranged_appraisal_instructions')
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='submitted_unranged_appraisals')
+
+
+class UnrangedAppraisalRequirement(models.Model):
+    instruction = models.ForeignKey(UnrangedAppraisalInstruction, on_delete=models.CASCADE, related_name='requirements')
+    deal_type_version = models.ForeignKey('basics.DealTypeVersion', on_delete=models.PROTECT, related_name='unranged_appraisal_requirements')
 
     class Meta:
-        verbose_name = "نوع عرضه مطلوب"
-        verbose_name_plural = "انواع عرضه مطلوب"
-        constraints = [models.UniqueConstraint(fields=["registration_request", "deal_type"], name="uq_case_deal_type")]
+        constraints = [models.UniqueConstraint(fields=['instruction', 'deal_type_version'], name='uq_unranged_appraisal_version')]
+
+
+class AppraisalCycle(models.Model):
+    case = models.ForeignKey(PropertyRegistrationRequest, on_delete=models.CASCADE, related_name="cycles")
+    number = models.PositiveIntegerField()
+    appraiser = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    case_owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="owned_appraisal_cycles")
+    due_at = models.DateTimeField(null=True)
+    started_at = models.DateTimeField(default=timezone.now)
+    completed_at = models.DateTimeField(null=True)
+    reason = models.TextField(blank=True)
+    snapshot = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["case", "number"], name="uq_appraisal_cycle")]
+
+
 
 
 class PropertyAppraisal(models.Model):
@@ -229,6 +289,7 @@ class AssignmentHistory(models.Model):
         EXTENSION_REJECTED = "EXTENSION_REJECTED", "رد تمدید"
         SCOPE_TRANSFERRED = "SCOPE_TRANSFERRED", "انتقال رنج"
 
+    responsibility = models.CharField(max_length=20, default="APPRAISER", choices=[("APPRAISER", "کارشناس"), ("CASE_OWNER", "مسئول پرونده")])
     subject_type = models.CharField(max_length=20, choices=SubjectType.choices, verbose_name="نوع موضوع")
     property_case = models.ForeignKey(PropertyRegistrationRequest, on_delete=models.CASCADE, null=True, blank=True, related_name="assignment_history", verbose_name="پرونده ملک")
     inquiry = models.ForeignKey("crm.Inquiry", on_delete=models.CASCADE, null=True, blank=True, related_name="assignment_history", verbose_name="درخواست متقاضی")
@@ -294,7 +355,7 @@ class ConsultantWithdrawalRequest(models.Model):
         ordering = ["-requested_at"]
 
 
-class Inquiry(ScopeAlias, models.Model):
+class Inquiry(NumberedModelMixin, ScopeAlias, models.Model):
     code = models.CharField(max_length=40, unique=True, db_index=True, verbose_name="کد درخواست")
     contact = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name="inquiries", verbose_name="متقاضی")
     description = models.TextField(blank=True, verbose_name="شرح اولیه")
@@ -303,6 +364,7 @@ class Inquiry(ScopeAlias, models.Model):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_inquiries", verbose_name="ثبت‌کننده")
     lead_status = models.CharField(max_length=20, choices=LeadStatus.choices, default=LeadStatus.PENDING, verbose_name="وضعیت پذیرش مدیر")
     lead_accepted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="accepted_inquiries", verbose_name="پذیرنده اولیه")
+    lead_auto_accepted = models.BooleanField(default=False, editable=False, verbose_name="پذیرش خودکار بر اساس تنظیمات")
     lead_accepted_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان پذیرش اولیه")
     acceptance_status = models.CharField(max_length=30, choices=AcceptanceStatus.choices, default=AcceptanceStatus.UNASSIGNED, verbose_name="وضعیت پذیرش مسئول")
     assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="assigned_inquiries", verbose_name="مسئول فعلی")
@@ -344,7 +406,7 @@ class InquiryPreference(models.Model):
     class Meta:
         verbose_name = "نیاز و بودجه متقاضی"
         verbose_name_plural = "نیازها و بودجه‌های متقاضی"
-        constraints = [models.UniqueConstraint(fields=["inquiry", "deal_type"], name="uq_inquiry_preference_deal_type")]
+
 
 
 class Introduction(models.Model):
@@ -359,6 +421,8 @@ class Introduction(models.Model):
 
     inquiry = models.ForeignKey(Inquiry, on_delete=models.CASCADE, related_name="introductions", verbose_name="درخواست متقاضی")
     property_file = models.ForeignKey("listings.PropertyFile", on_delete=models.PROTECT, db_column="listing_id", related_name="introductions", verbose_name="فایل")
+    preference = models.ForeignKey(InquiryPreference, null=True, blank=True, on_delete=models.SET_NULL, related_name="introductions", editable=False)
+    preference_id_snapshot = models.PositiveBigIntegerField(null=True, blank=True, editable=False)
     introduced_terms_snapshot = models.JSONField(default=dict, blank=True, verbose_name="تصویر شرایط هنگام معرفی")
     introduced_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_introductions", verbose_name="معرفی‌کننده")
     buyer_consultant = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="buyer_introductions", verbose_name="مشاور متقاضی")
@@ -376,6 +440,18 @@ class Introduction(models.Model):
             kwargs["property_file"] = kwargs.pop("listing")
         super().__init__(*args, **kwargs)
 
+    def save(self, *args, **kwargs):
+        if self._state.adding and self.preference_id_snapshot is None:
+            if self.preference_id:
+                self.preference_id_snapshot = self.preference_id
+            elif self.inquiry_id and self.property_file_id:
+                # Legacy callers are safe only when the need identity is unique.
+                ids = list(InquiryPreference.objects.filter(inquiry_id=self.inquiry_id,
+                    deal_type_id=self.property_file.deal_type_id).values_list('pk', flat=True)[:2])
+                if len(ids) == 1:
+                    self.preference_id = self.preference_id_snapshot = ids[0]
+        super().save(*args, **kwargs)
+
     @property
     def listing(self):
         return self.property_file
@@ -388,12 +464,13 @@ class Introduction(models.Model):
         verbose_name = "معرفی فایل"
         verbose_name_plural = "معرفی‌های فایل"
         ordering = ["-created_at"]
-        constraints = [models.UniqueConstraint(fields=["inquiry", "property_file"], condition=models.Q(status="OPEN"), name="uq_open_introduction_pair")]
+        constraints = [models.UniqueConstraint(fields=["inquiry", "preference_id_snapshot", "property_file"], condition=models.Q(status="OPEN"), nulls_distinct=False, name="uq_open_introduction_need_file")]
 
 
 class Viewing(models.Model):
     class Result(models.TextChoices):
         PENDING = "PENDING", "در انتظار نتیجه"
+        CANCELLED = "CANCELLED", "لغوشده"
         INTERESTED = "INTERESTED", "مورد پسند"
         NOT_INTERESTED = "NOT_INTERESTED", "مورد پسند نیست"
 
@@ -405,6 +482,9 @@ class Viewing(models.Model):
     notes = models.TextField(blank=True, verbose_name="یادداشت نتیجه")
     task = models.ForeignKey("tasks.Task", on_delete=models.SET_NULL, null=True, blank=True, related_name="viewings", verbose_name="وظیفه مرتبط")
     completed_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان ثبت نتیجه")
+    cancelled_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان لغو")
+    cancellation_reason = models.TextField(blank=True, verbose_name="دلیل لغو")
+    reschedule_history = models.JSONField(default=list, blank=True, verbose_name="سابقه تغییر زمان")
     version = models.PositiveIntegerField(default=1, verbose_name="نسخه")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاریخ ایجاد")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="تاریخ بروزرسانی")
@@ -430,8 +510,11 @@ class Deal(models.Model):
     assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="assigned_deals", verbose_name="مسئول مذاکره")
     deal_type_version = models.ForeignKey("basics.DealTypeVersion", on_delete=models.PROTECT, null=True, blank=True, related_name="deals", verbose_name="نسخه نوع معامله")
     stage = models.CharField(max_length=20, choices=Stage.choices, default=Stage.NEGOTIATION, verbose_name="مرحله")
+    result_only = models.BooleanField(default=False, editable=False, verbose_name="نتیجه بدون قرارداد")
     result_notes = models.TextField(blank=True, verbose_name="توضیحات نتیجه")
     closure_reason = models.TextField(blank=True, verbose_name="دلیل عدم توافق")
+    meeting_at = models.DateTimeField(null=True, blank=True, verbose_name="شروع جلسه مذاکره")
+    meeting_ends_at = models.DateTimeField(null=True, blank=True, verbose_name="پایان جلسه مذاکره")
     started_at = models.DateTimeField(auto_now_add=True, verbose_name="زمان شروع")
     closed_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان بستن")
     version = models.PositiveIntegerField(default=1, verbose_name="نسخه")
@@ -456,16 +539,9 @@ class Deal(models.Model):
 
 
 class DealParticipant(models.Model):
-    class Role(models.TextChoices):
-        BUYER = "BUYER", "خریدار"
-        SELLER = "SELLER", "فروشنده"
-        TENANT = "TENANT", "مستأجر"
-        LANDLORD = "LANDLORD", "موجر"
-        REPRESENTATIVE = "REPRESENTATIVE", "نماینده"
-
     deal = models.ForeignKey(Deal, on_delete=models.CASCADE, related_name="participants", verbose_name="پرونده مذاکره")
     contact = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name="deal_participations", verbose_name="شخص")
-    participant_role = models.CharField(max_length=20, choices=Role.choices, verbose_name="نقش در معامله")
+    participant_role = models.CharField(max_length=64, verbose_name="نقش در معامله")
     is_primary = models.BooleanField(default=False, verbose_name="طرف اصلی")
 
     class Meta:
@@ -474,21 +550,76 @@ class DealParticipant(models.Model):
         constraints = [models.UniqueConstraint(fields=["deal", "contact", "participant_role"], name="uq_deal_participant")]
 
 
-class Contract(models.Model):
+class ContractVersionConfiguration(models.Model):
+    result_only = models.BooleanField(default=False, verbose_name="فقط ثبت نتیجه")
+    deal_type_version = models.OneToOneField("basics.DealTypeVersion", on_delete=models.CASCADE, related_name="contract_configuration", verbose_name="نسخه معامله")
+    layout = models.JSONField(default=dict, verbose_name="ساختار فرم قرارداد")
+    general_terms = models.JSONField(default=dict, blank=True, verbose_name="بندهای عمومی نسخه")
+    revision = models.PositiveIntegerField(default=1, verbose_name="نسخه تنظیمات")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "تنظیمات قرارداد نسخه معامله"
+        verbose_name_plural = "تنظیمات قرارداد نسخه‌های معامله"
+
+
+class ContractTermsTemplate(models.Model):
+    deal_type = models.OneToOneField("basics.DealType", on_delete=models.PROTECT, related_name="contract_terms_template", verbose_name="نوع معامله")
+    title = models.CharField(max_length=200, verbose_name="عنوان الگو")
+    body = models.TextField(max_length=50000, verbose_name="بندهای عمومی قرارداد", help_text="متن مصوب مجموعه؛ هر بند در یک خط. فقط قراردادهای جدید از تغییرات استفاده می‌کنند.")
+    body_document = models.JSONField(default=dict, blank=True, verbose_name="متن قالب‌بندی‌شده")
+    section_templates = models.JSONField(default=dict, blank=True, verbose_name="متن بخش‌های مخصوص معامله")
+    is_active = models.BooleanField(default=True, verbose_name="استفاده در قراردادهای جدید")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="آخرین ویرایش")
+
+    class Meta:
+        verbose_name = "الگوی شرایط عمومی قرارداد"
+        verbose_name_plural = "الگوهای شرایط عمومی قرارداد"
+
+    def clean(self):
+        super().clean()
+        if self.deal_type_id:
+            from .services.contract_layout import validate_section_templates, layout_for_version
+            version = self.deal_type.versions.filter(status="PUBLISHED").order_by("-version_number").first()
+            validate_section_templates(None, self.section_templates, layout_for_version(version) if version else None)
+
+    def __str__(self):
+        return self.title
+
+
+class Contract(NumberedModelMixin, models.Model):
+    business_number_field = "contract_number"
+
     class Status(models.TextChoices):
         DRAFT = "DRAFT", "پیش‌نویس"
         SIGNING = "SIGNING", "در حال امضا"
         FINALIZED = "FINALIZED", "قطعی"
+        CANCELLED = "CANCELLED", "لغوشده"
 
-    deal = models.OneToOneField(Deal, on_delete=models.PROTECT, related_name="contract", verbose_name="پرونده مذاکره")
+    deal = models.ForeignKey(Deal, on_delete=models.PROTECT, related_name="contracts", verbose_name="پرونده مذاکره")
+    display_name = models.CharField(max_length=100, blank=True, verbose_name="نام نمایشی قرارداد")
     contract_number = models.CharField(max_length=60, unique=True, db_index=True, verbose_name="شماره قرارداد")
     deal_type_version = models.ForeignKey("basics.DealTypeVersion", on_delete=models.PROTECT, null=True, blank=True, related_name="contracts", verbose_name="نسخه نوع معامله")
+    terms_schema_snapshot = models.JSONField(default=dict, blank=True, verbose_name="تعریف ثابت شرایط مالی")
+    details_schema_snapshot = models.JSONField(default=dict, blank=True, verbose_name="تعریف ثابت فرم قرارداد")
+    contract_details = models.JSONField(default=dict, blank=True, verbose_name="جزئیات اختصاصی و ملک قرارداد")
+    payment_schedule = models.JSONField(default=list, blank=True, verbose_name="جدول تعهدات پرداخت")
+    registration_details = models.JSONField(default=dict, blank=True, verbose_name="مشخصات ثبتی قرارداد")
+    subject_text = models.TextField(max_length=50000, blank=True, verbose_name="متن موضوع قرارداد")
+    content_documents = models.JSONField(default=dict, blank=True, verbose_name="قالب‌بندی شرایط قرارداد")
+    specific_terms = models.TextField(max_length=50000, blank=True, verbose_name="شرایط اختصاصی قرارداد")
+    payment_terms = models.TextField(max_length=10000, blank=True, verbose_name="نحوه و شرایط پرداخت")
+    content_history = models.JSONField(default=list, blank=True, verbose_name="تاریخچه متن شرایط")
+    general_terms_snapshot = models.JSONField(default=dict, blank=True, verbose_name="نسخه ثابت بندهای عمومی")
     terms_snapshot = models.JSONField(default=dict, blank=True, verbose_name="تصویر شرایط قرارداد")
     terms_history = models.JSONField(default=list, blank=True, verbose_name="تاریخچه شرایط قرارداد")
     sale_price = models.DecimalField(max_digits=18, decimal_places=0, null=True, blank=True, verbose_name="مبلغ فروش")
     deposit = models.DecimalField(max_digits=18, decimal_places=0, null=True, blank=True, verbose_name="مبلغ ودیعه")
     monthly_rent = models.DecimalField(max_digits=18, decimal_places=0, null=True, blank=True, verbose_name="اجاره ماهانه")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT, verbose_name="وضعیت")
+    cancellation_reason = models.TextField(max_length=2000, blank=True, verbose_name="دلیل لغو پیش‌نویس")
+    cancelled_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان لغو")
+    cancelled_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="cancelled_contracts", verbose_name="لغوکننده")
     signed_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان تکمیل امضاها")
     effective_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان اثر")
     finalized_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان قطعی‌سازی")
@@ -499,6 +630,7 @@ class Contract(models.Model):
     updated_at = models.DateTimeField(auto_now=True, verbose_name="تاریخ بروزرسانی")
 
     class Meta:
+        constraints = [models.UniqueConstraint(fields=["deal"], condition=~models.Q(status="CANCELLED"), name="uq_active_contract_per_deal")]
         verbose_name = "قرارداد"
         verbose_name_plural = "قراردادها"
         ordering = ["-created_at"]
@@ -507,13 +639,23 @@ class Contract(models.Model):
 class ContractParty(models.Model):
     contract = models.ForeignKey(Contract, on_delete=models.CASCADE, related_name="parties", verbose_name="قرارداد")
     contact = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name="contract_parties", verbose_name="شخص")
-    party_role = models.CharField(max_length=30, verbose_name="نقش در قرارداد")
+    party_role = models.CharField(max_length=64, verbose_name="نقش در قرارداد")
     identity_snapshot = models.JSONField(default=dict, blank=True, verbose_name="تصویر هویت هنگام تنظیم")
 
     class Meta:
         verbose_name = "طرف قرارداد"
         verbose_name_plural = "طرفین قرارداد"
         constraints = [models.UniqueConstraint(fields=["contract", "contact", "party_role"], name="uq_contract_party")]
+
+
+class ContractRepresentation(models.Model):
+    principal = models.ForeignKey(ContractParty, on_delete=models.CASCADE, related_name='representation_links')
+    representative = models.ForeignKey(ContractParty, on_delete=models.CASCADE, related_name='authority_links')
+    authority = models.TextField()
+    signature_policy = models.CharField(max_length=20, choices=[('principal', 'امضای اصیل'), ('representative', 'امضای نماینده'), ('both', 'امضای هر دو')], default='principal')
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['principal', 'representative'], name='uq_contract_representation')]
 
 
 class ContractSignature(models.Model):
@@ -597,13 +739,15 @@ class CommissionPolicyVersion(models.Model):
 
 class Commission(models.Model):
     class Status(models.TextChoices):
+        CANCELLED = "CANCELLED", "لغوشده"
         PENDING = "PENDING", "در انتظار تأیید"
         APPROVED = "APPROVED", "تأیید شده"
         PARTIALLY_PAID = "PARTIALLY_PAID", "وصول جزئی"
         PAID = "PAID", "تسویه‌شده"
 
-    contract = models.ForeignKey(Contract, on_delete=models.PROTECT, related_name="commissions", verbose_name="قرارداد")
-    debtor_contact = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name="commissions", verbose_name="بدهکار")
+    contract = models.ForeignKey(Contract, on_delete=models.PROTECT, null=True, blank=True, related_name="commissions", verbose_name="قرارداد")
+    result_deal = models.OneToOneField(Deal, on_delete=models.PROTECT, null=True, blank=True, related_name="result_commission", verbose_name="نتیجه موفق")
+    debtor_contact = models.ForeignKey(Contact, on_delete=models.PROTECT, null=True, blank=True, related_name="commissions", verbose_name="بدهکار")
     policy_version = models.ForeignKey(CommissionPolicyVersion, on_delete=models.PROTECT, null=True, blank=True, related_name="commissions", verbose_name="نسخه سیاست")
     calculation_snapshot = models.JSONField(default=dict, blank=True, verbose_name="تصویر محاسبه")
     calculated_amount = models.DecimalField(max_digits=18, decimal_places=0, default=0, verbose_name="مبلغ محاسبه‌شده")
@@ -619,13 +763,15 @@ class Commission(models.Model):
         verbose_name = "مطالبه کمیسیون"
         verbose_name_plural = "مطالبات کمیسیون"
         ordering = ["-created_at"]
-        constraints = [models.UniqueConstraint(fields=["contract", "debtor_contact"], name="uq_commission_contract_debtor")]
+        constraints = [models.UniqueConstraint(fields=["contract", "debtor_contact"], condition=~models.Q(status="CANCELLED"), name="uq_commission_contract_debtor"),
+                       models.CheckConstraint(condition=(models.Q(contract__isnull=False, result_deal__isnull=True, debtor_contact__isnull=False) | models.Q(contract__isnull=True, result_deal__isnull=False)), name="commission_exactly_one_source")]
 
 
 class CommissionShare(models.Model):
     class BeneficiaryType(models.TextChoices):
         USER = "USER", "کاربر"
         COMPANY = "COMPANY", "مجموعه"
+        ROLE = "ROLE", "سهم جمعی نقش"
 
     class Status(models.TextChoices):
         PENDING = "PENDING", "در انتظار تأیید"
@@ -636,6 +782,7 @@ class CommissionShare(models.Model):
     commission = models.ForeignKey(Commission, on_delete=models.CASCADE, related_name="shares", verbose_name="مطالبه کمیسیون")
     beneficiary_type = models.CharField(max_length=20, choices=BeneficiaryType.choices, default=BeneficiaryType.USER, verbose_name="نوع ذی‌نفع")
     beneficiary_user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="commission_shares", verbose_name="ذی‌نفع")
+    beneficiary_role = models.CharField(max_length=40, blank=True, verbose_name="نقش ذی‌نفع جمعی")
     share_percent = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True, verbose_name="درصد سهم")
     amount = models.DecimalField(max_digits=18, decimal_places=0, default=0, verbose_name="مبلغ سهم")
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING, verbose_name="وضعیت")
@@ -716,6 +863,16 @@ class CommandReceipt(models.Model):
 
 
 class WorkflowSettings(models.Model):
+    staff_ai_refresh_hours = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1), MaxValueValidator(720)], verbose_name="فاصله تحلیل مجدد کارمندان (ساعت)")
+    listing_sms_title_template = models.CharField(max_length=500, default="#deal_type#", verbose_name="قالب عنوان پیامک مالکین عرضه")
+    notification_preferences = models.JSONField(default=dict, blank=True, verbose_name="فعال‌سازی انواع اعلان")
+    automation_preferences = models.JSONField(default=dict, blank=True, verbose_name="متن و وضعیت کارهای خودکار")
+    automatic_followups_enabled = models.BooleanField(default=True, verbose_name="ساخت پیگیری خودکار")
+    automatic_tasks_enabled = models.BooleanField(default=True, verbose_name="ساخت وظیفه خودکار")
+    prevent_duplicate_contact_mobile = models.BooleanField(default=True, verbose_name="جلوگیری از ثبت موبایل تکراری اشخاص")
+    auto_accept_property_leads = models.BooleanField(default=False, verbose_name="تأیید خودکار سرنخ ملک")
+    auto_accept_inquiries = models.BooleanField(default=False, verbose_name="تأیید خودکار تقاضای ملک")
+    hide_supply_during_negotiation = models.BooleanField(default=True, verbose_name="پنهان‌کردن ملک از عرضه هنگام مذاکره")
     assignment_waiting_hours = models.PositiveIntegerField(default=48, verbose_name="مهلت پاسخ ارجاع (ساعت)")
     default_assignment_due_days = models.PositiveIntegerField(default=5, verbose_name="مهلت پیش‌فرض انجام ارجاع (روز)")
     withdrawal_decision_note_required = models.BooleanField(default=False, verbose_name="الزام دلیل تصمیم انصراف")
@@ -732,8 +889,32 @@ class WorkflowSettings(models.Model):
         return "تنظیمات جریان کار"
 
     def save(self, *args, **kwargs):
+        from django.db import transaction
+        from .workflow_policy import validate_policy_change, invalidate_policy
+        from apps.notifications.policy import validate_preferences
+        validate_preferences(self.notification_preferences)
+        from .automation import validate_preferences as validate_automation
+        validate_automation(self.automation_preferences)
+        from .listing_sms_template import validate_listing_sms_template
+        validate_listing_sms_template(self.listing_sms_title_template)
         self.pk = 1
-        super().save(*args, **kwargs)
+        with transaction.atomic():
+            previous = type(self).objects.select_for_update().filter(pk=1).first()
+            validate_policy_change(self, previous)
+            if kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = set(kwargs["update_fields"]) | {"updated_at"}
+            super().save(*args, **kwargs)
+            transaction.on_commit(invalidate_policy, robust=True)
+
+    def clean(self):
+        from apps.notifications.policy import validate_preferences
+        validate_preferences(self.notification_preferences)
+        from .automation import validate_preferences as validate_automation
+        validate_automation(self.automation_preferences)
+        from .listing_sms_template import validate_listing_sms_template
+        validate_listing_sms_template(self.listing_sms_title_template)
+        from .workflow_policy import validate_policy_change
+        validate_policy_change(self, type(self).objects.filter(pk=1).first())
 
     @classmethod
     def load(cls):
@@ -742,3 +923,130 @@ class WorkflowSettings(models.Model):
 
 
 PropertyContact = PropertyParty
+
+
+class PersonalCaseName(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    property_case = models.ForeignKey(PropertyRegistrationRequest, null=True, blank=True, on_delete=models.CASCADE, related_name="personal_names")
+    inquiry = models.ForeignKey(Inquiry, null=True, blank=True, on_delete=models.CASCADE, related_name="personal_names")
+    name = models.CharField(max_length=100)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=(models.Q(property_case__isnull=False, inquiry__isnull=True) | models.Q(property_case__isnull=True, inquiry__isnull=False)), name="personal_name_one_case"),
+            models.UniqueConstraint(fields=["user", "property_case"], name="personal_name_user_property"),
+            models.UniqueConstraint(fields=["user", "inquiry"], name="personal_name_user_inquiry"),
+        ]
+
+
+class InquiryShareLink(models.Model):
+    inquiry = models.ForeignKey(Inquiry, on_delete=models.CASCADE, related_name='share_links')
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    introductions = models.ManyToManyField(Introduction, related_name='share_links')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='inquiry_share_links')
+    request_key = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['inquiry','created_by','request_key'], name='uq_inquiry_share_request')]
+
+
+class SmsNotification(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "در صف"
+        PROCESSING = "processing", "در حال ارسال"
+        SENT = "sent", "پذیرفته‌شده توسط سرویس"
+        FAILED = "failed", "ناموفق"
+        UNKNOWN = "unknown", "نتیجه نامشخص"
+        SKIPPED = "skipped", "ارسال نشد"
+
+    event_key = models.CharField(max_length=180, unique=True)
+    kind = models.CharField(max_length=40, choices=[("assignment", "تعیین کارشناس برای مشتری"), ("expert", "ارجاع به کارشناس"), ("reception", "سرنخ جدید برای کارتابل پذیرش"), ("share", "ارسال لینک معرفی‌ها"), ("listing", "ثبت فایل عرضه برای مالک"), ("negotiation", "زمان مذاکره مدیر کل")])
+    subject_type = models.CharField(max_length=20)
+    subject_id = models.PositiveBigIntegerField()
+    subject_version = models.PositiveIntegerField(default=1)
+    sales_range_id_snapshot = models.PositiveBigIntegerField(null=True, blank=True, db_index=True, editable=False)
+    assignee_id_snapshot = models.PositiveBigIntegerField(null=True, blank=True)
+    recipient = models.CharField(max_length=32, blank=True, verbose_name="گیرنده")
+    payload_encrypted = models.TextField(blank=True, editable=False)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING, db_index=True)
+    provider = models.CharField(max_length=16, blank=True)
+    error_code = models.CharField(max_length=64, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        verbose_name = "پیامک اطلاع‌رسانی"
+        verbose_name_plural = "آرشیو پیامک‌های اطلاع‌رسانی"
+
+
+class InquiryResponsibility(models.Model):
+    """Canonical assignment for a persisted need and range; routes are coverage."""
+    inquiry = models.ForeignKey(Inquiry, on_delete=models.CASCADE, related_name='responsibilities')
+    preference = models.ForeignKey(InquiryPreference, null=True, on_delete=models.SET_NULL, related_name='responsibilities')
+    preference_id_snapshot = models.PositiveBigIntegerField(editable=False)
+    sales_range = models.ForeignKey('accounts.SalesRange', on_delete=models.PROTECT, related_name='inquiry_responsibilities')
+    assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='inquiry_responsibilities')
+    state = models.CharField(max_length=24, default='AWAITING_AGENT', db_index=True)
+    active = models.BooleanField(default=True)
+    accepted = models.BooleanField(default=False, editable=False)
+    version = models.PositiveIntegerField(default=1)
+    task = models.OneToOneField('tasks.Task', null=True, blank=True, on_delete=models.SET_NULL, related_name='inquiry_responsibility')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['preference', 'sales_range'], name='uq_inquiry_responsibility_need_range')]
+
+
+class InquiryResponsibilityEvent(models.Model):
+    responsibility = models.ForeignKey(InquiryResponsibility, on_delete=models.CASCADE, related_name='events')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
+    before = models.JSONField(default=dict)
+    after = models.JSONField(default=dict)
+    reason = models.CharField(max_length=200)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class RangeRoute(models.Model):
+    """Coverage projection for inquiries; independent assignment for supply."""
+    class State(models.TextChoices):
+        NO_MATCH = 'NO_MATCH', 'بدون رنج منطبق'
+        AWAITING_RANGE = 'AWAITING_RANGE', 'نیازمند انتخاب رنج'
+        AWAITING_AGENT = 'AWAITING_AGENT', 'نیازمند انتخاب کارشناس'
+        ASSIGNED = 'ASSIGNED', 'ارجاع‌شده'
+        REVIEW = 'REVIEW', 'نیازمند بازبینی'
+
+    inquiry = models.ForeignKey(Inquiry, null=True, blank=True, on_delete=models.CASCADE, related_name='range_routes')
+    listing = models.ForeignKey('listings.PropertyFile', null=True, blank=True, on_delete=models.CASCADE, related_name='range_routes')
+    preference = models.ForeignKey(InquiryPreference, null=True, blank=True, on_delete=models.SET_NULL, related_name='coverage_routes', editable=False)
+    responsibility = models.ForeignKey(InquiryResponsibility, null=True, blank=True, on_delete=models.SET_NULL, related_name='routes', editable=False)
+    deal_type = models.ForeignKey('basics.DealType', on_delete=models.PROTECT, related_name='+')
+    district = models.ForeignKey('basics.District', null=True, blank=True, on_delete=models.PROTECT, related_name='+')
+    sales_range = models.ForeignKey('accounts.SalesRange', null=True, blank=True, on_delete=models.PROTECT, related_name='routes')
+    assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='range_routes')
+    state = models.CharField(max_length=24, choices=State.choices, default=State.NO_MATCH, db_index=True)
+    task = models.ForeignKey('tasks.Task', null=True, blank=True, on_delete=models.SET_NULL, related_name='coverage_routes', editable=False)
+    criteria_active = models.BooleanField(default=True)
+    version = models.PositiveIntegerField(default=1)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['task'], condition=models.Q(listing__isnull=False), name='uq_supply_route_task'),
+            models.CheckConstraint(condition=(models.Q(inquiry__isnull=False, listing__isnull=True) | models.Q(inquiry__isnull=True, listing__isnull=False)), name='range_route_one_subject'),
+            models.UniqueConstraint(fields=['preference', 'district'], condition=models.Q(inquiry__isnull=False, preference__isnull=False), nulls_distinct=False, name='uq_range_route_preference_district'),
+            models.UniqueConstraint(fields=['listing', 'deal_type', 'district'], condition=models.Q(listing__isnull=False), nulls_distinct=False, name='uq_range_route_listing'),
+        ]
+
+
+class RangeRouteEvent(models.Model):
+    route = models.ForeignKey(RangeRoute, on_delete=models.CASCADE, related_name='events')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
+    before = models.JSONField(default=dict)
+    after = models.JSONField(default=dict)
+    reason = models.CharField(max_length=200)
+    created_at = models.DateTimeField(auto_now_add=True)

@@ -7,9 +7,11 @@ export type AssignableRole = {
   isCustom: boolean;
 };
 
-const BASE_ASSIGNABLE_ROLES = ["AGENT", "RANGE_MANAGER"];
+const BASE_ASSIGNABLE_ROLES = ["AGENT", "RANGE_MANAGER", "GENERAL_MANAGER", "INTERNAL_MANAGER"];
 
 const FALLBACK_ROLES: AssignableRole[] = [
+  { code: "GENERAL_MANAGER", name: "مدیر کل", isCustom: false },
+  { code: "INTERNAL_MANAGER", name: "مدیر داخلی", isCustom: false },
   { code: "AGENT", name: "کارشناس", isCustom: false },
   { code: "RANGE_MANAGER", name: "مدیر رنج", isCustom: false },
 ];
@@ -21,11 +23,12 @@ const isRoleRow = (
 ): row is { code: string; name?: string; isCustom?: boolean } =>
   !!row && typeof row === "object" && typeof (row as { code?: unknown }).code === "string";
 
-export function useAssignableRoles(csrfToken?: string) {
+export function useAssignableRoles(csrfToken?: string, enabled = true) {
   const [roles, setRoles] = useState<AssignableRole[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!enabled) { setRoles([]); setLoading(false); return; }
     let cancelled = false;
     (async () => {
       try {
@@ -56,13 +59,13 @@ export function useAssignableRoles(csrfToken?: string) {
     return () => {
       cancelled = true;
     };
-  }, [csrfToken]);
+  }, [csrfToken, enabled]);
 
   return { roles, loading };
 }
 
 export function roleSelectOptions(roles: AssignableRole[], isAdmin: boolean) {
+  if (!isAdmin) return [];
   return (roles.length ? roles : FALLBACK_ROLES)
-    .filter((role) => isAdmin || role.code === "AGENT")
     .map((role) => ({ label: role.name, value: role.code }));
 }

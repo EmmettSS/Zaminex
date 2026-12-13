@@ -1,3 +1,4 @@
+import {PropertySupplyResponsibilities} from "../propertyFiles/components/PropertySupplyResponsibilities";
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { cx } from "../../shared/lib/utils";
 import { Page, Role, Property, PropertiesPageProps } from "../../shared/lib/types";
@@ -21,7 +22,8 @@ import { apiFetch } from "../../shared/lib/apiClient";
 import { consultantLabel } from "../../shared/lib/utils";
 import { Building2, Eye, Edit2, Trash2, Archive, MapPin, Search, SlidersHorizontal, LayoutGrid, List, Plus } from "lucide-react";
 import { TRANSACTION_TYPES, PROPERTY_STATUSES } from "../../shared/lib/constants";
-import { DynamicSearchFilters, useSearchSchema, buildAttributeParams } from "../../shared/components/ui/DynamicSearchFilters";
+import { SearchPanel } from "../../shared/components/search/SearchPanel";
+import { useSearchPanel } from "../../shared/lib/useSearchPanel";
 import { useBasicsCatalog } from "../../shared/lib/useAttributeSchema";
 import { statusBadge } from "../../shared/components/ui/StatusBadge";
 
@@ -43,51 +45,21 @@ function PropertiesPage({
   const canEditProperty = can("property.edit");
   const canArchiveProperty = can("property.archive");
   const canDeleteProperty = can("property.delete");
-  const isStaff = role === "admin" || role === "range_manager";
+  const isStaff = can("property_file.assign");
   const [responsibilityScope, setResponsibilityScope] = useState<"mine" | "range" | "all">(
-    role === "admin" ? "all" : role === "range_manager" ? "range" : "mine",
+    can("property_file.assign") ? "all" : "mine",
   );
   const [view, setView] = useState<"card" | "table">("card");
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState({
-    consultant: "",
-    type: "",
-    city: "",
-    district: "",
-    propertyStatus: "",
-  });
-
   const { catalog } = useBasicsCatalog(csrfToken);
-  const [propertyTypeRef, setPropertyTypeRef] = useState("");
-  const { tree: locationTree } = useLocationTree(csrfToken);
-
-  const allCities = (locationTree || []).flatMap((prov: any) => prov.cities || []);
-  const filteredDistricts = (() => {
-    if (!filters.city) {
-      const fromTree = allCities.flatMap((c: any) => (c.districts || []).map((d: any) => d.displayName));
-      if (fromTree.length > 0) return Array.from(new Set(fromTree));
-      return districtsList || [];
-    }
-    const city = allCities.find((c: any) => c.displayName === filters.city);
-    if (!city) return [];
-    return (city.districts || []).map((d: any) => d.displayName);
-  })();
-
-  const dynamicFilterDefs = useSearchSchema(propertyTypeRef, csrfToken);
-  const [attrValues, setAttrValues] = useState<Record<string, string>>({});
-
-  const setAttrValue = (key: string, value: string) => {
-    setAttrValues((p) => ({ ...p, [key]: value }));
-    setCurrentPage(1);
-  };
-
-  useEffect(() => {
-    setAttrValues({});
-  }, [propertyTypeRef]);
-
-  const [showFilters, setShowFilters] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const searchPanel = useSearchPanel("zx-property-search", {});
+  const applied = searchPanel.applied;
+  const currentPage = Math.max(1, Math.min(100000, Number(applied._page) || 1));
+  const pageSize = [12, 20, 50, 100].includes(Number(applied._size)) ? Number(applied._size) : 20;
+  const setCurrentPage = (value: number | ((page: number) => number)) => searchPanel.apply({...applied, _page: String(typeof value === 'function' ? value(currentPage) : value)});
+  const setPageSize = (size: number) => searchPanel.apply({...applied, _size: String(size), _page: '1'});
+  const [requestError, setRequestError] = useState('');
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const requestVersion = React.useRef(0);
   const [sortCol, setSortCol] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -97,12 +69,6 @@ function PropertiesPage({
   const [serverProperties, setServerProperties] = useState<Property[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [serverLoading, setServerLoading] = useState(false);
-
-  const setFilter = (k: string, v: string) => {
-    setFilters((p) => ({ ...p, [k]: v }));
-    setCurrentPage(1);
-    setSelected(new Set());
-  };
 
   const toggleSort = (col: string) => {
     if (sortCol === col) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -129,31 +95,22 @@ function PropertiesPage({
     });
 
   const fetchServerProperties = useCallback(async () => {
+    const version = ++requestVersion.current;
     setServerLoading(true);
+    setRequestError('');
     try {
       const params = new URLSearchParams();
       params.append("page", String(currentPage));
       params.append("page_size", String(pageSize));
       params.append("responsibility", responsibilityScope);
-      if (search.trim()) params.append("q", search.trim());
-      if (filters.consultant) params.append("consultantId", filters.consultant);
-      if (filters.city) params.append("city", filters.city);
-      if (filters.district) params.append("district", filters.district);
-      if (filters.propertyStatus) params.append("propertyStatus", filters.propertyStatus);
-      if (propertyTypeRef) params.append("propertyTypeRef", propertyTypeRef);
-      
-      const attrQuery = buildAttributeParams(attrValues);
-      if (attrQuery) {
-        attrQuery.split("&").forEach((pair) => {
-          const [k, v] = pair.split("=");
-          if (k && v) params.append(k, decodeURIComponent(v));
-        });
+      for (const [key, value] of Object.entries(applied)) {
+        if (value && !key.startsWith('_')) params.set(key, value.trim());
       }
-
       const url = `/properties/api/properties/?${params.toString()}`
       const res = await apiFetch(url, { method: "GET", cache: "no-store" }, csrfToken);
       if (!res.ok) throw new Error("خطا در دریافت املاک");
       const data = await res.json();
+      if (version !== requestVersion.current) return;
       if (Array.isArray(data)) {
         setServerProperties(data);
         setTotalCount(data.length);
@@ -164,15 +121,15 @@ function PropertiesPage({
         setTotalCount(count);
       }
     } catch {
-      setServerProperties([]);
-      setTotalCount(0);
+      if (version === requestVersion.current) { setRequestError('دریافت نتایج انجام نشد؛ دوباره تلاش کنید.'); setServerProperties([]); setTotalCount(0); }
     } finally {
-      setServerLoading(false);
+      if (version === requestVersion.current) setServerLoading(false);
     }
-  }, [currentPage, pageSize, responsibilityScope, search, filters, propertyTypeRef, attrValues, csrfToken]);
+  }, [currentPage, pageSize, responsibilityScope, applied, csrfToken, refreshVersion]);
 
   useEffect(() => {
     fetchServerProperties();
+    return () => { requestVersion.current += 1; };
   }, [fetchServerProperties]);
 
   const applyLocalRemoval = useCallback(
@@ -215,21 +172,21 @@ function PropertiesPage({
   const toggleAll = () =>
     setSelected((s) => (s.size === paginated.length ? new Set() : new Set(paginated.map((p) => String(p.id)))));
 
-  const activeFilterCount = Object.values(filters).filter(Boolean).length + (propertyTypeRef ? 1 : 0) + Object.values(attrValues).filter(Boolean).length;
+
 
   const rowActions = (p: Property) => [
     {
       label: "مشاهده جزئیات",
-      icon: <Eye size={12} />,
+      icon: <Eye size="1rem" />,
       onClick: () => openPropertyDetail(String(p.id)),
     },
-    ...(canEditProperty ? [{
+    ...(canEditProperty && p.can_edit_appraisal === true ? [{
       label: "ویرایش ملک",
-      icon: <Edit2 size={12} />,
+      icon: <Edit2 size="1rem" />,
       onClick: () => openPropertyEdit(String(p.id)),
     }] : []),
-    ...(canArchiveProperty ? [{ label: "بایگانی", icon: <Archive size={12} />, onClick: () => setConfirmArchive(String(p.id)) }] : []),
-    ...(canDeleteProperty ? [{ label: "حذف", icon: <Trash2 size={12} />, onClick: () => setConfirmDelete(String(p.id)), danger: true }] : []),
+    ...(canArchiveProperty ? [{ label: "بایگانی", icon: <Archive size="1rem" />, onClick: () => setConfirmArchive(String(p.id)) }] : []),
+    ...(canDeleteProperty ? [{ label: "حذف", icon: <Trash2 size="1rem" />, onClick: () => setConfirmDelete(String(p.id)), danger: true }] : []),
   ];
 
   const isLoading = initialLoading || serverLoading;
@@ -242,7 +199,7 @@ function PropertiesPage({
         actions={
           canCreateProperty ? (
             <Btn variant="primary" size="sm" onClick={() => navigate("crm-property-register")}>
-              <Plus size={13} />
+              <Plus size="1rem" />
               ثبت ملک در جریان تأمین
             </Btn>
           ) : undefined
@@ -252,7 +209,7 @@ function PropertiesPage({
         {([
           ["mine", "مسئول من"],
           ...(isStaff ? ([["range", "همهٔ رنج"]] as const) : []),
-          ...(role === "admin" ? ([["all", "همه"]] as const) : []),
+          ...(isStaff ? ([["all", "همهٔ محدودهٔ مجاز"]] as const) : []),
         ] as ReadonlyArray<readonly ["mine" | "range" | "all", string]>).map(([scopeVal, label]) => (
           <button
             key={scopeVal}
@@ -272,106 +229,21 @@ function PropertiesPage({
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-2 mb-3">
-        <div className="relative flex-1 min-w-48 max-w-72">
-          <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setCurrentPage(1);
-            }}
-            placeholder="جستجوی عنوان، کد یا محله…"
-            className="w-full pl-10 pr-3 py-2 text-sm rounded-xl border border-border bg-card outline-none focus:ring-2 focus:ring-ring"
-          />
-        </div>
-        <button
-          onClick={() => setShowFilters(!showFilters)}
-          className={cx(
-            "flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition-colors",
-            showFilters || activeFilterCount > 0 ? "border-primary bg-primary/5 text-primary" : "border-border bg-card hover:bg-secondary"
-          )}
-        >
-          <SlidersHorizontal size={12} />
-          فیلترها
-          {activeFilterCount > 0 && (
-            <span className="w-4 h-4 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">{activeFilterCount}</span>
-          )}
-        </button>
-        {activeFilterCount > 0 && (
-          <button
-            onClick={() => {
-              setFilters({ consultant: "", type: "", city: "", district: "", propertyStatus: "" });
-              setPropertyTypeRef("");
-              setAttrValues({});
-              setCurrentPage(1);
-            }}
-            className="text-xs text-destructive hover:underline"
-          >
-            پاک کردن فیلترها
-          </button>
-        )}
-        <div className="ml-auto flex items-center border border-border rounded-xl overflow-hidden bg-card">
-          <button
-            onClick={() => setView("card")}
-            className={cx("px-2.5 py-1.5 transition-colors", view === "card" ? "bg-primary text-primary-foreground" : "hover:bg-secondary text-muted-foreground")}
-          >
-            <LayoutGrid size={14} />
-          </button>
-          <button
-            onClick={() => setView("table")}
-            className={cx("px-2.5 py-1.5 transition-colors", view === "table" ? "bg-primary text-primary-foreground" : "hover:bg-secondary text-muted-foreground")}
-          >
-            <List size={14} />
-          </button>
-        </div>
-      </div>
+      <SearchPanel mode="properties" catalog={catalog} applied={applied}
+        onApply={next => { searchPanel.apply({...next, _size: String(pageSize), _page: '1'}); setSelected(new Set()); }}
+        csrfToken={csrfToken} busy={serverLoading} total={requestError ? undefined : totalCount}
+        extras={[
+          ...(isStaff ? [{key: 'consultantId', label: 'کارشناس', options: consultants.map(c=>({value:String(c.id),label:consultantLabel(c)}))}] : []),
+          {key:'propertyStatus',label:'وضعیت ملک',options:PROPERTY_STATUSES.map(status=>({value:status,label:toPersianPropertyStatus(status)}))},
+        ]}
+        toolbar={<div className="flex overflow-hidden rounded-xl border border-border bg-card" role="group" aria-label="نمایش نتایج">
+          <button type="button" aria-label="نمای کارتی" aria-pressed={view==='card'} onClick={()=>setView('card')} className={cx('cursor-pointer px-3 py-2 hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring',view==='card'&&'bg-primary text-primary-foreground')}><LayoutGrid size="1rem"/></button>
+          <button type="button" aria-label="نمای جدولی" aria-pressed={view==='table'} onClick={()=>setView('table')} className={cx('cursor-pointer px-3 py-2 hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring',view==='table'&&'bg-primary text-primary-foreground')}><List size="1rem"/></button>
+        </div>}
+      />
+      {requestError && <div role="alert" className="mb-4 flex items-center gap-3 text-sm text-destructive">{requestError}<Btn variant="secondary" size="xs" onClick={()=>setRefreshVersion(n=>n+1)}>تلاش دوباره</Btn></div>}
 
-      {showFilters && (
-        <Card className="p-4 mb-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 items-end">
-            {isStaff && <ConsultantCombobox value={filters.consultant} onChange={(v) => setFilter("consultant", v)} consultants={consultants} />}
-            <SelectField
-              placeholder="همه انواع"
-              value={propertyTypeRef}
-              onChange={(v) => {
-                setPropertyTypeRef(v);
-                setCurrentPage(1);
-              }}
-              options={(catalog?.propertyTypes ?? []).map((t) => ({ label: t.displayName, value: String(t.id) }))}
-            />
-            <CityCombobox
-              value={filters.city}
-              onChange={(v) => {
-                const selectedCity = allCities.find((c) => c.displayName === v);
-                const cityDistricts = selectedCity ? selectedCity.districts.map((d: any) => d.displayName) : [];
-                if (filters.district && v && !cityDistricts.includes(filters.district)) {
-                  setFilters((prev) => ({ ...prev, city: v, district: "" }));
-                  setCurrentPage(1);
-                  setSelected(new Set());
-                } else {
-                  setFilter("city", v);
-                }
-              }}
-              citiesList={allCities.map((c) => c.displayName)}
-            />
-            <DistrictCombobox value={filters.district} onChange={(v) => setFilter("district", v)} districtsList={filteredDistricts} />
-            <SelectField
-              placeholder="همه وضعیت‌ها"
-              value={filters.propertyStatus}
-              onChange={(v) => setFilter("propertyStatus", v)}
-              options={PROPERTY_STATUSES.map((s) => ({ label: toPersianPropertyStatus(s), value: s }))}
-            />
-
-            <DynamicSearchFilters filters={dynamicFilterDefs} values={attrValues} onChange={setAttrValue} />
-          </div>
-          {propertyTypeRef && dynamicFilterDefs.length === 0 && (
-            <p className="text-xs text-muted-foreground mt-3">برای این نوع ملک فیلتر اختصاصی تعریف نشده است.</p>
-          )}
-        </Card>
-      )}
-
-      {isLoading ? (
+      {requestError ? null : isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="h-12 bg-muted rounded-xl animate-pulse" />
@@ -381,19 +253,21 @@ function PropertiesPage({
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {paginated.length === 0 ? (
-              <EmptyState
-                icon={<Building2 size={28} />}
-                title="ملکی یافت نشد"
-                description="با فیلترهای فعلی هیچ ملکی پیدا نشد. فیلترها را تغییر دهید یا ملک جدیدی اضافه کنید."
-              />
+              <Card className="col-span-full">
+                <EmptyState
+                  icon={<Building2 size="1.75rem" />}
+                  title="ملکی یافت نشد"
+                  description="با فیلترهای فعلی هیچ ملکی پیدا نشد. فیلترها را تغییر دهید یا ملک جدیدی اضافه کنید."
+                />
+              </Card>
             ) : (
               paginated.map((p) => {
                 const cover = p.imageUrl || p.images?.[0]?.url;
                 return (
                 <Card key={p.id} hover onClick={() => openPropertyDetail(String(p.id))} className="overflow-hidden">
                   <div
-                    className={cx("h-36 relative flex items-end p-4", !cover && (p.gradient || "from-emerald-500 to-teal-600"))}
-                    style={cover ? { backgroundImage: `url(${cover})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
+                    className={cx("h-36 relative flex items-end p-4", !cover && "from-primary/70 to-primary")}
+                    style={cover ? { backgroundImage: `url(${cover})`, backgroundSize: "contain", backgroundRepeat: "no-repeat", backgroundPosition: "center" } : undefined}
                   >
                     <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
                     <div className="absolute top-3 left-3 flex gap-1.5 flex-wrap z-10">
@@ -404,14 +278,14 @@ function PropertiesPage({
                     </div>
                     <div className="relative z-10">
                       <div className="text-white/90 text-xs flex items-center gap-1">
-                        <MapPin size={10} />
+                        <MapPin size="1rem" />
                         {p.locationPath || [p.provinceName, p.cityName, p.district].filter(Boolean).join(" / ") || p.district || "—"}
                       </div>
                     </div>
                   </div>
                   <div className="p-4">
                     <p className="text-xs text-muted-foreground font-mono mb-0.5">{p.internalCode}</p>
-                    <h3 className="text-sm font-semibold mb-2 line-clamp-1">{p.title}</h3>
+                    <h3 className="text-sm font-semibold mb-2 line-clamp-1">{p.title}</h3><PropertySupplyResponsibilities property={p} navigate={navigate} compact/>
                     <div className="flex items-center justify-between text-xs text-muted-foreground">
                       <div className="flex items-center gap-3">
                         {(p.beds ?? 0) > 0 && <span>{p.beds} خواب</span>}
@@ -442,7 +316,6 @@ function PropertiesPage({
                 onPageChange={setCurrentPage}
                 onPageSizeChange={(s) => {
                   setPageSize(s);
-                  setCurrentPage(1);
                 }}
               />
             </div>
@@ -527,12 +400,12 @@ function PropertiesPage({
                         </td>
                         <td className="px-4 py-3 text-xs font-mono text-muted-foreground">{p.internalCode}</td>
                         <td className="px-4 py-3">
-                          <p className="font-medium text-xs max-w-40 truncate">{p.title}</p>
+                          <p className="font-medium text-xs max-w-40 truncate">{p.title}</p><PropertySupplyResponsibilities property={p} navigate={navigate} compact/>
                         </td>
                         <td className="px-4 py-3 text-xs text-muted-foreground">{toPersianType(p.type)}</td>
                         <td className="px-4 py-3 text-xs">
                           <span className="flex items-center gap-1">
-                            <MapPin size={10} className="text-muted-foreground" />
+                            <MapPin size="1rem" className="text-muted-foreground" />
                             {p.district}
                           </span>
                         </td>
@@ -552,21 +425,21 @@ function PropertiesPage({
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-0.5">
                             <button onClick={() => openPropertyDetail(String(p.id))} className="p-1.5 hover:bg-secondary rounded-lg transition-colors" title="مشاهده">
-                              <Eye size={13} className="text-muted-foreground" />
+                              <Eye size="1rem" className="text-muted-foreground" />
                             </button>
-                            {canEditProperty && (
+                            {canEditProperty && p.can_edit_appraisal === true && (
                               <button onClick={() => openPropertyEdit(String(p.id))} className="p-1.5 hover:bg-secondary rounded-lg transition-colors" title="ویرایش">
-                                <Edit2 size={13} className="text-muted-foreground" />
+                                <Edit2 size="1rem" className="text-muted-foreground" />
                               </button>
                             )}
                             {canArchiveProperty && (
                               <button onClick={() => setConfirmArchive(String(p.id))} className="p-1.5 hover:bg-amber-50 dark:hover:bg-amber-500/12 rounded-lg transition-colors" title="بایگانی">
-                                <Archive size={13} className="text-muted-foreground" />
+                                <Archive size="1rem" className="text-muted-foreground" />
                               </button>
                             )}
                             {canDeleteProperty && (
                               <button onClick={() => setConfirmDelete(String(p.id))} className="p-1.5 hover:bg-red-50 dark:hover:bg-red-500/12 rounded-lg transition-colors" title="حذف">
-                                <Trash2 size={13} className="text-muted-foreground" />
+                                <Trash2 size="1rem" className="text-muted-foreground" />
                               </button>
                             )}
                           </div>
@@ -585,7 +458,6 @@ function PropertiesPage({
                 onPageChange={setCurrentPage}
                 onPageSizeChange={(s) => {
                   setPageSize(s);
-                  setCurrentPage(1);
                 }}
               />
             </div>

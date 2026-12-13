@@ -1,6 +1,9 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm
+import re
+
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 
 from .login_security import (
     format_lockout_message,
@@ -35,10 +38,10 @@ class ZaminexAuthenticationForm(AuthenticationForm):
 
     def __init__(self, request=None, *args, **kwargs):
         super().__init__(request=request, *args, **kwargs)
-        self.fields["username"].label = "نام کاربری"
+        self.fields["username"].label = "نام کاربری، موبایل یا ایمیل"
         self.fields["password"].label = "رمز عبور"
         self.fields["username"].error_messages.update(
-            {"required": "وارد کردن نام کاربری الزامی است."}
+            {"required": "وارد کردن نام کاربری، موبایل یا ایمیل الزامی است."}
         )
         self.fields["password"].error_messages.update(
             {"required": "وارد کردن رمز عبور الزامی است."}
@@ -60,6 +63,26 @@ class ZaminexAuthenticationForm(AuthenticationForm):
 
         if not username or not password:
             return super().clean()
+
+        # Resolve all aliases before checking the shared account lock.
+        identifier = username.strip()
+        query = Q(username=identifier) | Q(email__iexact=identifier)
+        digits = identifier.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789"))
+        if re.fullmatch(r"[+0-9()\s-]+", digits):
+            from .sms import normalize_mobile
+
+            try:
+                query |= Q(consultant_profile__mobile=normalize_mobile(digits))
+            except ValueError:
+                pass
+        candidates = list(User.objects.filter(query).distinct()[:2])
+        if len(candidates) > 1:
+            # Never guess an account when an email or another alias is shared.
+            record_failed_login(identifier, request=self.request)
+            raise self.get_invalid_login_error()
+        if candidates:
+            username = candidates[0].get_username()
+            self.cleaned_data["username"] = username
 
         locked_until = get_active_lock(username)
         if locked_until:

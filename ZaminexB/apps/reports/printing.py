@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from apps.accounts.names import staff_display_name
+
 import datetime
 import math
 
@@ -124,7 +126,7 @@ def _fa_labels(items: list[dict], table: dict) -> list[dict]:
 
 def _property_info_rows(prop) -> list[tuple[str, str]]:
     consultant_name = (
-        (prop.consultant.get_full_name() or prop.consultant.username)
+        (staff_display_name(prop.consultant))
         if prop.consultant
         else "—"
     )
@@ -193,8 +195,8 @@ def _kpi_rows(kpis: dict) -> list[tuple[str, str]]:
     return [(label, fmt(key, kpis.get(key))) for key, label in labels]
 
 
-def _listing_rows(prop) -> list[dict]:
-    listings = list(prop.property_files.all())
+def _listing_rows(prop, queryset=None) -> list[dict]:
+    listings = list(prop.property_files.all() if queryset is None else queryset)
     rows = []
     for l in sorted(
         listings,
@@ -216,16 +218,16 @@ def _listing_rows(prop) -> list[dict]:
                 "date": _jalali(l.start_date or l.created_at),
                 "status": LISTING_STATUS_FA.get(l.status, l.status),
                 "price": price,
-                "channel": CHANNEL_FA.get(l.publish_channel, l.publish_channel),
+                "channel": l.get_publish_channel_display(),
                 "title": l.title or "—",
             }
         )
     return rows
 
 
-def _task_rows(prop) -> list[dict]:
+def _task_rows(prop, queryset=None) -> list[dict]:
     rows = []
-    for task in sorted(prop.tasks.all(), key=lambda x: x.due_date or datetime.date.min, reverse=True):
+    for task in sorted(prop.tasks.all() if queryset is None else queryset, key=lambda x: x.due_date or datetime.date.min, reverse=True):
         due = (
             datetime.datetime.combine(task.due_date, datetime.time())
             if task.due_date
@@ -241,10 +243,10 @@ def _task_rows(prop) -> list[dict]:
     return rows
 
 
-def _followup_rows(prop) -> list[dict]:
+def _followup_rows(prop, queryset=None) -> list[dict]:
     rows = []
     for f in sorted(
-        (f for f in prop.followups.all() if not f.is_archived),
+        (f for f in (prop.followups.all() if queryset is None else queryset) if not f.is_archived),
         key=lambda x: x.scheduled_at or datetime.datetime.min,
         reverse=True,
     ):
@@ -303,15 +305,23 @@ def _chart_blocks(charts: dict) -> list[dict]:
     return blocks
 
 
-def _log_rows(prop) -> list[dict]:
+def _log_rows(prop, user=None) -> list[dict]:
     from django.db.models import Q
 
     from apps.activity.labels import translate_description
     from apps.activity.models import ActivityLog
 
-    listing_ids = list(prop.property_files.values_list("id", flat=True))
-    followup_ids = list(prop.followups.values_list("id", flat=True))
-    task_ids = list(prop.tasks.values_list("id", flat=True))
+    if user is not None:
+        from apps.accounts.permissions import has_permission
+        if not has_permission(user, "activity.view"):
+            return []
+        listing_ids = _authorized_related(prop, user, "listing").values_list("id", flat=True)
+        followup_ids = _authorized_related(prop, user, "followup").values_list("id", flat=True)
+        task_ids = _authorized_related(prop, user, "task").values_list("id", flat=True)
+    else:
+        listing_ids = prop.property_files.values_list("id", flat=True)
+        followup_ids = prop.followups.values_list("id", flat=True)
+        task_ids = prop.tasks.values_list("id", flat=True)
     entries = (
         ActivityLog.objects.filter(
             (Q(target_type="property", target_id=prop.id))
@@ -320,11 +330,16 @@ def _log_rows(prop) -> list[dict]:
             | (Q(target_type="task", target_id__in=task_ids))
         )
         .select_related("user")
-        .order_by("-created_at", "-id")[:200]
+        .order_by("-created_at", "-id")
     )
+    if user is not None:
+        from apps.accounts.scoping import team_user_ids
+        ids = team_user_ids(user)
+        if ids is not None:
+            entries = entries.filter(Q(user_id__in=ids) | Q(user__isnull=True))
     rows = []
-    for e in entries:
-        user = (e.user.get_full_name() or e.user.username) if e.user else "سیستم"
+    for e in entries[:200]:
+        user = (staff_display_name(e.user)) if e.user else "سیستم"
         rows.append(
             {
                 "description": translate_description(e.description or "—", e.target_type),
@@ -336,11 +351,20 @@ def _log_rows(prop) -> list[dict]:
     return rows
 
 
+def _authorized_related(prop, user, kind):
+    from apps.crm.services.read_access import resource_read_queryset
+    from apps.crm.views import PropertyFileCrmViewSet
+    from apps.tasks.views import TaskViewSet
+    from apps.followups.views import FollowUpViewSet
+    view = {"listing": PropertyFileCrmViewSet, "task": TaskViewSet, "followup": FollowUpViewSet}[kind]
+    return resource_read_queryset(view, user).filter(property=prop)
+
+
 def build_print_report_context(prop, report: dict, exported_by) -> dict:
     from apps.common.models import CompanySettings
 
     company = CompanySettings.get_solo()
-    exporter = (exported_by.get_full_name() or exported_by.username) if exported_by else "—"
+    exporter = (staff_display_name(exported_by)) if exported_by else "—"
 
     return {
         "company_name": company.company_name or "—",
@@ -350,9 +374,9 @@ def build_print_report_context(prop, report: dict, exported_by) -> dict:
         "exporter": exporter,
         "property_info": _property_info_rows(prop),
         "kpis": _kpi_rows(report.get("kpis") or {}),
-        "listings": _listing_rows(prop),
-        "tasks": _task_rows(prop),
-        "followups": _followup_rows(prop),
+        "listings": _listing_rows(prop, _authorized_related(prop, exported_by, "listing")),
+        "tasks": _task_rows(prop, _authorized_related(prop, exported_by, "task")),
+        "followups": _followup_rows(prop, _authorized_related(prop, exported_by, "followup")),
         "charts": _chart_blocks(report.get("charts") or {}),
-        "logs": _log_rows(prop),
+        "logs": _log_rows(prop, exported_by),
     }

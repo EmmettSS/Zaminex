@@ -1,3 +1,4 @@
+from apps.accounts.names import staff_display_name
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -14,6 +15,7 @@ class FollowUpType(models.TextChoices):
 class FollowUpStatus(models.TextChoices):
     SCHEDULED = "scheduled", "برنامه‌ریزی‌شده"
     COMPLETED = "completed", "تکمیل‌شده"
+    CANCELLED = "cancelled", "لغوشده"
 
 
 class FollowUpQuerySet(models.QuerySet):
@@ -38,6 +40,11 @@ class FollowUpQuerySet(models.QuerySet):
 
 
 class FollowUp(models.Model):
+    contact = models.ForeignKey("crm.Contact", on_delete=models.SET_NULL, null=True, blank=True, related_name="followups")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_followups")
+    linked_task = models.OneToOneField("tasks.Task", on_delete=models.SET_NULL, null=True, blank=True, related_name="linked_followup")
+    archived_task_status = models.CharField(max_length=20, blank=True, default="")
+
     title = models.CharField(max_length=255, verbose_name="عنوان")
     follow_up_type = models.CharField(
         max_length=20,
@@ -83,6 +90,31 @@ class FollowUp(models.Model):
         related_name="followups",
         verbose_name="درخواست متقاضی مرتبط",
     )
+    class Origin(models.TextChoices):
+        MANUAL = "manual", "ثبت دستی"
+        AUTOMATIC = "automatic", "خودکار"
+
+    range_route = models.ForeignKey("crm.RangeRoute", on_delete=models.SET_NULL, null=True, blank=True, related_name="followups")
+    responsibility = models.ForeignKey("crm.InquiryResponsibility", on_delete=models.SET_NULL, null=True, blank=True, related_name="followups", editable=False)
+
+    class Purpose(models.TextChoices):
+        MANUAL = "manual", "پیگیری دستی"
+        RANGE_ROUTE = "range_route", "پیگیری ارجاع رنج"
+        INTRODUCTION_RESPONSE = "introduction_response", "دریافت نظر معرفی"
+        CONTINUE_SEARCH = "continue_search", "ادامه جست‌وجوی متقاضی"
+        VIEWING_SCHEDULE = "viewing_schedule", "ثبت بازدید معرفی"
+        VIEWING_RESULT = "viewing_result", "ثبت نتیجه بازدید"
+        NEGOTIATION_START = "negotiation_start", "شروع مذاکره معرفی"
+
+    viewing = models.ForeignKey("crm.Viewing", on_delete=models.SET_NULL, null=True, blank=True, related_name="followups")
+    introduction = models.ForeignKey("crm.Introduction", on_delete=models.SET_NULL, null=True, blank=True, related_name="followups")
+    origin = models.CharField(max_length=20, choices=Origin.choices, default=Origin.MANUAL)
+    purpose = models.CharField(max_length=40, choices=Purpose.choices, default=Purpose.MANUAL)
+    result_source = models.CharField(max_length=20, blank=True, default="")
+    resolved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="resolved_followups")
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancellation_reason = models.TextField(blank=True, default="")
     notes = models.TextField(blank=True, null=True, verbose_name="یادداشت‌ها")
     outcome = models.TextField(blank=True, null=True, verbose_name="نتیجه")
     next_action = models.CharField(max_length=255, blank=True, verbose_name="اقدام بعدی")
@@ -125,6 +157,8 @@ class FollowUp(models.Model):
             models.Index(fields=["inquiry", "scheduled_at"]),
         ]
         constraints = [
+            models.UniqueConstraint(fields=["responsibility"], condition=models.Q(responsibility__isnull=False, status="scheduled", is_archived=False), name="unique_open_responsibility_followup"),
+            models.UniqueConstraint(fields=["range_route"], condition=models.Q(range_route__isnull=False, status="scheduled", is_archived=False), name="unique_open_range_route_followup"),
             models.CheckConstraint(
                 condition=~(models.Q(property_case__isnull=False) & models.Q(inquiry__isnull=False)),
                 name="ck_followup_single_crm_subject",
@@ -136,7 +170,7 @@ class FollowUp(models.Model):
 
     def save(self, *args, **kwargs):
         if self.consultant:
-            self.consultant_name = (self.consultant.get_full_name() or self.consultant.username)
+            self.consultant_name = (staff_display_name(self.consultant))
         else:
             self.consultant_name = ""
         if self.property:

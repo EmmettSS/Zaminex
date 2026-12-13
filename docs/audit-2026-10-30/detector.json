@@ -1,0 +1,196 @@
+[
+  {
+    "antipattern": "ai-color-palette",
+    "name": "AI color palette",
+    "description": "Purple/violet gradients and cyan-on-dark are the most recognizable tells of AI-generated UIs. Choose a distinctive, intentional palette.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "/home/sajjad/Projects/Zaminex/ZaminexF/src/features/propertyFiles/components/MatchAssistantDrawer.tsx",
+    "line": 372,
+    "snippet": "from-purple-600 gradient",
+    "importedBy": [
+      "PropertyFilesPage.tsx"
+    ]
+  },
+  {
+    "antipattern": "ai-color-palette",
+    "name": "AI color palette",
+    "description": "Purple/violet gradients and cyan-on-dark are the most recognizable tells of AI-generated UIs. Choose a distinctive, intentional palette.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "/home/sajjad/Projects/Zaminex/ZaminexF/src/features/propertyFiles/components/MatchAssistantDrawer.tsx",
+    "line": 527,
+    "snippet": "from-purple-600 gradient",
+    "importedBy": [
+      "PropertyFilesPage.tsx"
+    ]
+  },
+  {
+    "antipattern": "ai-color-palette",
+    "name": "AI color palette",
+    "description": "Purple/violet gradients and cyan-on-dark are the most recognizable tells of AI-generated UIs. Choose a distinctive, intentional palette.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "/home/sajjad/Projects/Zaminex/ZaminexF/src/features/propertyFiles/components/MatchAssistantDrawer.tsx",
+    "line": 936,
+    "snippet": "from-purple-600 gradient",
+    "importedBy": [
+      "PropertyFilesPage.tsx"
+    ]
+  },
+  {
+    "antipattern": "ai-color-palette",
+    "name": "AI color palette",
+    "description": "Purple/violet gradients and cyan-on-dark are the most recognizable tells of AI-generated UIs. Choose a distinctive, intentional palette.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "/home/sajjad/Projects/Zaminex/ZaminexF/src/features/propertyFiles/pages/PropertyFilesPage.tsx",
+    "line": 325,
+    "snippet": "from-purple-600 gradient",
+    "importedBy": [
+      "propertyFilesExplore.runtime.test.tsx",
+      "propertyFilesExplore.test.ts",
+      "propertyFileListMount.tsx"
+    ]
+  },
+  {
+    "antipattern": "side-tab",
+    "name": "Side-tab accent border",
+    "description": "Thick colored border on one side of a card — the most recognizable tell of AI-generated UIs. Use a subtler accent or remove it entirely.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "/home/sajjad/Projects/Zaminex/ZaminexF/src/features/tickets/pages/TicketsPage.tsx",
+    "line": 1102,
+    "snippet": "border-r-4"
+  },
+  {
+    "antipattern": "ai-color-palette",
+    "name": "AI color palette",
+    "description": "Purple/violet gradients and cyan-on-dark are the most recognizable tells of AI-generated UIs. Choose a distinctive, intentional palette.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "/home/sajjad/Projects/Zaminex/ZaminexF/src/shared/components/ui/AIDescription.tsx",
+    "line": 59,
+    "snippet": "from-purple-50 gradient",
+    "importedBy": [
+      "ConsultantsPage.tsx",
+      "PropertyAISummary.tsx"
+    ]
+  },
+  {
+    "antipattern": "ai-color-palette",
+    "name": "AI color palette",
+    "description": "Purple/violet gradients and cyan-on-dark are the most recognizable tells of AI-generated UIs. Choose a distinctive, intentional palette.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "/home/sajjad/Projects/Zaminex/ZaminexF/src/shared/components/ui/AttributeCombobox.tsx",
+    "line": 107,
+    "snippet": "from-violet-400 gradient",
+    "importedBy": [
+      "AttributesPage.tsx"
+    ]
+  },
+  {
+    "antipattern": "ai-color-palette",
+    "name": "AI color palette",
+    "description": "Purple/violet gradients and cyan-on-dark are the most recognizable tells of AI-generated UIs. Choose a distinctive, intentional palette.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "/home/sajjad/Projects/Zaminex/ZaminexF/src/shared/components/ui/AttributeCombobox.tsx",
+    "line": 160,
+    "snippet": "from-violet-400 gradient",
+    "importedBy": [
+      "AttributesPage.tsx"
+    ]
+  },
+  {
+    "antipattern": "ai-color-palette",
+    "name": "AI color palette",
+    "description": "Purple/violet gradients and cyan-on-dark are the most recognizable tells of AI-generated UIs. Choose a distinctive, intentional palette.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "/home/sajjad/Projects/Zaminex/ZaminexF/src/shared/components/ui/CategoryCombobox.tsx",
+    "line": 44,
+    "snippet": "from-violet-400 gradient",
+    "importedBy": [
+      "AttributesPage.tsx"
+    ]
+  },
+  {
+    "antipattern": "ai-color-palette",
+    "name": "AI color palette",
+    "description": "Purple/violet gradients and cyan-on-dark are the most recognizable tells of AI-generated UIs. Choose a distinctive, intentional palette.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "/home/sajjad/Projects/Zaminex/ZaminexF/src/shared/components/ui/DealTypeListCombobox.tsx",
+    "line": 61,
+    "snippet": "from-violet-400 gradient",
+    "importedBy": [
+      "CreatePropertyFileWizard.tsx"
+    ]
+  },
+  {
+    "antipattern": "ai-color-palette",
+    "name": "AI color palette",
+    "description": "Purple/violet gradients and cyan-on-dark are the most recognizable tells of AI-generated UIs. Choose a distinctive, intentional palette.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "/home/sajjad/Projects/Zaminex/ZaminexF/src/shared/components/ui/DealTypeListCombobox.tsx",
+    "line": 91,
+    "snippet": "from-violet-400 gradient",
+    "importedBy": [
+      "CreatePropertyFileWizard.tsx"
+    ]
+  },
+  {
+    "antipattern": "ai-color-palette",
+    "name": "AI color palette",
+    "description": "Purple/violet gradients and cyan-on-dark are the most recognizable tells of AI-generated UIs. Choose a distinctive, intentional palette.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "/home/sajjad/Projects/Zaminex/ZaminexF/src/shared/components/ui/MultiPropertyCombobox.tsx",
+    "line": 32,
+    "snippet": "from-violet-400 gradient",
+    "importedBy": [
+      "AddConsultantPage.tsx",
+      "ConsultantAnalyticsSection.tsx",
+      "EditConsultantPage.tsx",
+      "ConsultantsPage.tsx",
+      "CreatePropertyFileWizard.tsx",
+      "StatusChangeModal.tsx",
+      "PropertyFileDetailPage.tsx",
+      "TasksCalendar.tsx",
+      "TasksKanban.tsx"
+    ]
+  },
+  {
+    "antipattern": "ai-color-palette",
+    "name": "AI color palette",
+    "description": "Purple/violet gradients and cyan-on-dark are the most recognizable tells of AI-generated UIs. Choose a distinctive, intentional palette.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "/home/sajjad/Projects/Zaminex/ZaminexF/src/shared/components/ui/PropertyCombobox.tsx",
+    "line": 40,
+    "snippet": "from-violet-400 gradient",
+    "importedBy": [
+      "AddConsultantPage.tsx",
+      "ConsultantAnalyticsSection.tsx",
+      "EditConsultantPage.tsx",
+      "ConsultantsPage.tsx",
+      "AdminDashboard.tsx",
+      "CreateFollowUp.tsx",
+      "FollowUpsPage.tsx",
+      "AddPropertyWizard.tsx",
+      "EditPropertyWizard.tsx",
+      "GalleryTab.tsx",
+      "PropertyDetail.tsx",
+      "PropertyReportsPage.tsx",
+      "CreatePropertyFileWizard.tsx",
+      "StatusChangeModal.tsx",
+      "PropertyFileDetailPage.tsx",
+      "PropertyFilesPage.tsx",
+      "TasksCalendar.tsx",
+      "TasksKanban.tsx"
+    ]
+  }
+]

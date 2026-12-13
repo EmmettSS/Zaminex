@@ -1,0 +1,15 @@
+# Inquiry responsibility implementation plan
+
+**Goal:** Implement the user's explicit 2 December specification: one canonical responsibility per persisted InquiryPreference ID and selected SalesRange ID; district routes are coverage projections, never separately editable assignment sources.
+**Authority:** User request in this chat and docs/inquiry-routing-root-analysis-2026-12-02.fa.md. No further general design approval requested because user explicitly authorizes implementation and asks only the same-type-needs question.
+**Architecture:** Add InquiryResponsibility with preference, range, assignee, state, assignment version and canonical task; RangeRoute retains compatibility projections for existing scope queries, linked to responsibility. All inquiry mutations reconcile these projections under parent lock; contradictory legacy assignments become REVIEW, not silently chosen. Supply routes retain current behavior. Work and notifications use responsibility identity/version; adding coverage does not change assignment version. Group decisions are one atomic request with parent version. No multiple same-type needs until user decides.
+**Constraints:** No browser, no production migration, no real SMS, no worker on existing queue, no data reset, preserve concurrent changes. PostgreSQL isolated tests only. No grants added. Preserve introductions/viewings/negotiations independently.
+
+- [x] Backend model/migration: additive data-preserving grouping; retain historical work and events, cancel duplicate open automatic search work only; canonical FK and task; noneditable projections.
+- [x] Backend service: group by actual need ID/range, atomic decisions and concurrency; reconcile coverage, keep existing assignee for added districts; settle only affected open work; no introduction completes multi-district responsibility.
+- [x] Notifications/SMS: responsibility-version dedupe and send-time acceptance, state, version, membership, effective grants, coverage check; inspect worker wiring without executing it.
+- [x] Frontend: active saved-needs hook and RangeRoutesPanel grouped by need ID and range ID, one agent selector and one grouped POST; unique options text, waiting and exit. Recheck inactive hook callers.
+- [x] Tests: hundred districts, separate ranges/needs, overlap, mutation, permissions, stale queue, retries and concurrent version conflict; frontend targeted runtime tests; build without browser.
+- [x] Review and durable evidence: actual test logs, exact changed paths, migration deployment requirements, status and incremental handoff. No commit/push/deploy.
+
+Final verification: 134/134 PostgreSQL tests, 17/17 frontend runtime tests, lint/build, model/migration checks passed. Existing same-type limit retained pending user answer. No browser, real SMS, production migration or deployment. Detail: docs/inquiry-responsibility-implementation-2026-12-02.fa.md. Canonical single-district introduction milestone is preserved; multi-district introduction never finishes the shared search.

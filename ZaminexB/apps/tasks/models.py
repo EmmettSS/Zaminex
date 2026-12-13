@@ -1,3 +1,5 @@
+from zoneinfo import ZoneInfo
+
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
@@ -69,7 +71,7 @@ class Task(models.Model):
         null=True,
         blank=True,
         related_name="assigned_tasks",
-        limit_choices_to={"groups__name": "AGENT"},
+        limit_choices_to={"groups__name__in": ["AGENT", "RANGE_MANAGER"]},
         help_text="Consultant assigned to this task",
         verbose_name="مسئول انجام",
     )
@@ -90,6 +92,7 @@ class Task(models.Model):
         verbose_name="ملک مرتبط",
     )
 
+    appraisal_cycle = models.ForeignKey("crm.AppraisalCycle", on_delete=models.SET_NULL, null=True, blank=True, related_name="tasks")
     property_case = models.ForeignKey(
         "crm.PropertyRegistrationRequest",
         on_delete=models.SET_NULL,
@@ -106,6 +109,36 @@ class Task(models.Model):
         related_name="tasks",
         verbose_name="درخواست متقاضی مرتبط",
     )
+
+    class Source(models.TextChoices):
+        MANUAL = "manual", "ثبت دستی"
+        WORKFLOW = "workflow", "فرایند مرتبط"
+
+    class WorkflowPurpose(models.TextChoices):
+        MAIN_INQUIRY = "MAIN_INQUIRY", "کار اصلی متقاضی"
+        INQUIRY_ROUTE = "INQUIRY_ROUTE", "پیگیری محله متقاضی"
+        SUPPLY_ROUTE = "SUPPLY_ROUTE", "پیگیری ارجاع عرضه"
+        INTRO_RESPONSE = "INTRO_RESPONSE", "دریافت نظر درباره معرفی"
+        INTRO_COORDINATION = "INTRO_COORDINATION", "هماهنگی معرفی"
+        VIEWING_SCHEDULE = "VIEWING_SCHEDULE", "ثبت بازدید معرفی"
+        VIEWING_RESULT = "VIEWING_RESULT", "ثبت نتیجه بازدید"
+        NEGOTIATION_START = "NEGOTIATION_START", "شروع مذاکره معرفی"
+        NEGOTIATION = "NEGOTIATION", "مذاکره مشخص"
+        CONTRACT_PREP = "CONTRACT_PREP", "تنظیم قرارداد مشخص"
+        CLOSE_REVIEW = "CLOSE_REVIEW", "بررسی بستن درخواست"
+        CONTINUE_SEARCH = "CONTINUE_SEARCH", "ادامه جست‌وجو"
+
+    workflow_purpose = models.CharField(max_length=24, choices=WorkflowPurpose.choices, blank=True, default="", db_index=True)
+    workflow_introduction = models.ForeignKey("crm.Introduction", on_delete=models.SET_NULL, null=True, blank=True, related_name="workflow_tasks")
+    workflow_deal = models.ForeignKey("crm.Deal", on_delete=models.SET_NULL, null=True, blank=True, related_name="workflow_tasks")
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="resolved_workflow_tasks")
+    resolution_reason = models.TextField(blank=True, default="")
+
+    source = models.CharField(max_length=20, choices=Source.choices, null=True, blank=True)
+    reschedule_history = models.JSONField(default=list, blank=True)
+
+    due_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان دقیق سررسید")
 
     due_date = models.DateField(
         help_text="When the task should be completed",
@@ -131,6 +164,8 @@ class Task(models.Model):
             models.Index(fields=["inquiry", "due_date"]),
         ]
         constraints = [
+            models.UniqueConstraint(fields=["inquiry"], condition=models.Q(inquiry__isnull=False, source="workflow", workflow_purpose="MAIN_INQUIRY", status__in=["PENDING", "IN_PROGRESS"]), name="uq_active_main_inquiry_task"),
+            models.UniqueConstraint(fields=["appraisal_cycle"], condition=models.Q(appraisal_cycle__isnull=False, status__in=["PENDING", "IN_PROGRESS"]), name="uq_active_appraisal_cycle_task"),
             models.CheckConstraint(
                 condition=~(models.Q(property_case__isnull=False) & models.Q(inquiry__isnull=False)),
                 name="ck_task_single_crm_subject",
@@ -148,6 +183,10 @@ class Task(models.Model):
     def is_overdue(self):
         if self.status in {self.Status.COMPLETED, self.Status.CANCELLED}:
             return False
+        from .deadlines import exact_deadline
+        deadline = exact_deadline(self)
+        if deadline:
+            return deadline < timezone.now()
         if not self.due_date:
             return False
-        return self.due_date < timezone.now().date()
+        return self.due_date < timezone.localdate(timezone=ZoneInfo("Asia/Tehran"))

@@ -1,4 +1,11 @@
-import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import {InlineSupplyEditor} from "../../crm/components/InlineSupplyEditor";
+import {AccessibleModal} from "../../crm/components/AccessibleModal";
+import {CaseReferralsModal} from "../../crm/components/CaseReferralsModal";
+import {ListingIntroductionButton} from "../components/ListingIntroductionButton";
+import { displayTermValue } from "../../crm/components/VersionedTermsFields";
+import { propertyFileReturnPage } from "../lib/propertyFileListState";
+import { useErrorState } from "../../../shared/lib/useErrorState";
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
 import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV } from "../../../shared/lib/types";
 import { fmtShort, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianTaskStatus, toPersianTaskType, toPersianPriority, toPersianChannel, propertyStatusToUI, toPersianFollowupType, toPersianPropertyFileStatus } from "../../../shared/lib/utils";
@@ -30,7 +37,7 @@ import { StatusChangeModal } from "../components/StatusChangeModal";
 function ListingLifecycleCard({ propertyFile }: { propertyFile: PropertyFile }) {
   const [versions, setVersions] = useState<{ version: number; snapshot: Record<string, unknown>; created_at: string }[] | null>(null);
   const [priceHistory, setPriceHistory] = useState<Array<{ id: number; sale_price: string | null; deposit: string | null; monthly_rent: string | null; changed_by_name?: string; changed_at?: string | null }>>([]);
-  const [error, setError] = useState("");
+  const [error, setError] = useErrorState("");
   useEffect(() => {
     let active = true;
     (async () => {
@@ -52,7 +59,7 @@ function ListingLifecycleCard({ propertyFile }: { propertyFile: PropertyFile }) 
     })();
     return () => { active = false; };
   }, [propertyFile.id]);
-  const fields = propertyFile.termsSchema?.fields || [];
+  const fields = (propertyFile.termsSchema?.fields || []).filter(field=>field.usage !== "final");
   return (
     <Card className="p-5">
       <h3 className="text-sm font-semibold mb-3">شرایط معامله، نسخه‌ها و تاریخچهٔ قیمت</h3>
@@ -60,7 +67,7 @@ function ListingLifecycleCard({ propertyFile }: { propertyFile: PropertyFile }) 
         {fields.map((field) => (
           <div key={field.key} className="flex justify-between gap-3 rounded-xl bg-secondary p-3">
             <span className="text-xs text-muted-foreground">{field.label}</span>
-            <span className="text-xs font-semibold">{String(propertyFile.terms?.[field.key] ?? "نامشخص")}</span>
+            <span className="text-xs font-semibold">{displayTermValue(field, propertyFile.terms?.[field.key])}</span>
           </div>
         ))}
         {!fields.length ? <p className="col-span-2 text-xs text-muted-foreground">تعریف شرایط برای این نوع معامله ثبت نشده است.</p> : null}
@@ -86,7 +93,7 @@ function ListingLifecycleCard({ propertyFile }: { propertyFile: PropertyFile }) 
         {error ? <p className="text-xs text-destructive">{error}</p> : null}
         {versions === null && !error ? <p className="text-xs text-muted-foreground">در حال دریافت تاریخچه…</p> : null}
         {(versions || []).map((item) => (
-          <div key={item.version} className="mb-2 flex items-center justify-between rounded-xl border p-3 text-xs">
+          <div key={item.version} className="mb-2 flex items-center justify-between rounded-xl border p-3 text-xs bg-card">
             <span className="font-semibold">نسخه {item.version.toLocaleString("fa-IR")}</span>
             <span className="text-muted-foreground">{String(item.snapshot?.status ?? "")} · {new Date(item.created_at).toLocaleString("fa-IR")}</span>
           </div>
@@ -99,7 +106,7 @@ function ListingLifecycleCard({ propertyFile }: { propertyFile: PropertyFile }) 
 function PropertyFileDetailPage({ 
   navigate, 
   role,
-  propertyFile,
+  propertyFile: initialPropertyFile,
   onAction
 }: { 
   navigate: (p: any, id?: string | number) => void; 
@@ -107,28 +114,72 @@ function PropertyFileDetailPage({
   propertyFile?: PropertyFile;
   onAction: (action: any, id: string | number, status?: string, reason?: string) => void;
 }) {
-  if (!propertyFile) {
-    return <div className="p-6 text-center text-sm text-muted-foreground">در حال بارگذاری جزئیات…</div>;
-  }
-
   const { can } = usePermissions();
-  const canEditPropertyFile = can("property_file.edit");
-  const canReviewPropertyFile = can("property_file.review");
-  const canChangeStatus = can("property_file.status");
+  const [propertyFile, setPropertyFile] = useState(initialPropertyFile);
+  const [responsibilityError, setResponsibilityError] = useErrorState("");
   const [statusModal, setStatusModal] = useState(false);
+  const [priceModalOpen, setPriceModalOpen] = useState(false);
+  const autoOpenedPriceId = useRef<string | null>(null);
+  const missingRequiredTerms = (propertyFile?.termsSchema?.fields || []).some(field =>
+    field.usage !== "final" && field.required &&
+    (propertyFile?.terms?.[field.key] == null || propertyFile?.terms?.[field.key] === "" ||
+      (Array.isArray(propertyFile?.terms?.[field.key]) && (propertyFile?.terms?.[field.key] as unknown[]).length === 0)));
+  const mayEditPrice = can("listing.view") && can("listing.edit") && propertyFile?.can_edit_supply === true;
+  useEffect(() => {
+    if (!mayEditPrice) { setPriceModalOpen(false); return; }
+    if (propertyFile && missingRequiredTerms && autoOpenedPriceId.current !== String(propertyFile.id)) {
+      autoOpenedPriceId.current = String(propertyFile.id);
+      setPriceModalOpen(true);
+    }
+  }, [propertyFile, missingRequiredTerms, mayEditPrice]);
+  const responsibilitySession = useRef(0);
+  const responsibilityActive = useRef(false);
+  const responsibilityViewAllowed = useRef(can("listing.view"));
+  const previousFileId = useRef(initialPropertyFile?.id);
+  const responsibilityGrants = [can("listing.view"),can("listing.edit"),can("listing.status")].join("|");
+  useLayoutEffect(()=>{
+    responsibilitySession.current+=1;responsibilityActive.current=true;responsibilityViewAllowed.current=can("listing.view");
+    setPropertyFile(initialPropertyFile);setResponsibilityError("");
+    if(previousFileId.current!==initialPropertyFile?.id){
+      previousFileId.current=initialPropertyFile?.id;
+      setStatusModal(false);setPriceModalOpen(false);
+    }
+    return ()=>{responsibilityActive.current=false;responsibilitySession.current+=1;};
+  },[initialPropertyFile,responsibilityGrants,role]);
+  async function refreshResponsibility(){
+    if(!propertyFile || !responsibilityActive.current || !responsibilityViewAllowed.current || String(previousFileId.current)!==String(propertyFile.id)) return;
+    const request=++responsibilitySession.current;
+    const expectedId=String(propertyFile.id);
+    try{
+      const response=await apiFetch(`/property-files/api/property-files/${propertyFile.id}/`,{method:"GET",notifyErrors:false},getCsrfToken());
+      const body=await readJson(response,{notifyErrors:false});
+      if(responsibilitySession.current!==request)return;
+      if(!response.ok)throw new Error(apiErrorMessage(body,"دریافت وضعیت تازهٔ عرضه انجام نشد."));
+      if(String(body?.id)!==expectedId)throw new Error("اطلاعات دریافتی متعلق به این عرضه نیست؛ دوباره تلاش کنید.");
+      setPropertyFile(body);setResponsibilityError("");setStatusModal(false);
+    }catch(error){
+      if(responsibilitySession.current!==request)return;
+      setPropertyFile(undefined);setResponsibilityError(error instanceof Error?error.message:"دسترسی عرضه تغییر کرده است؛ فهرست را تازه کنید.");
+    }
+  }
+  if (!propertyFile) {
+    return <div role={responsibilityError?"alert":"status"} className="p-6 text-center text-sm text-muted-foreground">{responsibilityError||"در حال بارگذاری جزئیات…"}</div>;
+  }
+  const canChangeStatus = can("property_file.status") && propertyFile.can_change_supply_status === true;
+  const canDeleteSupply = can("property_file.edit") && propertyFile.can_delete_supply === true;
   const consultantName = propertyFile.assigned_to_detail?.name || "واگذار نشده";
   const propertyDetail = propertyFile.property_detail;
 
   const statusBadge = (st: string) => {
     const map: Record<string, string> = {
-      "ACTIVE": "bg-emerald-100 dark:bg-emerald-500/18 text-emerald-800 dark:text-emerald-300",
+      "ACTIVE": "bg-primary text-primary-foreground",
       "DRAFT": "bg-surface-muted text-foreground",
       "PAUSED": "bg-amber-100 dark:bg-amber-500/18 text-amber-800 dark:text-amber-300",
-      "SOLD": "bg-purple-100 dark:bg-purple-500/18 text-purple-800 dark:text-purple-300",
+      "SOLD": "bg-secondary text-foreground",
       "EXPIRED": "bg-red-100 dark:bg-red-500/18 text-red-800 dark:text-red-300",
-      "ARCHIVED": "bg-blue-100 dark:bg-blue-500/18 text-blue-800 dark:text-blue-300",
+      "ARCHIVED": "bg-muted text-muted-foreground",
     };
-    return <span className={`px-2 py-0.5 rounded text-xs font-semibold ${map[st] || "bg-surface-muted"}`}>{toPersianPropertyFileStatus(st)}</span>;
+    return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${map[st] || "bg-surface-muted"}`}>{st === "ACTIVE" ? "فعال" : toPersianPropertyFileStatus(st)}</span>;
   };
 
   return (
@@ -137,24 +188,25 @@ function PropertyFileDetailPage({
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-1.5 mb-2 text-xs text-muted-foreground">
-              <button onClick={() => navigate("property-files")} className="hover:text-foreground">فایل‌ها</button>
-              <ChevronRight size={12} /><span className="text-foreground font-medium">{propertyFile.id}</span>
+              <button onClick={() => navigate(propertyFileReturnPage(role))} className="hover:text-foreground">فایل‌ها</button>
+              <ChevronRight size="1rem" /><span className="text-foreground font-medium">{propertyFile.id}</span>
             </div>
-            <h1 className="text-lg font-bold">{propertyFile.title}</h1>
+            <h1 className="text-page-title font-bold">{propertyFile.title}</h1>
             <div className="flex items-center gap-2 mt-1">
               {statusBadge(propertyFile.status)}
               <span className="text-xs text-muted-foreground">کانال: {toPersianChannel(propertyFile.publishChannel)}</span>
             </div>
           </div>
-          <div className="flex gap-2 flex-shrink-0">
-            {canEditPropertyFile && <Btn variant="secondary" size="sm" onClick={() => navigate("edit-property-file", propertyFile.id)}><Edit2 size={13} />ویرایش</Btn>}
-            {canChangeStatus && <Btn variant="outline" size="sm" onClick={() => setStatusModal(true)} disabled={propertyFile.status === "DRAFT" && !canReviewPropertyFile}><RefreshCw size={13} />تغییر وضعیت</Btn>}
-            {canEditPropertyFile && <Btn variant="danger" size="sm" onClick={() => onAction("delete", propertyFile.id)}><Trash2 size={13} />حذف</Btn>}
+          <div className="flex flex-wrap gap-2 flex-shrink-0">
+            {can("listing.view") ? <CaseReferralsModal key={propertyFile.id} listingId={Number(propertyFile.id)} autoOpen={false} csrfToken={getCsrfToken()} role={role} navigate={navigate} onChanged={()=>void refreshResponsibility()}/> : null}
+            {propertyFile.status === "ACTIVE" ? <ListingIntroductionButton propertyFileId={propertyFile.id} title={propertyFile.title}/> : null}
+            {canChangeStatus && !propertyFile.supply_period_ended && <Btn variant="outline" size="sm" onClick={() => setStatusModal(true)}><RefreshCw size="1rem" />تغییر وضعیت</Btn>}
+            {canDeleteSupply && <Btn variant="danger" size="sm" onClick={() => onAction("delete", propertyFile.id)}><Trash2 size="1rem" />حذف</Btn>}
           </div>
         </div>
       </div>
 
-      {propertyFile.status === "DRAFT" && propertyFile.rejectionReason && !canReviewPropertyFile && (
+      {propertyFile.status === "DRAFT" && propertyFile.rejectionReason && (
         <div className="border-b border-amber-200 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-500/12 px-6 py-3 text-sm text-amber-900 dark:text-amber-300" role="status">
           <span className="font-semibold">برای اصلاح بازگردانده شده:</span> {propertyFile.rejectionReason}
         </div>
@@ -168,7 +220,7 @@ function PropertyFileDetailPage({
                 <div className="flex gap-4 items-start">
                   {propertyDetail.image_url ? (
                     <div className="w-28 h-20 flex-shrink-0 rounded-xl overflow-hidden bg-secondary">
-                      <img src={propertyDetail.image_url} alt={propertyDetail.title || 'ملک'} className="w-full h-full object-cover" />
+                      <img src={propertyDetail.image_url} alt={propertyDetail.title || 'ملک'} className="w-full h-full object-contain" />
                     </div>
                   ) : null}
                   <div className="flex-1 min-w-0">
@@ -197,7 +249,7 @@ function PropertyFileDetailPage({
                   ["فایل ویژه", propertyFile.is_featured === true ? "بله" : null],
                   ["وضعیت", propertyFile.status ? toPersianPropertyFileStatus(propertyFile.status) : null],
                   ["کانال انتشار", propertyFile.publishChannel ? toPersianChannel(propertyFile.publishChannel) : null],
-                  ["کارشناس", consultantName || null],
+                  ["مسئول عرضه", consultantName || null],
                 ].filter(([, v]) => v !== null && v !== '').map(([k, v]) => (
                   <div key={k} className="p-3 bg-secondary rounded-xl"><p className="text-xs text-muted-foreground mb-1">{k}</p><p className="text-sm font-semibold">{v}</p></div>
                 ))}
@@ -315,7 +367,7 @@ function PropertyFileDetailPage({
                   ["تاریخ شروع", propertyFile.start_date ? new Date(propertyFile.start_date).toLocaleDateString("fa-IR", { year: 'numeric', month: 'long', day: 'numeric' }) : null],
                   ["تاریخ پایان", propertyFile.end_date ? new Date(propertyFile.end_date).toLocaleDateString("fa-IR", { year: 'numeric', month: 'long', day: 'numeric' }) : null],
                   ["کانال", propertyFile.publishChannel ? toPersianChannel(propertyFile.publishChannel) : null],
-                  ["کارشناس", consultantName || null],
+                  ["مسئول عرضه", consultantName || null],
                   ["تاریخ ایجاد فایل", propertyFile.created_at ? new Date(propertyFile.created_at).toLocaleDateString("fa-IR", { year: 'numeric', month: 'long', day: 'numeric' }) : null],
                 ].filter(([, v]) => v !== null && v !== '').map(([k, v]) => (
                   <div key={k} className="p-3 bg-secondary rounded-xl"><p className="text-xs text-muted-foreground mb-1">{k}</p><p className="text-sm font-semibold">{v}</p></div>
@@ -350,24 +402,29 @@ function PropertyFileDetailPage({
             <Card className="p-4">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">عملیات سریع</h3>
               <div className="space-y-2">
-                {canChangeStatus && propertyFile.status === "DRAFT" && <Btn variant="primary" size="sm" fullWidth onClick={() => onAction("approve", propertyFile.id)}><Check size={13} />انتشار فایل</Btn>}
-                {propertyFile.status === "ARCHIVED"
-                  ? <Btn variant="secondary" size="sm" fullWidth onClick={() => onAction("unarchive", propertyFile.id)}><CheckCircle2 size={13} />فعال کردن فایل</Btn>
-                  : <Btn variant="secondary" size="sm" fullWidth disabled={propertyFile.status === "DRAFT"} onClick={() => onAction("archive", propertyFile.id)}><Archive size={13} />بایگانی فایل</Btn>}
+                {canChangeStatus && propertyFile.status === "DRAFT" && <Btn variant="primary" size="sm" fullWidth disabled={missingRequiredTerms && !mayEditPrice} onClick={() => {if (missingRequiredTerms && mayEditPrice) setPriceModalOpen(true); else onAction("approve", propertyFile.id);}}><Check size="1rem" />انتشار فایل</Btn>}
+                {propertyFile.supply_period_ended
+                  ? <p className="text-sm text-muted-foreground">دورهٔ عرضهٔ این فایل پایان یافته است؛ برای عرضهٔ مجدد، فایل تازه‌ای برای همین ملک بسازید.</p>
+                  : !canChangeStatus ? null : propertyFile.status === "ARCHIVED"
+                  ? <Btn variant="secondary" size="sm" fullWidth onClick={() => onAction("unarchive", propertyFile.id)}><CheckCircle2 size="1rem" />فعال کردن فایل</Btn>
+                  : <Btn variant="secondary" size="sm" fullWidth disabled={propertyFile.status === "DRAFT"} onClick={() => onAction("archive", propertyFile.id)}><Archive size="1rem" />بایگانی فایل</Btn>}
               </div>
             </Card>
           </div>
         </div>
       </div>
 
-      {statusModal && (
+      {priceModalOpen && mayEditPrice && <AccessibleModal open title={`ثبت ${propertyFile.dealTypeDisplay || propertyFile.dealTypeName || "قیمت و شرایط عرضه"}`} maxWidthClass="max-w-2xl" closeOnBackdrop={false} onClose={() => setPriceModalOpen(false)}>
+        <InlineSupplyEditor listingId={Number(propertyFile.id)} dealName={propertyFile.dealTypeDisplay || propertyFile.dealTypeName || "عرضه"} csrfToken={getCsrfToken()} onSaved={() => {setPriceModalOpen(false); void refreshResponsibility();}}/>
+      </AccessibleModal>}
+      {statusModal && canChangeStatus && (
         <StatusChangeModal
           propertyFile={propertyFile}
           canReject={false}
           onClose={() => setStatusModal(false)}
-          onApply={(newSt, reason) => {
-            if (newSt === "DRAFT" && canReviewPropertyFile) onAction("reject", propertyFile.id, undefined, reason);
-            else if (newSt === "ACTIVE" && propertyFile.status === "DRAFT" && canReviewPropertyFile) onAction("approve", propertyFile.id);
+          onApply={(newSt) => {
+            if (newSt === "ACTIVE" && missingRequiredTerms && mayEditPrice) {setStatusModal(false); setPriceModalOpen(true); return;}
+            if (newSt === "ACTIVE" && propertyFile.status === "DRAFT") onAction("set_status", propertyFile.id, newSt);
             else if (newSt === "PAUSED" && propertyFile.status === "ACTIVE") onAction("pause", propertyFile.id);
             else if (newSt === "ACTIVE" && propertyFile.status === "PAUSED") onAction("set_status", propertyFile.id, newSt);
             else if (newSt === "ACTIVE" && propertyFile.status === "ARCHIVED") onAction("unarchive", propertyFile.id);

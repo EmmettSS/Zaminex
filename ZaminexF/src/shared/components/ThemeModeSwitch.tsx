@@ -70,7 +70,7 @@ function ThemeModeSwitch({ className }: { className?: string }) {
             onKeyDown={(event) => handleKeyDown(event, option)}
             className="theme-mode-switch__option"
           >
-            <Icon size={15} aria-hidden="true" />
+            <Icon size="1rem" aria-hidden="true" />
           </button>
         );
       })}

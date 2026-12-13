@@ -29,10 +29,10 @@ def write_price(prop, value):
 def read_deal_type(prop):
     if not prop.pk:
         return prop.__dict__.get("_initial_deal_type", "")
-    families = {item.deal_type.family for item in prop.property_files.all() if item.status != "ARCHIVED" and item.deal_type_id}
-    if families & {"SALE", "PRE_SALE", "PARTNERSHIP", "EXCHANGE"}:
-        return "SALE"
-    return "RENT" if families & {"RENT", "FULL_MORTGAGE"} else ""
+    mappings = [item.deal_type_version.behavior_snapshot.get('financial_mapping', {}) for item in prop.property_files.all() if item.status != 'ARCHIVED' and item.deal_type_version_id]
+    if any('sale_price' in mapping for mapping in mappings):
+        return 'SALE'
+    return 'RENT' if any('deposit' in m or 'monthly_rent' in m for m in mappings) else ''
 
 
 def write_deal_type(prop, value):

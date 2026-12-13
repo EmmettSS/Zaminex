@@ -1,3 +1,5 @@
+import { useErrorState } from "../../../shared/lib/useErrorState";
+import { apiFetch } from "../../../shared/lib/apiClient";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
 import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV, PropertyReportPayload } from "../../../shared/lib/types";
@@ -36,7 +38,7 @@ import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContaine
 import { Building2, FileText, CheckSquare, BellRing, Users, Activity, Settings, Plus, RefreshCw, Eye, Edit2, Trash2, Archive, Clock, MapPin, Check, X, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, SlidersHorizontal, ArrowUpRight, LayoutGrid, List, Download, Search, MoreVertical, Phone, Mail, Calendar, TrendingUp, Star, Shield, Lock, Key, Send, Loader2, AlertTriangle, Info, XCircle, CheckCircle2, TriangleAlert, Columns, MessageSquare, Sparkles, GripVertical, Building, History, Flame, Image, Zap, LayoutDashboard, Command, Filter, Award, BarChart3, Layers, AlertCircle, Target } from "lucide-react";
 function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }: { csrfToken: string; propertyId: string | null; propertyPreview?: Property | null; onBack: () => void; }) {
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorState<string | null>(null);
   const [data, setData] = useState<PropertyReportPayload | null>(null);
   const [dateFrom, setDateFrom] = useState<string>("");
   const [dateTo, setDateTo] = useState<string>("");
@@ -78,7 +80,7 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
       if (dateFrom) qs.set("date_from", dateFrom);
       if (dateTo) qs.set("date_to", dateTo);
       const url = `/api/reports/properties/${propertyId}/export/${qs.toString() ? "?" + qs.toString() : ""}`;
-      const res = await fetch(url, { method: "GET", credentials: "same-origin" });
+      const res = await apiFetch(url, { method: "GET", credentials: "same-origin" });
       if (!res.ok) {
         toast({ type: "error", message: "خطا در تهیه خروجی CSV" });
         return;
@@ -110,7 +112,7 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
   if (!propertyId) {
     return (
       <div className="p-6 max-w-4xl mx-auto">
-        <EmptyState icon={<AlertCircle size={28} />} title="ملک انتخاب نشده" description="ابتدا یک ملک را انتخاب کنید." action={<Btn onClick={onBack} variant="secondary"><ChevronRight size={13} />بازگشت</Btn>} />
+        <EmptyState icon={<AlertCircle size="1.75rem" />} title="ملک انتخاب نشده" description="ابتدا یک ملک را انتخاب کنید." action={<Btn onClick={onBack} variant="secondary"><ChevronRight size="1rem" />بازگشت</Btn>} />
       </div>
     );
   }
@@ -125,11 +127,11 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
         subtitle={data ? `کد ${data.property.internalCode} • محله ${data.property.neighborhood || "—"}` : (propertyPreview?.internalCode ? `کد ${propertyPreview.internalCode}` : "در حال بارگذاری…")}
         actions={
           <div className="flex gap-2">
-            <Btn variant="ghost" size="sm" onClick={onBack}><ChevronRight size={13} />بازگشت به ملک</Btn>
+            <Btn variant="ghost" size="sm" onClick={onBack}><ChevronRight size="1rem" />بازگشت به ملک</Btn>
             {canExport && (
               <>
-                <Btn variant="secondary" size="sm" onClick={handleExportPdf} disabled={!data}><Download size={13} />خروجی PDF</Btn>
-                <Btn variant="secondary" size="sm" onClick={handleExport} disabled={exporting || !data}><Download size={13} />{exporting ? "در حال تهیه…" : "خروجی CSV"}</Btn>
+                <Btn variant="secondary" size="sm" onClick={handleExportPdf} disabled={!data}><Download size="1rem" />خروجی PDF</Btn>
+                <Btn variant="secondary" size="sm" onClick={handleExport} disabled={exporting || !data}><Download size="1rem" />{exporting ? "در حال تهیه…" : "خروجی CSV"}</Btn>
               </>
             )}
           </div>
@@ -145,20 +147,20 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
             <JalaliDateInput label="تا تاریخ" value={dateTo} onChange={setDateTo} />
           </div>
           <div className="flex gap-2 mr-auto">
-            <Btn size="sm" onClick={load} disabled={loading}>{loading ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}اعمال فیلتر</Btn>
+            <Btn size="sm" onClick={load} disabled={loading}>{loading ? <Loader2 size="1rem" className="animate-spin" /> : <RefreshCw size="1rem" />}اعمال فیلتر</Btn>
             <Btn size="sm" variant="ghost" onClick={() => { setDateFrom(""); setDateTo(""); }}>پاک کردن</Btn>
           </div>
         </div>
         {data?.warnings && data.warnings.length > 0 && (
           <div className="mt-3 rounded-xl border border-amber-200 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-500/12 text-amber-800 dark:text-amber-300 px-3 py-2 text-xs space-y-1">
-            <div className="font-semibold flex items-center gap-1"><AlertTriangle size={13} /> نکات و فال‌بک‌های محاسبه:</div>
+            <div className="font-semibold flex items-center gap-1"><AlertTriangle size="1rem" /> نکات و فال‌بک‌های محاسبه:</div>
             <ul className="list-disc pr-4 space-y-0.5">
               {data.warnings.map((w: string, i: number) => <li key={i}>{w}</li>)}
             </ul>
           </div>
         )}
         {data?.meta?.comparablesSource && (
-          <p className="text-[11px] text-muted-foreground mt-2">
+          <p className="text-[0.875rem] text-muted-foreground mt-2">
             منبع مقایسه قیمت: {data.meta.comparablesSource}
           </p>
         )}
@@ -177,15 +179,15 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
       {!loading && !error && data && (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <KpiCard label="روزهای تصدی" value={(k.tenureDays ?? "—").toLocaleString?.("fa-IR") ?? "—"} icon={<Calendar size={16} />} color="bg-blue-50 dark:bg-blue-500/12 text-blue-600 dark:text-blue-300" />
-            <KpiCard label="وظایف تأخیردار" value={(k.tasksOverdueCount ?? 0).toLocaleString("fa-IR")} icon={<AlertCircle size={16} />} color={(k.tasksOverdueCount ?? 0) > 0 ? "bg-red-50 dark:bg-red-500/12 text-red-600 dark:text-red-300" : "bg-amber-50 dark:bg-amber-500/12 text-amber-600 dark:text-amber-300"} />
-            <KpiCard label="پیگیری‌های تأخیردار" value={(k.followupsOverdueCount ?? 0).toLocaleString("fa-IR")} icon={<BellRing size={16} />} color={(k.followupsOverdueCount ?? 0) > 0 ? "bg-red-50 dark:bg-red-500/12 text-red-600 dark:text-red-300" : "bg-purple-50 dark:bg-purple-500/12 text-purple-600 dark:text-purple-300"} />
-            <KpiCard label="نرخ تکمیل کار" value={k.workCompletionRate != null ? `${Number(k.workCompletionRate).toLocaleString("fa-IR")}٪` : "—"} icon={<Target size={16} />} color="bg-emerald-50 dark:bg-emerald-500/12 text-emerald-600 dark:text-emerald-300" />
-            <KpiCard label="قیمت هر متر" value={k.pricePerSqm != null ? fmtShort(Number(k.pricePerSqm)) : "—"} icon={<TrendingUp size={16} />} color="bg-primary/10 text-primary" />
-            <KpiCard label="تعداد تصاویر" value={(k.imagesCount ?? 0).toLocaleString("fa-IR")} icon={<Image size={16} />} color="bg-purple-50 dark:bg-purple-500/12 text-purple-600 dark:text-purple-300" />
-            <KpiCard label="روز در بازار" value={k.daysOnMarket != null ? `${Number(k.daysOnMarket).toLocaleString("fa-IR")} روز` : "—"} icon={<Clock size={16} />} color="bg-orange-50 dark:bg-orange-500/12 text-orange-600 dark:text-orange-300" />
-            <KpiCard label="دقت جغرافیایی" value={k.geoPrecisionFlag ? "دقیق" : "نادقیق"} icon={<MapPin size={16} />} color={k.geoPrecisionFlag ? "bg-emerald-50 dark:bg-emerald-500/12 text-emerald-600 dark:text-emerald-300" : "bg-red-50 dark:bg-red-500/12 text-red-600 dark:text-red-300"} />
-            <KpiCard label="نرخ اتلاف فایل" value={k.propertyFileBurnRate != null ? `${Number((Number(k.propertyFileBurnRate) * 100).toFixed(0)).toLocaleString("fa-IR")}٪` : "—"} sub={ch.burnRateGauge?.status} icon={<Flame size={16} />} color="bg-red-50 dark:bg-red-500/12 text-red-600 dark:text-red-300" />
+            <KpiCard label="روزهای تصدی" value={(k.tenureDays ?? "—").toLocaleString?.("fa-IR") ?? "—"} icon={<Calendar size="1rem" />} color="bg-primary/10 text-primary" />
+            <KpiCard label="وظایف تأخیردار" value={(k.tasksOverdueCount ?? 0).toLocaleString("fa-IR")} icon={<AlertCircle size="1rem" />} color={(k.tasksOverdueCount ?? 0) > 0 ? "bg-red-50 dark:bg-red-500/12 text-red-600 dark:text-red-300" : "bg-amber-50 dark:bg-amber-500/12 text-amber-600 dark:text-amber-300"} />
+            <KpiCard label="پیگیری‌های تأخیردار" value={(k.followupsOverdueCount ?? 0).toLocaleString("fa-IR")} icon={<BellRing size="1rem" />} color={(k.followupsOverdueCount ?? 0) > 0 ? "bg-red-50 dark:bg-red-500/12 text-red-600 dark:text-red-300" : "bg-purple-50 dark:bg-purple-500/12 text-purple-600 dark:text-purple-300"} />
+            <KpiCard label="نرخ تکمیل کار" value={k.workCompletionRate != null ? `${Number(k.workCompletionRate).toLocaleString("fa-IR")}٪` : "—"} icon={<Target size="1rem" />} color="bg-primary/10 text-primary" />
+            <KpiCard label="قیمت هر متر" value={k.pricePerSqm != null ? fmtShort(Number(k.pricePerSqm)) : "—"} icon={<TrendingUp size="1rem" />} color="bg-primary/10 text-primary" />
+            <KpiCard label="تعداد تصاویر" value={(k.imagesCount ?? 0).toLocaleString("fa-IR")} icon={<Image size="1rem" />} color="bg-primary/10 text-primary" />
+            <KpiCard label="روز در بازار" value={k.daysOnMarket != null ? `${Number(k.daysOnMarket).toLocaleString("fa-IR")} روز` : "—"} icon={<Clock size="1rem" />} color="bg-orange-50 dark:bg-orange-500/12 text-orange-600 dark:text-orange-300" />
+            <KpiCard label="دقت جغرافیایی" value={k.geoPrecisionFlag ? "دقیق" : "نادقیق"} icon={<MapPin size="1rem" />} color={k.geoPrecisionFlag ? "bg-emerald-50 dark:bg-emerald-500/12 text-emerald-600 dark:text-emerald-300" : "bg-red-50 dark:bg-red-500/12 text-red-600 dark:text-red-300"} />
+            <KpiCard label="نرخ اتلاف فایل" value={k.propertyFileBurnRate != null ? `${Number((Number(k.propertyFileBurnRate) * 100).toFixed(0)).toLocaleString("fa-IR")}٪` : "—"} sub={ch.burnRateGauge?.status} icon={<Flame size="1rem" />} color="bg-red-50 dark:bg-red-500/12 text-red-600 dark:text-red-300" />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -194,8 +196,8 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ch.tenureHistogram || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
-                    <XAxis dataKey="label" fontSize={11} />
-                    <YAxis fontSize={11} />
+                    <XAxis dataKey="label" fontSize="0.875rem" />
+                    <YAxis fontSize="0.875rem" />
                     <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                     <Bar dataKey="count" fill={CHART_COLORS[0]} radius={[8, 8, 0, 0]} />
                   </BarChart>
@@ -208,8 +210,8 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ch.tasksOverdueByType || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }} layout="vertical">
                     <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
-                    <XAxis type="number" fontSize={11} />
-                    <YAxis dataKey="label" type="category" fontSize={11} width={100} />
+                    <XAxis type="number" fontSize="0.875rem" />
+                    <YAxis dataKey="label" type="category" fontSize="0.875rem" width={100} />
                     <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                     <Bar dataKey="count" fill={CHART_COLORS[2]} radius={[0, 8, 8, 0]} />
                   </BarChart>
@@ -222,8 +224,8 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ch.followupsOverdueByType || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }} layout="vertical">
                     <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
-                    <XAxis type="number" fontSize={11} />
-                    <YAxis dataKey="label" type="category" fontSize={11} width={100} />
+                    <XAxis type="number" fontSize="0.875rem" />
+                    <YAxis dataKey="label" type="category" fontSize="0.875rem" width={100} />
                     <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                     <Bar dataKey="count" fill="var(--chart-5)" radius={[0, 8, 8, 0]} />
                   </BarChart>
@@ -237,8 +239,8 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={ch.workCompletionByType} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
-                      <XAxis dataKey="label" fontSize={11} />
-                      <YAxis fontSize={11} domain={[0, 100]} />
+                      <XAxis dataKey="label" fontSize="0.875rem" />
+                      <YAxis fontSize="0.875rem" domain={[0, 100]} />
                       <Tooltip contentStyle={CHART_TOOLTIP_STYLE} formatter={(v: any) => [`${Number(v ?? 0).toLocaleString("fa-IR")}٪`, "نرخ تکمیل"]} />
                       <Bar dataKey="rate" fill={CHART_COLORS[1]} radius={[8, 8, 0, 0]} />
                     </BarChart>
@@ -249,19 +251,19 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
 
             <ChartCard title="قیمت هر متر مربع" subtitle="این نقشه موقعیت ملک و قیمت هر متر مربع آن را نشان می‌دهد. برای تحلیل دقیق‌تر، باید با املاک مشابه در منطقه مقایسه شود.">
               {ch.priceMap?.length ? (
-                <div className="h-56 rounded-xl border border-border bg-gradient-to-br from-emerald-50 to-blue-50 relative overflow-hidden">
+                <div className="h-56 rounded-xl border border-border bg-gradient-to-br from-primary/5 to-primary/10 relative overflow-hidden">
                   <div className="absolute inset-0 flex items-center justify-center">
                     <div className="relative">
-                      <div className="absolute inset-0 rounded-full bg-emerald-500/20 animate-ping" style={{ width: 80, height: 80, left: -40, top: -40 }} />
-                      <div className="w-10 h-10 rounded-full bg-emerald-500 border-4 border-white shadow-lg flex items-center justify-center text-white text-xs font-bold">
+                      <div className="absolute inset-0 rounded-full bg-primary/20 animate-ping" style={{ width: "5rem", height: "5rem", left: "-2.5rem", top: "-2.5rem" }} />
+                      <div className="w-10 h-10 rounded-full bg-primary border-4 border-card shadow-lg flex items-center justify-center text-primary-foreground text-xs font-bold">
                         {Math.round(ch.priceMap[0].value / 1_000_000)}M
                       </div>
                     </div>
                   </div>
                   <div className="absolute top-3 right-3 bg-card/90 rounded-lg px-3 py-1.5 text-xs font-medium shadow-sm">
-                    <MapPin size={12} className="inline ml-1" />{ch.priceMap[0].label}
+                    <MapPin size="1rem" className="inline ml-1" />{ch.priceMap[0].label}
                   </div>
-                  <p className="absolute bottom-2 right-3 text-[10px] text-muted-foreground">Lat: {ch.priceMap[0].lat?.toFixed?.(4)} • Lon: {ch.priceMap[0].lng?.toFixed?.(4)}</p>
+                  <p className="absolute bottom-2 right-3 text-[0.875rem] text-muted-foreground">عرض جغرافیایی: {ch.priceMap[0].lat?.toFixed?.(4)} • طول جغرافیایی: {ch.priceMap[0].lng?.toFixed?.(4)}</p>
                 </div>
               ) : <EmptyChart message="موقعیت جغرافیایی برای نمایش روی نقشه موجود نیست." />}
             </ChartCard>
@@ -271,8 +273,8 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ch.imagesHistogram || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
-                    <XAxis dataKey="label" fontSize={11} />
-                    <YAxis fontSize={11} />
+                    <XAxis dataKey="label" fontSize="0.875rem" />
+                    <YAxis fontSize="0.875rem" />
                     <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                     <Bar dataKey="count" fill={CHART_COLORS[3]} radius={[8, 8, 0, 0]} />
                   </BarChart>
@@ -285,8 +287,8 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ch.daysOnMarketHistogram || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
-                    <XAxis dataKey="label" fontSize={11} />
-                    <YAxis fontSize={11} />
+                    <XAxis dataKey="label" fontSize="0.875rem" />
+                    <YAxis fontSize="0.875rem" />
                     <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                     <Bar dataKey="count" fill={CHART_COLORS[4]} radius={[8, 8, 0, 0]} />
                   </BarChart>
@@ -300,8 +302,8 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                   <ResponsiveContainer width="100%" height="100%">
                     <ScatterChart margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
-                      <XAxis type="number" dataKey="x" name="روز نمایش" fontSize={11} />
-                      <YAxis type="number" dataKey="y" name="اولویت" fontSize={11} />
+                      <XAxis type="number" dataKey="x" name="روز نمایش" fontSize="0.875rem" />
+                      <YAxis type="number" dataKey="y" name="اولویت" fontSize="0.875rem" />
                       <ZAxis range={[60, 400]} />
                       <Tooltip cursor={{ strokeDasharray: "3 3" }} contentStyle={CHART_TOOLTIP_STYLE} />
                       <Scatter data={ch.spatialScatter} fill={CHART_COLORS[1]} />
@@ -318,8 +320,8 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={ch.priceDeviation?.bars || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
-                        <XAxis dataKey="label" fontSize={11} />
-                        <YAxis fontSize={11} />
+                        <XAxis dataKey="label" fontSize="0.875rem" />
+                        <YAxis fontSize="0.875rem" />
                         <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                         <ReferenceLine y={0} stroke={CHART_AXIS_COLOR} />
                         <Bar dataKey="value" radius={[8, 8, 0, 0]}>
@@ -373,7 +375,7 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                           <td className="p-2 font-medium">{row.label}</td>
                           {(row.values || []).map((v: number, i: number) => {
                             const intensity = v / max;
-                            const bg = v === 0 ? "bg-secondary" : intensity > 0.66 ? "bg-emerald-500" : intensity > 0.33 ? "bg-emerald-300" : "bg-emerald-100 dark:bg-emerald-500/18";
+                            const bg = v === 0 ? "bg-secondary" : intensity > 0.66 ? "bg-primary" : intensity > 0.33 ? "bg-primary/60" : "bg-primary/20";
                             const fg = v === 0 || intensity < 0.33 ? "text-muted-foreground" : "text-white";
                             return (
                               <td key={i} className="p-1">
@@ -394,8 +396,8 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ch.publishChannel || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
-                    <XAxis dataKey="label" fontSize={11} />
-                    <YAxis fontSize={11} />
+                    <XAxis dataKey="label" fontSize="0.875rem" />
+                    <YAxis fontSize="0.875rem" />
                     <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                     <Bar dataKey="count" fill={CHART_COLORS[1]} radius={[8, 8, 0, 0]} />
                   </BarChart>
@@ -409,8 +411,8 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={ch.avgLifespanByChannel} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
-                      <XAxis dataKey="label" fontSize={11} />
-                      <YAxis fontSize={11} />
+                      <XAxis dataKey="label" fontSize="0.875rem" />
+                      <YAxis fontSize="0.875rem" />
                       <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                       <Bar dataKey="avgLifespan" fill={CHART_COLORS[5]} radius={[8, 8, 0, 0]} />
                     </BarChart>
@@ -431,12 +433,12 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                     const total = Math.max(1, maxT - minT);
                     const leftPct = ((start - minT) / total) * 100;
                     const widthPct = Math.max(5, ((end - start) / total) * 100);
-                    const statusColor: Record<string, string> = { ACTIVE: "bg-emerald-500", PAUSED: "bg-amber-500", EXPIRED: "bg-muted-foreground/60", ARCHIVED: "bg-red-400", DRAFT: "bg-blue-400" };
+                    const statusColor: Record<string, string> = { ACTIVE: "bg-primary", PAUSED: "bg-amber-500", EXPIRED: "bg-muted-foreground/60", ARCHIVED: "bg-red-400", DRAFT: "bg-muted-foreground" };
                     return (
                       <div key={t.id} className="flex items-center gap-3 text-xs">
                         <div className="w-44 flex-shrink-0 truncate font-medium">{t.label}</div>
                         <div className="flex-1 h-7 relative bg-secondary/60 rounded-lg overflow-hidden">
-                          <div className={cx("absolute top-1 bottom-1 rounded-md flex items-center px-2 text-white text-[10px] font-semibold shadow-sm", statusColor[t.status] || "bg-primary")} style={{ right: `${leftPct}%`, width: `${widthPct}%` }}>
+                          <div className={cx("absolute top-1 bottom-1 rounded-md flex items-center px-2 text-white text-[0.875rem] font-semibold shadow-sm", statusColor[t.status] || "bg-primary")} style={{ right: `${leftPct}%`, width: `${widthPct}%` }}>
                             {t.channel} • {t.days} روز
                           </div>
                         </div>
@@ -452,10 +454,10 @@ function PropertyReportsPage({ csrfToken, propertyId, propertyPreview, onBack }:
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={ch.delegationByChannel || []} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
-                    <XAxis dataKey="label" fontSize={11} />
-                    <YAxis fontSize={11} />
+                    <XAxis dataKey="label" fontSize="0.875rem" />
+                    <YAxis fontSize="0.875rem" />
                     <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
-                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Legend wrapperStyle={{ fontSize: "0.875rem" }} />
                     <Bar dataKey="selfManaged" name="مدیریت شخصی" stackId="a" fill={DELEGATION_COLORS.selfManaged} radius={[0, 0, 0, 0]} />
                     <Bar dataKey="delegated" name="تفویض‌شده" stackId="a" fill={DELEGATION_COLORS.delegated} radius={[0, 0, 0, 0]} />
                     <Bar dataKey="unassigned" name="واگذار نشده" stackId="a" fill={DELEGATION_COLORS.unassigned} radius={[8, 8, 0, 0]} />

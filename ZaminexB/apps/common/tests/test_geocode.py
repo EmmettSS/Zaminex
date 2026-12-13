@@ -1,3 +1,5 @@
+from apps.common.testing import enter_private_crm
+from apps.common.testing import CRMClient
 import json
 import urllib.error
 from unittest import mock
@@ -5,7 +7,7 @@ from unittest import mock
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from rest_framework import status
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient
 
 from apps.accounts.models import UserRole
 from apps.common.geocode import (
@@ -61,6 +63,7 @@ def _raise(exc):
 
 @override_settings(GEOCODE_PACING_SECONDS=0)
 class GeocodeTestBase(TestCase):
+    client_class = CRMClient
     def setUp(self):
         super().setUp()
         cache.clear()
@@ -73,6 +76,7 @@ class GeocodeTestBase(TestCase):
 
 
 class NormalizePlaceKeyTests(TestCase):
+    client_class = CRMClient
     def test_parity_with_the_typescript_implementation(self):
         for raw, expected in PARITY_CASES:
             with self.subTest(raw=raw):
@@ -104,6 +108,7 @@ class NormalizePlaceKeyTests(TestCase):
 
 
 class CleanViewboxTests(TestCase):
+    client_class = CRMClient
     def test_four_numbers_are_formatted_to_six_decimals(self):
         self.assertEqual(clean_viewbox("52.1, 36.9,54.4,35.9"), "52.100000,36.900000,54.400000,35.900000")
 
@@ -322,6 +327,7 @@ class GeocodeFunctionTests(GeocodeTestBase):
 class GeocodeViewTests(GeocodeTestBase):
     def test_anonymous_caller_is_rejected(self):
         client = APIClient()
+        enter_private_crm(client)
         with _upstream([{"lat": "36.5", "lon": "53.0"}]):
             response = client.get(URL, {"q": "ساری"})
         self.assertIn(response.status_code, (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN))
@@ -411,3 +417,20 @@ class GeocodeViewTests(GeocodeTestBase):
         from django.urls import reverse
 
         self.assertEqual(reverse("geocode"), URL)
+
+class GeocodeCandidateTests(GeocodeTestBase):
+    def test_limit_is_forwarded_and_has_a_separate_cache_entry(self):
+        with _upstream([{"lat": "36.5", "lon": "53"}]) as upstream:
+            geocode("معلم")
+            response = self.client.get(URL, {"q": "معلم", "limit": "5"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(upstream.call_count, 2)
+        self.assertIn("limit=5", upstream.call_args[0][0].full_url)
+        self.assertIn("addressdetails=1", upstream.call_args[0][0].full_url)
+
+    def test_invalid_or_excessive_limits_are_rejected_before_upstream(self):
+        with _upstream([]) as upstream:
+            for limit in ("0", "6", "-1", "abc", "1.5"):
+                response = self.client.get(URL, {"q": "معلم", "limit": limit})
+                self.assertEqual(response.status_code, 400)
+        upstream.assert_not_called()

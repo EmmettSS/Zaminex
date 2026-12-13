@@ -1,10 +1,17 @@
+import { AssignmentDeadlineForm } from "./AssignmentDeadlineForm";
+import { toast } from "../../../shared/lib/utils";
+import { formatJalaliDT } from "../../../shared/lib/jdate";
+import { UnifiedSelect } from "../../../shared/components/ui/UnifiedSelect";
 import React, { useState } from "react";
 import { useLoad } from "../lib/useCrmLoad";
 import { post } from "../lib/crmApi";
+import { JalaliDateInput } from "../../../shared/components/ui/JalaliDateInput";
+import { JalaliDateTimeInput } from "../../../shared/components/ui/JalaliDateTimeInput";
 import { Btn, Field, inputCls } from "../components/CrmUIKit";
 import { AccessibleModal } from "./AccessibleModal";
 import { emitSupplyCountersRefresh, formatFaInt } from "../lib/supplyDomain";
 import type { Row } from "../types";
+import { caseTimelineDetail } from "../lib/caseTimelineDetail";
 
 export function CaseActivityPanel({
   csrfToken,
@@ -18,8 +25,8 @@ export function CaseActivityPanel({
   const resource = subjectType === "property_case" ? "property-cases" : "inquiries";
   const subjectField = subjectType;
   const timelineUrl = `/crm/api/${resource}/${subject.id}/timeline/`;
-  const { data, error, loading, reload } = useLoad([timelineUrl], csrfToken);
-  const [message, setMessage] = useState("");
+  const { data, error, loading, reload } = useLoad([timelineUrl], csrfToken, [subject]);
+  
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [followupModalOpen, setFollowupModalOpen] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
@@ -46,17 +53,17 @@ export function CaseActivityPanel({
         task_type: "FOLLOW_UP",
         priority: taskPriority,
         assigned_to: assignedId,
-        due_date: taskDue,
+        dueAt: taskDue,
         [subjectField]: Number(subject.id),
       });
       setTaskTitle("");
       setTaskDue("");
       setTaskDescription("");
       setTaskModalOpen(false);
-      setMessage("کار جدید برای پرونده ثبت شد.");
+      toast({type: 'success', message: "کار جدید برای پرونده ثبت شد."});
       reload();
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "ثبت کار ناموفق بود.");
+       toast({ type: "error", message: err instanceof Error ? err.message : "ثبت کار ناموفق بود." });
     } finally {
       setSubmitting(false);
     }
@@ -65,7 +72,7 @@ export function CaseActivityPanel({
   async function createFollowup(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!assignedId) {
-      setMessage("برای ثبت پیگیری ابتدا باید مشاور مسئول پرونده مشخص شود.");
+       toast({ type: "error", message: "برای ثبت پیگیری ابتدا باید مشاور مسئول پرونده مشخص شود." });
       return;
     }
     if (!followupTitle.trim() || !followupDate) return;
@@ -84,10 +91,10 @@ export function CaseActivityPanel({
       setFollowupDate("");
       setFollowupNotes("");
       setFollowupModalOpen(false);
-      setMessage("پیگیری جدید برای پرونده ثبت شد.");
+      toast({type: 'success', message: "پیگیری جدید برای پرونده ثبت شد."});
       reload();
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "ثبت پیگیری ناموفق بود.");
+       toast({ type: "error", message: err instanceof Error ? err.message : "ثبت پیگیری ناموفق بود." });
     } finally {
       setSubmitting(false);
     }
@@ -103,36 +110,33 @@ export function CaseActivityPanel({
           </p>
         </div>
         <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-foreground">
-          {formatFaInt(events.length, "۰")} رویداد
+          {loading ? "در حال دریافت…" : error ? "دریافت ناموفق" : `${formatFaInt(events.length, "۰")} رویداد`}
         </span>
       </div>
 
       <div className="grid grid-cols-2 gap-2">
         <Btn type="button" color="primary" onClick={() => setTaskModalOpen(true)}>
-          ثبت کار
+          {subjectType === "inquiry" ? "ثبت کار پرونده" : "ثبت کار"}
         </Btn>
         <Btn type="button" color="light" onClick={() => setFollowupModalOpen(true)}>
-          ثبت پیگیری
+          {subjectType === "inquiry" ? "ثبت پیگیری پرونده" : "ثبت پیگیری"}
         </Btn>
       </div>
 
-      {message ? (
-        <div role="status" className="rounded-xl bg-secondary px-3 py-2 text-xs text-foreground">
-          {message}
-        </div>
-      ) : null}
+      
       {error ? (
         <div role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">
-          {error}
+          دریافت رویدادهای پرونده ناموفق بود؛ این پیام به معنی نبود سابقه نیست.
+          <button type="button" onClick={reload} className="mr-2 underline">تلاش دوباره دریافت سوابق</button>
         </div>
       ) : null}
 
       {loading ? (
         <div className="py-6 text-center text-xs text-muted-foreground">در حال بارگذاری رویدادها…</div>
-      ) : (
+      ) : error ? null : (
         <div className="max-h-96 space-y-2 overflow-y-auto pr-0.5">
           {events.map((item, idx) => (
-            <article key={String(item.id || idx)} className="rounded-xl border border-border p-3 text-sm">
+            <article key={String(item.id || idx)} className="rounded-xl border border-border p-3 text-sm bg-card">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <strong className="text-xs font-semibold text-foreground">{String(item.title || "")}</strong>
                 <time className="text-xs text-muted-foreground">
@@ -141,21 +145,21 @@ export function CaseActivityPanel({
               </div>
               {item.detail ? (
                 <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">
-                  {String(item.detail)}
+                  {caseTimelineDetail(item, subjectType)}
                 </p>
               ) : null}
               <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 {item.status ? <span>وضعیت: {String(item.status)}</span> : null}
                 {item.assigned_to ? <span>مسئول: {String(item.assigned_to)}</span> : null}
                 {item.due ? (
-                  <span>موعد: {new Date(String(item.due)).toLocaleDateString("fa-IR")}</span>
+                  <span>موعد: {formatJalaliDT(String(item.due))}</span>
                 ) : null}
                 {item.actor ? <span>ثبت‌کننده: {String(item.actor)}</span> : null}
               </div>
             </article>
           ))}
           {!events.length ? (
-            <div className="rounded-xl border border-dashed p-5 text-center text-xs text-muted-foreground">
+            <div className="rounded-xl border border-dashed p-5 text-center text-xs text-muted-foreground bg-card">
               هنوز کار یا پیگیری ثبت نشده است.
             </div>
           ) : null}
@@ -169,7 +173,7 @@ export function CaseActivityPanel({
         maxWidthClass="max-w-md"
         onClose={() => setTaskModalOpen(false)}
       >
-        <form onSubmit={createTask} className="space-y-3">
+        <form onSubmit={createTask} className="space-y-5">
           <Field label="عنوان کار">
             <input
               aria-label="عنوان کار"
@@ -180,19 +184,10 @@ export function CaseActivityPanel({
               required
             />
           </Field>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="مهلت انجام">
-              <input
-                aria-label="مهلت انجام"
-                type="date"
-                value={taskDue}
-                onChange={(event) => setTaskDue(event.target.value)}
-                className={inputCls}
-                required
-              />
-            </Field>
+          <div className="space-y-3">
+            <JalaliDateTimeInput name="case-task-due-at" label="مهلت انجام" value={taskDue} onChange={setTaskDue} required />
             <Field label="اولویت">
-              <select
+              <UnifiedSelect
                 value={taskPriority}
                 onChange={(event) => setTaskPriority(event.target.value)}
                 className={inputCls}
@@ -201,7 +196,7 @@ export function CaseActivityPanel({
                 <option value="MEDIUM">عادی</option>
                 <option value="HIGH">بالا</option>
                 <option value="URGENT">فوری</option>
-              </select>
+              </UnifiedSelect>
             </Field>
           </div>
           <Field label="توضیحات تکمیلی">
@@ -230,7 +225,7 @@ export function CaseActivityPanel({
         maxWidthClass="max-w-md"
         onClose={() => setFollowupModalOpen(false)}
       >
-        <form onSubmit={createFollowup} className="space-y-3">
+        <form onSubmit={createFollowup} className="space-y-5">
           {!assignedId ? (
             <div role="alert" className="rounded-xl bg-amber-500/15 px-3 py-2 text-xs text-foreground">
               برای ثبت پیگیری ابتدا باید مشاور مسئول پرونده تعیین شده باشد.
@@ -246,9 +241,9 @@ export function CaseActivityPanel({
               required
             />
           </Field>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-3">
             <Field label="نوع تماس">
-              <select
+              <UnifiedSelect
                 value={followupType}
                 onChange={(event) => setFollowupType(event.target.value)}
                 className={inputCls}
@@ -257,18 +252,15 @@ export function CaseActivityPanel({
                 <option value="Site Visit">بازدید میدانی</option>
                 <option value="Meeting">جلسه حضوری</option>
                 <option value="Email">ارسال پیام</option>
-              </select>
+              </UnifiedSelect>
             </Field>
-            <Field label="زمان پیگیری">
-              <input
-                aria-label="زمان پیگیری"
-                type="datetime-local"
-                value={followupDate}
-                onChange={(event) => setFollowupDate(event.target.value)}
-                className={inputCls}
-                required
-              />
-            </Field>
+            <JalaliDateTimeInput
+              name="followup_at"
+              label="زمان پیگیری"
+              value={followupDate}
+              onChange={setFollowupDate}
+              required
+            />
           </div>
           <Field label="یادداشت نتیجه یا اقدام بعدی">
             <textarea
@@ -341,7 +333,7 @@ export function CaseHistoryModal({
             <h3 className="text-sm font-bold text-foreground">تغییرات مرحله و وضعیت</h3>
             {transitions.length ? (
               transitions.map((row) => (
-                <div key={String(row.id)} className="rounded-xl border border-border p-3 text-xs">
+                <div key={String(row.id)} className="rounded-xl border border-border p-3 text-xs bg-card">
                   <div className="flex flex-wrap justify-between gap-2 font-semibold text-foreground">
                     <span>
                       {String(row.action || "")} {row.from_status ? `(${String(row.from_status)} ← ${String(row.to_status)})` : ""}
@@ -365,7 +357,7 @@ export function CaseHistoryModal({
             <h3 className="text-sm font-bold text-foreground">سوابق ارجاع و تغییر مسئول</h3>
             {assignments.length ? (
               assignments.map((row) => (
-                <div key={String(row.id)} className="rounded-xl border border-border p-3 text-xs">
+                <div key={String(row.id)} className="rounded-xl border border-border p-3 text-xs bg-card">
                   <div className="flex flex-wrap justify-between gap-2 font-semibold text-foreground">
                     <span>{String(row.action_display || row.action || "")}</span>
                     <span className="text-muted-foreground">
@@ -386,13 +378,13 @@ export function CaseHistoryModal({
           </div>
 
           <div className="space-y-2 border-t pt-4">
-            <h3 className="text-sm font-bold text-foreground">درخواست‌های تمدید مهلت و انصراف مشاور</h3>
+            <h3 className="text-sm font-bold text-foreground">سوابق تغییر مهلت و انصراف مشاور</h3>
             {reschedules.length || withdrawals.length ? (
               <>
                 {reschedules.map((row) => (
-                  <div key={`ext-${String(row.id)}`} className="rounded-xl border border-border p-3 text-xs">
+                  <div key={`ext-${String(row.id)}`} className="rounded-xl border border-border p-3 text-xs bg-card">
                     <div className="flex flex-wrap justify-between gap-2 font-semibold text-foreground">
-                      <span>تمدید مهلت · {String(row.status_display || row.status || "")}</span>
+                      <span>تغییر مهلت · {String(row.status_display || row.status || "")}</span>
                       <span className="text-muted-foreground">
                         {row.created_at ? new Date(String(row.created_at)).toLocaleString("fa-IR") : "نامشخص"}
                       </span>
@@ -404,7 +396,7 @@ export function CaseHistoryModal({
                   </div>
                 ))}
                 {withdrawals.map((row) => (
-                  <div key={`wd-${String(row.id)}`} className="rounded-xl border border-border p-3 text-xs">
+                  <div key={`wd-${String(row.id)}`} className="rounded-xl border border-border p-3 text-xs bg-card">
                     <div className="flex flex-wrap justify-between gap-2 font-semibold text-foreground">
                       <span>انصراف مشاور · {String(row.status_display || row.status || "")}</span>
                       <span className="text-muted-foreground">
@@ -419,7 +411,7 @@ export function CaseHistoryModal({
                 ))}
               </>
             ) : (
-              <p className="text-xs text-muted-foreground">درخواست تمدید یا انصرافی ثبت نشده است.</p>
+              <p className="text-xs text-muted-foreground">سابقهٔ تغییر مهلت یا انصرافی ثبت نشده است.</p>
             )}
           </div>
 
@@ -427,7 +419,7 @@ export function CaseHistoryModal({
             <h3 className="text-sm font-bold text-foreground">سوابق انتقال رنج</h3>
             {transfers.length ? (
               transfers.map((row) => (
-                <div key={String(row.id)} className="rounded-xl border border-border p-3 text-xs">
+                <div key={String(row.id)} className="rounded-xl border border-border p-3 text-xs bg-card">
                   <div className="flex flex-wrap justify-between gap-2 font-semibold text-foreground">
                     <span>انتقال رنج</span>
                     <span className="text-muted-foreground">
@@ -453,6 +445,7 @@ export function CaseManagementActions({
   subjectType,
   scopes,
   candidates,
+  duplicateCandidatesLoad,
   enabled,
   onChanged,
 }: {
@@ -461,12 +454,13 @@ export function CaseManagementActions({
   subjectType: "property_case" | "inquiry";
   scopes: Row[];
   candidates: Row[];
+  duplicateCandidatesLoad?: {ready:boolean;loading:boolean;error:string;request:()=>void;retry:()=>void};
   enabled: boolean;
   onChanged: () => void;
 }) {
-  const [message, setMessage] = useState("");
+  
   const [legacyNote, setLegacyNote] = useState("");
-  const [statusChoice, setStatusChoice] = useState("CLOSED");
+  const [statusChoice, setStatusChoice] = useState(subjectType === "inquiry" ? String(subject.status || "ACTIVE") : "CLOSED");
   const [duplicateId, setDuplicateId] = useState(String(subject.duplicate_of || ""));
   const [reason, setReason] = useState(String(subject.closure_reason || ""));
 
@@ -486,11 +480,11 @@ export function CaseManagementActions({
   async function run(url: string, body: Row, successMessage: string) {
     try {
       await post(csrfToken, url, body);
-      setMessage(successMessage);
+      toast({type: 'success', message: successMessage});
       emitSupplyCountersRefresh();
       onChanged();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "عملیات پرونده ناموفق بود.");
+       toast({ type: "error", message: error instanceof Error ? error.message : "عملیات پرونده ناموفق بود." });
     }
   }
 
@@ -502,11 +496,9 @@ export function CaseManagementActions({
           بستن، لغو یا ثبت تکراری بودن پرونده نیازمند ذکر دلیل است و آثار وابسته را به صورت اتمی اعمال می‌کند.
         </p>
       </div>
-      {message ? (
-        <div role="status" className="rounded-xl bg-secondary px-3 py-2 text-xs text-foreground">
-          {message}
-        </div>
-      ) : null}
+      
+
+      {subjectType === "inquiry" ? <AssignmentDeadlineForm key={`deadline-${subject.id}`} csrfToken={csrfToken} subject={subject} resource="inquiries" enabled={enabled} onChanged={onChanged} /> : null}
 
       {subjectType === "property_case" && subject.is_legacy && subject.legacy_review_status === "NEEDS_REVIEW" ? (
         <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
@@ -541,7 +533,7 @@ export function CaseManagementActions({
           const form = new FormData(event.currentTarget);
           const scopeId = Number(form.get("scope"));
           if (!scopeId || !availableScopes.some((scope) => Number(scope.id) === scopeId)) {
-            setMessage("رنج مقصد فعال و مجاز را انتخاب کنید.");
+             toast({ type: "error", message: "رنج مقصد فعال و مجاز را انتخاب کنید." });
             return;
           }
           void run(
@@ -554,17 +546,17 @@ export function CaseManagementActions({
             "پرونده به رنج انتخاب‌شده منتقل شد.",
           );
         }}
-        className="grid gap-2 rounded-xl border p-3 md:grid-cols-3"
+        className="grid gap-2 rounded-xl border p-3 md:grid-cols-3 bg-card"
       >
         <Field label="انتقال به رنج">
-          <select name="scope" required className={inputCls}>
+          <UnifiedSelect name="scope" required className={inputCls}>
             <option value="">انتخاب رنج مقصد</option>
             {availableScopes.map((scope) => (
               <option key={String(scope.id)} value={String(scope.id)}>
                 {String(scope.name || "")}
               </option>
             ))}
-          </select>
+          </UnifiedSelect>
         </Field>
         <Field label="دلیل انتقال">
           <input name="reason" className={inputCls} />
@@ -587,12 +579,12 @@ export function CaseManagementActions({
             event.preventDefault();
             const cleanReason = reason.trim();
             if (!cleanReason) {
-              setMessage("ثبت دلیل برای تغییر وضعیت پرونده الزامی است.");
+               toast({ type: "error", message: "ثبت دلیل برای تغییر وضعیت پرونده الزامی است." });
               return;
             }
             if (statusChoice === "DUPLICATE") {
               if (!duplicateId) {
-                setMessage("انتخاب پروندهٔ اصلی برای ثبت تکراری بودن الزامی است.");
+                 toast({ type: "error", message: "انتخاب پروندهٔ اصلی برای ثبت تکراری بودن الزامی است." });
                 return;
               }
               void run(
@@ -616,10 +608,10 @@ export function CaseManagementActions({
               statusChoice === "REOPEN" ? "پرونده بازگشایی شد." : "وضعیت پرونده به‌روزرسانی شد.",
             );
           }}
-          className="grid gap-2 rounded-xl border p-3 md:grid-cols-3"
+          className="grid gap-2 rounded-xl border p-3 md:grid-cols-3 bg-card"
         >
           <Field label="عملیات وضعیت پرونده">
-            <select
+            <UnifiedSelect
               value={statusChoice}
               onChange={(event) => setStatusChoice(event.target.value)}
               className={inputCls}
@@ -628,11 +620,11 @@ export function CaseManagementActions({
               <option value="CLOSED">بستن پرونده</option>
               <option value="CANCELLED">لغو پرونده</option>
               <option value="DUPLICATE">ثبت به عنوان پروندهٔ تکراری</option>
-            </select>
+            </UnifiedSelect>
           </Field>
           {statusChoice === "DUPLICATE" ? (
             <Field label="پروندهٔ اصلی مرجع">
-              <select
+              <UnifiedSelect
                 value={duplicateId}
                 onChange={(event) => setDuplicateId(event.target.value)}
                 className={inputCls}
@@ -643,7 +635,7 @@ export function CaseManagementActions({
                     {String(candidate.code || "")} · {String(candidate.contact_name || candidate.property_title || "")}
                   </option>
                 ))}
-              </select>
+              </UnifiedSelect>
             </Field>
           ) : (
             <div className="hidden md:block" />
@@ -672,11 +664,16 @@ export function CaseManagementActions({
             const closureReason = String(form.get("closure_reason") || "").trim();
             const dupTarget = String(form.get("duplicate_of") || "");
             if ((status === "CLOSED" || status === "DUPLICATE") && !closureReason) {
-              setMessage("برای بستن پرونده یا ثبت تکراری، دلیل الزامی است.");
+               toast({ type: "error", message: "برای بستن پرونده یا ثبت تکراری، دلیل الزامی است." });
+              return;
+            }
+            if (status === "DUPLICATE" && duplicateCandidatesLoad && !duplicateCandidatesLoad.ready) {
+              duplicateCandidatesLoad.request();
+              toast({type: "error", message: "ابتدا فهرست پرونده‌های اصلی را دریافت کنید."});
               return;
             }
             if (status === "DUPLICATE" && !duplicateCandidates.some((c) => String(c.id) === dupTarget)) {
-              setMessage("پروندهٔ اصلی باید از همان نوع و همان رنج انتخاب شود.");
+               toast({ type: "error", message: "پروندهٔ اصلی باید از همان نوع و همان رنج انتخاب شود." });
               return;
             }
             void run(
@@ -690,31 +687,34 @@ export function CaseManagementActions({
               "وضعیت پرونده تغییر کرد.",
             );
           }}
-          className="grid gap-2 rounded-xl border p-3 md:grid-cols-3"
+          className="grid gap-2 rounded-xl border p-3 md:grid-cols-3 bg-card"
         >
           <Field label="وضعیت پرونده">
-            <select name="status" defaultValue={String(subject.status || "ACTIVE")} className={inputCls}>
+            <UnifiedSelect name="status" defaultValue={String(subject.status || "ACTIVE")} onChange={event=>{setStatusChoice(event.target.value);if(event.target.value === "DUPLICATE")duplicateCandidatesLoad?.request();}} className={inputCls}>
               <option value="ACTIVE">فعال</option>
               <option value="COMPLETED">تکمیل‌شده</option>
               <option value="CLOSED">بسته</option>
               <option value="DUPLICATE">تکراری</option>
-            </select>
+            </UnifiedSelect>
           </Field>
+          <div onFocus={()=>duplicateCandidatesLoad?.request()} onPointerDown={()=>duplicateCandidatesLoad?.request()}>
           <Field label="پروندهٔ اصلی در صورت تکراری بودن">
-            <select name="duplicate_of" defaultValue={String(subject.duplicate_of || "")} className={inputCls}>
+            <UnifiedSelect name="duplicate_of" defaultValue={String(subject.duplicate_of || "")} disabled={duplicateCandidatesLoad?.loading || Boolean(duplicateCandidatesLoad?.error)} className={inputCls}>
               <option value="">انتخاب پروندهٔ اصلی</option>
               {duplicateCandidates.map((candidate) => (
                 <option key={String(candidate.id)} value={String(candidate.id)}>
                   {String(candidate.code || "")} · {String(candidate.contact_name || "")}
                 </option>
               ))}
-            </select>
+            </UnifiedSelect>
           </Field>
+          {duplicateCandidatesLoad?.loading ? <p role="status" className="text-xs">در حال دریافت پرونده‌های اصلی…</p> : duplicateCandidatesLoad?.error ? <div role="alert"><p>فهرست پرونده‌های اصلی دریافت نشد.</p><Btn color="light" onClick={duplicateCandidatesLoad.retry}>تلاش دوباره دریافت پرونده‌های اصلی</Btn></div> : null}
+          </div>
           <Field label="دلیل بستن/تکراری بودن">
             <input name="closure_reason" defaultValue={String(subject.closure_reason || "")} className={inputCls} />
           </Field>
           <div className="md:col-span-3">
-            <Btn type="submit" color="light">
+            <Btn type="submit" color="light" disabled={statusChoice === "DUPLICATE" && Boolean(duplicateCandidatesLoad && !duplicateCandidatesLoad.ready)}>
               ثبت تغییر وضعیت
             </Btn>
           </div>

@@ -1,3 +1,4 @@
+import { useErrorState } from "../../../shared/lib/useErrorState";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
 import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV, ConsultantAnalyticsPayload } from "../../../shared/lib/types";
@@ -90,7 +91,7 @@ function PerformanceRadarTick({
       x={tx}
       y={ty}
       textAnchor={textAnchor}
-      fontSize={11}
+      fontSize="0.875rem"
       fontWeight={500}
       fill={CHART_AXIS_COLOR}
       style={{ direction: "ltr", unicodeBidi: "isolate" }}
@@ -103,7 +104,7 @@ function PerformanceRadarTick({
 }
 function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId: string | number; csrfToken: string }) {
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorState<string | null>(null);
   const [data, setData] = useState<ConsultantAnalyticsPayload | null>(null);
 
   const load = useCallback(async () => {
@@ -111,9 +112,9 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch(`/common/api/analytics/consultants/${consultantId}/`, { method: "GET" }, csrfToken);
+      const res = await apiFetch(`/common/api/analytics/staff/${consultantId}/`, { method: "GET" }, csrfToken);
       const payload = await readJson(res);
-      if (!res.ok) throw new Error(apiErrorMessage(payload, "خطا در بارگذاری تحلیل کارشناس"));
+      if (!res.ok) throw new Error(apiErrorMessage(payload, "خطا در بارگذاری تحلیل کارمند"));
       setData(payload);
     } catch (e: any) {
       setError(e?.message || "خطا در ارتباط با سرور");
@@ -141,7 +142,7 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
     return (
       <Card className="p-8 text-center">
         <p className="text-sm text-red-600 dark:text-red-300 mb-3">{error}</p>
-        <Btn variant="secondary" size="sm" onClick={load}><RefreshCw size={13} />تلاش مجدد</Btn>
+        <Btn variant="secondary" size="sm" onClick={load}><RefreshCw size="1rem" />تلاش مجدد</Btn>
       </Card>
     );
   }
@@ -170,7 +171,7 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
   return (
     <>
       <div className="grid grid-cols-2 gap-5">
-        <ChartCard title="روند فعالیت ماهانه" subtitle="حجم پیگیری‌ها و وظایف تکمیل‌شده این کارشناس در ۶ ماه اخیر؛ شاخصی از پویایی و بهره‌وری عملیاتی.">
+        <ChartCard title="روند فعالیت ماهانه" subtitle="حجم پیگیری‌ها و وظایف تکمیل‌شده این کارمند در ۶ ماه اخیر؛ شاخصی از پویایی و بهره‌وری عملیاتی.">
           {hasMonthlyData ? (
             <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
@@ -180,18 +181,18 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
                     <linearGradient id="cg-task" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart-2)" stopOpacity={0.3} /><stop offset="100%" stopColor="var(--chart-2)" stopOpacity={0} /></linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
-                  <XAxis dataKey="label" fontSize={11} />
-                  <YAxis fontSize={11} allowDecimals={false} />
+                  <XAxis dataKey="label" fontSize="0.875rem" />
+                  <YAxis fontSize="0.875rem" allowDecimals={false} />
                   <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                   <Area type="monotone" dataKey="followups" name="پیگیری‌ها" stroke="var(--chart-1)" strokeWidth={2.5} fill="url(#cg-fu)" dot={false} />
                   <Area type="monotone" dataKey="tasksCompleted" name="وظایف تکمیل‌شده" stroke="var(--chart-2)" strokeWidth={2.5} fill="url(#cg-task)" dot={false} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
-          ) : <EmptyChart message="فعالیتی در ۶ ماه اخیر برای این کارشناس ثبت نشده است." />}
+          ) : <EmptyChart message="فعالیتی در ۶ ماه اخیر برای این کارمند ثبت نشده است." />}
         </ChartCard>
 
-        <ChartCard title="پروفایل عملکرد" subtitle="امتیاز ترکیبی کارشناس در پنج حوزه کلیدی (۰ تا ۱۰۰): تکمیل وظایف، انجام به‌موقع، تکمیل پیگیری، پوشش بازاریابی و تعامل اخیر.">
+        <ChartCard title="پروفایل عملکرد" subtitle="امتیاز ترکیبی کارمند در پنج حوزه کلیدی (۰ تا ۱۰۰): تکمیل وظایف، انجام به‌موقع، تکمیل پیگیری، پوشش بازاریابی و تعامل اخیر.">
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <RadarChart data={performanceProfile} cx="50%" cy="50%" outerRadius="56%">
@@ -204,7 +205,7 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
           </div>
         </ChartCard>
 
-        <ChartCard title="ترکیب وضعیت وظایف" subtitle="توزیع وظایف محول‌شده به این کارشناس بر اساس وضعیت فعلی؛ سهم بزرگ تکمیل‌شده نشان‌دهنده عملکرد مطلوب است.">
+        <ChartCard title="ترکیب وضعیت وظایف" subtitle="توزیع وظایف محول‌شده به این کارمند بر اساس وضعیت فعلی؛ سهم بزرگ تکمیل‌شده نشان‌دهنده عملکرد مطلوب است.">
           {tasksByStatus.length ? (
             <>
               <div className="h-44">
@@ -221,41 +222,41 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
               </div>
               <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-2">
                 {tasksByStatus.map((s, i) => (
-                  <span key={i} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <TaskStatusIcon status={s.status} size={14} />
+                  <span key={i} className="flex items-center gap-1.5 text-[0.875rem] text-muted-foreground">
+                    <TaskStatusIcon status={s.status} size="1rem" />
                     {s.name}: <strong className="text-foreground">{s.count.toLocaleString("fa-IR")}</strong>
                   </span>
                 ))}
               </div>
             </>
-          ) : <EmptyChart message="وظیفه‌ای برای این کارشناس ثبت نشده است." />}
+          ) : <EmptyChart message="وظیفه‌ای برای این کارمند ثبت نشده است." />}
         </ChartCard>
 
-        <ChartCard title="نرخ تکمیل پیگیری‌ها" subtitle="درصد پیگیری‌های تکمیل‌شده این کارشناس به تفکیک نوع ارتباط؛ بر اساس وضعیت واقعی، نه حدس احتمال.">
+        <ChartCard title="نرخ تکمیل پیگیری‌ها" subtitle="درصد پیگیری‌های تکمیل‌شده این کارمند به تفکیک نوع ارتباط؛ بر اساس وضعیت واقعی، نه حدس احتمال.">
           {followupsByType.length ? (
             <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={followupsByType} margin={{ top: 10, right: 10, left: 0, bottom: 10 }} layout="vertical">
                   <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
-                  <XAxis type="number" fontSize={11} domain={[0, 100]} />
-                  <YAxis dataKey="label" type="category" fontSize={11} width={95} />
+                  <XAxis type="number" fontSize="0.875rem" domain={[0, 100]} />
+                  <YAxis dataKey="label" type="category" fontSize="0.875rem" width={95} />
                   <Tooltip contentStyle={CHART_TOOLTIP_STYLE} formatter={(v: any) => [`${Number(v ?? 0).toLocaleString("fa-IR")}٪`, "نرخ تکمیل"]} />
                   <Bar dataKey="completionRate" name="نرخ تکمیل" fill={CHART_COLORS[3]} radius={[0, 8, 8, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          ) : <EmptyChart message="پیگیری‌ای برای این کارشناس ثبت نشده است." />}
+          ) : <EmptyChart message="پیگیری‌ای برای این کارمند ثبت نشده است." />}
         </ChartCard>
       </div>
 
-      <ChartCard title="کانال‌های انتشار فایل" subtitle="توزیع فایل‌های این کارشناس (ایجادشده یا واگذارشده) در کانال‌های مختلف انتشار.">
+      <ChartCard title="کانال‌های انتشار فایل" subtitle="توزیع فایل‌های این کارمند (ایجادشده یا واگذارشده) در کانال‌های مختلف انتشار.">
         {propertyFilesByChannel.length ? (
           <div className="h-48">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={propertyFilesByChannel} margin={{ top: 10, right: 10, left: 0, bottom: 10 }} layout="vertical">
                 <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
-                <XAxis type="number" fontSize={11} allowDecimals={false} />
-                <YAxis dataKey="label" type="category" fontSize={11} width={95} />
+                <XAxis type="number" fontSize="0.875rem" allowDecimals={false} />
+                <YAxis dataKey="label" type="category" fontSize="0.875rem" width={95} />
                 <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                 <Bar dataKey="count" name="تعداد فایل" radius={[0, 8, 8, 0]}>
                   {propertyFilesByChannel.map((_, i) => (
@@ -265,33 +266,33 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
               </BarChart>
             </ResponsiveContainer>
           </div>
-        ) : <EmptyChart message="فایل‌ای برای این کارشناس ثبت نشده است." />}
+        ) : <EmptyChart message="فایل‌ای برای این کارمند ثبت نشده است." />}
       </ChartCard>
 
-      <ChartCard title="نقشه‌ی توزیع املاک" subtitle="موقعیت جغرافیایی املاک واگذارشده به این کارشناس روی نقشه؛ رنگ نشانگر بر اساس وضعیت ملک است.">
+      <ChartCard title="نقشه‌ی توزیع املاک" subtitle="موقعیت جغرافیایی املاک واگذارشده به این کارمند روی نقشه؛ رنگ نشانگر بر اساس وضعیت ملک است.">
         {propertyLocations.length ? (
           <PropertyLocationsMap points={propertyLocations} />
-        ) : <EmptyChart message="برای املاک این کارشناس مختصات جغرافیایی ثبت نشده است." />}
+        ) : <EmptyChart message="برای املاک این کارمند مختصات جغرافیایی ثبت نشده است." />}
       </ChartCard>
 
       <div className="grid grid-cols-2 gap-5">
-        <ChartCard title="ترکیب نوع معامله فایل‌ها" subtitle="توزیع فایل‌های این کارشناس بر اساس نوع معامله (فروش، رهن و اجاره و …).">
+        <ChartCard title="ترکیب نوع معامله فایل‌ها" subtitle="توزیع فایل‌های این کارمند بر اساس نوع معامله (فروش، رهن و اجاره و …).">
           {propertyFilesByDealType.length ? (
             <div className="h-52">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={propertyFilesByDealType} margin={{ top: 10, right: 10, left: 0, bottom: 10 }} layout="vertical">
                   <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
-                  <XAxis type="number" fontSize={11} allowDecimals={false} />
-                  <YAxis dataKey="label" type="category" fontSize={11} width={95} />
+                  <XAxis type="number" fontSize="0.875rem" allowDecimals={false} />
+                  <YAxis dataKey="label" type="category" fontSize="0.875rem" width={95} />
                   <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                   <Bar dataKey="count" name="تعداد فایل" fill={CHART_COLORS[4]} radius={[0, 8, 8, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          ) : <EmptyChart message="فایل‌ای برای این کارشناس ثبت نشده است." />}
+          ) : <EmptyChart message="فایل‌ای برای این کارمند ثبت نشده است." />}
         </ChartCard>
 
-        <ChartCard title="وضعیت فایل‌ها" subtitle="توزیع فایل‌های این کارشناس بر اساس وضعیت فعلی (فعال، فروخته، منقضی و …).">
+        <ChartCard title="وضعیت فایل‌ها" subtitle="توزیع فایل‌های این کارمند بر اساس وضعیت فعلی (فعال، فروخته، منقضی و …).">
           {propertyFilesByStatus.length ? (
             <>
               <div className="h-44">
@@ -308,24 +309,24 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
               </div>
               <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-2">
                 {propertyFilesByStatus.map((s, i) => (
-                  <span key={i} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <span key={i} className="flex items-center gap-1.5 text-[0.875rem] text-muted-foreground">
                     <span className="w-2 h-2 rounded-full" style={{ backgroundColor: CHART_STATUS_SERIES[s.status] || CHART_COLORS[i % CHART_COLORS.length] }} />
                     {s.label}: <strong className="text-foreground">{s.count.toLocaleString("fa-IR")}</strong>
                   </span>
                 ))}
               </div>
             </>
-          ) : <EmptyChart message="فایل‌ای برای این کارشناس ثبت نشده است." />}
+          ) : <EmptyChart message="فایل‌ای برای این کارمند ثبت نشده است." />}
         </ChartCard>
 
-        <ChartCard title="اولویت وظایف" subtitle="توزیع وظایف این کارشناس بر اساس سطح اولویت (کم، متوسط، زیاد، فوری).">
+        <ChartCard title="اولویت وظایف" subtitle="توزیع وظایف این کارمند بر اساس سطح اولویت (کم، متوسط، زیاد، فوری).">
           {tasksByPriority.length ? (
             <div className="h-52">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={tasksByPriority} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
-                  <XAxis dataKey="label" fontSize={11} />
-                  <YAxis fontSize={11} allowDecimals={false} />
+                  <XAxis dataKey="label" fontSize="0.875rem" />
+                  <YAxis fontSize="0.875rem" allowDecimals={false} />
                   <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                   <Bar dataKey="count" name="تعداد وظیفه" fill={CHART_COLORS[1]} radius={[8, 8, 0, 0]}>
                     {tasksByPriority.map((_, i) => (
@@ -335,10 +336,10 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          ) : <EmptyChart message="وظیفه‌ای برای این کارشناس ثبت نشده است." />}
+          ) : <EmptyChart message="وظیفه‌ای برای این کارمند ثبت نشده است." />}
         </ChartCard>
 
-        <ChartCard title="وضعیت پیگیری‌ها" subtitle="توزیع پیگیری‌های این کارشناس بر اساس وضعیت (برنامه‌ریزی‌شده / تکمیل‌شده).">
+        <ChartCard title="وضعیت پیگیری‌ها" subtitle="توزیع پیگیری‌های این کارمند بر اساس وضعیت (برنامه‌ریزی‌شده / تکمیل‌شده).">
           {followupsByStatus.length ? (
             <>
               <div className="h-44">
@@ -355,25 +356,25 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
               </div>
               <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-2">
                 {followupsByStatus.map((s, i) => (
-                  <span key={i} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <span key={i} className="flex items-center gap-1.5 text-[0.875rem] text-muted-foreground">
                     <span className="w-2 h-2 rounded-full" style={{ backgroundColor: s.status === "completed" ? CHART_COLORS[0] : CHART_COLORS[2] }} />
                     {s.label}: <strong className="text-foreground">{s.count.toLocaleString("fa-IR")}</strong>
                   </span>
                 ))}
               </div>
             </>
-          ) : <EmptyChart message="پیگیری‌ای برای این کارشناس ثبت نشده است." />}
+          ) : <EmptyChart message="پیگیری‌ای برای این کارمند ثبت نشده است." />}
         </ChartCard>
       </div>
 
-      <ChartCard title="ترکیب نوع املاک" subtitle="توزیع املاک این کارشناس بر اساس نوع ملک (آپارتمان، ویلا، زمین و …).">
+      <ChartCard title="ترکیب نوع املاک" subtitle="توزیع املاک این کارمند بر اساس نوع ملک (آپارتمان، ویلا، زمین و …).">
         {propertiesByType.length ? (
           <div className="h-48">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={propertiesByType} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
-                <XAxis dataKey="label" fontSize={11} />
-                <YAxis fontSize={11} allowDecimals={false} />
+                <XAxis dataKey="label" fontSize="0.875rem" />
+                <YAxis fontSize="0.875rem" allowDecimals={false} />
                 <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                 <Bar dataKey="count" name="تعداد ملک" fill={CHART_COLORS[5]} radius={[8, 8, 0, 0]}>
                   {propertiesByType.map((_, i) => (
@@ -383,7 +384,7 @@ function ConsultantAnalyticsSection({ consultantId, csrfToken }: { consultantId:
               </BarChart>
             </ResponsiveContainer>
           </div>
-        ) : <EmptyChart message="برای این کارشناس ملکی ثبت نشده است." />}
+        ) : <EmptyChart message="برای این کارمند ملکی ثبت نشده است." />}
       </ChartCard>
     </>
   );

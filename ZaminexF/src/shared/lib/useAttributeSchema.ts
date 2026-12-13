@@ -6,6 +6,7 @@ export type CatalogItem = {
   id: number;
   name: string;
   displayName: string;
+  financialFields?: import("./dealFinancialRanges").FinancialRangeField[];
   propertyUsage?: number;
   propertyUsageName?: string;
 };
@@ -16,11 +17,13 @@ export type Catalog = {
   dealTypes: CatalogItem[];
 };
 
-export function useBasicsCatalog(csrfToken?: string) {
+export function useBasicsCatalog(csrfToken?: string, enabled = true) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!enabled) { setCatalog(null); setLoading(false); return; }
+    setLoading(true);
     let cancelled = false;
     (async () => {
       try {
@@ -37,7 +40,7 @@ export function useBasicsCatalog(csrfToken?: string) {
     return () => {
       cancelled = true;
     };
-  }, [csrfToken]);
+  }, [csrfToken, enabled]);
 
   return { catalog, loading };
 }

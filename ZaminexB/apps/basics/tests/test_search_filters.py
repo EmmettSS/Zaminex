@@ -1,3 +1,5 @@
+from apps.common.testing import CRMClient
+from apps.common.test_deal_schemas import versioned_listing_metadata
 import io
 
 from django.contrib.auth import get_user_model
@@ -10,6 +12,7 @@ from apps.basics.models import (
     DealType,
     PropertyType,
     PropertyTypeSearchAttribute,
+    PropertyTypeAttribute,
 )
 from apps.listings.models import Listing
 from apps.properties.models import Property, PropertyAttributeValue
@@ -20,6 +23,7 @@ User = get_user_model()
 
 
 class AttributeFilterTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())
@@ -126,6 +130,11 @@ class AttributeFilterTests(TestCase):
 
     def test_a_consultant_only_sees_their_own_matches(self):
         other = User.objects.create_user(username="flt-other", password="pw", role="AGENT")
+        # The scenario tests data scope after an explicit view grant, not denial at the entrance.
+        from django.contrib.auth.models import Group, Permission
+        group = Group.objects.create(name="search-scope-view-fixture")
+        group.permissions.add(Permission.objects.get(codename="property.view"))
+        other.groups.add(group)
         self.client.force_login(other)
         self.assertEqual(self._codes("?attr_parking=true"), set())
 
@@ -146,6 +155,7 @@ class AttributeFilterTests(TestCase):
 
 
 class PriceFilterTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())
@@ -168,6 +178,7 @@ class PriceFilterTests(TestCase):
                 neighborhood="محله",
             )
             Listing.objects.create(
+                **versioned_listing_metadata(sale, sale_price=price),
                 property=prop,
                 title="آگهی",
                 publish_channel="WEBSITE",
@@ -226,6 +237,7 @@ class PriceFilterTests(TestCase):
 
 
 class SearchSchemaTests(CacheClearingMixin, TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())
@@ -273,9 +285,9 @@ class SearchSchemaTests(CacheClearingMixin, TestCase):
         doc = next(f for f in filters if f["name"] == "document_type")
         self.assertGreater(len(doc["options"]), 0)
 
-    def test_a_deactivated_search_binding_disappears(self):
+    def test_a_deactivated_form_binding_disappears(self):
         apartment = PropertyType.objects.get(name="apartment")
-        PropertyTypeSearchAttribute.objects.filter(
+        PropertyTypeAttribute.objects.filter(
             property_type=apartment, attribute__name="parking"
         ).update(is_active=False)
 

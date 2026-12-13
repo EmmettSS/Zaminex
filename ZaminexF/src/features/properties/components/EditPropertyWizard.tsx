@@ -1,3 +1,7 @@
+import {usePropertyRegistrationLocations} from "./usePropertyRegistrationLocations";
+import { useErrorState } from "../../../shared/lib/useErrorState";
+import {PropertyOwnersEditor,propertyOwnerRows,ownersPayload} from "./PropertyOwnersEditor";
+import type {PropertyPartyRow} from "../../crm/lib/supplyDomain";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
 import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV } from "../../../shared/lib/types";
@@ -19,6 +23,7 @@ import { PropertyCombobox } from "../../../shared/components/ui/PropertyCombobox
 import { ConsultantCombobox } from "../../../shared/components/ui/ConsultantCombobox";
 import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox";
 import { usePermissions } from "../../../shared/lib/permissions";
+import { canOverrideTitle } from "../../../shared/lib/titlePolicy";
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
 import { toast, requiredFieldMsg, validateCoordinatePair, ownerPhoneError, normalizePhone } from "../../../shared/lib/utils";
 import { DynamicAttributeFields } from "../../../shared/components/ui/DynamicAttributeFields";
@@ -55,18 +60,17 @@ function EditPropertyWizard({
   csrfToken?: string;
 }) {
   const { can } = usePermissions();
+  const canEditTitle = canOverrideTitle(role);
   const canAssignProperty = can("property.assign");
   const existing = property;
+  const [ownershipVersion]=useState(()=>Number((property as any)?.ownershipVersion||0));
   const isDraft = String(existing?.propertyStatus || "").toUpperCase() === "DRAFT";
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({
     title: existing?.title || "",
     internalCode: existing?.internalCode || "",
     propertyTypeRef: (existing as any)?.propertyTypeRef ? String((existing as any).propertyTypeRef) : "",
-    beds: existing?.beds ? String(existing.beds) : "",
     area: existing?.area ? String(existing.area) : "",
-    floor: existing?.floor ? String(existing.floor) : "",
-    constructionYear: existing?.constructionYear ? String(existing.constructionYear) : "",
     provinceId: "",
     cityId: "",
     districtId: (existing as any)?.districtId ? String((existing as any).districtId) : "",
@@ -79,12 +83,16 @@ function EditPropertyWizard({
     ownerLastName: existing?.ownerLastName || "",
     ownerPhone: existing?.ownerPhone || "",
   });
+  const [owners,setOwners]=useState<PropertyPartyRow[]>(()=>propertyOwnerRows((existing as any)?.parties));
+  const [ownersDirty,setOwnersDirty]=useState(false);
   const total = 4;
   const labels = ["اطلاعات پایه", "جزئیات", "موقعیت", "بررسی"];
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const { catalog } = useBasicsCatalog(csrfToken);
-  const { tree: locationTree } = useLocationTree(csrfToken);
+  const { tree: allLocations } = useLocationTree(csrfToken);
+  const locationPolicy=usePropertyRegistrationLocations(allLocations,"property.edit",csrfToken);
+  const locationTree=locationPolicy.tree;
 
   useEffect(() => {
     if (!locationTree.length || !form.districtId) return;
@@ -173,9 +181,9 @@ function EditPropertyWizard({
   const requiredForStep = (s: number): string[] => {
     if (s === 1) {
       const base = canAssignProperty
-        ? ["title", "propertyTypeRef", "consultant"]
-        : ["title", "propertyTypeRef"];
-      return isDraft ? [...base, "ownerFirstName", "ownerLastName", "ownerPhone"] : base;
+        ? [...(canEditTitle ? ["title"] : []), "propertyTypeRef", "consultant"]
+        : [...(canEditTitle ? ["title"] : []), "propertyTypeRef"];
+      return base;
     }
     if (s === 2) return ["area"];
     if (s === 3) return ["provinceId", "cityId", "districtId", "fullAddress"];
@@ -188,10 +196,15 @@ function EditPropertyWizard({
     requiredForStep(s).forEach((k) => {
       if (!String((form as Record<string, any>)[k] ?? "").trim()) errs[k] = requiredFieldMsg(REQUIRED_LABELS[k]);
     });
-    
+
     if (s === 1) {
-      const phoneErr = ownerPhoneError(form.ownerPhone);
-      if (phoneErr) errs["ownerPhone"] = phoneErr;
+      if(ownersDirty){
+        const total=owners.filter(row=>row.role==="OWNER").reduce((sum,row)=>sum+Number(row.sharePercent||0),0);
+        if(!owners.length||owners.filter(row=>row.isPrimary).length!==1||total>100||owners.some(row=>row.sharePercent!==""&&row.sharePercent!=null&&(!Number.isFinite(Number(row.sharePercent))||Number(row.sharePercent)<0||Number(row.sharePercent)>100)))errs.parties="حداقل یک مالک یا نماینده، یک شخص اصلی و سهم معتبر با مجموع حداکثر ۱۰۰ درصد لازم است.";
+      }
+    }
+    if (s === 3 && !locationPolicy.allowsDistrict(form.districtId)) {
+      errs.districtId = locationPolicy.error || "محله ملک باید در پوشش رنج فعال شما باشد.";
     }
     setFieldErrors((prev) => {
       const next = { ...prev };
@@ -228,15 +241,13 @@ function EditPropertyWizard({
 
   useEffect(() => {
     if (!existing) return;
+    setOwners(propertyOwnerRows((existing as any).parties));setOwnersDirty(false);
 
     setForm({
       title: existing.title || "",
       internalCode: existing.internalCode || "",
       propertyTypeRef: (existing as any).propertyTypeRef ? String((existing as any).propertyTypeRef) : "",
-      beds: existing.beds ? String(existing.beds) : "",
       area: existing.area ? String(existing.area) : "",
-      floor: existing.floor ? String(existing.floor) : "",
-      constructionYear: existing.constructionYear ? String(existing.constructionYear) : "",
       provinceId: "",
       cityId: "",
       districtId: (existing as any).districtId ? String((existing as any).districtId) : "",
@@ -251,7 +262,7 @@ function EditPropertyWizard({
     });
   }, [existing]);
 
-  const [coordError, setCoordError] = useState<string | null>(null);
+  const [coordError, setCoordError] = useErrorState<string | null>(null);
   const handleConfirmCoordinates = () => {
     const result = validateCoordinatePair(form.latitude, form.longitude);
     if (result.state === "empty") {
@@ -267,22 +278,17 @@ function EditPropertyWizard({
   };
 
   const mapFormToPayload = () => ({
-    title: form.title,
+    ...(canEditTitle ? { title: form.title } : {}),
     internalCode: form.internalCode,
     propertyTypeRef: form.propertyTypeRef ? Number(form.propertyTypeRef) : null,
-    beds: form.beds ? Number(form.beds) : null,
     area: form.area ? Number(form.area) : null,
-    floor: form.floor ? Number(form.floor) : null,
-    constructionYear: form.constructionYear ? Number(form.constructionYear) : null,
     districtId: form.districtId ? Number(form.districtId) : null,
     latitude: form.latitude ? Number(form.latitude) : null,
     longitude: form.longitude ? Number(form.longitude) : null,
     fullAddress: form.fullAddress,
     description: form.description,
     consultant: form.consultant || undefined,
-    ownerFirstName: form.ownerFirstName,
-    ownerLastName: form.ownerLastName,
-    ownerPhone: normalizePhone(form.ownerPhone),
+    ...(ownersDirty?{partiesInput:ownersPayload(owners),ownershipVersionInput:ownershipVersion}:{}),
     attributes: Object.fromEntries(Object.entries(attributes).filter(([k]) => schemaNames.has(k))),
   });
 
@@ -316,12 +322,12 @@ function EditPropertyWizard({
     <div className="p-6 max-w-2xl mx-auto">
       <div className="flex items-center gap-1.5 mb-6 text-xs text-muted-foreground">
         <button onClick={() => navigate("properties")} className="hover:text-foreground">املاک</button>
-        <ChevronRight size={12} /><button onClick={() => navigate("property-detail")} className="hover:text-foreground">{existing.internalCode}</button>
-        <ChevronRight size={12} /><span className="text-foreground font-medium">ویرایش ملک</span>
+        <ChevronRight size="1rem" /><button onClick={() => navigate("property-detail")} className="hover:text-foreground">{existing.internalCode}</button>
+        <ChevronRight size="1rem" /><span className="text-foreground font-medium">ویرایش ملک</span>
       </div>
 
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-lg font-bold">ویرایش ملک</h1>
+        <h1 className="text-page-title font-bold">ویرایش ملک</h1>
         <div className="flex items-center gap-2 rounded-xl border border-amber-200 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-500/12 px-3 py-1.5">
           <div className="h-1.5 w-1.5 rounded-full bg-amber-500" />
           <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
@@ -339,7 +345,7 @@ function EditPropertyWizard({
             <div key={label} className="flex items-center flex-1 last:flex-none">
               <div className="flex flex-col items-center">
                 <div className={cx("w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all", done ? "bg-emerald-500 text-white" : active ? "bg-primary text-primary-foreground shadow-md shadow-primary/30" : "bg-secondary text-muted-foreground border border-border")}>
-                  {done ? <Check size={14} /> : n}
+                  {done ? <Check size="1rem" /> : n}
                 </div>
                 <span className={cx("text-xs mt-1 whitespace-nowrap font-medium", active ? "text-primary" : done ? "text-emerald-600 dark:text-emerald-300" : "text-muted-foreground")}>{label}</span>
               </div>
@@ -353,8 +359,8 @@ function EditPropertyWizard({
         {step === 1 && (
           <div className="space-y-4">
             <h2 className="text-base font-semibold mb-1">اطلاعات پایه</h2>
-            <Input label="عنوان ملک" value={form.title} onChange={(v) => set("title", v)} error={fieldErrors.title} required />
-            <div className="grid grid-cols-2 gap-4">
+            {canEditTitle ? <Input label="عنوان ملک" value={form.title} onChange={(v) => set("title", v)} error={fieldErrors.title} required /> : <p className="text-sm text-muted-foreground">عنوان ملک: {existing?.title}</p>}
+            <div className="grid grid-cols-2 gap-x-4 gap-y-5">
               <Input label="کد داخلی" value={form.internalCode} onChange={() => {}} readOnly error={fieldErrors.internalCode} required />
               <SelectField
                 label="نوع ملک"
@@ -369,39 +375,21 @@ function EditPropertyWizard({
                 required
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              <Input label="کاربری" value={selectedUsageLabel} onChange={() => {}} readOnly />
-              <Input label="تعداد خواب" type="number" value={form.beds} onChange={(v) => set("beds", v)} />
-            </div>
+            <Input label="کاربری" value={selectedUsageLabel} onChange={() => {}} readOnly />
             <div className="p-3 bg-blue-50 dark:bg-blue-500/12 border border-blue-200 dark:border-blue-500/35 rounded-xl flex items-start gap-2.5">
-              <Info size={14} className="text-blue-600 dark:text-blue-300 flex-shrink-0 mt-0.5" />
+              <Info size="1rem" className="text-blue-600 dark:text-blue-300 flex-shrink-0 mt-0.5" />
               <p className="text-xs text-blue-700 dark:text-blue-300">قیمت و نوع معامله در فایل‌های این ملک ثبت می‌شوند.</p>
             </div>
             {canAssignProperty && <ConsultantCombobox label="کارشناس واگذارشده" value={String(form.consultant ?? "")} onChange={(v) => set("consultant", v)} error={fieldErrors.consultant} required consultants={consultants}/>}
 
-            <div className="pt-2 border-t border-border">
-              <h3 className="text-sm font-semibold mb-3 flex items-center gap-1.5">
-                <UserRound size={14} />
-                اطلاعات مالک
-              </h3>
-              <div className="grid grid-cols-2 gap-4">
-                <Input label="نام مالک" value={form.ownerFirstName} onChange={(v) => set("ownerFirstName", v)} error={fieldErrors.ownerFirstName} required={isDraft} />
-                <Input label="نام خانوادگی مالک" value={form.ownerLastName} onChange={(v) => set("ownerLastName", v)} error={fieldErrors.ownerLastName} required={isDraft} />
-              </div>
-              <div className="mt-4">
-                <Input label="شماره موبایل مالک" type="tel" value={form.ownerPhone} onChange={(v) => set("ownerPhone", v)} error={fieldErrors.ownerPhone} required={isDraft} />
-              </div>
-            </div>
+            <PropertyOwnersEditor rows={owners} onChange={value=>{setOwners(value);setOwnersDirty(true);clearFieldError("parties");}} csrfToken={csrfToken||""} disabled={isSubmitting} error={fieldErrors.parties} legacyName={[form.ownerFirstName,form.ownerLastName].filter(Boolean).join(" ")}/>
+
           </div>
         )}
         {step === 2 && (
           <div className="space-y-4">
             <h2 className="text-base font-semibold mb-1">جزئیات ملک</h2>
-            <div className="grid grid-cols-2 gap-4">
-              <Input label="مساحت (متر مربع)" type="number" value={form.area} onChange={(v) => set("area", v)} error={fieldErrors.area} required />
-              <Input label="شماره طبقه" type="number" value={form.floor} onChange={(v) => set("floor", v)} />
-            </div>
-            <Input label="سال ساخت" type="number" value={form.constructionYear} onChange={(v) => set("constructionYear", v)} />
+            <Input label="مساحت (متر مربع)" type="number" value={form.area} onChange={(v) => set("area", v)} error={fieldErrors.area} required />
             <DynamicAttributeFields
               schema={schema}
               values={attributes}
@@ -415,6 +403,7 @@ function EditPropertyWizard({
         {step === 3 && (
           <div className="space-y-4">
             <h2 className="text-base font-semibold mb-1">موقعیت</h2>
+            {locationPolicy.error ? <p role="status" className="text-sm text-muted-foreground">{locationPolicy.error}<button type="button" onClick={()=>void locationPolicy.reload()} className="ms-2 underline">تلاش دوباره</button></p> : null}
             <LocationSelect
               tree={locationTree}
               provinceId={form.provinceId}
@@ -429,10 +418,10 @@ function EditPropertyWizard({
             <Input label="آدرس کامل" value={form.fullAddress} onChange={(v) => set("fullAddress", v)} error={fieldErrors.fullAddress} required />
             <div className="pt-2 border-t border-border">
               <h3 className="text-sm font-semibold mb-1 flex items-center gap-1.5">
-                <MapPin size={14} />
+                <MapPin size="1rem" />
                 موقعیت جغرافیایی
               </h3>
-              <p className="text-[11px] text-muted-foreground mb-3">برای ثبت موقعیت ملک، طول و عرض جغرافیایی را وارد کنید یا از روی نقشه انتخاب کنید.</p>
+              <p className="text-[0.875rem] text-muted-foreground mb-3">برای ثبت موقعیت ملک، طول و عرض جغرافیایی را وارد کنید یا از روی نقشه انتخاب کنید.</p>
               <div className="flex items-end gap-2">
                 <div className="flex-1">
                   <Input label="عرض جغرافیایی" placeholder="مثال: 36.563421" value={form.latitude} onChange={(v) => { set("latitude", v); setCoordError(null); }} />
@@ -440,7 +429,7 @@ function EditPropertyWizard({
                 <div className="flex-1">
                   <Input label="طول جغرافیایی" placeholder="مثال: 53.060112" value={form.longitude} onChange={(v) => { set("longitude", v); setCoordError(null); }} />
                 </div>
-                <Btn variant="secondary" onClick={handleConfirmCoordinates}><Check size={14} />تایید</Btn>
+                <Btn variant="secondary" onClick={handleConfirmCoordinates}><Check size="1rem" />تایید</Btn>
               </div>
               {coordError && <p className="text-xs text-destructive mt-2">{coordError}</p>}
             </div>
@@ -458,14 +447,15 @@ function EditPropertyWizard({
           <div className="space-y-4">
             <h2 className="text-base font-semibold mb-1">بررسی تغییرات</h2>
             <div className="rounded-xl bg-secondary p-4 space-y-3">
-              {[["عنوان", form.title], ["کد", form.internalCode], ["نوع", selectedType?.displayName || "—"], ["کاربری", selectedUsageLabel], ["مساحت", form.area], ["طبقه", form.floor], ["سال ساخت", form.constructionYear], ["محله", selectedDistrictLabel], ["نام مالک", form.ownerFirstName || "—"], ["نام خانوادگی مالک", form.ownerLastName || "—"], ["شماره موبایل مالک", form.ownerPhone || "—"], ...reviewAttributeRows].map(([k, v]) => (
+              {[["عنوان", form.title], ["کد", form.internalCode], ["نوع", selectedType?.displayName || "—"], ["کاربری", selectedUsageLabel], ["مساحت", form.area], ["محله", selectedDistrictLabel], ...reviewAttributeRows].map(([k, v]) => (
                 <div key={k} className="flex justify-between py-1.5 border-b border-border/50 last:border-0">
                   <span className="text-sm text-muted-foreground">{k}</span><span className="text-sm font-semibold max-w-xs truncate">{v}</span>
                 </div>
               ))}
             </div>
+            <div className="space-y-2 rounded-xl border p-4 bg-card"><h3 className="text-sm font-bold">مالکان و نمایندگان</h3>{owners.length?owners.map((row,i)=><p key={i} className="text-sm">{row.fullName} · {row.role==="OWNER"?"مالک":"نماینده"} · سهم: {row.sharePercent??"ثبت نشده"}٪{row.isPrimary?" · شخص اصلی":""}</p>):<p className="text-sm">{[form.ownerFirstName,form.ownerLastName].filter(Boolean).join(" ")||"ثبت نشده"}</p>}</div>
             <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/12 border border-emerald-200 dark:border-emerald-500/35 flex items-start gap-2.5">
-              <Check size={14} className="text-emerald-600 dark:text-emerald-300 flex-shrink-0 mt-0.5" /><p className="text-xs text-emerald-700 dark:text-emerald-300">تغییرات بلافاصله ذخیره می‌شوند. وضعیت و فایل‌های ملک بدون تغییر باقی می‌مانند.</p>
+              <Check size="1rem" className="text-emerald-600 dark:text-emerald-300 flex-shrink-0 mt-0.5" /><p className="text-xs text-emerald-700 dark:text-emerald-300">تغییرات بلافاصله ذخیره می‌شوند. وضعیت و فایل‌های ملک بدون تغییر باقی می‌مانند.</p>
             </div>
           </div>
         )}
@@ -474,10 +464,10 @@ function EditPropertyWizard({
       {submitError && <div className="mt-3 text-sm text-red-600 dark:text-red-300 bg-red-50 dark:bg-red-500/12 border border-red-200 dark:border-red-500/35 rounded-xl p-3">{submitError}</div>}
 
       <div className="flex justify-between mt-4">
-        <Btn variant="secondary" onClick={() => step > 1 ? setStep(step - 1) : navigate("property-detail")}><ChevronRight size={14} />{step > 1 ? "قبلی" : "انصراف"}</Btn>
+        <Btn variant="secondary" onClick={() => step > 1 ? setStep(step - 1) : navigate("property-detail")}><ChevronRight size="1rem" />{step > 1 ? "قبلی" : "انصراف"}</Btn>
         {step < total
-          ? <Btn variant="primary" onClick={goNextStep}>ادامه <ChevronLeft size={14} /></Btn>
-          : <Btn variant="primary" onClick={handleEditSubmit} disabled={isSubmitting}><Check size={14} />{isSubmitting ? "در حال ذخیره…" : "ذخیره تغییرات"}</Btn>}
+          ? <Btn variant="primary" onClick={goNextStep}>ادامه <ChevronLeft size="1rem" /></Btn>
+          : <Btn variant="primary" onClick={handleEditSubmit} disabled={isSubmitting}><Check size="1rem" />{isSubmitting ? "در حال ذخیره…" : "ذخیره تغییرات"}</Btn>}
       </div>
     </div>
   );

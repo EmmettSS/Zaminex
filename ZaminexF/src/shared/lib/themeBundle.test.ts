@@ -35,9 +35,12 @@ const darkUtilities = Array.from(
 ).sort();
 
 describe("built theme bundle", () => {
-  it("ships the midnight dark palette", () => {
+  it("ships the centralized dark surface palette", () => {
     const css = builtAsset(".css");
-    expect(css).toContain("--background:#0c1524");
+    expect(css).toContain("--background:#141c29");
+    expect(css).toContain("--card:#1b2436");
+    expect(css).toContain("--input-background:#283242");
+    expect(css).toContain("--border:#2a364b");
     expect(css).toContain("--foreground:#e9eff8");
     expect(css).toContain("--primary:#2ad3a6");
     expect(css).toContain("--muted-foreground:#a6b6cc");

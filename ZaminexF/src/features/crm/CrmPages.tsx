@@ -1,4 +1,6 @@
 import type { CrmPageProps } from "./types";
+import type { Role } from "../../shared/lib/types";
+import { pageIsAllowed, usePermissions } from "../../shared/lib/permissions";
 import { Contacts } from "./pages/ContactsPage";
 import { Inbox } from "./pages/InboxPage";
 import { PropertyRegisterPage } from "./pages/PropertyRegisterPage";
@@ -17,6 +19,7 @@ import { Reports } from "./pages/ReportsPage";
 import { CrmSettings } from "./pages/CrmSettingsPage";
 
 export default function CrmPages({ csrfToken, page, role, currentUserId, navigate, recordId, embedded = false }: CrmPageProps) {
+  const { permissions } = usePermissions();
   if (page === "crm-contacts") return <Contacts csrfToken={csrfToken} navigate={navigate} initialRecordId={recordId} />;
   if (page === "crm-inbox") return <Inbox csrfToken={csrfToken} navigate={navigate} />;
   if (page === "crm-property-register") {
@@ -61,13 +64,19 @@ export default function CrmPages({ csrfToken, page, role, currentUserId, navigat
   if (page === "crm-inquiries") return <Inquiries csrfToken={csrfToken} navigate={navigate} initialRecordId={recordId} role={role} currentUserId={currentUserId} />;
   if (page === "crm-inquiry-register") return <InquiryRegisterPage csrfToken={csrfToken} navigate={navigate} role={role} currentUserId={currentUserId} recordId={recordId} />;
   if (page === "crm-introductions") return <Introductions csrfToken={csrfToken} navigate={navigate} initialRecordId={recordId} role={role} currentUserId={currentUserId} />;
-  if (page === "crm-viewings") return <Viewings csrfToken={csrfToken} />;
-  if (page === "crm-pipelines") return <Pipelines csrfToken={csrfToken} navigate={navigate} />;
+  if (page === "crm-viewings") return <Viewings csrfToken={csrfToken} navigate={navigate} />;
+  // Keep the nested router on the same explicit permission payload as the shell.
+  if (page === "crm-pipelines") {
+    // `CrmPageProps` carries the role as a string, so it is narrowed here for the board.
+    return pageIsAllowed("crm-pipelines", (role || "consultant") as Role, permissions)
+      ? <Pipelines csrfToken={csrfToken} navigate={navigate} role={role as Role} />
+      : null;
+  }
   if (page === "crm-deals") return <Deals csrfToken={csrfToken} navigate={navigate} recordId={recordId} currentUserId={currentUserId} />;
   if (page === "crm-contracts") return <Contracts csrfToken={csrfToken} role={role} navigate={navigate} recordId={recordId} />;
   if (page === "crm-finance") return <Finance csrfToken={csrfToken} />;
   if (page === "crm-deal-types") return <DealTypes csrfToken={csrfToken} embedded={embedded} />;
-  if (page === "crm-reports") return <Reports csrfToken={csrfToken} navigate={navigate} />;
+  if (page === "crm-reports") return <Reports csrfToken={csrfToken} navigate={navigate} role={role as Role} />;
   if (page === "crm-settings") return <CrmSettings csrfToken={csrfToken} navigate={navigate} embedded={embedded} />;
   return null;
 }

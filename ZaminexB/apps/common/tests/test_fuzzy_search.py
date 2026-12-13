@@ -1,3 +1,4 @@
+from apps.common.testing import enter_private_crm
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
@@ -142,7 +143,9 @@ class PropertySearchAPITests(TestCase):
         _make_property("ویلا اختصاصی", "ZF_9090", cls.other, property_type="VILLA")
 
     def setUp(self):
+        enter_private_crm(self.client)
         self.client.force_login(self.admin)
+        enter_private_crm(self.client)
 
     def _search(self, query, **params):
         resp = self.client.get("/properties/api/properties/", {**params, "q": query})
@@ -194,11 +197,13 @@ class PropertySearchAPITests(TestCase):
 
     def test_consultant_only_sees_their_own_rows(self):
         self.client.force_login(self.agent)
+        enter_private_crm(self.client)
         data = self._search("آپارتمان", page_size=100)
         codes = {row["internalCode"] for row in data["results"]}
         self.assertIn("ZF_9000", codes)
         self.assertNotIn("ZF_9090", codes)
         self.client.force_login(self.other)
+        enter_private_crm(self.client)
         other_data = self._search("ویلا", page_size=100)
         other_codes = {row["internalCode"] for row in other_data["results"]}
         self.assertIn("ZF_9090", other_codes)
@@ -225,7 +230,9 @@ class ListingSearchAPITests(TestCase):
         )
 
     def setUp(self):
+        enter_private_crm(self.client)
         self.client.force_login(self.admin)
+        enter_private_crm(self.client)
 
     def _titles(self, query):
         resp = self.client.get("/listings/api/listings/", {"q": query})

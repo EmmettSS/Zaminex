@@ -115,7 +115,9 @@ def _round(value, digits=2):
 def accessible_properties(user) -> Any:
     from apps.accounts.scoping import team_user_ids
 
-    qs = Property.objects.select_related("consultant")
+    from apps.accounts.permissions import has_permission
+    from apps.crm.services.access import scoped_property_queryset
+    qs = scoped_property_queryset(user).select_related("consultant") if has_permission(user, "property.view") else Property.objects.none()
     ids = team_user_ids(user)
     if ids is not None:
         qs = qs.filter(consultant_id__in=ids)
@@ -162,7 +164,7 @@ def _property_listings(prop: Property):
     )
 
 
-def compute_property_report(prop: Property, *, filters: dict | None = None) -> dict[str, Any]:
+def compute_property_report(prop: Property, *, filters: dict | None = None, user=None) -> dict[str, Any]:
     filters = filters or {}
     today = _today()
     now = timezone.now()
@@ -175,6 +177,18 @@ def compute_property_report(prop: Property, *, filters: dict | None = None) -> d
     followups_qs = FollowUp.objects.filter(property=prop, is_archived=False)
     listings_qs = PropertyFile.objects.filter(property=prop)
     images_qs = PropertyImage.objects.filter(property=prop)
+    if user is not None:
+        from apps.accounts.permissions import has_permission
+        from apps.tasks.access import scoped_task_queryset
+        from apps.crm.services.access import scoped_property_file_queryset
+        from apps.followups.views import FollowUpViewSet
+        from types import SimpleNamespace
+        tasks_qs = scoped_task_queryset(user, tasks_qs) if has_permission(user, "task.view") else tasks_qs.none()
+        view = FollowUpViewSet()
+        view.request = SimpleNamespace(user=user, query_params={})
+        view.action = "list"
+        followups_qs = followups_qs.filter(pk__in=view.get_queryset().values("pk")) if has_permission(user, "followup.view") else followups_qs.none()
+        listings_qs = listings_qs.filter(pk__in=scoped_property_file_queryset(user).values("pk")) if has_permission(user, "listing.view") else listings_qs.none()
 
     if date_from:
         tasks_qs = tasks_qs.filter(created_at__date__gte=date_from)
@@ -343,7 +357,7 @@ def compute_property_report(prop: Property, *, filters: dict | None = None) -> d
 
     neighborhood_avg: float | None = None
     comparables_qs = Property.active_objects.exclude(area=0).filter(
-        neighborhood=prop.neighborhood, property_files__deal_type__family__in=(["RENT", "FULL_MORTGAGE"] if prop.deal_type == "RENT" else ["SALE", "PRE_SALE", "PARTNERSHIP", "EXCHANGE"])
+        neighborhood=prop.neighborhood, property_files__deal_type_id__in=prop.property_files.values("deal_type_id")
     ).exclude(pk=prop.pk).distinct()
     comp_count = comparables_qs.count()
     if comp_count >= 1:
@@ -657,6 +671,17 @@ def _build_engagement_heatmap(tasks, followups, since) -> list[dict[str, Any]]:
 
 
 def compute_consultant_scope_report(user) -> dict[str, Any]:
+    from apps.accounts.permissions import has_permission
+    from apps.tasks.access import scoped_task_queryset
+    from apps.crm.services.access import scoped_property_file_queryset
+    from apps.followups.views import FollowUpViewSet
+    from types import SimpleNamespace
+    task_source = scoped_task_queryset(user) if has_permission(user, "task.view") else Task.objects.none()
+    followup_view = FollowUpViewSet()
+    followup_view.request = SimpleNamespace(user=user, query_params={})
+    followup_view.action = "list"
+    followup_source = followup_view.get_queryset() if has_permission(user, "followup.view") else FollowUp.objects.none()
+    listing_source = scoped_property_file_queryset(user) if has_permission(user, "listing.view") else PropertyFile.objects.none()
     qs = accessible_properties(user)
     props = list(
         qs.prefetch_related("images", "tasks", "followups", "property_files").order_by(
@@ -678,7 +703,7 @@ def compute_consultant_scope_report(user) -> dict[str, Any]:
     tasks_overdue_total = 0
     for p in props:
         cnt = (
-            p.tasks.exclude(status=Task.Status.COMPLETED)
+            task_source.filter(property=p).exclude(status=Task.Status.COMPLETED)
             .filter(due_date__lt=today)
             .count()
         )
@@ -693,7 +718,8 @@ def compute_consultant_scope_report(user) -> dict[str, Any]:
     now = timezone.now()
     for p in props:
         followups_overdue_total += (
-            p.followups.filter(
+            followup_source.filter(
+                property=p,
                 is_archived=False,
                 status=FollowUpStatus.SCHEDULED,
                 scheduled_at__lt=now,
@@ -720,7 +746,7 @@ def compute_consultant_scope_report(user) -> dict[str, Any]:
             "نقشه قیمت/متر به‌دلیل نبود مختصات جغرافیایی در داده‌ها خالی است."
         )
 
-    accessible_listings = PropertyFile.objects.filter(property__in=props).select_related(
+    accessible_listings = listing_source.filter(property__in=props).select_related(
         "property"
     )
     channel_counts: Counter[str] = Counter()

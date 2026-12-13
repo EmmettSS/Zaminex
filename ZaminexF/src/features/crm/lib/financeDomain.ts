@@ -30,13 +30,16 @@ export type FinanceOverview = {
 
 export type FinanceShare = {
   id: number;
-  beneficiary_type: "USER" | "COMPANY";
+  beneficiary_type: "USER" | "COMPANY" | "ROLE";
+  beneficiary_role?: string;
+  beneficiary_members?: { id: number; name: string }[];
   beneficiary_user: number | null;
   beneficiary_name: string;
   share_percent: string | null;
   amount: string;
   paid_amount: string;
   remaining_amount: string;
+  payable_amount?: string;
   status: string;
   status_label: string;
 };
@@ -71,6 +74,7 @@ export type FinanceClaim = {
   received_amount: string;
   remaining_amount: string;
   shares_total: string;
+  company_net_amount?: string;
   due_at: string | null;
   policy_version: number | null;
   calculation_snapshot: Record<string, unknown>;
@@ -80,6 +84,8 @@ export type FinanceClaim = {
 };
 
 export type FinanceContractDetail = {
+  policy_previews?: { policy_version: number; amount: string; shares_total: string; company_net_amount: string }[];
+  policy_preview?: { policy_version: number; amount: string; shares_total: string; company_net_amount: string } | null;
   contract: {
     id: number;
     contract_number: string;
@@ -125,9 +131,11 @@ export function numberOrUnknown(value: string | null | undefined): string {
 }
 
 export function claimStateLabel(claim: FinanceClaim): string {
+  if (claim.status === "CANCELLED") return "لغوشده";
+  if (claim.calculation_snapshot.manual_pending) return "در انتظار تکمیل مبلغ";
   if (claim.status === "PAID") return "تسویه‌شده";
   if (claim.status === "PARTIALLY_PAID") return "وصول جزئی";
-  if (claim.status === "APPROVED") return "تأییدشده، بدون وصول";
+  if (claim.status === "PENDING" || claim.status === "APPROVED") return "آماده ثبت دریافت";
   return claim.status_label;
 }
 

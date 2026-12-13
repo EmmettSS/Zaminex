@@ -15,9 +15,9 @@ describe("guide content", () => {
     expect(missing).toEqual([]);
   });
 
-  it("documents pages that are not reachable from the sidebar", () => {
+  it("retains only the documented compatibility page outside navigation", () => {
     const extra = [...documented].filter((page) => !navigable.has(page));
-    expect(extra).toEqual([]);
+    expect(extra).toEqual(["crm-reviews"]);
   });
 
   it("keeps a single row per page with owner, flow and acceptance text", () => {
@@ -34,5 +34,20 @@ describe("guide content", () => {
     expect(GUIDE_FLOWS.length).toBeGreaterThanOrEqual(3);
     expect(GUIDE_ENTITIES.length).toBeGreaterThan(0);
     expect(GUIDE_RULES.length).toBeGreaterThan(0);
+  });
+});
+
+describe('current handoff decisions', () => {
+  it('explains distinct managers, mobile uniqueness and the result-only branch', () => {
+    const content=JSON.stringify([GUIDE_ENTITIES,GUIDE_FLOWS,GUIDE_RULES]);
+    for(const term of ['مدیر سیستم','مدیر داخلی','فقط ثبت نتیجه','تلفن ثابت','دو روز','مشاهده پرونده']) expect(content).toContain(term);
+    expect(content).not.toContain('مدیرکل به‌عنوان کارشناس انتخاب نمی‌شود');
+    expect(GUIDE_PAGES.find(row=>row.page==='settings-permissions')?.owner).toBe('مدیر سیستم');
+    expect(GUIDE_PAGES.find(row=>row.page==='admin-dashboard')?.code).toBe('src/features/dashboard/AdminDashboard.tsx');
+  });
+  it('documents connected rules and used versions without a blanket published lock',()=>{
+    const content=JSON.stringify([GUIDE_ENTITIES,GUIDE_FLOWS,GUIDE_RULES,GUIDE_PAGES]);
+    expect(content).toContain('بدون استفاده');expect(content).toContain('ساخت نسخه جدید');expect(content).toContain('اتصال');
+    expect(content).not.toContain('نسخه منتشرشده بازنویسی نمی‌شود.');
   });
 });

@@ -130,11 +130,13 @@ class SoftDeleteSignalTests(TestCase):
     def test_the_reference_caches_are_dropped_by_a_queryset_delete(self):
         from apps.common import cache_utils
 
-        key = cache_utils.make_key("catalog")
+        from apps.basics.views import CATALOG_CACHE_KEY
+        key = cache_utils.make_key(CATALOG_CACHE_KEY)
         cache_utils.cache_set(key, {"seeded": True}, 120)
         self.assertIsNotNone(cache_utils.cache_get(key))
 
-        PropertyUsage.objects.filter(pk=self.usage.pk).delete()
+        with self.captureOnCommitCallbacks(execute=True):
+            PropertyUsage.objects.filter(pk=self.usage.pk).delete()
         self.assertIsNone(cache_utils.cache_get(key))
 
     def test_the_extra_select_is_skipped_when_nothing_is_listening(self):
@@ -206,7 +208,7 @@ class AttributeBindingTests(TestCase):
             entity=Attribute.Entity.PROPERTY,
         )
         self.deposit = Attribute.objects.create(
-            name="deposit",
+            name="fixture_deposit",
             display_name="مبلغ رهن",
             data_type=Attribute.DataType.DECIMAL,
             entity=Attribute.Entity.LISTING,

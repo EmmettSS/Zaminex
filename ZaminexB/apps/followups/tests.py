@@ -1,9 +1,10 @@
 import datetime
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group, Permission
 from django.test import TestCase
 from django.utils import timezone
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient
 
 from apps.followups.models import FollowUp, FollowUpStatus, FollowUpType
 from apps.properties.models import Property
@@ -11,10 +12,19 @@ from apps.properties.models import Property
 User = get_user_model()
 
 
+def grant_followup_read(*users):
+    # Viewing is an independent permission, never implied by followup.manage.
+    group, _ = Group.objects.get_or_create(name='followup-api-read-tests')
+    group.permissions.add(Permission.objects.get(codename='followup.view'))
+    for user in users:
+        user.groups.add(group)
+
+
 class FollowUpEditApiTests(TestCase):
     def setUp(self):
         self.admin = User.objects.create_user(username="fu-admin", password="pw", role="ADMIN")
         self.agent = User.objects.create_user(username="fu-agent", password="pw", role="AGENT")
+        grant_followup_read(self.agent)
         self.client = APIClient()
         self.client.force_authenticate(user=self.admin)
         self.prop = Property.objects.create(
@@ -24,6 +34,11 @@ class FollowUpEditApiTests(TestCase):
             area=90,
             address="تهران",
         )
+        from apps.crm.models import Contact, PropertyRegistrationRequest
+        contact = Contact.objects.create(full_name='آزمایشی مخاطب ملک پیگیری', created_by=self.agent)
+        PropertyRegistrationRequest.objects.create(contact=contact, created_by=self.agent,
+            assigned_to=self.agent, case_owner=self.agent, resulting_property=self.prop,
+            status='ACTIVE', lead_status='ACCEPTED', acceptance_status='ACCEPTED')
         self.followup = FollowUp.objects.create(
             title="تماس اولیه",
             follow_up_type=FollowUpType.CALL,
@@ -43,7 +58,6 @@ class FollowUpEditApiTests(TestCase):
                 "title": "تماس پیگیری ویرایش‌شده",
                 "type": "Meeting",
                 "contact": "مریم احمدی",
-                "date": new_date,
                 "consultantId": self.agent.id,
                 "propertyId": self.prop.id,
                 "notes": "یادداشت جدید",
@@ -142,6 +156,7 @@ class FollowUpOrderingTests(TestCase):
         cls.agent = User.objects.create_user(
             username="fu-order-agent", password="pw", role="AGENT"
         )
+        grant_followup_read(cls.agent)
 
     def _create(self, title, scheduled_offset_days, created_at=None, updated_at=None):
         followup = FollowUp.objects.create(
@@ -259,6 +274,7 @@ class FollowUpScheduledDateRangeApiTests(TestCase):
         cls.stranger = User.objects.create_user(
             username="fu_range_stranger", password="pw", role=UserRole.AGENT
         )
+        grant_followup_read(cls.agent, cls.stranger)
         cls.prop = Property.objects.create(
             title="ملک بازه",
             internal_code="FU-RANGE",

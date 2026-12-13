@@ -1,3 +1,5 @@
+from apps.common.testing import enter_private_crm
+from apps.common.testing import CRMClient
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -19,6 +21,7 @@ User = get_user_model()
 
 
 class BasicsAPITestCase(CacheClearingMixin, TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         cls.admin = User.objects.create_user(
@@ -37,7 +40,8 @@ class BasicsAPITestCase(CacheClearingMixin, TestCase):
         cls.land = PropertyType.objects.create(
             name="land", display_name="زمین", property_usage=cls.usage
         )
-        cls.sale = DealType.objects.create(name="sale", display_name="فروش")
+        DealType.objects.exclude(name="sale").update(is_active=False)
+        cls.sale, _ = DealType.objects.get_or_create(name="sale", defaults={"display_name": "فروش"})
 
         cls.area = Attribute.objects.create(
             name="area",
@@ -76,7 +80,7 @@ class BasicsAPITestCase(CacheClearingMixin, TestCase):
             attribute=cls.doc, value="retired", display_name="منسوخ", is_active=False
         )
         cls.deposit = Attribute.objects.create(
-            name="deposit",
+            name="fixture_deposit",
             display_name="مبلغ رهن",
             data_type=Attribute.DataType.DECIMAL,
             entity=Attribute.Entity.LISTING,
@@ -109,6 +113,7 @@ class BasicsAPITestCase(CacheClearingMixin, TestCase):
 
 class PermissionTests(BasicsAPITestCase):
     def test_anonymous_users_are_refused(self):
+        enter_private_crm(self.client)
         response = self.client.get("/basics/api/catalog/")
         self.assertIn(response.status_code, (401, 403))
 
@@ -254,13 +259,13 @@ class ListingFormSchemaTests(BasicsAPITestCase):
         ).json()
 
         self.assertEqual(payload["dealType"]["displayName"], "فروش")
-        self.assertIn("deposit", {f["name"] for f in payload["fields"]})
+        self.assertIn("fixture_deposit", {f["name"] for f in payload["fields"]})
 
     def test_price_inputs_are_marked_for_the_form_renderer(self):
         payload = self.client.get(
             "/basics/api/schema/listing-form/?dealType=sale"
         ).json()
-        deposit = next(f for f in payload["fields"] if f["name"] == "deposit")
+        deposit = next(f for f in payload["fields"] if f["name"] == "fixture_deposit")
         self.assertEqual(deposit["inputType"], "price")
 
 
@@ -400,7 +405,7 @@ class AttributeManagementTests(BasicsAPITestCase):
 
     def test_attributes_can_be_filtered_by_entity(self):
         payload = self.client.get("/basics/api/attributes/?entity=listing").json()
-        self.assertEqual({a["name"] for a in payload}, {"deposit"})
+        self.assertEqual({a["name"] for a in payload}, {"fixture_deposit"})
 
 
 class BindingManagementTests(BasicsAPITestCase):

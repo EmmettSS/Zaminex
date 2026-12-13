@@ -1,4 +1,16 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { canRequestApi, setRequestAccess } from "../shared/lib/requestPermissions";
+import {OverdueWorkReminder} from "../features/dashboard/OverdueWorkReminder";
+import {useNavigationUsage} from "../features/dashboard/useNavigationUsage";
+import { useMarketingChannels } from "../shared/lib/marketingChannels";
+const MarketingChannelsPage = React.lazy(() => import("../features/settings/pages/MarketingChannelsPage").then(module => ({ default: module.MarketingChannelsPage })));
+import { startAppointmentReminders } from "../shared/lib/appointmentReminders";
+import { createNotificationAlerts } from "../shared/lib/notificationAlerts";
+import { startInboxRealtime } from "../shared/lib/inboxRealtime";
+import { createGuardedPopState, pushAppHistory, replaceAppHistory, requestAppNavigation } from "../shared/lib/appNavigationGuard";
+import { LoadingState } from "../shared/components/LoadingState";
+import { propertyFileNavigation } from "../features/propertyFiles/lib/propertyFileListState";
+import { useErrorState } from "../shared/lib/useErrorState";
+import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 
 import { Sidebar } from "../features/auth/Sidebar";
@@ -26,22 +38,24 @@ const CreateFollowUp = React.lazy(() => import("../features/followups/components
 const TicketsPage = React.lazy(() => import("../features/tickets/pages/TicketsPage").then((module) => ({ default: module.TicketsPage })));
 const MyProfilePage = React.lazy(() => import("../features/profile/pages/MyProfilePage").then((module) => ({ default: module.MyProfilePage })));
 const MyPropertiesPage = React.lazy(() => import("../features/properties/pages/MyPropertiesPage").then((module) => ({ default: module.MyPropertiesPage })));
+const PropertyTypesPage = React.lazy(() => import("../features/property-types/pages/PropertyTypesPage").then(module => ({ default: module.PropertyTypesPage })));
 const DistrictsPage = React.lazy(() => import("../features/districts/pages/DistrictsPage").then((module) => ({ default: module.DistrictsPage })));
 const AttributesPage = React.lazy(() => import("../features/attributes/pages/AttributesPage").then((module) => ({ default: module.AttributesPage })));
 const NotificationsRecordsPage = React.lazy(() => import("../features/activity/pages/NotificationsRecordsPage").then((module) => ({ default: module.NotificationsRecordsPage })));
+const DocumentSearchPage = React.lazy(() => import("../features/crm/pages/DocumentSearchPage"));
+const ContractTemplatesPage = React.lazy(() => import("../features/crm/pages/ContractTemplatesPage"));
 const SettingsPage = React.lazy(() => import("../features/settings/pages/SettingsPage").then((module) => ({ default: module.SettingsPage })));
 const CrmPages = React.lazy(() => import("../features/crm/CrmPages"));
 
-import { ToastContainer } from "../shared/components/ui/ToastContainer";
 import { ConfirmModal } from "../shared/components/ConfirmModal";
 import { CommandPalette } from "../shared/components/CommandPalette";
 import { NotifDrawer } from "../shared/components/NotifDrawer";
-import { EmptyState } from "../shared/components/ui/EmptyState";
+import { ErrorPage } from "../shared/components/ErrorPage";
 
 import type { Page, Role, Property, PropertyReportPayload, BadgeV, TaskHistoryEntry, ConsultantItem, FollowUp, FollowUpCreatePayload, PropertyFile } from "../shared/lib/types";
 import { PAGE_SIZE, TRANSACTION_TYPES, PROPERTY_STATUSES, PROPERTY_STATUS_TO_BACKEND, PROPERTY_FILE_STATUSES, TASK_TYPES, TASK_STATUSES, TASK_PRIORITIES, DASH_AREA, CHANNEL_PIE, PIE_COLORS, SKILL_RADAR, CHART_COLORS, DELEGATION_COLORS } from "../shared/lib/constants";
 import { fmtShort, cx, requiredFieldMsg, propertyStatusToUI, toPersianType, toPersianDeal, toPersianPropertyStatus, toPersianPropertyFileStatus, toPersianTaskType, toPersianTaskStatus, toPersianPriority, toPersianFollowupType, toPersianChannel, formatPriceDeviation, delegationLabel, toast, isFollowUpOverdue } from "../shared/lib/utils";
-import { apiFetch, readJson, apiErrorMessage, onSessionExpired, beginIntentionalLogout, SESSION_EXPIRED_MESSAGE } from "../shared/lib/apiClient";
+import { apiFetch, readJson, apiErrorMessage, onSessionExpired, notifySessionExpired, beginIntentionalLogout, cancelIntentionalLogout, SESSION_EXPIRED_MESSAGE } from "../shared/lib/apiClient";
 import { buildAppPath, getPageTitle, parseAppLocation } from "../shared/lib/appRouting";
 import { PermissionProvider, pageIsAllowed } from "../shared/lib/permissions";
 import { subscribeSupplyCountersRefresh } from "../features/crm/lib/supplyDomain";
@@ -80,6 +94,7 @@ type InitialData = {
 };
 
 export default function AppRouter({ initialData }: { initialData: InitialData }) {
+  useMarketingChannels(initialData.csrfToken, initialData.isAuthenticated);
   const fallbackPage: Page = initialData.initialPage && initialData.initialPage !== "login"
     ? initialData.initialPage === "dashboard"
       ? initialData.role === "consultant" ? "consultant-dashboard" : "admin-dashboard"
@@ -95,6 +110,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       : null;
 
   const [page, setPage] = useState<Page>(initialRoute.page);
+  const [routeNotFound, setRouteNotFound] = useState(Boolean(initialRoute.notFound));
 
   const [currentConsultantId, setCurrentConsultantId] = useState<string | null>(
     initialData.currentConsultantId || null);
@@ -103,16 +119,26 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     initialData.role ?? "consultant"
   );
   const [permissions, setPermissions] = useState<string[] | null>(initialData.permissions ?? null);
+  // Publish before child passive effects; every request reads the latest snapshot.
+  useLayoutEffect(() => {
+    setRequestAccess({ authenticated: Boolean(initialData.isAuthenticated), role, permissions });
+  }, [initialData.isAuthenticated, role, permissions]);
   const [userName, setUserName] = useState(initialData.userName || "کاربر");
+  const usageRoute = parseAppLocation(window.location.pathname, window.location.search, page);
+  useNavigationUsage({page, role, permissions, userId: currentConsultantId,
+    authenticated: initialData.isAuthenticated, notFound: routeNotFound,
+    hasRecord: Boolean(usageRoute.crmRecordId || usageRoute.propertyId || usageRoute.propertyFileId || usageRoute.consultantId || usageRoute.followupId || usageRoute.ticketId),
+    csrfToken: initialData.csrfToken});
+
 
   const [consultantFormSubmitting, setConsultantFormSubmitting] = useState(false);
-  const [consultantFormError, setConsultantFormError] = useState<string | null>(null);
+  const [consultantFormError, setConsultantFormError] = useErrorState<string | null>(null);
   const [selectedConsultantId, setSelectedConsultantId] = useState<string | null>(initialRoute.consultantId ?? null);
 
   const [properties, setProperties] = useState<Property[]>(
     initialData.pageProps?.properties || initialData.pageProps?.items || []);
   const [propertiesLoading, setPropertiesLoading] = useState(false);
-  const [propertiesError, setPropertiesError] = useState<string | null>(null);
+  const [propertiesError, setPropertiesError] = useErrorState<string | null>(null);
   const [locatedProperties, setLocatedProperties] = useState<Property[]>([]);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>(
     initialRoute.propertyId ?? initialRoute.preselectedPropertyId ?? legacyPropertyId
@@ -121,10 +147,10 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     initialData.pageProps?.property
   );
   const [propertyDetailLoading, setPropertyDetailLoading] = useState(false);
-  const [propertyDetailError, setPropertyDetailError] = useState<string | null>(null);
+  const [propertyDetailError, setPropertyDetailError] = useErrorState<string | null>(null);
   const [selectedPropertyIdForReport, setSelectedPropertyIdForReport] = useState<string | null>(initialRoute.propertyReportId ?? null);
   const [propertyFormSubmitting, setPropertyFormSubmitting] = useState(false);
-  const [propertyFormError, setPropertyFormError] = useState<string | null>(null);
+  const [propertyFormError, setPropertyFormError] = useErrorState<string | null>(null);
   const [editingPropertyId, setEditingPropertyId] = useState<string | null>(
     initialRoute.page === "edit-property" ? initialRoute.propertyId ?? legacyPropertyId : null
   );
@@ -133,32 +159,38 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   const [selectedPropertyFileId, setSelectedPropertyFileId] = useState<string | null>(initialRoute.propertyFileId ?? null);
   const [selectedPropertyFile, setSelectedPropertyFile] = useState<PropertyFile | undefined>(undefined);
   const [propertyFileDetailLoading, setPropertyFileDetailLoading] = useState(false);
-  const [propertyFileDetailError, setPropertyFileDetailError] = useState<string | null>(null);
+  const [propertyFileDetailError, setPropertyFileDetailError] = useErrorState<string | null>(null);
   const [propertyFileFormSubmitting, setPropertyFileFormSubmitting] = useState(false);
-  const [propertyFileFormError, setPropertyFileFormError] = useState<string | null>(null);
+  const [propertyFileFormError, setPropertyFileFormError] = useErrorState<string | null>(null);
 
   const [consultants, setConsultants] = useState<ConsultantItem[]>(
     initialData.pageProps?.consultants || []);
 
   const [consultantsLoading, setConsultantsLoading] = useState(false);
-  const [consultantsError, setConsultantsError] = useState<string | null>(null);
+  const [consultantsError, setConsultantsError] = useErrorState<string | null>(null);
 
   const [adminProfile, setAdminProfile] = useState<any | null>(null);
+  const [ownStaffProfile, setOwnStaffProfile] = useState<ConsultantItem | null>(null);
+  const staffRequest = useRef(0);
 
   const [followups, setFollowups] = useState<FollowUp[]>([]);
   const [followupsLoading, setFollowupsLoading] = useState(false);
-  const [followupsError, setFollowupsError] = useState<string | null>(null);
+  const [followupsError, setFollowupsError] = useErrorState<string | null>(null);
   const [selectedFollowupId, setSelectedFollowupId] = useState<string | null>(initialRoute.followupId ?? null);
   const [selectedFollowup, setSelectedFollowup] = useState<FollowUp | undefined>(undefined);
 
   const [tasks, setTasks] = useState<any[]>([]);
   const [tasksLoading, setTasksLoading] = useState(false);
-  const [tasksError, setTasksError] = useState<string | null>(null);
+  const [tasksError, setTasksError] = useErrorState<string | null>(null);
   const [taskSummary, setTaskSummary] = useState<{ total: number; pending: number; in_progress: number; completed: number; cancelled: number; overdue: number } | null>(null);
   const [taskTypesList, setTaskTypesList] = useState<Array<{ value: string; label: string }>>([]);
   const [myTasksRefreshKey, setMyTasksRefreshKey] = useState(0);
   const bumpMyTasks = useCallback(() => setMyTasksRefreshKey((k) => k + 1), []);
 
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [dashboardLoaded, setDashboardLoaded] = useState(false);
+  const [dashboardError, setDashboardError] = useState("");
+  const dashboardRequest = useRef(0);
   const [dashboardKpis, setDashboardKpis] = useState({
     totalProperties: 0,
     activePropertyFiles: 0,
@@ -201,10 +233,12 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   }, [mobileNavOpen]);
   const mobileNavButton = useRef<HTMLButtonElement | null>(null);
 
+  const popNavigation = useRef<ReturnType<typeof createGuardedPopState> | null>(null);
   const navigate = useCallback(
     (p: Page, paramId?: string | number) => {
+      requestAppNavigation(() => {
       const rawId = paramId == null ? "" : String(paramId).trim();
-      const id = /^[1-9]\d{0,19}$/.test(rawId) ? rawId : undefined;
+      let id = /^[1-9]\d{0,19}$/.test(rawId) ? rawId : undefined;
       let nextPage = p;
       if (!id) {
         if (p === "property-detail" || p === "edit-property" || p === "property-reports") nextPage = "properties";
@@ -238,25 +272,29 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       }
 
       setSelectedCrmRecordId(
-        ["crm-property-register", "crm-property-cases", "crm-inquiries", "crm-contacts"].includes(nextPage)
+        ["crm-property-register", "crm-property-cases", "crm-inquiries", "crm-inquiry-register", "crm-contacts", "crm-deals", "crm-contracts"].includes(nextPage)
           ? id ? String(id) : null
           : null,
       );
-      const destination = buildAppPath(nextPage, id);
+      const { destination, state: navigationState } = propertyFileNavigation(nextPage, id, window.location, window.history.state);
       const currentLocation = `${window.location.pathname}${window.location.search}`;
       if (currentLocation !== destination) {
-        window.history.pushState({ page: nextPage }, "", destination);
+        pushAppHistory(navigationState, destination);
+        popNavigation.current?.acceptCurrent();
       }
+      setRouteNotFound(false);
       setPage(nextPage);
       setNotifOpen(false);
       setCmdOpen(false);
+      });
     },
     []
   );
 
   useEffect(() => {
-    const handlePopState = () => {
+    const applyPopState = () => {
       const nextRoute = parseAppLocation(window.location.pathname, window.location.search, fallbackPage);
+      setRouteNotFound(Boolean(nextRoute.notFound));
       setPage(nextRoute.page);
       setSelectedPropertyId(nextRoute.propertyId ?? nextRoute.preselectedPropertyId ?? null);
       setSelectedPropertyIdForReport(nextRoute.propertyReportId ?? null);
@@ -277,15 +315,17 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       setCmdOpen(false);
     };
 
+    const handlePopState = createGuardedPopState(applyPopState);
+    popNavigation.current = handlePopState;
     window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
+    return () => { window.removeEventListener("popstate", handlePopState); popNavigation.current = null; };
   }, [fallbackPage]);
 
   useEffect(() => {
     if (page === "add-property") {
       const target = buildAppPath("crm-property-register");
       if (`${window.location.pathname}${window.location.search}` !== target) {
-        window.history.replaceState({ page: "crm-property-register" }, "", target);
+        replaceAppHistory({ page: "crm-property-register" }, target);
       }
       setPage("crm-property-register");
     }
@@ -293,7 +333,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
 
   const refreshSupplyCounters = useCallback(async () => {
     if (!initialData.isAuthenticated) return;
-    if (role === "admin" || role === "range_manager") {
+    if (["admin", "general_manager", "internal_manager", "range_manager"].includes(role) && canRequestApi("/crm/api/reviews/")) {
       try {
         const revRes = await apiFetch("/crm/api/reviews/?decision=PENDING&page_size=1", { method: "GET" }, initialData.csrfToken);
         if (revRes.ok) {
@@ -316,13 +356,13 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       const notifRes = await apiFetch("/common/api/notifications/", { method: "GET" }, initialData.csrfToken);
       if (notifRes.ok) {
         const notifData = await readJson(notifRes);
-        const list = Array.isArray(notifData) ? notifData : (notifData?.results || []);
+        const list = Array.isArray(notifData) ? notifData : (notifData?.notifications || notifData?.results || []);
         setNotifications(list);
-        setUnreadCount(list.filter((n: { is_read?: boolean; read?: boolean }) => !n.is_read && !n.read).length);
+        setUnreadCount(typeof notifData?.unreadCount === "number" ? notifData.unreadCount : list.filter((n: { isRead?: boolean; is_read?: boolean; read?: boolean }) => !(n.isRead ?? n.is_read ?? n.read)).length);
       }
     } catch {
     }
-  }, [initialData.isAuthenticated, initialData.csrfToken, role]);
+  }, [initialData.isAuthenticated, initialData.csrfToken, role, permissions]);
 
   useEffect(() => {
     void refreshSupplyCounters();
@@ -345,6 +385,9 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         const data = await readJson(res);
         if (cancelled || !Array.isArray(data.permissions)) return;
         const next = [...data.permissions].sort();
+        const refreshedRole = ({ ADMIN: "admin", AGENT: "consultant", RANGE_MANAGER: "range_manager", GENERAL_MANAGER: "general_manager", INTERNAL_MANAGER: "internal_manager", FINANCE: "finance" } as Record<string, Role>)[data.user?.role] || role;
+        setRequestAccess({ authenticated: true, role: refreshedRole, permissions: next });
+        setRole(refreshedRole);
         setPermissions((current) => {
           const currentSorted = current ? [...current].sort() : null;
           if (
@@ -365,18 +408,20 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       void refreshPermissions();
     };
     window.addEventListener("focus", handleFocus);
+    window.addEventListener("zaminex:permissions-changed", handleFocus);
     return () => {
       cancelled = true;
       window.clearInterval(interval);
       window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("zaminex:permissions-changed", handleFocus);
     };
-  }, [initialData.isAuthenticated, initialData.csrfToken]);
+  }, [initialData.isAuthenticated, initialData.csrfToken, role]);
 
   useEffect(() => {
     if (!initialData.isAuthenticated) return;
-    if (pageIsAllowed(page, role, permissions)) return;
+    if (routeNotFound || pageIsAllowed(page, role, permissions)) return;
     const fallback: Page =
-      role === "admin" || (role === "range_manager" && (!permissions || permissions.includes("analytics.view")))
+      ["admin", "general_manager", "internal_manager"].includes(role) || (role === "range_manager" && (!permissions || permissions.includes("analytics.view")))
         ? "admin-dashboard"
         : role === "range_manager"
           ? "properties"
@@ -385,7 +430,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             : "consultant-dashboard";
     const safePage = pageIsAllowed(fallback, role, permissions) ? fallback : "my-profile";
     if (page !== safePage) navigate(safePage);
-  }, [page, role, permissions, navigate, initialData.isAuthenticated]);
+  }, [page, role, permissions, navigate, initialData.isAuthenticated, routeNotFound]);
 
   useEffect(() => {
     const detailTitle = page === "property-detail" || page === "edit-property"
@@ -393,8 +438,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       : page === "property-file-detail" || page === "edit-property-file"
         ? selectedPropertyFile?.title
         : undefined;
-    document.title = getPageTitle(page, detailTitle);
-  }, [page, selectedProperty?.title, selectedPropertyFile?.title]);
+    document.title = routeNotFound ? "صفحه پیدا نشد | زمینکس" : getPageTitle(page, detailTitle);
+  }, [page, selectedProperty?.title, selectedPropertyFile?.title, routeNotFound]);
 
   useEffect(() => {
     if (!initialData.isAuthenticated) return;
@@ -429,7 +474,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   const isAuthenticated = initialData.isAuthenticated;
 
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || !canRequestApi("/tasks/api/tasks/types/")) { setTaskTypesList([]); return; }
     const fetchTaskTypes = async () => {
       try {
         const res = await apiFetch("/tasks/api/tasks/types/", { method: "GET" }, initialData.csrfToken);
@@ -442,7 +487,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       }
     };
     fetchTaskTypes();
-  }, [isAuthenticated, initialData.csrfToken]);
+  }, [isAuthenticated, initialData.csrfToken, permissions, role]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -460,42 +505,74 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     fetchDistricts();
   }, [isAuthenticated, initialData.csrfToken]);
 
-  const fetchNotifications = useCallback(async () => {
+  const notificationAlerts = useMemo(
+    () => createNotificationAlerts(String(currentConsultantId ?? ""), toast, () => setNotifOpen(true)),
+    [currentConsultantId, isAuthenticated],
+  );
+  const notificationSnapshot = useRef("");
+
+  const fetchNotifications = useCallback(async (signal?: AbortSignal) => {
     try {
-      const res = await apiFetch("/common/api/notifications/", { method: "GET" }, initialData.csrfToken);
+      const res = await apiFetch("/common/api/notifications/?fresh=1", { method: "GET", signal }, initialData.csrfToken);
+      if (!res.ok) throw new Error(`Inbox snapshot failed (${res.status})`);
       if (res.ok) {
         const data = await res.json();
-        setNotifications(data.notifications || []);
+        if (signal?.aborted) return;
+        const list = Array.isArray(data.notifications) ? data.notifications : [];
+        setNotifications(list);
         setUnreadCount(data.unreadCount || 0);
+        notificationAlerts(list);
+        const fingerprint = JSON.stringify(list.map((note: any) => [note.id, note.isRead]));
+        if (notificationSnapshot.current !== fingerprint) {
+          notificationSnapshot.current = fingerprint;
+          window.dispatchEvent(new Event("zaminex:notifications-updated"));
+        }
       }
     } catch (err) {
       console.error("Error fetching notifications:", err);
+      throw err;
     }
-  }, [initialData.csrfToken]);
+  }, [initialData.csrfToken, notificationAlerts]);
 
-  const fetchTicketUnreadCount = useCallback(async () => {
+  const canViewTickets = permissions?.includes("ticket.view") ?? false;
+
+  useEffect(() => {
+    if (!canViewTickets) setTicketUnreadCount(0);
+  }, [canViewTickets]);
+
+  const fetchTicketUnreadCount = useCallback(async (signal?: AbortSignal) => {
+    if (!canViewTickets) return;
     try {
-      const res = await apiFetch("/tickets/api/unread-count/", { method: "GET" }, initialData.csrfToken);
+      const res = await apiFetch("/tickets/api/unread-count/?fresh=1", { method: "GET", signal }, initialData.csrfToken);
+      if (!res.ok) throw new Error(`Inbox snapshot failed (${res.status})`);
       if (res.ok) {
         const data = await res.json();
+        if (signal?.aborted) return;
         setTicketUnreadCount(Number(data?.count || 0));
+        window.dispatchEvent(new Event("zaminex:tickets-updated"));
       }
     } catch (err) {
       console.error("Error fetching ticket unread count:", err);
+      throw err;
     }
-  }, [initialData.csrfToken]);
+  }, [initialData.csrfToken, canViewTickets]);
 
   useEffect(() => {
     if (isAuthenticated) {
-      fetchNotifications();
-      fetchTicketUnreadCount();
-      const interval = setInterval(() => {
-        fetchNotifications();
-        fetchTicketUnreadCount();
-      }, 30000);
-      return () => clearInterval(interval);
+      return startInboxRealtime(
+        async (signal) => {
+          const results = await Promise.allSettled([fetchNotifications(signal), fetchTicketUnreadCount(signal)]);
+          if (results.some((result) => result.status === "rejected")) throw new Error("Inbox synchronization failed");
+        },
+        notifySessionExpired,
+      );
     }
   }, [isAuthenticated, fetchNotifications, fetchTicketUnreadCount]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !currentConsultantId) return;
+    return startAppointmentReminders(String(currentConsultantId), initialData.csrfToken, () => navigate(role === "consultant" ? "consultant-dashboard" : "admin-dashboard"));
+  }, [isAuthenticated, currentConsultantId, initialData.csrfToken, navigate, role]);
 
   const propertyFilesLoading = false;
   const propertyFilesError: string | null = null;
@@ -578,34 +655,38 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   );
 
   const refreshDashboard = useCallback(async () => {
+    const request = ++dashboardRequest.current;
+    if (!canRequestApi("/common/api/analytics/dashboard/")) {
+      setDashboardLoading(false); setDashboardError(""); setDashboardLoaded(false);
+      setRecentActivities([]);
+      return;
+    }
+    setDashboardLoading(true);
+    setDashboardError("");
     try {
-      const [fres, cres, tres, dashRes, actRes] = await Promise.allSettled([
-        apiFetch("/followups/api/followups/", { method: "GET" }, initialData.csrfToken),
-        apiFetch("/accounts/consultants/", { method: "GET" }, initialData.csrfToken),
-        apiFetch("/tasks/api/tasks/summary/", { method: "GET" }, initialData.csrfToken),
+      const [fres, tres, dashRes, actRes] = await Promise.allSettled([
+        canRequestApi("/followups/api/followups/") ? apiFetch("/followups/api/followups/", { method: "GET" }, initialData.csrfToken) : Promise.resolve(null),
+        canRequestApi("/tasks/api/tasks/summary/") ? apiFetch("/tasks/api/tasks/summary/", { method: "GET" }, initialData.csrfToken) : Promise.resolve(null),
         apiFetch("/common/api/analytics/dashboard/", { method: "GET" }, initialData.csrfToken),
-        apiFetch("/common/api/activity-log/?page_size=6&days=30", { method: "GET" }, initialData.csrfToken),
+        canRequestApi("/common/api/activity-log/?page_size=6&days=30") ? apiFetch("/common/api/activity-log/?page_size=6&days=30", { method: "GET" }, initialData.csrfToken) : Promise.resolve(null),
       ]);
 
-      if (fres.status === "fulfilled" && fres.value.ok) {
+      if (request !== dashboardRequest.current) return;
+      if (fres.status === "fulfilled" && fres.value?.ok) {
         const data = await fres.value.json();
         const items = Array.isArray(data) ? data : (data.results ?? []);
         setFollowups(items);
       }
 
-      if (cres.status === "fulfilled" && cres.value.ok) {
-        const data = await cres.value.json();
-        const items = Array.isArray(data) ? data : (data.results ?? []);
-        setConsultants(items);
-      }
-
-      if (tres.status === "fulfilled" && tres.value.ok) {
+      if (tres.status === "fulfilled" && tres.value?.ok) {
         const data = await tres.value.json();
         setTaskSummary(data);
       }
 
       if (dashRes.status === "fulfilled" && dashRes.value.ok) {
         const dash = await dashRes.value.json();
+        if (request !== dashboardRequest.current) return;
+        if (!dash.kpis) throw new Error("آمار داشبورد کامل دریافت نشد.");
         setTopConsultants(dash.topConsultants || []);
         setRevenueMonthly(dash.revenueMonthly || []);
         setRevenueDealTypes(dash.revenueDealTypes || []);
@@ -613,6 +694,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         setHotProperties(dash.hotProperties || []);
         setMyReport(dash.myReport || null);
         setLocatedProperties(dash.locatedProperties || []);
+        setDashboardLoaded(true);
         if (dash.kpis) {
           setDashboardKpis({
             totalProperties: dash.kpis.totalProperties ?? 0,
@@ -623,16 +705,22 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             consultantsActive: dash.kpis.consultantsActive ?? 0,
           });
         }
+      } else {
+        throw new Error("دریافت آمار داشبورد ناموفق بود؛ دوباره تلاش کنید.");
       }
 
-      if (actRes.status === "fulfilled" && actRes.value.ok) {
+      if (actRes.status === "fulfilled" && actRes.value?.ok) {
         const actData = await actRes.value.json();
         setRecentActivities(actData.results || []);
+      } else if (!canRequestApi("/common/api/activity-log/")) {
+        setRecentActivities([]);
       }
     } catch (err) {
-      console.error("Failed to refresh dashboard:", err);
+      if (request === dashboardRequest.current) setDashboardError(err instanceof Error ? err.message : "دریافت آمار داشبورد ناموفق بود.");
+    } finally {
+      if (request === dashboardRequest.current) setDashboardLoading(false);
     }
-  }, [initialData.csrfToken]);
+  }, [initialData.csrfToken, permissions, role]);
 
   const handlePropertyFileAction = useCallback(
     async (actionName: "approve" | "reject" | "pause" | "archive" | "unarchive" | "delete" | "sold" | "set_status", propertyFileId: string | number, status?: string, reason?: string) => {
@@ -684,6 +772,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   const bumpFollowups = useCallback(() => setFollowupsRefreshKey((k) => k + 1), []);
 
   const fetchFollowups = useCallback(async () => {
+    if (!canRequestApi("/followups/api/followups/")) { setFollowups([]); setFollowupsError(null); setFollowupsLoading(false); return; }
     setFollowupsLoading(true);
     setFollowupsError(null);
 
@@ -702,7 +791,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     } finally {
       setFollowupsLoading(false);
     }
-  }, [initialData.csrfToken]);
+  }, [initialData.csrfToken, permissions, role]);
 
   const loadFollowups = useCallback(
     async (filters: {
@@ -711,25 +800,30 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       propertyId?: string;
       scheduledDateFrom?: string;
       scheduledDateTo?: string;
+      archived?: boolean; status?: string; origin?: string;
     }): Promise<FollowUp[]> => {
+      if (!canRequestApi("/followups/api/followups/")) return [];
       const params = new URLSearchParams();
-      params.set("archived", "false");
+      params.set("archived", filters.archived ? "true" : "false");
+      if (filters.status && filters.status !== "all") params.set("status", filters.status);
+      if (filters.origin) params.set("origin", filters.origin);
       if (filters.type && filters.type !== "all") params.set("type", filters.type);
       if (filters.consultantId) params.set("consultantId", filters.consultantId);
       if (filters.propertyId) params.set("propertyId", filters.propertyId);
       if (filters.scheduledDateFrom) params.set("scheduledDateFrom", filters.scheduledDateFrom);
       if (filters.scheduledDateTo) params.set("scheduledDateTo", filters.scheduledDateTo);
-      const res = await apiFetch(
-        `/followups/api/followups/?${params.toString()}`,
-        { method: "GET" },
-        initialData.csrfToken
-      );
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        throw new Error(apiErrorMessage(data, "خطا در دریافت پیگیری‌ها"));
+      const rows: FollowUp[] = [];
+      params.set("page_size", "100");
+      for (let pageNumber = 1; ; pageNumber += 1) {
+        params.set("page", String(pageNumber));
+        const res = await apiFetch(`/followups/api/followups/?${params}`, {method: "GET"}, initialData.csrfToken);
+        const data = await res.json();
+        if (!res.ok) throw new Error(apiErrorMessage(data, "خطا در دریافت پیگیری‌ها"));
+        const items = Array.isArray(data) ? data : (data.results ?? []);
+        rows.push(...items);
+        if (Array.isArray(data) || !data.next || items.length === 0) break;
       }
-      const data = await res.json();
-      return Array.isArray(data) ? data : (data.results ?? []);
+      return rows;
     },
     [initialData.csrfToken]
   );
@@ -779,27 +873,13 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     }
   }, [initialData.csrfToken, fetchFollowups]);
 
-  const completeFollowup = useCallback(async (id: string, outcome: string, probability: number) => {
-    try {
-      const res = await apiFetch(`/followups/api/followups/${id}/`, {
-        method: "PATCH",
-        body: JSON.stringify({ status: "completed", outcome, probability }),
-      }, initialData.csrfToken);
-      if (!res.ok) throw new Error("خطا در تکمیل پیگیری");
-      toast({ type: "success", message: "پیگیری تکمیل شد." });
-      await fetchFollowups(); bumpFollowups();
-    } catch (err: any) {
-      toast({ type: "error", message: err?.message || "خطای ناشناخته" });
-    }
-  }, [initialData.csrfToken, fetchFollowups]);
-
   const updateFollowup = useCallback(async (id: string, payload: FollowUpCreatePayload) => {
     setFollowupsLoading(true);
     setFollowupsError(null);
     try {
       const res = await apiFetch(`/followups/api/followups/${id}/`, {
         method: "PATCH",
-        body: JSON.stringify(payload),
+        body: JSON.stringify({...Object.fromEntries(Object.entries(payload).filter(([key]) => key !== "date")), version: selectedFollowup?.version}),
       }, initialData.csrfToken);
       if (!res.ok) {
         const data = await res.json().catch(() => null);
@@ -820,7 +900,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     } finally {
       setFollowupsLoading(false);
     }
-  }, [initialData.csrfToken, fetchFollowups]);
+  }, [initialData.csrfToken, fetchFollowups, selectedFollowup?.version]);
 
   const submitFollowup = useCallback(async (payload: FollowUpCreatePayload, followupId?: string | null) => {
     if (followupId) {
@@ -861,26 +941,44 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     return () => controller.abort();
   }, [page, selectedFollowupId, followups, selectedFollowup, initialData.csrfToken]);
 
+  const canViewStaff = pageIsAllowed("consultants", role, permissions);
+  const needsStaffList = [
+    "consultants", "edit-consultant", "properties", "edit-property",
+    "property-files", "my-property-files", "property-files-explore", "crm-explore",
+    "create-property-file", "edit-property-file", "follow-ups", "my-followups",
+    "create-followup", "edit-followup", "my-properties", "all-properties",
+    "my-tasks", "tasks-kanban", "tasks-calendar", "create-task",
+  ].includes(page) && pageIsAllowed(page, role, permissions);
+
   const fetchConsultants = useCallback(async () => {
+    if (!canViewStaff) return;
+    const request = ++staffRequest.current;
     setConsultantsLoading(true);
     setConsultantsError(null);
     try {
-      const res = await apiFetch("/accounts/consultants/", { method: "GET" }, initialData.csrfToken);
-      if (!res.ok) throw new Error("خطا در دریافت لیست کارشناسان");
-      const data = await res.json();
+      const res = await apiFetch("/accounts/staff/", { method: "GET", notifyErrors: false }, initialData.csrfToken);
+      const data = await readJson(res, { notifyErrors: false });
+      if (request !== staffRequest.current) return;
+      if (!res.ok) throw new Error(apiErrorMessage(data, "خطا در دریافت لیست کارشناسان"));
       const items = Array.isArray(data) ? data : (data.results ?? []);
       setConsultants(items);
     } catch (error: any) {
-      setConsultantsError(error.message || "خطا در بارگذاری");
+      if (request === staffRequest.current) setConsultantsError(error.message || "خطا در بارگذاری");
     } finally {
-      setConsultantsLoading(false);
+      if (request === staffRequest.current) setConsultantsLoading(false);
     }
-  }, [initialData.csrfToken]);
+  }, [initialData.csrfToken, canViewStaff]);
 
   useEffect(() => {
-    if (!isAuthenticated) return;
-    fetchConsultants();
-  }, [isAuthenticated, fetchConsultants]);
+    if (!isAuthenticated || !canViewStaff || !needsStaffList) {
+      setConsultantsLoading(false);
+      setConsultantsError(null);
+      if (!canViewStaff) setConsultants([]);
+      return;
+    }
+    void fetchConsultants();
+    return () => { ++staffRequest.current; };
+  }, [isAuthenticated, canViewStaff, needsStaffList, fetchConsultants]);
 
   const fetchAdminProfile = useCallback(async () => {
     try {
@@ -899,9 +997,25 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     }
   }, [isAuthenticated, role, fetchAdminProfile]);
 
+  useEffect(() => {
+    if (!isAuthenticated || role === "admin") return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const res = await apiFetch("/accounts/staff/me/", { method: "GET", signal: controller.signal, notifyErrors: false }, initialData.csrfToken);
+        if (!res.ok) return;
+        const profile = await res.json();
+        if (!controller.signal.aborted) setOwnStaffProfile(profile);
+      } catch {
+        // An optional avatar must not block the workspace.
+      }
+    })();
+    return () => controller.abort();
+  }, [isAuthenticated, role, initialData.csrfToken]);
+
   const toggleConsultantActive = useCallback(async (id: string, isActive: boolean) => {
     try {
-      const res = await apiFetch(`/accounts/consultants/${id}/`, {
+      const res = await apiFetch(`/accounts/staff/${id}/`, {
         method: "PATCH",
         body: JSON.stringify({ is_active: isActive }),
       }, initialData.csrfToken);
@@ -915,7 +1029,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
 
   const deleteConsultant = useCallback(async (id: string) => {
     try {
-      const res = await apiFetch(`/accounts/consultants/${id}/`, { method: "DELETE" }, initialData.csrfToken);
+      const res = await apiFetch(`/accounts/staff/${id}/`, { method: "DELETE" }, initialData.csrfToken);
       if (!res.ok) throw new Error("خطا در حذف کارشناس");
       toast({ type: "success", message: "کارشناس حذف شد." });
       await fetchConsultants();
@@ -948,7 +1062,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
           formData.append("profile_image", payload.profile_image);
 
           const res = await apiFetch(
-            `/accounts/consultants/${id}/`,
+            `/accounts/staff/${id}/`,
             { method: "PATCH", body: formData },
             initialData.csrfToken
           );
@@ -959,7 +1073,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
           }
         } else {
           const res = await apiFetch(
-            `/accounts/consultants/${id}/`,
+            `/accounts/staff/${id}/`,
             { method: "PATCH", body: JSON.stringify(payload) },
             initialData.csrfToken
           );
@@ -974,7 +1088,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
 
         setConsultants((prev) => prev.map((c) => String(c.id) === String(data.id) ? data : c));
         await fetchConsultants();
-        toast({ type: "success", message: "کارشناس با موفقیت ویرایش شد." });
         return { ok: true, data };
       } catch (error: any) {
         const message = error?.message || "خطا در ویرایش کارشناس";
@@ -996,6 +1109,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   }, [navigate]);
 
   const fetchProperties = useCallback(async () => {
+    if (!canRequestApi("/properties/api/properties/options/")) { setProperties([]); setPropertiesError(null); setPropertiesLoading(false); return []; }
     setPropertiesLoading(true);
     setPropertiesError(null);
     try {
@@ -1014,7 +1128,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     } finally {
       setPropertiesLoading(false);
     }
-  }, [initialData.csrfToken]);
+  }, [initialData.csrfToken, permissions, role]);
 
   useEffect(() => {
     const needsVisibleProperties = new Set([
@@ -1342,7 +1456,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
           formData.append("profile_image", payload.profile_image);
 
           const res = await apiFetch(
-            "/accounts/consultants/",
+            "/accounts/staff/",
             { method: "POST", body: formData },
             initialData.csrfToken
           );
@@ -1355,7 +1469,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
 
           setConsultants((prev) => [data, ...prev]);
           await fetchConsultants();
-          toast({ type: "success", message: "کارشناس با موفقیت ایجاد شد." });
 
           return { ok: true, data };
         } else {
@@ -1372,7 +1485,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
             is_active: true,
           };
 
-          const res = await apiFetch("/accounts/consultants/", {
+          const res = await apiFetch("/accounts/staff/", {
             method: "POST",
             body: JSON.stringify(normalizedPayload),
           }, initialData.csrfToken);
@@ -1388,7 +1501,6 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
 
           setConsultants((prev) => [data, ...prev]);
           await fetchConsultants();
-          toast({ type: "success", message: "کارشناس با موفقیت ایجاد شد." });
 
           return { ok: true, data };
         }
@@ -1404,6 +1516,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   );
 
   const fetchTasks = useCallback(async (filters?: { status?: string; dueDateFrom?: string; dueDateTo?: string }) => {
+    if (!canRequestApi("/tasks/api/tasks/")) { setTasks([]); setTasksError(null); setTasksLoading(false); return []; }
     setTasksLoading(true);
     setTasksError(null);
     try {
@@ -1428,17 +1541,31 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
         if (Array.isArray(data) || !data.next || items.length === 0) break;
         pageNumber += 1;
       }
-      setTasks(allTasks);
+      // List filters own their returned rows; board and calendar keep the full authorized set.
+      if ((!filters?.status || filters.status === "all") && !filters?.dueDateFrom && !filters?.dueDateTo) {
+        setTasks(allTasks);
+      }
       return allTasks;
     } catch (err: any) {
       setTasksError(err?.message || "خطا در بارگذاری وظایف");
-      return [];
+      throw err;
     } finally {
       setTasksLoading(false);
     }
-  }, [initialData.csrfToken, role, currentConsultantId]);
+  }, [initialData.csrfToken, role, currentConsultantId, permissions]);
+
+  useEffect(() => {
+    const refreshWorkItems = () => {
+      void fetchTasks().catch(() => undefined);
+      void fetchFollowups(); bumpFollowups();
+      void refreshDashboard();
+    };
+    window.addEventListener("work-items-changed", refreshWorkItems);
+    return () => window.removeEventListener("work-items-changed", refreshWorkItems);
+  }, [fetchTasks, fetchFollowups, refreshDashboard, bumpFollowups]);
 
   const fetchTaskSummary = useCallback(async () => {
+    if (!canRequestApi("/tasks/api/tasks/summary/")) return;
     try {
       const res = await apiFetch("/tasks/api/tasks/summary/", { method: "GET" }, initialData.csrfToken);
       if (res.ok) {
@@ -1448,11 +1575,11 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
     } catch (err) {
       console.error("Error fetching task summary:", err);
     }
-  }, [initialData.csrfToken]);
+  }, [initialData.csrfToken, permissions, role]);
 
   useEffect(() => {
     if (page !== "tasks-kanban" && page !== "create-task" && page !== "tasks-calendar" && page !== "my-tasks" && page !== "consultant-dashboard" && page !== "admin-dashboard") return;
-    fetchTasks();
+    void fetchTasks().catch(() => undefined);
   }, [page, fetchTasks]);
 
   const createTask = useCallback(async (payload: Record<string, any>) => {
@@ -1502,7 +1629,7 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   }, [initialData.csrfToken, fetchTaskSummary, bumpMyTasks]);
 
   useEffect(() => {
-    if (page === "admin-dashboard" || page === "consultant-dashboard") {
+    if (page === "admin-dashboard" || page === "consultant-dashboard" || page === "crm-dashboard") {
       refreshDashboard();
     }
   }, [page, refreshDashboard]);
@@ -1526,11 +1653,20 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
       .slice(0, 5);
   }, [followups]);
 
-  const renderAdminDashboard = () => (
-    <AdminDashboard kpis={dashboardKpis} navigate={navigate} onRefresh={refreshDashboard} topConsultants={topConsultants} recentActivities={recentActivities} tasks={tasks} upcomingFollowups={upcomingFollowups} revenueMonthly={revenueMonthly} revenueDealTypes={revenueDealTypes} propertyComposition={propertyComposition} hotProperties={hotProperties} located={locatedProperties} properties={properties} onSaveTask={saveTask} onDeleteTask={deleteTask} />
+  const dashboardState = () => dashboardError ? (
+    <div className="m-6 rounded-xl border border-border bg-card p-6" role="alert">
+      <p>{dashboardError}</p>
+      <button type="button" disabled={dashboardLoading} onClick={() => void refreshDashboard()} className="mt-3 cursor-pointer rounded-lg bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50">تلاش مجدد</button>
+    </div>
+  ) : !dashboardLoaded ? <LoadingState label="در حال دریافت آمار داشبورد…" layout="dashboard" className="m-6" onRetry={refreshDashboard} /> : null;
+
+  const renderAdminDashboard = () => dashboardState() || (
+    <AdminDashboard role={role} userId={currentConsultantId} csrfToken={initialData.csrfToken} kpis={dashboardKpis} navigate={navigate} onRefresh={refreshDashboard} topConsultants={topConsultants} recentActivities={recentActivities} tasks={tasks} upcomingFollowups={upcomingFollowups} revenueMonthly={revenueMonthly} revenueDealTypes={revenueDealTypes} propertyComposition={propertyComposition} hotProperties={hotProperties} located={locatedProperties} properties={properties} onSaveTask={saveTask} onDeleteTask={deleteTask} />
   );
-  const renderConsultantDashboard = () => (
+  const renderConsultantDashboard = () => dashboardState() || (
     <ConsultantDashboard
+      role={role}
+      csrfToken={initialData.csrfToken}
       navigate={navigate}
       tasks={tasks}
       followups={followups}
@@ -1553,6 +1689,8 @@ export default function AppRouter({ initialData }: { initialData: InitialData })
   const renderCrmPage = () => <CrmPages csrfToken={initialData.csrfToken} page={page} role={role} currentUserId={currentConsultantId} navigate={navigate} recordId={selectedCrmRecordId} />;
 
   const renderPage = () => {
+    if (!pageIsAllowed(page, role, permissions)) return null;
+    if (routeNotFound) return <ErrorPage status={404} />;
     const pageRegistry: Partial<Record<Page, () => React.ReactNode>> = {
       "admin-dashboard": renderAdminDashboard,
       "consultant-dashboard": renderConsultantDashboard,
@@ -1665,23 +1803,7 @@ return (
           />
         );
       },
-      "create-property-file": () => {
-        return (
-          <CreatePropertyFileWizard
-            navigate={navigate}
-            role={role}
-            preselectedPropertyId={selectedPropertyId || undefined}
-            currentConsultantId={currentConsultantId}
-            currentConsultant={consultants.find(c => String(c.user?.id || c.id) === String(currentConsultantId))}
-            consultants={consultants}
-            properties={properties}
-            onSubmit={submitPropertyFile}
-            isSubmitting={propertyFileFormSubmitting}
-            submitError={propertyFileFormError}
-            csrfToken={initialData.csrfToken}
-          />
-        );
-      },
+      "create-property-file": () => <CreatePropertyFileWizard navigate={navigate} role={role} preselectedPropertyId={selectedPropertyId || undefined} currentConsultantId={currentConsultantId} currentConsultant={consultants.find(c=>String(c.user?.id||c.id)===String(currentConsultantId))} consultants={consultants} properties={properties} onSubmit={submitPropertyFile} isSubmitting={propertyFileFormSubmitting} submitError={propertyFileFormError} csrfToken={initialData.csrfToken}/>,
       "edit-property-file": () => {
         if (!selectedPropertyFile || String(selectedPropertyFile.id) !== String(selectedPropertyFileId)) {
           return (
@@ -1778,7 +1900,8 @@ return (
             followups={followups}
             onArchive={archiveFollowup}
             onDelete={deleteFollowup}
-            onComplete={completeFollowup}
+            csrfToken={initialData.csrfToken}
+            onChanged={() => { void fetchFollowups(); bumpFollowups(); void fetchTasks().catch(() => undefined); void refreshDashboard(); }}
             onEdit={editFollowup}
             onLoad={loadFollowups}
             refreshKey={followupsRefreshKey}
@@ -1793,6 +1916,7 @@ return (
       "create-followup": () => {
         return (
           <CreateFollowUp
+            csrfToken={initialData.csrfToken}
             navigate={navigate}
             role={role}
             onSubmit={submitFollowup}
@@ -1810,10 +1934,11 @@ return (
           ? selectedFollowup
           : undefined;
 if (!editing) {
-          return <div className="p-6 text-sm text-muted-foreground">در حال بارگذاری پیگیری…</div>;
+          return <LoadingState label="در حال بارگذاری پیگیری…" className="m-6" />;
         }
 return (
           <CreateFollowUp
+            csrfToken={initialData.csrfToken}
             navigate={navigate}
             role={role}
             onSubmit={submitFollowup}
@@ -1836,7 +1961,7 @@ return (
             csrfToken={initialData.csrfToken}
             currentUserId={currentConsultantId}
             initialTicketId={selectedTicketId}
-            onUnreadChanged={fetchTicketUnreadCount}
+            onUnreadChanged={() => { void fetchTicketUnreadCount().catch(() => {}); }}
           />
         );
       },
@@ -1847,6 +1972,8 @@ return (
       "manage-attributes": () => {
         return <AttributesPage csrfToken={initialData.csrfToken} />;
       },
+      "manage-property-types": () => <PropertyTypesPage csrfToken={initialData.csrfToken} />,
+      "manage-channels": () => <MarketingChannelsPage csrfToken={initialData.csrfToken} />,
       "manage-districts": () => {
         return <DistrictsPage csrfToken={initialData.csrfToken} onDistrictsChanged={() => {
         apiFetch("/common/api/districts/", { method: "GET" }, initialData.csrfToken)
@@ -1890,6 +2017,7 @@ return (
         return (
           <TasksWorkspacePage
             page={page}
+            error={tasksError}
             list={{
               tasks,
               consultantId: currentConsultantId,
@@ -1949,15 +2077,20 @@ return (
     pageRegistry["crm-contracts"] = pageRegistry["crm-inbox"];
     pageRegistry["crm-finance"] = pageRegistry["crm-inbox"];
     pageRegistry["crm-reports"] = pageRegistry["crm-inbox"];
+    pageRegistry["document-search"] = () => <DocumentSearchPage role={role} csrfToken={initialData.csrfToken} navigate={navigate} />;
+    pageRegistry["settings-contract-templates"] = () => <ContractTemplatesPage csrfToken={initialData.csrfToken} />;
+    pageRegistry["settings-ai"] = pageRegistry["settings-workspace"];
+    pageRegistry["settings-numbering"] = pageRegistry["settings-workspace"];
     pageRegistry["settings-permissions"] = pageRegistry["settings-workspace"];
     pageRegistry["settings-ranges"] = pageRegistry["settings-workspace"];
+    pageRegistry["settings-notifications"] = pageRegistry["settings-workspace"];
     pageRegistry["settings-login-options"] = pageRegistry["settings-workspace"];
     pageRegistry["crm-settings"] = pageRegistry["settings-workspace"];
-    pageRegistry["crm-deal-types"] = pageRegistry["settings-workspace"];
+    pageRegistry["crm-deal-types"] = renderCrmPage;
     pageRegistry["my-profile-edit"] = pageRegistry["my-profile"];
     pageRegistry["my-profile-security"] = pageRegistry["my-profile"];
     const renderer = pageRegistry[page];
-    return renderer ? renderer() : <div className="p-6"><EmptyState title="صفحه پیدا نشد" description="از منوی اصلی یک بخش معتبر را انتخاب کنید." /></div>;
+    return renderer ? renderer() : <ErrorPage status={404} />;
   };
 
   const handleLogout = () => {
@@ -1982,39 +2115,34 @@ return (
         const res = await apiFetch(logoutUrl, { method: "POST" });
 
         if (!res.ok) {
-          toast({
-            type: "error",
-            message: "خروج از حساب ممکن نشد. صفحه برای به‌روزرسانی نشست بازنشانی می‌شود.",
-          });
-          window.location.reload();
+          cancelIntentionalLogout();
           return;
         }
 
         window.location.assign(loginUrl);
       } catch {
-        window.location.reload();
+        cancelIntentionalLogout();
       }
     })();
   };
 
   const currentUserImageUrl = role === "admin"
     ? (adminProfile?.profile_image ?? null)
-    : consultants.find((c) => String(c.user?.id || c.id) === String(currentConsultantId))?.profile_image;
+    : (ownStaffProfile?.profile_image ?? null);
 
   if (!initialData.isAuthenticated) {
     return (
       <>
-        <React.Suspense fallback={<div className="p-6 text-sm text-muted-foreground">در حال بارگذاری صفحه ورود…</div>}>
+        <React.Suspense fallback={<LoadingState label="در حال بارگذاری صفحه ورود…" className="m-6" />}>
           <LoginPage initialData={initialData} navigate={navigate} />
         </React.Suspense>
-        <ToastContainer />
       </>
     );
   }
 
   return (
-    <PermissionProvider permissions={permissions}>
-    <div className="flex h-screen overflow-hidden bg-background">
+    <PermissionProvider permissions={permissions} role={role}>
+    <div className="fixed inset-0 flex min-h-0 overflow-hidden bg-background">
       <div className="hidden md:flex h-full">
         <Sidebar userId={initialData.currentConsultantId || undefined} role={role} page={page} navigate={navigate} collapsed={collapsed} setCollapsed={setCollapsed} userName={userName} userImageUrl={currentUserImageUrl} ticketUnreadCount={ticketUnreadCount} pendingReviewCount={pendingReviewCount} onLogout={() => setLogoutConfirm(true)} />
       </div>
@@ -2026,18 +2154,21 @@ return (
           </div>
         </div>
       ) : null}
-      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-        <TopBar userName={userName} userImageUrl={currentUserImageUrl} role={role} onCmd={() => setCmdOpen(true)} onNotif={() => setNotifOpen((p) => !p)} onMenu={() => setMobileNavOpen(true)} notifOpen={notifOpen} unreadCount={unreadCount} />
-        <main className="flex-1 overflow-y-auto" style={{ scrollbarWidth: "none" }}>
-          <React.Suspense fallback={<div className="p-6 text-sm text-muted-foreground">در حال بارگذاری بخش…</div>}>
-            {renderPage()}
-          </React.Suspense>
+      <div className="flex flex-col flex-1 min-h-0 min-w-0 overflow-hidden">
+        <TopBar collapsed={collapsed} onToggleSidebar={() => setCollapsed((value) => !value)} userName={userName} userImageUrl={currentUserImageUrl} role={role} onCmd={() => setCmdOpen(true)} onNotif={() => setNotifOpen((p) => !p)} onMenu={() => setMobileNavOpen(true)} notifOpen={notifOpen} unreadCount={unreadCount} />
+        <main dir="rtl" className="min-h-0 min-w-0 w-full flex-1 overflow-y-auto">
+          <div className="mx-auto h-full min-w-0 w-full max-w-[80rem]">
+            <React.Suspense fallback={<LoadingState label="در حال بارگذاری بخش…" className="m-6" />}>
+              {renderPage()}
+            </React.Suspense>
+          </div>
         </main>
+        <div id="page-actions" className="shrink-0 empty:hidden" />
       </div>
+      <OverdueWorkReminder userId={currentConsultantId} role={role} />
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} navigate={navigate} role={role} permissions={permissions} />
-      <NotifDrawer open={notifOpen} onClose={() => setNotifOpen(false)} notifications={notifications} csrfToken={initialData.csrfToken} onOpenTicket={(id, folder) => navigate(folder === "sent" ? "tickets-sent" : "tickets-received", id)} onOpenProperty={(id) => navigate("property-detail", id)} onOpenPropertyFile={(id) => navigate("property-file-detail", id)} />
+      <NotifDrawer canViewActivity={pageIsAllowed("activity", role, permissions)} currentUserId={currentConsultantId} canViewTasks={pageIsAllowed("my-tasks", role, permissions)} canViewFollowups={pageIsAllowed("my-followups", role, permissions)} onRead={(id) => { setNotifications(prev => prev.map(n => String(n.id) === String(id) ? {...n, isRead: true, is_read: true, read: true} : n)); setUnreadCount(prev => Math.max(0, prev - 1)); }} open={notifOpen} onClose={() => setNotifOpen(false)} notifications={notifications} csrfToken={initialData.csrfToken} onOpenTicket={(id, folder) => navigate(folder === "sent" ? "tickets-sent" : "tickets-received", id)} onOpenProperty={(id) => navigate("property-detail", id)} onOpenPropertyFile={(id) => navigate("property-file-detail", id)} />
       <ConfirmModal open={logoutConfirm} title="خروج از حساب؟" message="به صفحه ورود بازگردانده می‌شوید." onConfirm={handleLogout} onCancel={() => setLogoutConfirm(false)} />
-      <ToastContainer />
     </div>
     </PermissionProvider>
   );

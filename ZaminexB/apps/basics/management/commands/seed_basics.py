@@ -45,17 +45,15 @@ PROPERTY_TYPES = [
 DEAL_TYPES = [
     ("sale", "فروش", 10),
     ("mortgage_rent", "رهن و اجاره", 20),
-    ("full_mortgage", "رهن کامل", 30),
     ("presale", "پیش‌فروش", 40),
-    ("exchange", "معاوضه", 50),
     ("partnership", "مشارکت در ساخت", 60),
 ]
 
 ATTRIBUTES = [
     ("area", "متراژ", A.DECIMAL, F.RANGE_FAST, "متر مربع", E.PROPERTY, False, True, "area", 10),
-    ("rooms", "تعداد اتاق", A.INTEGER, F.RANGE, "عدد", E.PROPERTY, False, True, "rooms", 20),
-    ("floor", "طبقه", A.INTEGER, F.RANGE, "", E.PROPERTY, False, True, "floor", 30),
-    ("built_year", "سال ساخت", A.INTEGER, F.RANGE, "", E.PROPERTY, False, True, "built_year", 40),
+    ("rooms", "تعداد اتاق", A.INTEGER, F.RANGE, "عدد", E.PROPERTY, False, False, "", 20),
+    ("floor", "طبقه", A.INTEGER, F.RANGE, "", E.PROPERTY, False, False, "", 30),
+    ("built_year", "سال ساخت", A.INTEGER, F.RANGE, "", E.PROPERTY, False, False, "", 40),
     
     ("total_floors", "تعداد کل طبقات", A.INTEGER, F.RANGE, "", E.PROPERTY, False, False, "", 50),
     ("units_per_floor", "واحد در طبقه", A.INTEGER, F.EXACT, "", E.PROPERTY, False, False, "", 60),
@@ -200,6 +198,10 @@ class Command(BaseCommand):
         obj = model.all_objects.filter(name=name).first()
         if obj is None:
             return model.objects.create(name=name, **defaults), True
+        if model is DealType:
+            # Transaction catalog is manager-owned, including names and active
+            # state. Even --force must not replace its configured definitions.
+            return obj, False
         if force:
             for field, value in defaults.items():
                 setattr(obj, field, value)
@@ -240,8 +242,10 @@ class Command(BaseCommand):
         deals = {}
         for name, label, order in DEAL_TYPES:
             obj, created = self._upsert(
-                DealType, name,
-                {"display_name": label, "sort_order": Decimal(order)}, force,
+                DealType,
+                name,
+                {"display_name": label, "sort_order": Decimal(order)},
+                force,
             )
             deals[name] = obj
             created_total += created
@@ -267,6 +271,15 @@ class Command(BaseCommand):
                 },
                 force,
             )
+            # These four physical features have a fixed product contract:
+            # area is the only shared core field; the others are dynamic and
+            # are made available through each property's type-specific links.
+            if name in {"area", "rooms", "floor", "built_year"} and (
+                obj.is_core != is_core or obj.core_field != core_field
+            ):
+                obj.is_core = is_core
+                obj.core_field = core_field
+                obj.save(update_fields=["is_core", "core_field", "updated_at"])
             attrs[name] = obj
             created_total += created
         self.stdout.write(f"  ویژگی‌ها          : {len(attrs)}")
@@ -275,11 +288,20 @@ class Command(BaseCommand):
         for attr_name, options in ATTRIBUTE_OPTIONS.items():
             attribute = attrs[attr_name]
             for value, label, order in options:
-                _, created = AttributeOption.all_objects.update_or_create(
-                    attribute=attribute,
-                    value=value,
-                    defaults={"display_name": label, "sort_order": Decimal(order)},
-                )
+                defaults = {"display_name": label, "sort_order": Decimal(order)}
+                manager = AttributeOption.objects
+                if force:
+                    _, created = manager.update_or_create(
+                        attribute=attribute,
+                        value=value,
+                        defaults=defaults,
+                    )
+                else:
+                    _, created = manager.get_or_create(
+                        attribute=attribute,
+                        value=value,
+                        defaults=defaults,
+                    )
                 option_count += 1
         self.stdout.write(f"  گزینه‌های ویژگی   : {option_count}")
 
@@ -288,15 +310,24 @@ class Command(BaseCommand):
         for type_name, type_obj in types.items():
             entries = shared + TYPE_ATTRIBUTES.get(type_name, [])
             for position, (attr_name, required) in enumerate(entries, start=1):
-                PropertyTypeAttribute.objects.update_or_create(
-                    property_type=type_obj,
-                    attribute=attrs[attr_name],
-                    defaults={
-                        "is_required": required,
-                        "sort_order": Decimal(position * 10),
-                        "is_active": True,
-                    },
-                )
+                defaults = {
+                    "is_required": required,
+                    "sort_order": Decimal(position * 10),
+                    "is_active": True,
+                }
+                manager = PropertyTypeAttribute.objects
+                if force:
+                    manager.update_or_create(
+                        property_type=type_obj,
+                        attribute=attrs[attr_name],
+                        defaults=defaults,
+                    )
+                else:
+                    manager.get_or_create(
+                        property_type=type_obj,
+                        attribute=attrs[attr_name],
+                        defaults=defaults,
+                    )
                 link_count += 1
         self.stdout.write(f"  اتصال ویژگی به نوع ملک: {link_count}")
 
@@ -305,11 +336,20 @@ class Command(BaseCommand):
         for type_name, type_obj in types.items():
             entries = shared_search + TYPE_SEARCH_ATTRIBUTES.get(type_name, [])
             for position, attr_name in enumerate(entries, start=1):
-                PropertyTypeSearchAttribute.objects.update_or_create(
-                    property_type=type_obj,
-                    attribute=attrs[attr_name],
-                    defaults={"sort_order": Decimal(position * 10), "is_active": True},
-                )
+                defaults = {"sort_order": Decimal(position * 10), "is_active": True}
+                manager = PropertyTypeSearchAttribute.objects
+                if force:
+                    manager.update_or_create(
+                        property_type=type_obj,
+                        attribute=attrs[attr_name],
+                        defaults=defaults,
+                    )
+                else:
+                    manager.get_or_create(
+                        property_type=type_obj,
+                        attribute=attrs[attr_name],
+                        defaults=defaults,
+                    )
                 search_count += 1
         self.stdout.write(f"  فیلترهای جستجو    : {search_count}")
 

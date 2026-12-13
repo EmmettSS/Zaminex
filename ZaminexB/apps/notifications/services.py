@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from apps.accounts.names import staff_display_name
+
 import uuid
 
 from .models import Notification
@@ -17,6 +19,9 @@ def invalidate_notification_cache(user_ids) -> None:
     targets = {user_id for user_id in user_ids if user_id}
     for user_id in targets:
         cache_utils.cache_delete(notification_poll_cache_key(user_id))
+        cache_utils.cache_delete(cache_utils.make_key("poll", "notifications", user_id, "internal"))
+    from .realtime import inbox_changed
+    inbox_changed(targets)
 
 
 def notify_users(
@@ -27,7 +32,12 @@ def notify_users(
     message,
     metadata=None,
     event_key_prefix: str | None = None,
+    event_kind: str | None = None,
+    actor=None,
 ):
+    from .policy import enabled
+    if not enabled(notification_type, event_kind=event_kind):
+        return []
     recipients = []
     seen = set()
     for user in users:
@@ -40,6 +50,14 @@ def notify_users(
     if not recipients:
         return []
 
+    metadata = dict(metadata or {})
+    # Actor identity comes from the authenticated caller, never notification payloads.
+    metadata.pop("actor_id", None)
+    actor_id = getattr(actor, "pk", None)
+    if actor_id is not None:
+        metadata["actor_id"] = actor_id
+    if event_kind:
+        metadata["event_kind"] = event_kind
     created = Notification.objects.bulk_create(
         [
             Notification(
@@ -61,7 +79,7 @@ def notify_users(
 def admin_recipients(actor=None):
     from apps.accounts.models import User, UserRole
 
-    queryset = User.objects.filter(groups__name="GENERAL_MANAGER", is_active=True)
+    queryset = User.objects.filter(groups__name__in=["SYSTEM_MANAGER", "GENERAL_MANAGER"], is_active=True).distinct()
     actor_id = getattr(actor, "pk", None)
     if actor_id and getattr(actor, "role", "") == UserRole.ADMIN:
         queryset = queryset.exclude(pk=actor_id)
@@ -69,25 +87,24 @@ def admin_recipients(actor=None):
 
 
 def permission_recipients(permission_code, actor=None):
-    from apps.accounts.models import Role, User
+    from django.db.models import Q
+    from apps.accounts.models import User, GROUP_SYSTEM_MANAGER
     from apps.accounts.scoping import user_in_scope, user_is_admin
+    from apps.accounts.permissions import has_permission
+    from apps.accounts.permission_catalog import SUPPLY_PERMISSION_ALIASES
 
-    role_codes = list(
-        Role.objects.filter(permissions__code=permission_code).values_list(
-            "code", flat=True
-        )
-    )
-    if not role_codes:
-        return []
+    permission_code = SUPPLY_PERMISSION_ALIASES.get(permission_code, permission_code)
     users = User.objects.filter(
-        groups__name__in=[
-            "GENERAL_MANAGER" if code == "ADMIN" else code for code in role_codes
-        ],
+        Q(groups__permissions__codename=permission_code)
+        | Q(groups__name=GROUP_SYSTEM_MANAGER)
+        | Q(is_superuser=True),
         is_active=True,
     ).distinct()
     actor_id = getattr(actor, "pk", None)
     recipients = []
     for user in users:
+        if not has_permission(user, permission_code):
+            continue
         if actor_id and user.pk == actor_id:
             continue
         if not user_is_admin(user) and actor_id and not user_in_scope(user, actor_id):
@@ -118,14 +135,14 @@ def notify_admins_pending_review(
         message=message,
         metadata=metadata,
         event_key_prefix=event_key_prefix,
+        actor=actor,
     )
 
 
 def actor_display_name(user) -> str:
-    if user is None:
-        return "کاربر نامشخص"
-    full_name = ""
-    get_full_name = getattr(user, "get_full_name", None)
-    if callable(get_full_name):
-        full_name = (get_full_name() or "").strip()
-    return full_name or (getattr(user, "username", "") or "کاربر نامشخص")
+    return staff_display_name(user) if user is not None else "کاربر نامشخص"
+
+
+def create_notification(*, user, type, title, message, metadata=None, event_kind=None, actor=None):
+    """Single-recipient delivery using the same policy and cache invalidation."""
+    return notify_users([user], notification_type=type, title=title, message=message, metadata=metadata, event_kind=event_kind, actor=actor)

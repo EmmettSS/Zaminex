@@ -1,7 +1,9 @@
+import {ALL_PERMISSION_CODES} from "../../shared/lib/permissions";
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import CrmPages from "../crm/CrmPages";
 import AppRouter from "../../app/App";
 import { SettingsPage } from "./pages/SettingsPage";
 import { PermissionProvider } from "../../shared/lib/permissions";
@@ -36,7 +38,7 @@ describe("SettingsPage inline tabs integration", () => {
       calls.push({ url, method, body: parsedBody });
 
       if (url.includes("/accounts/me/permissions/")) {
-        return jsonResponse({ role: "ADMIN", permissions: ["login.settings", "company.edit", "dealtype.manage"] });
+        return jsonResponse({ role: "ADMIN", permissions: ALL_PERMISSION_CODES });
       }
       if (url.includes("/common/api/company-settings/")) {
         return jsonResponse({
@@ -80,7 +82,7 @@ describe("SettingsPage inline tabs integration", () => {
           logoutUrl: "/accounts/logout/",
           csrfToken: "csrf-test",
           role: "admin",
-          permissions: ["login.settings", "company.edit", "dealtype.manage"],
+          permissions: ALL_PERMISSION_CODES,
           userName: "مدیر ارشد",
           currentConsultantId: "1",
           initialPage: "settings-workspace",
@@ -93,12 +95,14 @@ describe("SettingsPage inline tabs integration", () => {
     const tabLabels = within(tablist).getAllByRole("tab").map((tab) => tab.textContent);
     expect(tabLabels).toEqual([
       "فضای کاری",
+      "هوش مصنوعی",
+      "شماره‌گذاری",
       "دسترسی‌ها",
       "رنج‌ها",
       "تنظیمات گردش کار",
-      "انواع معامله",
-      "گزینه‌های ورود",
-      "راهنمای ساختار",
+      "اعلانات",
+      "ورود و پیامک",
+      "راهنمای ساختار فنی",
     ]);
 
     // Switch to Workflow Settings tab — Settings tab bar MUST stay mounted!
@@ -113,27 +117,32 @@ describe("SettingsPage inline tabs integration", () => {
       ).toBe("true");
     });
     expect(await screen.findByText("جریان ارجاع و پذیرش")).toBeTruthy();
+    expect(screen.queryByText("مهلت پاسخ ارجاع بدون پاسخ (ساعت)")).toBeNull();
+    expect(screen.queryByText("الزام دلیل تصمیم تمدید")).toBeNull();
+    expect(screen.queryByText("الزام دلیل تصمیم انصراف")).toBeNull();
 
+    const visibility = screen.getByRole("checkbox", { name: "پنهان‌کردن ملک از عرضه هنگام مذاکره" }) as HTMLInputElement;
+    expect(visibility.checked).toBe(true);
+    fireEvent.click(visibility);
     // Save workflow settings directly inside the tab
     fireEvent.submit(screen.getByText("ذخیره تنظیمات").closest("form")!);
     await waitFor(() => {
-      expect(calls.some((c) => c.url.includes("/crm/api/workflow-settings/current/") && c.method === "PATCH")).toBe(true);
+      expect(calls.some((c) => c.url.includes("/crm/api/workflow-settings/current/") && c.method === "PATCH" && c.body.hide_supply_during_negotiation === false)).toBe(true);
+      const saved = calls.find(c => c.url.includes("/crm/api/workflow-settings/current/") && c.method === "PATCH")!;
+      expect(saved.body).not.toHaveProperty("withdrawal_decision_note_required");
+      expect(saved.body).not.toHaveProperty("extension_decision_note_required");
+      expect(saved.body).not.toHaveProperty("assignment_waiting_hours");
     });
 
     // Click "نسخه‌های انواع معامله" shortcut inside Workflow Settings -> switches to Deal Types tab STILL inside SettingsPage!
     fireEvent.click(screen.getByRole("button", { name: "نسخه‌های انواع معامله" }));
 
-    await waitFor(() => {
-      expect(window.location.pathname).toBe("/app/crm/deal-types/");
-      expect(
-        within(screen.getByRole("tablist", { name: "بخش‌های تنظیمات" }))
-          .getByRole("tab", { name: "انواع معامله" })
-          .getAttribute("aria-selected"),
-      ).toBe("true");
-    });
-    expect(await screen.findByText("نام سیستمی")).toBeTruthy();
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("تنظیمات");
+    await waitFor(() => expect(window.location.pathname).toBe("/app/base-data/deal-types/"));
+    fireEvent.click(await screen.findByRole("button", { name: "نوع معامله جدید" }));
+    expect(await screen.findByRole("textbox", { name: "نام فارسی نوع معامله" })).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "نام سیستمی" })).toBeNull();
+    expect(screen.queryByRole("tablist", { name: "بخش‌های تنظیمات" })).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("تنظیمات معاملات");
   });
 
   it("hides admin-only tabs from restricted non-admin users while keeping permitted deal-types inline", async () => {
@@ -146,14 +155,14 @@ describe("SettingsPage inline tabs integration", () => {
     const navigate = vi.fn();
     render(
       <PermissionProvider permissions={["dealtype.manage"]}>
-        <SettingsPage page="crm-deal-types" navigate={navigate} role="range_manager" csrfToken="csrf-rm" />
+        <CrmPages page="crm-deal-types" navigate={navigate} role="range_manager" csrfToken="csrf-rm" />
       </PermissionProvider>,
     );
 
-    const tablist = screen.getByRole("tablist", { name: "بخش‌های تنظیمات" });
-    expect(within(tablist).queryByRole("tab", { name: "تنظیمات گردش کار" })).toBeNull();
-    expect(within(tablist).getByRole("tab", { name: "انواع معامله" }).getAttribute("aria-selected")).toBe("true");
-    expect(await screen.findByText("نام سیستمی")).toBeTruthy();
+    expect(screen.queryByRole("tablist", { name: "بخش‌های تنظیمات" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "نوع معامله جدید" }));
+    expect(await screen.findByRole("textbox", { name: "نام فارسی نوع معامله" })).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "نام سیستمی" })).toBeNull();
   });
 
   it("lists roles as access-table columns and creates a custom role column from the table header", async () => {
@@ -174,7 +183,7 @@ describe("SettingsPage inline tabs integration", () => {
         if (method === "POST") {
           roleRows = [
             ...roleRows,
-            { code: "CUSTOM_1", name: body.name, isLocked: false, isCustom: true, permissions: [] },
+            { code: body.code, name: body.name, isLocked: false, isCustom: true, permissions: [] },
           ];
           return jsonResponse({ permissions: permissionRows, roles: roleRows, canEdit: true }, 201);
         }
@@ -184,7 +193,7 @@ describe("SettingsPage inline tabs integration", () => {
     }) as typeof fetch;
 
     render(
-      <PermissionProvider role="admin">
+      <PermissionProvider role="admin" permissions={ALL_PERMISSION_CODES}>
         <SettingsPage page="settings-permissions" navigate={vi.fn()} role="admin" csrfToken="csrf-admin" />
       </PermissionProvider>,
     );
@@ -196,6 +205,11 @@ describe("SettingsPage inline tabs integration", () => {
     fireEvent.change(screen.getByPlaceholderText("مثلاً کارشناس پشتیبانی"), {
       target: { value: "کارشناس پشتیبانی" },
     });
+    fireEvent.change(screen.getByRole("textbox", { name: "کد انگلیسی" }), { target: { value: "1bad" } });
+    fireEvent.click(screen.getByRole("button", { name: "ثبت نقش" }));
+    expect(screen.getByText(/با حرف انگلیسی شروع کنید/)).toBeTruthy();
+    expect(calls.some((call) => call.method === "POST")).toBe(false);
+    fireEvent.change(screen.getByRole("textbox", { name: "کد انگلیسی" }), { target: { value: " support " } });
     fireEvent.click(screen.getByRole("button", { name: "ثبت نقش" }));
 
     await waitFor(() =>
@@ -204,6 +218,30 @@ describe("SettingsPage inline tabs integration", () => {
     expect(
       calls.find((call) => call.url.includes("/accounts/role-permissions/") && call.method === "POST")
         ?.body,
-    ).toEqual({ name: "کارشناس پشتیبانی" });
+    ).toEqual({ name: "کارشناس پشتیبانی", code: "SUPPORT" });
   });
+  it("separates login method, security and SMS while preserving unsaved SMS edits", async () => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('login-options')) return jsonResponse({method:'password',smsConfigured:true});
+      if (url.includes('crm-entry-settings')) return jsonResponse({path:'/test-entry'});
+      if (url.includes('sms-settings')) return jsonResponse({notification_public_base_url:'https://example.test',smsir_template_id:'111'});
+      return jsonResponse({results:[],count:0});
+    }) as typeof fetch;
+    render(<PermissionProvider role="admin" permissions={ALL_PERMISSION_CODES}><SettingsPage page="settings-login-options" navigate={vi.fn()} role="admin" csrfToken="test" /></PermissionProvider>);
+    const tabs = screen.getByRole('tablist', {name:'بخش‌های ورود و پیامک'});
+    expect(within(tabs).getAllByRole('tab').map(tab => tab.textContent)).toEqual(['روش ورود','امنیت ورود','پیامک']);
+    expect(screen.getByRole('heading', {name:'گزینه‌های ورود'})).toBeTruthy();
+    expect(screen.queryByRole('tab', {name:'SMS.ir'})).toBeNull();
+    fireEvent.click(within(tabs).getByRole('tab', {name:'پیامک'}));
+    fireEvent.click(screen.getByRole('tab', {name:'SMS.ir'}));
+    const input = screen.getByLabelText('کد قالب SMS.ir — کد ورود');
+    await waitFor(() => expect((input as HTMLInputElement).value).toBe('111'));
+    fireEvent.change(input, {target:{value:'222'}});
+    fireEvent.click(within(tabs).getByRole('tab', {name:'امنیت ورود'}));
+    expect(await screen.findByRole('heading', {name:'دروازهٔ ورود خصوصی CRM'})).toBeTruthy();
+    fireEvent.click(within(tabs).getByRole('tab', {name:'پیامک'}));
+    expect((screen.getByLabelText('کد قالب SMS.ir — کد ورود') as HTMLInputElement).value).toBe('222');
+  });
+
 })

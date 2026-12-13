@@ -13,27 +13,28 @@ import { PageHeader } from "./ui/PageHeader";
 import { EmptyState } from "./ui/EmptyState";
 import { toast } from "../lib/utils";
 import { createPortal } from "react-dom";
-function ActionMenu({ actions }: { actions: { label: string; icon: React.ReactNode; onClick: () => void; danger?: boolean }[] }) {
+function ActionMenu({ actions, label = "عملیات بیشتر" }: { actions: { label: string; icon: React.ReactNode; onClick: () => void; danger?: boolean }[]; label?: string }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const [coords, setCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const [coords, setCoords] = useState<{ top: string; left: string }>({ top: "0rem", left: "0rem" });
 
   const updatePosition = useCallback(() => {
     if (!triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
-    const menuWidth = 192;
-    const menuHeight = actions.length * 38 + 8;
+    const rootSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const menuWidth = menuRef.current?.offsetWidth || 12 * rootSize;
+    const menuHeight = menuRef.current?.offsetHeight || (actions.length * 2.625 + 0.5) * rootSize;
 
-    let top = rect.bottom + 4;
-    if (top + menuHeight > window.innerHeight - 8) {
-      top = rect.top - menuHeight - 4;
+    let top = rect.bottom + 0.25 * rootSize;
+    if (top + menuHeight > window.innerHeight - 0.5 * rootSize) {
+      top = rect.top - menuHeight - 0.25 * rootSize;
     }
 
     let left = rect.right - menuWidth;
-    if (left < 8) left = 8;
+    if (left < 0.5 * rootSize) left = 0.5 * rootSize;
 
-    setCoords({ top, left });
+    setCoords({ top: `${Math.max(0, top) / rootSize}rem`, left: `${left / rootSize}rem` });
   }, [actions.length]);
 
   useEffect(() => {
@@ -67,10 +68,13 @@ function ActionMenu({ actions }: { actions: { label: string; icon: React.ReactNo
     <>
       <button
         ref={triggerRef}
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
         onClick={(e) => { e.stopPropagation(); setOpen(!open); }}
         className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-secondary transition-colors text-muted-foreground hover:text-foreground"
       >
-        <MoreVertical size={14} />
+        <MoreVertical size="1rem" />
       </button>
       {open && typeof document !== "undefined" && createPortal(
         <div
@@ -81,7 +85,7 @@ function ActionMenu({ actions }: { actions: { label: string; icon: React.ReactNo
           {actions.map((a) => (
             <button
               key={a.label}
-              onClick={(e) => { e.stopPropagation(); a.onClick(); setOpen(false); }}
+              onClick={(e) => { e.stopPropagation(); triggerRef.current?.focus(); a.onClick(); setOpen(false); }}
               className={cx(
                 "w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-medium text-right transition-colors",
                 a.danger ? "text-destructive hover:bg-red-50 dark:hover:bg-red-500/12" : "text-foreground hover:bg-secondary"

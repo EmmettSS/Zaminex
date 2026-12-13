@@ -1,3 +1,7 @@
+import { useErrorState } from "../../../shared/lib/useErrorState";
+import { TaskDeadline } from "../../../shared/components/TaskDeadline";
+import { Btn } from "../../../shared/components/ui/Btn";
+import { TaskRelatedLink } from "../../../shared/components/TaskRelatedLink";
 import React, { useEffect, useMemo, useState } from "react";
 import { cx } from "../../../shared/lib/utils";
 import { Badge } from "../../../shared/components/ui/Badge";
@@ -35,6 +39,7 @@ type TaskFilters = {
 
 function MyTasksPage({
   tasks: initialTasks,
+  scope = "mine",
   consultantId,
   role,
   onLoad,
@@ -44,8 +49,9 @@ function MyTasksPage({
   onDelete,
 }: {
   tasks: TaskRow[];
+  scope?: "mine" | "team";
   consultantId: string | null;
-  role: "admin" | "consultant";
+  role: "admin" | "general_manager" | "internal_manager" | "range_manager" | "consultant" | "finance";
   onLoad: (filters?: TaskFilters) => Promise<TaskRow[] | void>;
   refreshKey?: number;
   onSave: (id: string, patch: Record<string, unknown>) => Promise<void>;
@@ -57,7 +63,7 @@ function MyTasksPage({
   const [dueDateTo, setDueDateTo] = useState("");
   const [rows, setRows] = useState<TaskRow[]>(initialTasks);
   const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useErrorState<string | null>(null);
   const [selectedTask, setSelectedTask] = useState<TaskRow | null>(null);
   const [confirmDeleteTask, setConfirmDeleteTask] = useState<string | null>(null);
 
@@ -91,14 +97,9 @@ function MyTasksPage({
     };
   }, [onLoad, effectiveFilters, refreshKey]);
 
-  useEffect(() => {
-    setRows(initialTasks);
-  }, [initialTasks]);
 
-  const myTasks =
-    role === "consultant"
-      ? rows
-      : rows.filter((t) => String(t.assigneeId ?? "") === String(consultantId ?? ""));
+
+  const myTasks = scope === "team" ? rows : rows.filter(task => consultantId != null && String(task.assigneeId ?? "") === String(consultantId));
 
   const hasDateFilter = Boolean(dueDateFrom || dueDateTo);
   const rangeInvalid = Boolean(dueDateFrom && dueDateTo && dueDateFrom > dueDateTo);
@@ -117,7 +118,7 @@ function MyTasksPage({
 
   return (
     <div className="p-6 max-w-3xl mx-auto">
-      <PageHeader title="وظایف من" />
+      <PageHeader title={scope === "team" ? "فهرست کارهای تیمِ مجاز" : "فهرست کارهای من"} />
       <div className="flex gap-1.5 mb-5 flex-wrap">
         {["all", "PENDING", "IN_PROGRESS", "COMPLETED", "CANCELLED"].map((s) => (
           <button
@@ -130,12 +131,12 @@ function MyTasksPage({
                 : "bg-card border border-border hover:bg-secondary"
             )}
           >
-            {s === "all" ? "همه وظایف" : <span className="inline-flex items-center gap-1.5"><TaskStatusIcon status={s} size={14} />{toPersianTaskStatus(s)}</span>}
+            {s === "all" ? "همه وظایف" : <span className="inline-flex items-center gap-1.5"><TaskStatusIcon status={s} size="1rem" />{toPersianTaskStatus(s)}</span>}
           </button>
         ))}
       </div>
       <Card className="p-4 mb-5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-5">
           <JalaliDateInput label="از تاریخ سررسید" value={dueDateFrom} onChange={setDueDateFrom} />
           <JalaliDateInput label="تا تاریخ سررسید" value={dueDateTo} onChange={setDueDateTo} />
         </div>
@@ -172,15 +173,15 @@ function MyTasksPage({
 
       {loading ? (
         <div className="p-6 text-center text-sm text-muted-foreground">در حال بارگذاری…</div>
-      ) : rangeInvalid ? (
+      ) : loadError ? null : rangeInvalid ? (
         <EmptyState
-          icon={<CheckSquare size={28} />}
+          icon={<CheckSquare size="1.75rem" />}
           title="بازه تاریخ نامعتبر است"
           description="تاریخ شروع را پیش از تاریخ پایان انتخاب کنید."
         />
       ) : myTasks.length === 0 ? (
         <EmptyState
-          icon={<CheckCircle2 size={28} />}
+          icon={<CheckCircle2 size="1.75rem" />}
           title="وظیفه‌ای نیست"
           description="با فیلتر فعلی هیچ وظیفه‌ای پیدا نشد."
         />
@@ -193,7 +194,8 @@ function MyTasksPage({
               onClick={() => setSelectedTask(t)}
             >
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold">{t.title}</p>
+                <p className="text-sm font-semibold"><button type="button" className="text-right hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" onClick={event => { event.stopPropagation(); setSelectedTask(t); }}>{t.title}</button></p>
+                <TaskRelatedLink task={t} />
                 {t.description && (
                   <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{t.description}</p>
                 )}
@@ -201,33 +203,32 @@ function MyTasksPage({
                   {statusBadge(t.status)}
                   {statusBadge(t.priority)}
                   {t.taskType && <Badge label={t.taskType} variant="muted" />}
-                  {isTaskOverdue(t) && <Badge label="از تاریخ گذشته" variant="danger" />}
-                  <span className="text-xs text-muted-foreground flex items-center gap-1">
-                    <Clock size={10} />سررسید {formatJalali(t.due as string | null | undefined)}
-                  </span>
+                  
+                  <TaskDeadline task={t} />
                   {t.completionDate && (
                     <span className="text-xs text-emerald-600 dark:text-emerald-300 flex items-center gap-1">
-                      <CheckCircle2 size={10} />تکمیل {formatJalali(t.completionDate)}
+                      <CheckCircle2 size="1rem" />تکمیل {formatJalali(t.completionDate)}
                     </span>
                   )}
                 </div>
               </div>
-              <div onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                {!t.followupId && t.canReschedule === true && !["COMPLETED", "CANCELLED"].includes(t.status) ? <Btn size="sm" variant="secondary" onClick={() => setSelectedTask({...t, __initialAction: "reschedule"})}>تعویق</Btn> : null}
                 <ActionMenu
                   actions={[
                     {
                       label: "مشاهده و ویرایش",
-                      icon: <Eye size={12} />,
+                      icon: <Eye size="1rem" />,
                       onClick: () => setSelectedTask(t),
                     },
-                    {
+                    ...(!t.followupId ? [{
                       label: "تکمیل",
-                      icon: <Check size={12} />,
+                      icon: <Check size="1rem" />,
                       onClick: () => onStatusChange(String(t.id), "COMPLETED"),
-                    },
+                    }] : []),
                     {
                       label: "حذف",
-                      icon: <Trash2 size={12} />,
+                      icon: <Trash2 size="1rem" />,
                       onClick: () => setConfirmDeleteTask(String(t.id)),
                       danger: true,
                     },
@@ -242,6 +243,8 @@ function MyTasksPage({
       {selectedTask && (
         <TaskDetailModal
           task={selectedTask}
+          initialAction={selectedTask.__initialAction === "reschedule" ? "reschedule" : "view"}
+          onFollowupChanged={() => { void onLoad(effectiveFilters).then(data => { if (Array.isArray(data)) setRows(data); }).catch(error => setLoadError(error.message)); }}
           onClose={() => setSelectedTask(null)}
           onSave={async (patch) => {
             await onSave(String(selectedTask.id), patch);

@@ -1,3 +1,5 @@
+from apps.common.test_deal_schemas import versioned_listing_metadata
+from apps.common.testing import CRMClient
 import datetime
 import io
 import json
@@ -7,7 +9,7 @@ from unittest import mock
 from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient
 
 from apps.accounts.models import ConsultantProfile, User
 from apps.basics.models import DealType
@@ -29,7 +31,35 @@ from apps.listings.models import Listing
 from apps.properties.models import Property
 
 
+def create_routed_active_listing(**kwargs):
+    """Build a published AI fixture through the real draft/range/assignment guards."""
+    from apps.accounts.models import SalesRange
+    from apps.basics.models import City, District, Province
+    from apps.crm.models import RangeRoute
+    prop = kwargs['property']
+    agent = kwargs['created_by']
+    deal_type = kwargs['deal_type']
+    assert kwargs.pop('status') == Listing.Status.ACTIVE
+    province = Province.objects.create(name=f'استان آزمایشی هوش مصنوعی {prop.pk}')
+    city = City.objects.create(name=f'شهر آزمایشی هوش مصنوعی {prop.pk}', province=province)
+    district = District.objects.create(name=f'محله آزمایشی هوش مصنوعی {prop.pk}', city=city)
+    prop.district = district
+    prop.review_status = 'APPROVED'
+    prop.save(update_fields=['district', 'review_status'])
+    sales_range = SalesRange.objects.create(name=f'رنج آزمایشی هوش مصنوعی {prop.pk}')
+    sales_range.deal_types.add(deal_type)
+    sales_range.districts.add(district)
+    sales_range.members.add(agent)
+    listing = Listing.objects.create(status=Listing.Status.DRAFT, assigned_to=agent, **kwargs)
+    RangeRoute.objects.update_or_create(listing=listing, deal_type=deal_type, district=district,
+        defaults={'sales_range':sales_range, 'assigned_to':agent, 'state':'ASSIGNED', 'criteria_active':True})
+    listing.status = Listing.Status.ACTIVE
+    listing.save()
+    return listing
+
+
 class AIServiceUnitTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())
@@ -188,6 +218,7 @@ class AIServiceUnitTests(TestCase):
 
 
 class AIEndpointTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())
@@ -236,10 +267,11 @@ class AIEndpointTests(TestCase):
             latitude=Decimal("35.7"), longitude=Decimal("51.4"),
         )
         sale = DealType.objects.get(name="sale")
-        Listing.objects.create(
+        create_routed_active_listing(
             property=prop, title="آگهی", publish_channel="WEBSITE",
             created_by=self.agent, deal_type=sale,
             sale_price=Decimal("12000000000"), status="ACTIVE",
+            **versioned_listing_metadata(sale, sale_price=Decimal("12000000000")),
         )
         raw = (
             '{"positives":["موقعیت خوب","قیمت مناسب","متراژ مناسب"],'
@@ -267,6 +299,7 @@ class AIEndpointTests(TestCase):
 
 
 class AICacheAndIsolationTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())
@@ -318,16 +351,17 @@ class AICacheAndIsolationTests(TestCase):
         self.assertEqual(m.call_count, 1)
         self.assertEqual(first, second)
 
-    def test_changed_data_triggers_new_call(self):
+    def test_changed_staff_data_reuses_snapshot_inside_refresh_interval(self):
         raw = self._raw("احمد")
         with mock.patch("apps.analytics.ai_service._chat_completion", return_value=raw) as m:
-            get_cached_description(
+            first = get_cached_description(
                 {"name": "احمد", "kpis": {"openTasks": 3}}, entity="consultant", entity_id=self.p1.pk
             )
-            get_cached_description(
+            second = get_cached_description(
                 {"name": "احمد", "kpis": {"openTasks": 10}}, entity="consultant", entity_id=self.p1.pk
             )
-        self.assertEqual(m.call_count, 2)
+        self.assertEqual(m.call_count, 1)
+        self.assertEqual(first, second)
 
     def test_different_entities_are_isolated(self):
         raw1 = self._raw("احمد")
@@ -468,6 +502,7 @@ class AICacheAndIsolationTests(TestCase):
 
 
 class AIAcceptanceTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())
@@ -491,7 +526,7 @@ class AIAcceptanceTests(TestCase):
             longitude=Decimal("51.4"),
         )
         cls.sale = DealType.objects.get(name="sale")
-        cls.listing = Listing.objects.create(
+        cls.listing = create_routed_active_listing(
             property=cls.prop,
             title="آگهی فعال",
             publish_channel="WEBSITE",
@@ -501,7 +536,8 @@ class AIAcceptanceTests(TestCase):
             status="ACTIVE",
             start_date=timezone.now() - datetime.timedelta(days=10),
             end_date=None,
-        )
+                          **versioned_listing_metadata(cls.sale, sale_price=Decimal("20000000000")),
+                      )
 
     def setUp(self):
         from django.core.cache import cache
@@ -550,9 +586,15 @@ class AIAcceptanceTests(TestCase):
             first = get_cached_description(
                 data_before, entity="property", entity_id=self.prop.pk
             )
-            self.listing.sale_price = Decimal("21000000000")
-            self.listing.save(update_fields=["sale_price"])
+            self.listing.terms = {**self.listing.terms, "sale_price": "21000000000"}
+            self.listing.save(update_fields=["terms"])
+            self.listing.refresh_from_db()
+            self.assertEqual(self.listing.sale_price, Decimal("21000000000"))
             data_after = self._property_data()
+            self.assertNotEqual(
+                data_fingerprint(data_before, entity="property", entity_id=self.prop.pk),
+                data_fingerprint(data_after, entity="property", entity_id=self.prop.pk),
+            )
             second = get_cached_description(
                 data_after, entity="property", entity_id=self.prop.pk
             )
@@ -638,6 +680,7 @@ class AIAcceptanceTests(TestCase):
 
 
 class AIModelAdminRequiredTests(TestCase):
+    client_class = CRMClient
     def _form(self, **overrides):
         from django.contrib.admin.sites import AdminSite
 

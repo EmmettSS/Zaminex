@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from apps.accounts.names import staff_display_name
+
 from django.contrib.auth import get_user_model
 
 from apps.activity.models import ActivityLog
@@ -67,8 +69,7 @@ TRACKED_FIELDS = (
 def user_display_name(user) -> str:
     if not user:
         return "سیستم"
-    name = (user.get_full_name() or "").strip()
-    return name or user.username or "سیستم"
+    return staff_display_name(user)
 
 
 def _assignee_label(user_id) -> str:

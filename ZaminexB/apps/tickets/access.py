@@ -3,7 +3,7 @@ from __future__ import annotations
 from django.contrib.auth import get_user_model
 from django.db.models import Prefetch, Q
 
-from apps.accounts.permissions import has_permission
+from apps.accounts.permissions import has_permission, user_is_general_manager
 from apps.accounts.scoping import team_user_ids, user_in_scope
 from apps.common.access import can_access_property, user_is_admin
 from apps.followups.models import FollowUp
@@ -32,14 +32,14 @@ def is_active_recipient(user) -> bool:
     if getattr(user, "role", "") in {"AGENT", "RANGE_MANAGER"}:
         profile = getattr(user, "consultant_profile", None)
         return bool(profile is None or profile.is_active)
-    if getattr(user, "role", "") == "ADMIN":
+    if user_is_general_manager(user):
         profile = getattr(user, "consultant_profile", None)
         return bool(profile is None or profile.is_active)
     return False
 
 
 def active_recipient_queryset(current_user=None):
-    qs = User.objects.filter(is_active=True, groups__name__in=["GENERAL_MANAGER", "AGENT", "RANGE_MANAGER"])
+    qs = User.objects.filter(is_active=True, groups__name__in=["SYSTEM_MANAGER", "GENERAL_MANAGER", "INTERNAL_MANAGER", "AGENT", "RANGE_MANAGER"])
     if current_user and getattr(current_user, "is_authenticated", False):
         qs = qs.exclude(pk=current_user.pk)
 
@@ -49,7 +49,7 @@ def active_recipient_queryset(current_user=None):
 def can_view_ticket(user, ticket: Ticket) -> bool:
     if not user or not getattr(user, "is_authenticated", False):
         return False
-    if user_is_admin(user):
+    if user_is_general_manager(user):
         return True
     if has_permission(user, "ticket.view_all") and (
         user_in_scope(user, ticket.created_by_id)
@@ -95,7 +95,7 @@ def visible_ticket_queryset(user):
         )
     )
 
-    if user_is_admin(user):
+    if user_is_general_manager(user):
         return qs.all().distinct()
 
     if has_permission(user, "ticket.view_all"):
@@ -167,7 +167,7 @@ def get_subject_for_user(user, subject_type: str, subject_id):
 def subject_is_accessible(user, subject_type: str, subject) -> bool:
     if subject is None:
         return False
-    if user_is_admin(user):
+    if user_is_general_manager(user):
         return True
 
     if subject_type == TicketSubject.PROPERTY:
@@ -200,7 +200,7 @@ def participant_for_user(ticket: Ticket, user):
 
 
 def message_is_visible_to_user(message, user, ticket: Ticket) -> bool:
-    if user_is_admin(user):
+    if user_is_general_manager(user):
         return True
     if ticket.created_by_id == user.pk:
         return True
@@ -210,7 +210,7 @@ def message_is_visible_to_user(message, user, ticket: Ticket) -> bool:
 
 
 def participant_can_reply(ticket: Ticket, user) -> bool:
-    if user_is_admin(user):
+    if user_is_general_manager(user):
         return True
     return (
         ticket.created_by_id == user.pk

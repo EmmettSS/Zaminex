@@ -70,7 +70,7 @@ const TASK_STATUS_MARKERS = {
   cancelled: { className: "text-red-600 dark:text-red-300", strokeWidth: 2.6 },
 };
 
-function TaskStatusIcon({ status, size = 14 }: { status: string; size?: number }) {
+function TaskStatusIcon({ status, size = "1rem" }: { status: string; size?: number | string }) {
   const presentation = getTaskStatusPresentation(status);
   if (!presentation) return null;
   const marker = TASK_STATUS_MARKERS[presentation.icon];
@@ -86,6 +86,14 @@ function TaskStatusIcon({ status, size = 14 }: { status: string; size?: number }
   return <XCircle {...props} />;
 }
 
+function persianStatus(status?: string | null): string {
+  const raw = String(status || "").trim();
+  const task = getTaskStatusPresentation(raw);
+  if (task) return task.label;
+  const key = raw.replace(/[\s-]+/g, "_").toUpperCase();
+  return STATUS_MAP[key]?.label || (/^[^a-zA-Z]*[\u0600-\u06ff]/.test(raw) ? raw : "وضعیت نامشخص");
+}
+
 function statusBadge(status: string) {
   const taskStatus = getTaskStatusPresentation(status);
   if (taskStatus) {
@@ -93,8 +101,8 @@ function statusBadge(status: string) {
   }
   const raw = String(status || "").trim();
   const normalized = raw.replace(/[\s-]+/g, "_").toUpperCase();
-  const cfg = STATUS_MAP[normalized] ?? { label: raw, variant: "default" as BadgeV };
+  const cfg = STATUS_MAP[normalized] ?? { label: persianStatus(raw), variant: "default" as BadgeV };
   return <Badge label={cfg.label} variant={cfg.variant} dot />;
 }
 
-export { getTaskStatusPresentation, statusBadge, TaskStatusIcon };
+export { persianStatus, getTaskStatusPresentation, statusBadge, TaskStatusIcon };

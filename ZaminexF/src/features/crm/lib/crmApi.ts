@@ -8,6 +8,11 @@ export async function patchRecord(csrfToken: string, url: string, body: Row = {}
   return data;
 }
 
+export class CrmActionError extends Error {
+  constructor(message: string, public status: number, public details: Record<string, unknown>) { super(message); }
+  get isVersionConflict() { return this.status === 409 || Object.prototype.hasOwnProperty.call(this.details || {}, 'version'); }
+}
+
 type PendingPost = { key: string; expiresAt: number };
 const pendingPostKeys = new Map<string, PendingPost>();
 const inFlightPosts = new Map<string, Promise<any>>();
@@ -39,7 +44,7 @@ export async function post(csrfToken: string, url: string, body: Row = {}) {
     const data = await readJson(res);
     if (!res.ok) {
       if (res.status >= 400 && res.status < 500) pendingPostKeys.delete(signature);
-      throw new Error(apiErrorMessage(data, "عملیات ناموفق بود"));
+      throw new CrmActionError(apiErrorMessage(data, "عملیات ناموفق بود"), res.status, data || {});
     }
     pendingPostKeys.delete(signature);
     return data;
@@ -53,13 +58,14 @@ export async function post(csrfToken: string, url: string, body: Row = {}) {
   }
 }
 
-export async function patch(csrfToken: string, url: string, body: Row = {}) {
+export async function patch(csrfToken: string, url: string, body: Row = {}, {notifyErrors = true}: {notifyErrors?: boolean} = {}) {
   const res = await apiFetch(url, {
     method: "PATCH",
+    notifyErrors,
     body: JSON.stringify(body),
     headers: { "Idempotency-Key": newIdempotencyKey() },
   }, csrfToken);
-  const data = await readJson(res);
+  const data = await readJson(res, {notifyErrors});
   if (!res.ok) throw new Error(apiErrorMessage(data, "ذخیره تغییرات ناموفق بود"));
   return data;
 }

@@ -86,11 +86,11 @@ describe("supply domain helpers", () => {
   it("derives wizard stage strictly from server stage and guides roles accurately", () => {
     expect(deriveWizardStage(null)).toBe("lead");
     expect(deriveWizardStage({ ...baseCase, stage: "reception" })).toBe("reception");
-    expect(deriveWizardStage({ ...baseCase, stage: "assignment" })).toBe("assignment");
-    expect(deriveWizardStage({ ...baseCase, stage: "acceptance" })).toBe("acceptance");
+    expect(deriveWizardStage({ ...baseCase, stage: "assignment" })).toBe("reception");
+    expect(deriveWizardStage({ ...baseCase, stage: "acceptance" })).toBe("appraisal");
     expect(deriveWizardStage({ ...baseCase, stage: "appraisal" })).toBe("appraisal");
     expect(deriveWizardStage({ ...baseCase, stage: "review" })).toBe("review");
-    expect(deriveWizardStage({ ...baseCase, stage: "listing" })).toBe("listing");
+    expect(deriveWizardStage({ ...baseCase, stage: "listing" })).toBe("completed");
 
     expect(stageGuidanceForRole(baseCase, "range_manager", "5").canActNow).toBe(true);
     expect(stageGuidanceForRole(baseCase, "consultant", "9").canActNow).toBe(false);
@@ -101,6 +101,15 @@ describe("supply domain helpers", () => {
         "9",
       ).canActNow,
     ).toBe(true);
+  });
+
+  it("treats successful completion as terminal, without overdue work or supply actions", () => {
+    const completed = {...baseCase, stage:"completed", status:"COMPLETED", resulting_property:88, due_at:"2020-01-01T00:00:00Z"} as PropertyCaseRecord;
+    expect(deriveWizardStage(completed)).toBe("completed");
+    expect(stageGuidanceForRole(completed,"admin","9").canActNow).toBe(false);
+    expect(computeStallInfo(completed).isOverdue).toBe(false);
+    expect(computeStallInfo(completed).isStalled).toBe(false);
+    expect(deriveWizardStage({...completed,stage:"listing"})).toBe("completed");
   });
 
   it("isolates browser drafts per user and supports last-visited reminder banner", () => {
@@ -141,7 +150,7 @@ describe("supply domain helpers", () => {
       { ...baseCase, stage: "acceptance", acceptance_status: "PENDING", assigned_at: "2026-10-21T10:00:00Z" },
       now,
     );
-    expect(unanswered49h.canReassignUnanswered).toBe(true);
+    expect(unanswered49h.canReassignUnanswered).toBe(false);
 
     expect(supplyStatusBadgeMeta("property_review", "APPROVED").label).toBe("تأییدشده");
     expect(supplyStatusBadgeMeta("listing", "ACTIVE").label).toBe("فعال");
@@ -263,6 +272,21 @@ describe("accessible nested modals and review queue UI", () => {
                 decision: "PENDING",
                 decision_display: "در انتظار بررسی",
                 reason: "",
+                snapshot: {
+                  title: "آپارتمان نسخهٔ اول",
+                  property_title: "عنوان snapshot",
+                  address: "نشانی snapshot",
+                  area: 145,
+                  province_name: "تهران",
+                  city_name: "تهران",
+                  location_path: "تهران / جردن",
+                  latitude: "35.721900",
+                  longitude: "51.334700",
+                  property_type_display: "آپارتمان مسکونی",
+                  property_usage_name: "مسکونی",
+                  attributes: [{ id: 1, name: "parking", display_name: "پارکینگ", value: true, display_value: "بله" }],
+                  images: [{ id: 701, sort_order: 0, url: "/media/snapshot.png" }],
+                },
               },
             ],
           }),
@@ -280,6 +304,11 @@ describe("accessible nested modals and review queue UI", () => {
 
     const mgrView = render(<ReviewsQueuePage csrfToken="tok" page="crm-reviews" role="range_manager" navigate={vi.fn()} />);
     expect(await mgrView.findByText(/هشدار تغییر نسخه پس از ارسال/)).toBeTruthy();
+    expect(mgrView.getByText("عنوان snapshot")).toBeTruthy();
+    expect(mgrView.getByText("نشانی snapshot")).toBeTruthy();
+    expect(mgrView.getByText("تهران / جردن")).toBeTruthy();
+    expect(mgrView.getByText("بله")).toBeTruthy();
+    expect(mgrView.getByAltText("تصویر ملک 701")).toBeTruthy();
 
     fireEvent.click(mgrView.getByRole("button", { name: "تأیید نهایی ملک" }));
     expect(mgrView.getByText(/تعیین عنوان مدیریتی ملک الزامی است/)).toBeTruthy();
@@ -294,4 +323,10 @@ describe("accessible nested modals and review queue UI", () => {
     });
     unsub();
   });
+});
+
+it("does not call an appraisal stalled before its deadline even if unchanged for days", () => {
+  const now = new Date("2026-11-02T12:00:00Z").getTime();
+  const info = computeStallInfo({...baseCase, stage:"appraisal", updated_at:"2026-10-20T12:00:00Z", due_at:"2026-11-03T12:00:00Z"}, now);
+  expect(info.isStalled).toBe(false);
 });

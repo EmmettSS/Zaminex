@@ -110,7 +110,7 @@ function AppraisalReportTab({
     : null;
 
   return (
-    <div className="max-w-3xl space-y-4">
+    <div className="w-full min-w-0 space-y-4">
       <input
         ref={fileInputRef}
         type="file"
@@ -123,7 +123,7 @@ function AppraisalReportTab({
         <Card className="p-5">
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 rounded-xl bg-red-50 dark:bg-red-500/12 text-red-600 dark:text-red-300 flex items-center justify-center flex-shrink-0">
-              <FileText size={22} />
+              <FileText size="1.375rem" />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold truncate" title={report.fileName}>
@@ -152,7 +152,7 @@ function AppraisalReportTab({
                       disabled={deleting}
                       onClick={() => openInNewTab(report.url)}
                     >
-                      <Download size={13} />دانلود
+                      <Download size="1rem" />دانلود
                     </Btn>
                     <Btn
                       variant="secondary"
@@ -160,7 +160,7 @@ function AppraisalReportTab({
                       disabled={deleting}
                       onClick={() => openInNewTab(`${report.url}${report.url.includes("?") ? "&" : "?"}inline=1`)}
                     >
-                      <Eye size={13} />پیش‌نمایش
+                      <Eye size="1rem" />پیش‌نمایش
                     </Btn>
                   </>
                 ) : (
@@ -176,9 +176,9 @@ function AppraisalReportTab({
                     onClick={() => setConfirmDelete(true)}
                   >
                     {deleting ? (
-                      <Loader2 size={13} className="animate-spin" />
+                      <Loader2 size="1rem" className="animate-spin" />
                     ) : (
-                      <Trash2 size={13} />
+                      <Trash2 size="1rem" />
                     )}
                     {deleting ? "در حال حذف…" : "حذف"}
                   </Btn>
@@ -190,7 +190,7 @@ function AppraisalReportTab({
       ) : (
         !canManage && (
           <EmptyState
-            icon={<FileText size={28} />}
+            icon={<FileText size="1.75rem" />}
             title="گزارشی ثبت نشده است"
             description="برای این ملک هنوز گزارش کارشناسی‌ای بارگذاری نشده است."
           />
@@ -212,14 +212,14 @@ function AppraisalReportTab({
         >
           {uploading ? (
             <>
-              <Loader2 size={22} className="text-primary animate-spin" />
+              <Loader2 size="1.375rem" className="text-primary animate-spin" />
               <span className="text-xs text-muted-foreground">
                 در حال بارگذاری…
               </span>
             </>
           ) : (
             <>
-              <Upload size={22} className="text-muted-foreground" />
+              <Upload size="1.375rem" className="text-muted-foreground" />
               <span className="text-sm font-medium">
                 {report ? "جایگزینی فایل گزارش کارشناسی" : "آپلود گزارش کارشناسی"}
               </span>
@@ -228,7 +228,7 @@ function AppraisalReportTab({
                   فایل جدید جایگزین فایل فعلی می‌شود.
                 </span>
               )}
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-[0.875rem] text-muted-foreground">
                 فقط فایل PDF · حداکثر ۱۰ مگابایت
               </span>
             </>

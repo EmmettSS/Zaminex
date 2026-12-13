@@ -3,22 +3,30 @@ from django.conf import settings
 from django.core.validators import RegexValidator
 from django.db import models
 import datetime
+import uuid
+from .crm_entry import new_entry_path
 
 
 class UserRole(models.TextChoices):
-    ADMIN = "ADMIN", "مدیر"
+    ADMIN = "ADMIN", "مدیر سیستم"
+    GENERAL_MANAGER = "GENERAL_MANAGER", "مدیر کل"
+    INTERNAL_MANAGER = "INTERNAL_MANAGER", "مدیر داخلی"
     RANGE_MANAGER = "RANGE_MANAGER", "مدیر رنج"
     AGENT = "AGENT", "کارشناس"
     FINANCE = "FINANCE", "مالی"
 
 
+GROUP_SYSTEM_MANAGER = "SYSTEM_MANAGER"
 GROUP_GENERAL_MANAGER = "GENERAL_MANAGER"
+GROUP_INTERNAL_MANAGER = "INTERNAL_MANAGER"
 GROUP_RANGE_MANAGER = "RANGE_MANAGER"
 GROUP_AGENT = "AGENT"
 GROUP_FINANCE = "FINANCE"
 
 GROUP_ROLE_MAP = {
-    GROUP_GENERAL_MANAGER: "ADMIN",
+    GROUP_SYSTEM_MANAGER: "ADMIN",
+    GROUP_GENERAL_MANAGER: "GENERAL_MANAGER",
+    GROUP_INTERNAL_MANAGER: "INTERNAL_MANAGER",
     GROUP_RANGE_MANAGER: "RANGE_MANAGER",
     GROUP_AGENT: "AGENT",
     GROUP_FINANCE: "FINANCE",
@@ -62,6 +70,11 @@ class User(AbstractUser):
         verbose_name = "کاربر"
         verbose_name_plural = "کاربران"
 
+    def __str__(self):
+        from .names import staff_display_name
+
+        return staff_display_name(self)
+
     @property
     def staff_profile(self):
         return self.consultant_profile
@@ -90,6 +103,7 @@ class User(AbstractUser):
 class RolePermission(models.Model):
     code = models.CharField(max_length=64, unique=True, verbose_name="کد مجوز")
     name = models.CharField(max_length=160, verbose_name="نام مجوز")
+    description = models.TextField(blank=True, default="", verbose_name="توضیح راهنما", help_text="این متن با آیکن راهنما کنار نام مجوز در صفحه مجوزهای CRM نمایش داده می‌شود.")
     group = models.CharField(max_length=80, verbose_name="گروه")
     group_order = models.PositiveSmallIntegerField(default=0, verbose_name="ترتیب گروه")
     sort_order = models.PositiveSmallIntegerField(default=0, verbose_name="ترتیب نمایش")
@@ -129,6 +143,9 @@ class SalesRange(models.Model):
     version = models.PositiveIntegerField(default=1, verbose_name="نسخه")
     legacy_metadata = models.JSONField(default=list, blank=True, verbose_name="سوابق نگاشت")
     name = models.CharField(max_length=120, unique=True, verbose_name="نام رنج")
+    deal_types = models.ManyToManyField("basics.DealType", blank=True, related_name="+", verbose_name="انواع معامله")
+    cities = models.ManyToManyField("basics.City", blank=True, related_name="+", verbose_name="شهرها")
+    districts = models.ManyToManyField("basics.District", blank=True, related_name="+", verbose_name="محله‌ها")
     managers = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
         blank=True,
@@ -244,6 +261,20 @@ class LoginSettings(models.Model):
 
 
 class SmsProviderSettings(models.Model):
+    notification_enabled = models.BooleanField(default=False, verbose_name="فعال‌سازی پیامک اطلاع‌رسانی")
+    notification_public_base_url = models.URLField(blank=True, verbose_name="نشانی سایت برای لینک پیامک", help_text="نشانی کامل دامنه قابل دسترس مشتری؛ بدون مسیر، مانند https://example.com")
+    smsir_assignment_template_id = models.CharField(max_length=64, blank=True, verbose_name="کد قالب SMS.ir — تعیین یا تغییر کارشناس برای مشتری")
+    kavenegar_assignment_template_name = models.CharField(max_length=128, blank=True, verbose_name="نام قالب کاوه‌نگار — تعیین یا تغییر کارشناس برای مشتری")
+    smsir_expert_template_id = models.CharField(max_length=64, blank=True, verbose_name="کد قالب SMS.ir — ارجاع برای کارشناس")
+    kavenegar_expert_template_name = models.CharField(max_length=128, blank=True, verbose_name="نام قالب کاوه‌نگار — ارجاع برای کارشناس")
+    smsir_reception_template_id = models.CharField(max_length=64, blank=True, verbose_name="کد قالب SMS.ir — سرنخ جدید برای کارتابل پذیرش")
+    kavenegar_reception_template_name = models.CharField(max_length=128, blank=True, verbose_name="نام قالب کاوه‌نگار — سرنخ جدید برای کارتابل پذیرش")
+    smsir_listing_template_id = models.CharField(max_length=64, blank=True, verbose_name="کد قالب SMS.ir — ثبت فایل عرضه برای مالک")
+    kavenegar_listing_template_name = models.CharField(max_length=128, blank=True, verbose_name="قالب کاوه‌نگار — ثبت فایل عرضه برای مالک")
+    smsir_negotiation_template_id = models.CharField(max_length=64, blank=True, verbose_name="کد قالب SMS.ir — زمان مذاکره مدیر کل")
+    kavenegar_negotiation_template_name = models.CharField(max_length=128, blank=True, verbose_name="قالب کاوه‌نگار — زمان مذاکره مدیر کل")
+    smsir_share_template_id = models.CharField(max_length=64, blank=True, verbose_name="کد قالب SMS.ir — لینک فایل‌های معرفی‌شده")
+    kavenegar_share_template_name = models.CharField(max_length=128, blank=True, verbose_name="نام قالب کاوه‌نگار — لینک فایل‌های معرفی‌شده")
     smsir_api_key = models.CharField(max_length=1024, blank=True, verbose_name="کلید API اسمس‌دات‌آی‌آر")
     smsir_line_number = models.CharField(
         max_length=32,
@@ -413,3 +444,14 @@ ManagementScope = SalesRange
 
 
 ConsultantProfile = StaffProfile
+
+
+class CRMEntrySettings(models.Model):
+    path = models.CharField(max_length=80, default=new_entry_path)
+    revision = models.UUIDField(default=uuid.uuid4, editable=False)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @classmethod
+    def get_solo(cls):
+        return cls.objects.get_or_create(pk=1)[0]

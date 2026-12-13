@@ -1,3 +1,4 @@
+from apps.common.testing import enter_private_crm
 from datetime import timedelta
 from unittest import mock
 
@@ -43,6 +44,7 @@ User = get_user_model()
 class ConsultantProfileViewSetTests(TestCase):
     def setUp(self):
         self.client = APIClient()
+        enter_private_crm(self.client)
         self.user = User.objects.create_user(
             username="testagent",
             email="agent@example.com",
@@ -67,6 +69,9 @@ class ConsultantProfileViewSetTests(TestCase):
         self.assertEqual(res.data["user"]["email"], "agent@example.com")
 
     def test_patch_me(self):
+        from django.contrib.auth.models import Group, Permission
+        self.user.groups.set([Group.objects.get(name="GENERAL_MANAGER")])
+        Group.objects.get(name="GENERAL_MANAGER").permissions.add(Permission.objects.get(codename="profile.edit"))
         url = reverse("accounts:consultant-me")
         payload = {
             "first_name": "Hassan",
@@ -121,11 +126,12 @@ class ConsultantProfileViewSetTests(TestCase):
         )
         url = reverse("accounts:consultant-detail", args=[other_profile.id])
         res = self.client.patch(url, {"full_name": "Hacked Name"}, format="json")
-        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
 
 
 class ConsultantListAdminVisibilityTests(TestCase):
     def setUp(self):
+        enter_private_crm(self.client)
         self.admin = User.objects.create_user(
             username="paneladmin", password="adminpass123", role=UserRole.ADMIN
         )
@@ -139,6 +145,7 @@ class ConsultantListAdminVisibilityTests(TestCase):
             user=self.admin, full_name="Admin With Profile", branch="شعبه مرکزی"
         )
         self.client_api = APIClient()
+        enter_private_crm(self.client_api)
         self.client_api.force_authenticate(user=self.admin)
 
     def test_list_only_returns_agents(self):
@@ -171,6 +178,7 @@ class ConsultantListAdminVisibilityTests(TestCase):
 
 class AdminProfileApiTests(TestCase):
     def setUp(self):
+        enter_private_crm(self.client)
         self.admin = User.objects.create_user(
             username="bossadmin",
             password="adminpass123",
@@ -182,6 +190,7 @@ class AdminProfileApiTests(TestCase):
             username="regularagent", password="agentpass123", role=UserRole.AGENT
         )
         self.client_api = APIClient()
+        enter_private_crm(self.client_api)
         self.client_api.force_authenticate(user=self.admin)
 
     def test_get_me_auto_creates_admin_profile(self):
@@ -247,6 +256,7 @@ class AdminProfileApiTests(TestCase):
 
 class ConsultantFullDeletionTests(TestCase):
     def setUp(self):
+        enter_private_crm(self.client)
         self.admin = User.objects.create_user(
             username="deleteadmin", password="adminpass123", role=UserRole.ADMIN
         )
@@ -273,6 +283,7 @@ class ConsultantFullDeletionTests(TestCase):
             title="F", contact_name="C", consultant=self.agent, property=self.property,
         )
         self.client_api = APIClient()
+        enter_private_crm(self.client_api)
         self.client_api.force_authenticate(user=self.admin)
 
     def test_delete_archives_consultant_instead_of_hard_deleting(self):
@@ -319,7 +330,7 @@ class ConsultantFullDeletionTests(TestCase):
         res = self.client_api.delete(
             reverse("accounts:consultant-detail", args=[self.profile.id])
         )
-        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
         self.assertTrue(User.objects.filter(pk=self.agent.pk).exists())
 
     def test_non_admin_cannot_create_consultant(self):
@@ -343,7 +354,7 @@ class ConsultantFullDeletionTests(TestCase):
         res = self.client_api.patch(
             reverse("accounts:consultant-me"), {"is_active": False}, format="json"
         )
-        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
         self.profile.refresh_from_db()
         self.assertTrue(self.profile.is_active)
 
@@ -363,6 +374,7 @@ def extract_login_errors(html: str) -> dict:
 
 class ArchivedConsultantLoginTests(TestCase):
     def setUp(self):
+        enter_private_crm(self.client)
         self.agent = User.objects.create_user(
             username="archivedagent", password="agentpass123", role=UserRole.AGENT
         )
@@ -375,7 +387,7 @@ class ArchivedConsultantLoginTests(TestCase):
         )
 
     def _login(self, username, password):
-        return Client().post(
+        return self.client.post(
             "/accounts/login/", {"username": username, "password": password}
         )
 
@@ -408,6 +420,7 @@ class ArchivedConsultantLoginTests(TestCase):
 
     def test_mid_session_archiving_logs_consultant_out(self):
         web = Client()
+        enter_private_crm(web)
         self.assertTrue(web.login(username="archivedagent", password="agentpass123"))
         self.assertEqual(web.get("/").status_code, 200)
 
@@ -434,6 +447,7 @@ class ArchivedConsultantLoginTests(TestCase):
 @override_settings(LOGIN_FAILURE_LIMIT=5, LOGIN_LOCKOUT_SECONDS=600, LOGIN_FAILURE_WINDOW_SECONDS=900)
 class LoginAttemptLockoutTests(TestCase):
     def setUp(self):
+        enter_private_crm(self.client)
         self.user = User.objects.create_user(
             username="limitedagent", password="agentpass123", role=UserRole.AGENT
         )
@@ -442,7 +456,7 @@ class LoginAttemptLockoutTests(TestCase):
         )
 
     def _login(self, username="limitedagent", password="wrongpass"):
-        return Client().post(
+        return self.client.post(
             "/accounts/login/", {"username": username, "password": password}
         )
 
@@ -493,6 +507,7 @@ class LoginAttemptLockoutTests(TestCase):
 
 class LogoutFlowTests(TestCase):
     def setUp(self):
+        enter_private_crm(self.client)
         self.user = User.objects.create_user(
             username="logoutuser",
             password="logoutpass123",
@@ -517,6 +532,7 @@ class LogoutFlowTests(TestCase):
 
     def _logged_in_client(self):
         client = Client(enforce_csrf_checks=True)
+        enter_private_crm(client)
         page = client.get(reverse("accounts:login"))
         token = self._page_csrf_token(page)
         res = client.post(
@@ -552,7 +568,9 @@ class LogoutFlowTests(TestCase):
         self.assertEqual(res["Location"], reverse("accounts:login"))
         follow = client.get("/")
         self.assertEqual(follow.status_code, 302)
-        self.assertTrue(follow["Location"].startswith(reverse("accounts:login")))
+        self.assertIn("_crm_entry_grant", client.session)
+        self.assertNotIn("_auth_user_id", client.session)
+        self.assertEqual(client.get(reverse("accounts:login")).status_code, 200)
 
     def test_logout_with_server_rendered_page_token_succeeds(self):
         client = self._logged_in_client()
@@ -599,6 +617,7 @@ class SmsLoginFlowTests(CacheClearingMixin, TestCase):
     def setUp(self):
         super().setUp()
         self.client = APIClient()
+        enter_private_crm(self.client)
         self.user = User.objects.create_user(
             username="smsagent", password="agentpass123", role=UserRole.AGENT
         )
@@ -777,6 +796,7 @@ class SmsLoginFlowTests(CacheClearingMixin, TestCase):
 
 class SmsProviderFallbackTests(TestCase):
     def setUp(self):
+        enter_private_crm(self.client)
         config = SmsProviderSettings.get_solo()
         config.smsir_api_key = "smsir-key"
         config.smsir_template_id = "12345"
@@ -816,6 +836,7 @@ class SmsProviderFallbackTests(TestCase):
 
 class LoginMethodEnforcementTests(CacheClearingMixin, TestCase):
     def setUp(self):
+        enter_private_crm(self.client)
         super().setUp()
         self.user = User.objects.create_user(
             username="switcher",
@@ -828,7 +849,7 @@ class LoginMethodEnforcementTests(CacheClearingMixin, TestCase):
 
     def test_password_login_blocked_when_sms_active(self):
         set_login_method(LoginMethod.SMS)
-        res = Client().post(
+        res = self.client.post(
             "/accounts/login/", {"username": "switcher", "password": "adminpass123"}
         )
         self.assertEqual(res.status_code, 200)
@@ -837,13 +858,13 @@ class LoginMethodEnforcementTests(CacheClearingMixin, TestCase):
 
     def test_login_page_renders_sms_mode(self):
         set_login_method(LoginMethod.SMS)
-        res = Client().get("/accounts/login/")
+        res = self.client.get("/accounts/login/")
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.context["initial_data"]["loginMethod"], LoginMethod.SMS)
         self.assertIn(b'"loginMethod": "sms"', res.content)
 
     def test_login_page_defaults_to_password_mode(self):
-        res = Client().get("/accounts/login/")
+        res = self.client.get("/accounts/login/")
         self.assertEqual(res.context["initial_data"]["loginMethod"], LoginMethod.PASSWORD)
 
     def test_admin_form_still_allows_password_when_sms_active(self):
@@ -854,7 +875,7 @@ class LoginMethodEnforcementTests(CacheClearingMixin, TestCase):
         self.assertTrue(form.is_valid())
 
     def test_login_options_requires_authentication(self):
-        res = APIClient().get("/accounts/login-options/")
+        res = self.client.get("/accounts/login-options/")
         self.assertEqual(res.status_code, 403)
 
     def test_login_options_endpoint_admin_only(self):
@@ -862,12 +883,14 @@ class LoginMethodEnforcementTests(CacheClearingMixin, TestCase):
             username="agentx", password="agentpass123", role=UserRole.AGENT
         )
         client = APIClient()
+        enter_private_crm(client)
         client.force_authenticate(user=agent)
         res = client.patch("/accounts/login-options/", {"method": "sms"}, format="json")
         self.assertEqual(res.status_code, 403)
 
     def test_login_options_rejects_unknown_method(self):
         client = APIClient()
+        enter_private_crm(client)
         client.force_authenticate(user=self.user)
         res = client.patch("/accounts/login-options/", {"method": "carrier-pigeon"}, format="json")
         self.assertEqual(res.status_code, 400)
@@ -875,6 +898,7 @@ class LoginMethodEnforcementTests(CacheClearingMixin, TestCase):
 
     def test_login_options_roundtrip(self):
         client = APIClient()
+        enter_private_crm(client)
         client.force_authenticate(user=self.user)
         res = client.patch("/accounts/login-options/", {"method": "sms"}, format="json")
         self.assertEqual(res.status_code, 200)
@@ -907,7 +931,9 @@ class SmsAdminTests(TestCase):
             role=UserRole.ADMIN,
         )
         self.client = Client()
+        enter_private_crm(self.client)
         self.client.force_login(self.superuser)
+        enter_private_crm(self.client)
 
     def _provider_payload(self, **overrides):
         payload = {

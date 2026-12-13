@@ -1,3 +1,4 @@
+import { ErrorBoundary } from "./ErrorPage";
 import type { ReactNode } from "react";
 import { ThemeProvider } from "next-themes";
 
@@ -14,7 +15,7 @@ function AppThemeProvider({ children }: AppThemeProviderProps) {
       storageKey="zaminex-theme"
       disableTransitionOnChange
     >
-      {children}
+      <ErrorBoundary>{children}</ErrorBoundary>
     </ThemeProvider>
   );
 }

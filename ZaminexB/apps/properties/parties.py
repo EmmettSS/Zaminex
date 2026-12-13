@@ -45,6 +45,9 @@ def owner_field(field):
 def save_owner_updates(prop):
     if not prop.__dict__.get("_owner_updates"):
         return
+    type(prop).objects.select_for_update().get(pk=prop.pk)
+    from apps.crm.services.ownership_transfer import check_ownership_version
+    check_ownership_version(prop.pk, None)
     from apps.crm.models import Contact, ContactPhone, PropertyParty
     from apps.crm.phones import normalize_phone
 

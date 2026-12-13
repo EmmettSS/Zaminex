@@ -1,0 +1,496 @@
+role,page,state,viewport,result,evidence,remaining
+ranger,property-register?id=11,مرحله عرضه,1440x1000,مشاهده شد,evidence/visual/ranger-supply-1440.png,پنجره‌ها و سایر مراحل
+ranger,property-register?id=11,مرحله عرضه,390x844,مشاهده شد,evidence/visual/ranger-supply-390.png,اسکرول فرم و کنترل‌های باز
+ranger,crm-contacts,فهرست,1440x1000,مشاهده شد,evidence/visual/ranger-contacts-1440.png,جستجو و حالت خالی
+ranger,crm-contacts/12,جزئیات شخص دارای پرونده,1440x1000,مشاهده شد,evidence/visual/ranger-contact-case-1440.png,ویرایش و موبایل
+ranger,crm-contacts/13,جزئیات شخص دارای ملک,1440x1000,مشاهده شد,evidence/visual/ranger-contact-property-1440.png,ویرایش و موبایل
+ranger,crm-contacts,فرم ایجاد و فهرست موبایل,390x844,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/ranger-contacts-top-390.png,ثبت نامعتبر و فرم اعتبارسنجی
+ranger,crm-contacts/13,ویرایش و انصراف,390x844,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/ranger-contact-edit-390.png,ذخیره در مرحله رفتار
+ranger,crm-contacts/13,جستجوی بدون نتیجه و جزئیات انتخاب‌شده,390x844,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/ranger-contact-no-results-390.png,برگشت و حفظ فیلتر
+ranger,inquiry-register,فرم آغاز بدون شخص,390x844,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/ranger-inquiry-top-390.png,حالت‌های دارای درخواست
+ranger,inquiry-register,انتخاب شخص باز,390x844,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/ranger-inquiry-person-dropdown-390.png,انتخاب و حفظ پیش‌نویس
+ranger,inquiry-register,فرم آغاز,1440x1000,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/ranger-inquiry-1440.png,حالت‌های دارای درخواست
+ranger,crm-inquiries,فهرست خالی,1440x1000,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/ranger-inquiries-empty-1440.png,فهرست و جزئیات با داده
+ranger,crm-inquiries,فیلتر نوع معامله انگلیسی,1440x1000,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/ranger-inquiries-english-filter-1440.png,دیگر فیلترها و تقویم باز
+ranger,crm-inquiries,خالی با فیلتر نوع معامله,390x844,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/ranger-inquiries-empty-390.png,داده و جزئیات
+ZaminexAdmin,crm-contacts,فهرست دارای چندین شخص و هشدار مشابهت,1440x1000,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/admin-contacts-1440.png,اعتبارسنجی فرم
+ZaminexAdmin,crm-contacts/12,ویرایش و انصراف,1440x1000,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/admin-contact-edit-1440.png,ویرایش موبایل
+ZaminexAdmin,crm-contacts,فهرست موبایل,390x844,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/admin-contacts-390.png,ویرایش موبایل
+ZaminexAdmin,crm-contacts/12,جستجوی بی‌نتیجه با جزئیات انتخاب‌شده,390x844,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/admin-contacts-no-results-390.png,برگشت و حفظ فیلتر
+ZaminexAdmin,inquiry-register,فرم آغاز و پیش‌نویس شخص انتخاب‌شده,390x844,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/admin-inquiry-top-390.png,حالت‌های دارای درخواست
+ZaminexAdmin,inquiry-register,فرم آغاز,1440x1000,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/admin-inquiry-1440.png,انتخاب شخص و حالت‌های دارای درخواست
+ZaminexAdmin,crm-inquiries,خالی با فیلتر sale,1440x1000,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/admin-inquiries-empty-1440.png,فهرست دارای داده
+ZaminexAdmin,crm-inquiries,خالی با فیلتر sale,390x844,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/admin-inquiries-empty-390.png,جزئیات و سایر فیلترها
+sajjad,crm-contacts,فهرست دو شخص در حوزه مشاور,1440x1000,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/consultant-contacts-1440.png,فرم اعتبارسنجی
+sajjad,crm-contacts/12,ویرایش و انصراف پیش از قطع اتصال,1440x1000,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/consultant-contact-edit-1440.png,خطای ارتباطات همزمان؛ عدم نتیجه‌گیری درباره مجوز
+sajjad,crm-contacts,فرم ایجاد و فهرست موبایل,390x844,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/consultant-contacts-390.png,ویرایش موبایل
+sajjad,crm-contacts/12,پیام قطع اتصال سرور,390x844,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/consultant-offline-message-390.png,دیگر خطاهای شبکه
+sajjad,crm-contacts/12,بازیابی ارتباط و نمایش پرونده مرتبط,390x844,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/consultant-contact-recovered-390.png,ویرایش موبایل
+sajjad,inquiry-register,فرم آغاز,390x844,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/consultant-inquiry-top-390.png,حالت دارای درخواست
+sajjad,inquiry-register,انتخاب شخص بدون نتیجه,390x844,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/consultant-inquiry-no-person-390.png,انتخاب شخص و ادامه مراحل
+sajjad,inquiry-register,فرم آغاز,1440x1000,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/consultant-inquiry-1440.png,حالت دارای درخواست
+sajjad,crm-inquiries,خالی با فیلتر full_mortgage,1440x1000,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/consultant-inquiries-empty-1440.png,فهرست دارای داده
+sajjad,crm-inquiries,خالی با فیلتر full_mortgage,390x844,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/consultant-inquiries-empty-390.png,جزئیات و دیگر فیلترها
+shared-login,accounts/login,صفحه ورود,1440x1000,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/login-1440.png,موبایل و پوسته روشن
+shared-login,accounts/login,بازیابی رمز باز و لغو بدون ارسال,1440x1000,مشاهده شد - پوشش محدود به حالت ثبت‌شده,evidence/visual/login-forgot-1440.png,موبایل و صفحه‌کلید
+sajjad,inquiry-register?id=1,ثبت موفق و ماندن فرم,1440x1000,V10,evidence/visual/consultant-inquiry-created-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+sajjad,crm/inquiries,فهرست دارای درخواست,1440x1000,مشاهده شد,evidence/visual/consultant-inquiries-populated-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+sajjad,crm/inquiries,انتخاب درخواست خود,1440x1000,V11,evidence/visual/consultant-inquiry-detail-contract-denied-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,crm/inquiries,خلاصه پیش از پذیرش,1440x1000,مشاهده شد,evidence/visual/ranger-inquiry-detail-initial-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,inquiry-register?id=1,مشاهده قبلی فرم خالی؛ در بارگذاری تازه تکرار نشد,1440x1000,نیازمند بازتولید,evidence/visual/ranger-existing-inquiry-opens-blank-wizard-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,crm/inbox,سرنخ پیش از پذیرش,1440x1000,مشاهده شد,evidence/visual/ranger-inbox-inquiry-pending-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,crm/inbox,سرنخ پیش از پذیرش,390x844,مشاهده شد,evidence/visual/ranger-inbox-inquiry-pending-390.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,crm/inquiries,خلاصه ارجاع,1440x1000,مشاهده شد,evidence/visual/ranger-inquiry-assignment-summary-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,crm/inquiries,نیاز و بودجه,1440x1000,مشاهده شد,evidence/visual/ranger-inquiry-needs-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,crm/inquiries,شرط افزوده بدون ذخیره,1440x1000,مشاهده شد,evidence/visual/ranger-inquiry-needs-condition-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,crm/inquiries,پیشنهاد خالی,1440x1000,مشاهده شد,evidence/visual/ranger-inquiry-matches-empty-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,crm/inquiries,معرفی خالی,1440x1000,مشاهده شد,evidence/visual/ranger-inquiry-introductions-empty-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,crm/inquiries,بازدید خالی,1440x1000,مشاهده شد,evidence/visual/ranger-inquiry-viewings-empty-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,crm/inquiries,پیگیری خالی,1440x1000,مشاهده شد,evidence/visual/ranger-inquiry-followups-empty-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,crm/inquiries,مذاکره خالی,1440x1000,مشاهده شد,evidence/visual/ranger-inquiry-negotiations-empty-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,crm/inquiries,قرارداد خالی,1440x1000,مشاهده شد,evidence/visual/ranger-inquiry-contracts-empty-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,crm/inquiries,تاریخچه,1440x1000,مشاهده شد,evidence/visual/ranger-inquiry-history-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,crm/inquiries,پنجره کار؛ انصراف,1440x1000,مشاهده شد,evidence/visual/ranger-inquiry-task-modal-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,crm/inquiries,خلاصه بالای صفحه,390x844,مشاهده شد,evidence/visual/ranger-inquiry-summary-top-390.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,crm/inquiries,اقدامات وضعیت,390x844,مشاهده شد,evidence/visual/ranger-inquiry-summary-actions-390.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,crm/inquiries,نیاز با شرط ذخیره‌نشده,390x844,مشاهده شد,evidence/visual/ranger-inquiry-needs-390.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,inquiry-register?id=1,مرحله ارجاع بارگذاری‌شده,1440x1000,مشاهده شد,evidence/visual/ranger-inquiry-assignment-loaded-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,inquiry-register?id=1,تأیید ارجاع,1440x1000,مشاهده شد,evidence/visual/ranger-inquiry-assignment-confirm-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,inquiry-register?id=1,موفقیت با مرحله کهنه,1440x1000,مشاهده شد,evidence/visual/ranger-inquiry-assigned-stale-stage-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ranger,inquiry-register?id=1,مرحله پس از تازه‌سازی,1440x1000,مشاهده شد,evidence/visual/ranger-inquiry-after-refresh-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+sajjad,inquiry-register?id=1,ارجاع به خود؛ خطای مجوز,1440x1000,V11,evidence/visual/consultant-assigned-inquiry-wizard-denied-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ZaminexAdmin,inquiry-register?id=1,انتظار پذیرش مشاور,1440x1000,مشاهده شد,evidence/visual/admin-inquiry-await-consultant-1440.png,حالت‌های دارای رکورد و خطا؛ تکمیل مقایسه نقش‌ها
+ZaminexAdmin,crm/inquiries/1,خلاصه,1440x1000,مشاهده شد,evidence/visual/admin-inquiry-summary-1440.png,موبایل و حالت‌های پر؛ مجوز ذخیره بررسی نشده
+ZaminexAdmin,crm/inquiries/1,نیاز و بودجه,1440x1000,مشاهده شد,evidence/visual/admin-inquiry-needs-1440.png,موبایل و حالت‌های پر؛ مجوز ذخیره بررسی نشده
+ZaminexAdmin,crm/inquiries/1,پیشنهادهای تطبیق صفر,1440x1000,مشاهده شد,evidence/visual/admin-inquiry-matches-1440.png,موبایل و حالت‌های پر؛ مجوز ذخیره بررسی نشده
+ZaminexAdmin,crm/inquiries/1,معرفی خالی,1440x1000,مشاهده شد,evidence/visual/admin-inquiry-introductions-1440.png,موبایل و حالت‌های پر؛ مجوز ذخیره بررسی نشده
+ZaminexAdmin,crm/inquiries/1,بازدید خالی,1440x1000,مشاهده شد,evidence/visual/admin-inquiry-viewings-1440.png,موبایل و حالت‌های پر؛ مجوز ذخیره بررسی نشده
+ZaminexAdmin,crm/inquiries/1,فرم پیگیری,1440x1000,مشاهده شد,evidence/visual/admin-inquiry-followups-1440.png,موبایل و حالت‌های پر؛ مجوز ذخیره بررسی نشده
+ZaminexAdmin,crm/inquiries/1,مذاکره خالی,1440x1000,مشاهده شد,evidence/visual/admin-inquiry-negotiations-1440.png,موبایل و حالت‌های پر؛ مجوز ذخیره بررسی نشده
+ZaminexAdmin,crm/inquiries/1,قرارداد خالی,1440x1000,مشاهده شد,evidence/visual/admin-inquiry-contracts-1440.png,موبایل و حالت‌های پر؛ مجوز ذخیره بررسی نشده
+ZaminexAdmin,crm/inquiries/1,تاریخچه,1440x1000,مشاهده شد,evidence/visual/admin-inquiry-history-1440.png,موبایل و حالت‌های پر؛ مجوز ذخیره بررسی نشده
+sajjad,crm/inbox,پذیرش در انتظار,1440x1000,مشاهده شد,evidence/visual/consultant-inquiry-inbox-pending-1440.png,مقایسه دو مدیر؛ ذخیره و ویرایش وظیفه؛ دسترسی صفحه‌کلید
+sajjad,crm/inbox,پذیرش موفق و حذف کارت,1440x1000,مشاهده شد,evidence/visual/consultant-inquiry-inbox-accepted-1440.png,مقایسه دو مدیر؛ ذخیره و ویرایش وظیفه؛ دسترسی صفحه‌کلید
+sajjad,inquiry-register?id=1,پس از پذیرش؛ خطای قرارداد,1440x1000,مشاهده شد,evidence/visual/consultant-inquiry-after-accept-denied-1440.png,مقایسه دو مدیر؛ ذخیره و ویرایش وظیفه؛ دسترسی صفحه‌کلید
+sajjad,consultant/dashboard,داشبورد پس از پذیرش,1440x1000,مشاهده شد,evidence/visual/consultant-dashboard-after-inquiry-1440.png,مقایسه دو مدیر؛ ذخیره و ویرایش وظیفه؛ دسترسی صفحه‌کلید
+sajjad,my-tasks,فهرست همه,1440x1000,مشاهده شد,evidence/visual/consultant-workspace-default-1440.png,مقایسه دو مدیر؛ ذخیره و ویرایش وظیفه؛ دسترسی صفحه‌کلید
+sajjad,my-tasks,در انتظار خالی,1440x1000,مشاهده شد,evidence/visual/consultant-tasks-pending-empty-1440.png,مقایسه دو مدیر؛ ذخیره و ویرایش وظیفه؛ دسترسی صفحه‌کلید
+sajjad,my-tasks,در حال انجام خالی,1440x1000,مشاهده شد,evidence/visual/consultant-tasks-progress-empty-1440.png,مقایسه دو مدیر؛ ذخیره و ویرایش وظیفه؛ دسترسی صفحه‌کلید
+sajjad,my-tasks?view=board,تخته,1440x1000,مشاهده شد,evidence/visual/consultant-tasks-board-1440.png,مقایسه دو مدیر؛ ذخیره و ویرایش وظیفه؛ دسترسی صفحه‌کلید
+sajjad,my-tasks?view=board,فرم ایجاد؛ انصراف,1440x1000,مشاهده شد,evidence/visual/consultant-task-create-modal-1440.png,مقایسه دو مدیر؛ ذخیره و ویرایش وظیفه؛ دسترسی صفحه‌کلید
+sajjad,my-tasks?view=calendar,تقویم,1440x1000,مشاهده شد,evidence/visual/consultant-tasks-calendar-1440.png,مقایسه دو مدیر؛ ذخیره و ویرایش وظیفه؛ دسترسی صفحه‌کلید
+sajjad,my-tasks?view=calendar,پنجره روز؛ Escape بی‌اثر,1440x1000,مشاهده شد,evidence/visual/consultant-tasks-calendar-day-1440.png,مقایسه دو مدیر؛ ذخیره و ویرایش وظیفه؛ دسترسی صفحه‌کلید
+sajjad,my-tasks?view=calendar,پنجره روز؛ بستن ضربدر,390x844,مشاهده شد,evidence/visual/consultant-tasks-calendar-day-390.png,مقایسه دو مدیر؛ ذخیره و ویرایش وظیفه؛ دسترسی صفحه‌کلید
+sajjad,my-tasks?view=calendar,تقویم موبایل,390x844,مشاهده شد,evidence/visual/consultant-tasks-calendar-390.png,مقایسه دو مدیر؛ ذخیره و ویرایش وظیفه؛ دسترسی صفحه‌کلید
+sajjad,my-tasks?view=board,تخته موبایل,390x844,مشاهده شد,evidence/visual/consultant-tasks-board-390.png,مقایسه دو مدیر؛ ذخیره و ویرایش وظیفه؛ دسترسی صفحه‌کلید
+sajjad,my-tasks?view=board,تلاش جابه‌جایی افقی,390x844,مشاهده شد,evidence/visual/consultant-tasks-board-scrolled-390.png,مقایسه دو مدیر؛ ذخیره و ویرایش وظیفه؛ دسترسی صفحه‌کلید
+sajjad,my-tasks,فهرست موبایل,390x844,مشاهده شد,evidence/visual/consultant-tasks-list-390.png,مقایسه دو مدیر؛ ذخیره و ویرایش وظیفه؛ دسترسی صفحه‌کلید
+ranger,dashboard,داشبورد,1440x1000,مشاهده شد,evidence/visual/ranger-dashboard-1440.png,کلیک شاخص‌ها؛ خطا؛ فرم ذخیره؛ صفحه‌کلید
+ranger,dashboard,داشبورد,390x844,مشاهده شد,evidence/visual/ranger-dashboard-390.png,کلیک شاخص‌ها؛ خطا؛ فرم ذخیره؛ صفحه‌کلید
+ranger,my-tasks,فهرست شخصی,1440x1000,مشاهده شد,evidence/visual/ranger-tasks-list-1440.png,کلیک شاخص‌ها؛ خطا؛ فرم ذخیره؛ صفحه‌کلید
+ranger,my-tasks,فهرست شخصی,390x844,مشاهده شد,evidence/visual/ranger-tasks-list-390.png,کلیک شاخص‌ها؛ خطا؛ فرم ذخیره؛ صفحه‌کلید
+ranger,my-tasks,تخته تیم,1440x1000,مشاهده شد,evidence/visual/ranger-tasks-board-team-1440.png,کلیک شاخص‌ها؛ خطا؛ فرم ذخیره؛ صفحه‌کلید
+ranger,my-tasks,تخته تیم,390x844,مشاهده شد,evidence/visual/ranger-tasks-board-390.png,کلیک شاخص‌ها؛ خطا؛ فرم ذخیره؛ صفحه‌کلید
+ranger,my-tasks,تقویم,1440x1000,مشاهده شد,evidence/visual/ranger-tasks-calendar-1440.png,کلیک شاخص‌ها؛ خطا؛ فرم ذخیره؛ صفحه‌کلید
+ranger,my-tasks,تقویم,390x844,مشاهده شد,evidence/visual/ranger-tasks-calendar-390.png,کلیک شاخص‌ها؛ خطا؛ فرم ذخیره؛ صفحه‌کلید
+ZaminexAdmin,dashboard,داشبورد,1440x1000,مشاهده شد,evidence/visual/admin-dashboard-1440.png,کلیک شاخص‌ها؛ خطا؛ فرم ذخیره؛ صفحه‌کلید
+ZaminexAdmin,dashboard,داشبورد,390x844,مشاهده شد,evidence/visual/admin-dashboard-390.png,کلیک شاخص‌ها؛ خطا؛ فرم ذخیره؛ صفحه‌کلید
+ZaminexAdmin,my-tasks,فهرست شخصی,1440x1000,مشاهده شد,evidence/visual/admin-tasks-list-1440.png,کلیک شاخص‌ها؛ خطا؛ فرم ذخیره؛ صفحه‌کلید
+ZaminexAdmin,my-tasks,فهرست شخصی,390x844,مشاهده شد,evidence/visual/admin-tasks-list-390.png,کلیک شاخص‌ها؛ خطا؛ فرم ذخیره؛ صفحه‌کلید
+ZaminexAdmin,my-tasks,تخته تیم,1440x1000,مشاهده شد,evidence/visual/admin-tasks-board-1440.png,کلیک شاخص‌ها؛ خطا؛ فرم ذخیره؛ صفحه‌کلید
+ZaminexAdmin,my-tasks,تخته تیم,390x844,مشاهده شد,evidence/visual/admin-tasks-board-390.png,کلیک شاخص‌ها؛ خطا؛ فرم ذخیره؛ صفحه‌کلید
+ZaminexAdmin,my-tasks,تقویم,1440x1000,مشاهده شد,evidence/visual/admin-tasks-calendar-1440.png,کلیک شاخص‌ها؛ خطا؛ فرم ذخیره؛ صفحه‌کلید
+ZaminexAdmin,my-tasks,تقویم,390x844,مشاهده شد,evidence/visual/admin-tasks-calendar-390.png,کلیک شاخص‌ها؛ خطا؛ فرم ذخیره؛ صفحه‌کلید
+ranger,my-tasks?view=board,فیلترهای پیشرفته,1440x1000,باز شد بدون اعمال,evidence/visual/ranger-tasks-filters-1440.png,اعمال فیلتر و حفظ دامنه
+ZaminexAdmin,activity,اعلان خالی با عدد تب ۱,1440x1000,مشاهده شد,evidence/visual/admin-activity-notifications-1440.png,بازه و نوع دیگر؛ دو نقش دیگر
+ZaminexAdmin,activity,سوابق فعالیت,1440x1000,مشاهده شد,evidence/visual/admin-activity-history-1440.png,بازه و نوع دیگر؛ دو نقش دیگر
+ZaminexAdmin,activity,سوابق موبایل,390x844,مشاهده شد,evidence/visual/admin-activity-history-390.png,بازه و نوع دیگر؛ دو نقش دیگر
+ZaminexAdmin,activity,فیلتر تکمیل خالی,1440x1000,مشاهده شد,evidence/visual/admin-activity-filter-empty-1440.png,بازه دیگر اعلان؛ پیگیری دو مدیر؛ تکمیل و بایگانی داده آزمایشی
+ZaminexAdmin,activity,اعلان بدون آغاز بازه,1440x1000,مشاهده شد,evidence/visual/admin-notifications-no-start-date-1440.png,بازه دیگر اعلان؛ پیگیری دو مدیر؛ تکمیل و بایگانی داده آزمایشی
+ranger,activity,اعلان‌های آزمایشی,1440x1000,مشاهده شد,evidence/visual/ranger-notifications-1440.png,بازه دیگر اعلان؛ پیگیری دو مدیر؛ تکمیل و بایگانی داده آزمایشی
+ranger,activity,سوابق تیم,1440x1000,مشاهده شد,evidence/visual/ranger-activity-history-1440.png,بازه دیگر اعلان؛ پیگیری دو مدیر؛ تکمیل و بایگانی داده آزمایشی
+ranger,activity,سوابق موبایل,390x844,مشاهده شد,evidence/visual/ranger-activity-history-390.png,بازه دیگر اعلان؛ پیگیری دو مدیر؛ تکمیل و بایگانی داده آزمایشی
+ranger,activity,اعلان موبایل,390x844,مشاهده شد,evidence/visual/ranger-notifications-390.png,بازه دیگر اعلان؛ پیگیری دو مدیر؛ تکمیل و بایگانی داده آزمایشی
+sajjad,dashboard,منوی فاقد صفحه سوابق,1440x1000,مشاهده شد,evidence/visual/consultant-nav-without-activity-1440.png,بازه دیگر اعلان؛ پیگیری دو مدیر؛ تکمیل و بایگانی داده آزمایشی
+sajjad,activity,مسیر مستقیم هدایت به داشبورد,1440x1000,مشاهده شد,evidence/visual/consultant-notifications-direct-1440.png,بازه دیگر اعلان؛ پیگیری دو مدیر؛ تکمیل و بایگانی داده آزمایشی
+sajjad,dashboard,زنگ اعلان خالی,1440x1000,مشاهده شد,evidence/visual/consultant-notification-bell-empty-1440.png,بازه دیگر اعلان؛ پیگیری دو مدیر؛ تکمیل و بایگانی داده آزمایشی
+sajjad,my-follow-ups,حالت خالی,1440x1000,مشاهده شد,evidence/visual/consultant-followups-empty-1440.png,بازه دیگر اعلان؛ پیگیری دو مدیر؛ تکمیل و بایگانی داده آزمایشی
+sajjad,follow-ups/new,ثبت خالی و اعتبارسنجی,1440x1000,مشاهده شد,evidence/visual/consultant-followup-required-1440.png,بازه دیگر اعلان؛ پیگیری دو مدیر؛ تکمیل و بایگانی داده آزمایشی
+sajjad,follow-ups/new,فرم موبایل,390x844,مشاهده شد,evidence/visual/consultant-followup-new-390.png,بازه دیگر اعلان؛ پیگیری دو مدیر؛ تکمیل و بایگانی داده آزمایشی
+sajjad,my-follow-ups,ثبت موفق ساعت 00:00,1440x1000,مشاهده شد,evidence/visual/consultant-followup-created-1440.png,بازه دیگر اعلان؛ پیگیری دو مدیر؛ تکمیل و بایگانی داده آزمایشی
+sajjad,follow-ups/15/edit,ساعت 03:30؛ لغو بدون ذخیره,1440x1000,مشاهده شد,evidence/visual/consultant-followup-edit-time-0330-1440.png,بازه دیگر اعلان؛ پیگیری دو مدیر؛ تکمیل و بایگانی داده آزمایشی
+sajjad,my-follow-ups,کارت ثبت‌شده موبایل,390x844,مشاهده شد,evidence/visual/consultant-followup-created-390.png,بازه دیگر اعلان؛ پیگیری دو مدیر؛ تکمیل و بایگانی داده آزمایشی
+ranger,my-follow-ups,شخصی خالی,1440x1000,مشاهده شد,evidence/visual/ranger-my-followups-1440.png,بازدید دو مدیر و موبایل؛ بازیابی بایگانی؛ بررسی علت کدی بعداً
+ranger,follow-ups,تیمی دارای پیگیری,1440x1000,مشاهده شد,evidence/visual/ranger-team-followups-1440.png,بازدید دو مدیر و موبایل؛ بازیابی بایگانی؛ بررسی علت کدی بعداً
+ranger,follow-ups,تیمی موبایل,390x844,مشاهده شد,evidence/visual/ranger-team-followups-390.png,بازدید دو مدیر و موبایل؛ بازیابی بایگانی؛ بررسی علت کدی بعداً
+ranger,follow-ups/15/edit,ساعت 03:30؛ لغو,1440x1000,مشاهده شد,evidence/visual/ranger-followup-edit-1440.png,بازدید دو مدیر و موبایل؛ بازیابی بایگانی؛ بررسی علت کدی بعداً
+ZaminexAdmin,follow-ups,فهرست همه,1440x1000,مشاهده شد,evidence/visual/admin-followups-1440.png,بازدید دو مدیر و موبایل؛ بازیابی بایگانی؛ بررسی علت کدی بعداً
+ZaminexAdmin,follow-ups/15/edit,ویرایش ساعت 03:30؛ لغو,1440x1000,مشاهده شد,evidence/visual/admin-followup-edit-1440.png,بازدید دو مدیر و موبایل؛ بازیابی بایگانی؛ بررسی علت کدی بعداً
+ZaminexAdmin,follow-ups/15/edit,فرم موبایل,390x844,مشاهده شد,evidence/visual/admin-followup-edit-390.png,بازدید دو مدیر و موبایل؛ بازیابی بایگانی؛ بررسی علت کدی بعداً
+ZaminexAdmin,follow-ups,فهرست موبایل,390x844,مشاهده شد,evidence/visual/admin-followups-390.png,بازدید دو مدیر و موبایل؛ بازیابی بایگانی؛ بررسی علت کدی بعداً
+sajjad,my-follow-ups,تکمیل موفق,1440x1000,مشاهده شد,evidence/visual/consultant-followup-completed-1440.png,بازدید دو مدیر و موبایل؛ بازیابی بایگانی؛ بررسی علت کدی بعداً
+sajjad,my-follow-ups,اقدامات پس از تکمیل,1440x1000,مشاهده شد,evidence/visual/consultant-followup-completed-actions-1440.png,بازدید دو مدیر و موبایل؛ بازیابی بایگانی؛ بررسی علت کدی بعداً
+sajjad,my-follow-ups,بایگانی موفق و خالی,1440x1000,مشاهده شد,evidence/visual/consultant-followup-archived-1440.png,بازدید دو مدیر و موبایل؛ بازیابی بایگانی؛ بررسی علت کدی بعداً
+sajjad,crm/viewings,تقویم اولیه سال نادرست,1440x1000,مشاهده شد,evidence/visual/consultant-viewings-empty-1440.png,بازدید دو مدیر و موبایل؛ بازیابی بایگانی؛ بررسی علت کدی بعداً
+sajjad,crm/viewings,انتخاب روز ۹؛ سال نادرست,1440x1000,مشاهده شد,evidence/visual/consultant-viewings-day9-wrong-year-1440.png,بازدید دو مدیر و موبایل؛ بازیابی بایگانی؛ بررسی علت کدی بعداً
+sajjad,crm/introductions,حالت خالی,1440x1000,مشاهده شد,evidence/visual/consultant-introductions-empty-1440.png,معرفی دارای داده؛ بازخورد و بستن
+sajjad,crm/viewings,تقویم خالی؛ عنوان سال نادرست,390x844,مشاهده شد,evidence/visual/consultant-viewings-390.png,ثبت بازدید و نتیجه؛ صفحه‌کلید
+sajjad,crm/introductions,حالت خالی,390x844,مشاهده شد,evidence/visual/consultant-introductions-empty-390.png,معرفی دارای داده؛ بازخورد و بستن
+ranger,crm/viewings,تقویم خالی؛ عنوان سال نادرست,1440x1000,مشاهده شد,evidence/visual/ranger-viewings-1440.png,ثبت بازدید و نتیجه؛ صفحه‌کلید
+ranger,crm/introductions,حالت خالی,1440x1000,مشاهده شد,evidence/visual/ranger-introductions-empty-1440.png,معرفی دارای داده؛ بازخورد و بستن
+ranger,crm/viewings,تقویم خالی؛ عنوان سال نادرست,390x844,مشاهده شد,evidence/visual/ranger-viewings-390.png,ثبت بازدید و نتیجه؛ صفحه‌کلید
+ranger,crm/introductions,حالت خالی,390x844,مشاهده شد,evidence/visual/ranger-introductions-empty-390.png,معرفی دارای داده؛ بازخورد و بستن
+ZaminexAdmin,crm/viewings,تقویم خالی؛ عنوان سال نادرست,1440x1000,مشاهده شد,evidence/visual/admin-viewings-1440.png,ثبت بازدید و نتیجه؛ صفحه‌کلید
+ZaminexAdmin,crm/introductions,حالت خالی,1440x1000,مشاهده شد,evidence/visual/admin-introductions-empty-1440.png,معرفی دارای داده؛ بازخورد و بستن
+ZaminexAdmin,crm/viewings,تقویم خالی؛ عنوان سال نادرست,390x844,مشاهده شد,evidence/visual/admin-viewings-390.png,ثبت بازدید و نتیجه؛ صفحه‌کلید
+ZaminexAdmin,crm/introductions,حالت خالی,390x844,مشاهده شد,evidence/visual/admin-introductions-empty-390.png,معرفی دارای داده؛ بازخورد و بستن
+ZaminexAdmin,tickets/received,صندوق خالی,1440x1000,مشاهده شد,evidence/visual/admin-tickets-list-1440.png,دو نقش دیگر؛ جزئیات و فیلتر؛ ارسال انجام نشده
+ZaminexAdmin,tickets/all,چهار تیکت؛ فهرست فقط,1440x1000,مشاهده شد,evidence/visual/admin-tickets-all-1440.png,دو نقش دیگر؛ جزئیات و فیلتر؛ ارسال انجام نشده
+ZaminexAdmin,tickets/new,فرم ایجاد؛ بدون ارسال,1440x1000,مشاهده شد,evidence/visual/admin-ticket-new-1440.png,دو نقش دیگر؛ جزئیات و فیلتر؛ ارسال انجام نشده
+ZaminexAdmin,tickets/new,موضوع پیگیری؛ فرم موبایل؛ لغو,390x844,مشاهده شد,evidence/visual/admin-ticket-new-390.png,دو نقش دیگر؛ جزئیات و فیلتر؛ ارسال انجام نشده
+ranger,tickets/received,صندوق خالی,1440x1000,مشاهده شد,evidence/visual/ranger-tickets-received-1440.png,تیکت پر و جزئیات؛ مذاکره دو مدیر و داده پر؛ مجوزها در مرحله کد
+ranger,tickets/received,فیلترها باز بدون اعمال,1440x1000,مشاهده شد,evidence/visual/ranger-tickets-filters-1440.png,تیکت پر و جزئیات؛ مذاکره دو مدیر و داده پر؛ مجوزها در مرحله کد
+ranger,tickets/new,فرم ایجاد,1440x1000,مشاهده شد,evidence/visual/ranger-ticket-new-1440.png,تیکت پر و جزئیات؛ مذاکره دو مدیر و داده پر؛ مجوزها در مرحله کد
+ranger,tickets/new,انتخاب ملک آزمایشی,1440x1000,مشاهده شد,evidence/visual/ranger-ticket-test-property-1440.png,تیکت پر و جزئیات؛ مذاکره دو مدیر و داده پر؛ مجوزها در مرحله کد
+ranger,tickets/new,فرم موبایل؛ لغو,390x844,مشاهده شد,evidence/visual/ranger-ticket-new-390.png,تیکت پر و جزئیات؛ مذاکره دو مدیر و داده پر؛ مجوزها در مرحله کد
+sajjad,tickets/received,صندوق خالی,1440x1000,مشاهده شد,evidence/visual/consultant-tickets-received-1440.png,تیکت پر و جزئیات؛ مذاکره دو مدیر و داده پر؛ مجوزها در مرحله کد
+sajjad,tickets/new,فرم ایجاد,1440x1000,مشاهده شد,evidence/visual/consultant-ticket-new-1440.png,تیکت پر و جزئیات؛ مذاکره دو مدیر و داده پر؛ مجوزها در مرحله کد
+sajjad,tickets/new,گزینه‌های رکورد وظیفه,1440x1000,مشاهده شد,evidence/visual/consultant-ticket-record-choices-1440.png,تیکت پر و جزئیات؛ مذاکره دو مدیر و داده پر؛ مجوزها در مرحله کد
+sajjad,tickets/new,گزینه‌های گیرنده بدون انتخاب,1440x1000,مشاهده شد,evidence/visual/consultant-ticket-recipients-1440.png,تیکت پر و جزئیات؛ مذاکره دو مدیر و داده پر؛ مجوزها در مرحله کد
+sajjad,tickets/new,فرم موبایل؛ لغو,390x844,مشاهده شد,evidence/visual/consultant-ticket-new-390.png,تیکت پر و جزئیات؛ مذاکره دو مدیر و داده پر؛ مجوزها در مرحله کد
+sajjad,crm/deals,مذاکره خالی,1440x1000,مشاهده شد,evidence/visual/consultant-negotiations-1440.png,تیکت پر و جزئیات؛ مذاکره دو مدیر و داده پر؛ مجوزها در مرحله کد
+sajjad,crm/deals,مذاکره خالی موبایل,390x844,مشاهده شد,evidence/visual/consultant-negotiations-390.png,تیکت پر و جزئیات؛ مذاکره دو مدیر و داده پر؛ مجوزها در مرحله کد
+ranger,crm/deals,مذاکرات خالی,1440x1000,مشاهده شد,evidence/visual/ranger-negotiations-1440.png,گردش دارای داده؛ فیلترها؛ دسترسی مشاور؛ گزارش رنج تب‌های دیگر
+ranger,crm/deals,مذاکرات موبایل,390x844,مشاهده شد,evidence/visual/ranger-negotiations-390.png,گردش دارای داده؛ فیلترها؛ دسترسی مشاور؛ گزارش رنج تب‌های دیگر
+ranger,crm/finance,عدم مجوز و صفرهای همزمان,1440x1000,مشاهده شد,evidence/visual/ranger-finance-empty-1440.png,گردش دارای داده؛ فیلترها؛ دسترسی مشاور؛ گزارش رنج تب‌های دیگر
+ranger,crm/reports,گزارش پیش‌فرض تیم,1440x1000,مشاهده شد,evidence/visual/ranger-reports-1440.png,گردش دارای داده؛ فیلترها؛ دسترسی مشاور؛ گزارش رنج تب‌های دیگر
+ZaminexAdmin,crm/deals,مذاکرات خالی,1440x1000,مشاهده شد,evidence/visual/admin-negotiations-1440.png,گردش دارای داده؛ فیلترها؛ دسترسی مشاور؛ گزارش رنج تب‌های دیگر
+ZaminexAdmin,crm/deals,مذاکرات موبایل,390x844,مشاهده شد,evidence/visual/admin-negotiations-390.png,گردش دارای داده؛ فیلترها؛ دسترسی مشاور؛ گزارش رنج تب‌های دیگر
+ZaminexAdmin,crm/finance,مالی خالی بدون خطای مجوز,1440x1000,مشاهده شد,evidence/visual/admin-finance-1440.png,گردش دارای داده؛ فیلترها؛ دسترسی مشاور؛ گزارش رنج تب‌های دیگر
+ZaminexAdmin,crm/finance,مالی موبایل,390x844,مشاهده شد,evidence/visual/admin-finance-390.png,گردش دارای داده؛ فیلترها؛ دسترسی مشاور؛ گزارش رنج تب‌های دیگر
+ZaminexAdmin,crm/reports,تبدیل پیش‌فرض,1440x1000,مشاهده شد,evidence/visual/admin-reports-default-1440.png,گردش دارای داده؛ فیلترها؛ دسترسی مشاور؛ گزارش رنج تب‌های دیگر
+ZaminexAdmin,crm/reports,عملکرد مشاور,1440x1000,مشاهده شد,evidence/visual/admin-report-performance-1440.png,گردش دارای داده؛ فیلترها؛ دسترسی مشاور؛ گزارش رنج تب‌های دیگر
+ZaminexAdmin,crm/reports,فایل‌های متوقف,1440x1000,مشاهده شد,evidence/visual/admin-report-stalled-1440.png,گردش دارای داده؛ فیلترها؛ دسترسی مشاور؛ گزارش رنج تب‌های دیگر
+ZaminexAdmin,crm/reports,مذاکرات و قرارداد,1440x1000,مشاهده شد,evidence/visual/admin-report-deals-1440.png,گردش دارای داده؛ فیلترها؛ دسترسی مشاور؛ گزارش رنج تب‌های دیگر
+ZaminexAdmin,crm/reports,مالی,1440x1000,مشاهده شد,evidence/visual/admin-report-finance-1440.png,گردش دارای داده؛ فیلترها؛ دسترسی مشاور؛ گزارش رنج تب‌های دیگر
+ZaminexAdmin,crm/reports,مالی موبایل,390x844,مشاهده شد,evidence/visual/admin-report-finance-390.png,گردش دارای داده؛ فیلترها؛ دسترسی مشاور؛ گزارش رنج تب‌های دیگر
+ZaminexAdmin,properties,فهرست ۱۱ رکورد,1440x1000,مشاهده شد,evidence/visual/admin-properties-list-1440.png,فیلتر، جدول، صفحه‌بندی و دو نقش دیگر
+ZaminexAdmin,properties/24,detail,1440x1000,مشاهده شد,evidence/visual/admin-property-detail-1440.png,سایر تب‌ها با دو نقش؛ ویرایش بدون ذخیره؛ اقدامات و موبایل
+ZaminexAdmin,properties/24,owners,1440x1000,مشاهده شد,evidence/visual/admin-property-owners-1440.png,سایر تب‌ها با دو نقش؛ ویرایش بدون ذخیره؛ اقدامات و موبایل
+ZaminexAdmin,properties/24,files,1440x1000,مشاهده شد,evidence/visual/admin-property-files-1440.png,سایر تب‌ها با دو نقش؛ ویرایش بدون ذخیره؛ اقدامات و موبایل
+ZaminexAdmin,properties/24,gallery,1440x1000,مشاهده شد,evidence/visual/admin-property-gallery-1440.png,سایر تب‌ها با دو نقش؛ ویرایش بدون ذخیره؛ اقدامات و موبایل
+ZaminexAdmin,properties/24,tasks,1440x1000,مشاهده شد,evidence/visual/admin-property-tasks-1440.png,سایر تب‌ها با دو نقش؛ ویرایش بدون ذخیره؛ اقدامات و موبایل
+ZaminexAdmin,properties/24,followups,1440x1000,مشاهده شد,evidence/visual/admin-property-followups-1440.png,سایر تب‌ها با دو نقش؛ ویرایش بدون ذخیره؛ اقدامات و موبایل
+ZaminexAdmin,properties/24,appraisal,1440x1000,مشاهده شد,evidence/visual/admin-property-appraisal-1440.png,سایر تب‌ها با دو نقش؛ ویرایش بدون ذخیره؛ اقدامات و موبایل
+ZaminexAdmin,properties/24,history,1440x1000,مشاهده شد,evidence/visual/admin-property-history-1440.png,سایر تب‌ها با دو نقش؛ ویرایش بدون ذخیره؛ اقدامات و موبایل
+ZaminexAdmin,properties/24,tickets,1440x1000,مشاهده شد,evidence/visual/admin-property-tickets-1440.png,سایر تب‌ها با دو نقش؛ ویرایش بدون ذخیره؛ اقدامات و موبایل
+ranger,properties/24,overview,1440x1000,مشاهده شد,evidence/visual/ranger-property-overview-1440.png,سایر تب‌ها با دو نقش؛ ویرایش بدون ذخیره؛ اقدامات و موبایل
+ranger,properties/24,owners,1440x1000,مشاهده شد,evidence/visual/ranger-property-owners-1440.png,سایر تب‌ها با دو نقش؛ ویرایش بدون ذخیره؛ اقدامات و موبایل
+ranger,properties/24,files,1440x1000,مشاهده شد,evidence/visual/ranger-property-files-1440.png,سایر تب‌ها با دو نقش؛ ویرایش بدون ذخیره؛ اقدامات و موبایل
+ranger,properties/24,history,1440x1000,مشاهده شد,evidence/visual/ranger-property-history-1440.png,سایر تب‌ها با دو نقش؛ ویرایش بدون ذخیره؛ اقدامات و موبایل
+sajjad,properties/24,overview,1440x1000,مشاهده شد,evidence/visual/consultant-property-overview-1440.png,سایر تب‌ها با دو نقش؛ ویرایش بدون ذخیره؛ اقدامات و موبایل
+sajjad,properties/24,owners,1440x1000,مشاهده شد,evidence/visual/consultant-property-owners-1440.png,سایر تب‌ها با دو نقش؛ ویرایش بدون ذخیره؛ اقدامات و موبایل
+sajjad,properties/24,files,1440x1000,مشاهده شد,evidence/visual/consultant-property-files-1440.png,سایر تب‌ها با دو نقش؛ ویرایش بدون ذخیره؛ اقدامات و موبایل
+sajjad,properties/24,history,1440x1000,مشاهده شد,evidence/visual/consultant-property-history-1440.png,سایر تب‌ها با دو نقش؛ ویرایش بدون ذخیره؛ اقدامات و موبایل
+ZaminexAdmin,properties/24,history موبایل,390x844,مشاهده شد,evidence/visual/admin-property-history-390.png,دو نقش دیگر موبایل
+ZaminexAdmin,properties/24,overview موبایل,390x844,مشاهده شد,evidence/visual/admin-property-overview-390.png,دو نقش دیگر موبایل
+sajjad,crm/finance,ورود مستقیم؛ هدایت داشبورد,1440x1000,مشاهده شد,evidence/visual/consultant-finance-direct-1440.png,مجوز API در مرحله کد
+sajjad,crm/reports,ورود مستقیم؛ هدایت داشبورد,1440x1000,مشاهده شد,evidence/visual/consultant-reports-direct-1440.png,مجوز API در مرحله کد
+sajjad,property-files,فهرست پیش‌نویس,1440x1000,مشاهده شد,evidence/visual/consultant-listings-1440.png,دو مدیر؛ جزئیات اکسپلور؛ دستیار؛ موبایل عرضه
+sajjad,property-files/27,جزئیات پیش‌نویس,1440x1000,مشاهده شد,evidence/visual/consultant-listing-detail-1440.png,دو مدیر؛ جزئیات اکسپلور؛ دستیار؛ موبایل عرضه
+sajjad,property-files/27/edit,اطلاعات پایه,1440x1000,مشاهده شد,evidence/visual/consultant-listing-edit-1440.png,دو مدیر؛ جزئیات اکسپلور؛ دستیار؛ موبایل عرضه
+sajjad,property-files/27/edit,معامله با قیمت خالی,1440x1000,مشاهده شد,evidence/visual/consultant-listing-edit-transaction-1440.png,دو مدیر؛ جزئیات اکسپلور؛ دستیار؛ موبایل عرضه
+sajjad,property-files/27/edit,مرحله انتشار؛ بدون ثبت,1440x1000,مشاهده شد,evidence/visual/consultant-listing-edit-review-1440.png,دو مدیر؛ جزئیات اکسپلور؛ دستیار؛ موبایل عرضه
+sajjad,property-files/explore,پنج عرضه فعال,1440x1000,مشاهده شد,evidence/visual/consultant-explore-1440.png,دو مدیر؛ جزئیات اکسپلور؛ دستیار؛ موبایل عرضه
+sajjad,property-files/explore,فیلترهای فارسی,1440x1000,مشاهده شد,evidence/visual/consultant-explore-filters-1440.png,دو مدیر؛ جزئیات اکسپلور؛ دستیار؛ موبایل عرضه
+sajjad,property-files/explore,بدون نتیجه,1440x1000,مشاهده شد,evidence/visual/consultant-explore-no-result-1440.png,دو مدیر؛ جزئیات اکسپلور؛ دستیار؛ موبایل عرضه
+sajjad,property-files/explore,فیلتر موبایل,390x844,مشاهده شد,evidence/visual/consultant-explore-filters-390.png,دو مدیر؛ جزئیات اکسپلور؛ دستیار؛ موبایل عرضه
+sajjad,property-files/explore,پاک کردن فیلتر و نتایج,390x844,مشاهده شد,evidence/visual/consultant-explore-390.png,دو مدیر؛ جزئیات اکسپلور؛ دستیار؛ موبایل عرضه
+ranger,property-files/27,جزئیات پیش‌نویس,1440x1000,مشاهده شد,evidence/visual/ranger-listing-detail-1440.png,تنظیمات دو نقش دیگر؛ دسترسی‌ها؛ پروفایل؛ موبایل عرضه مدیران
+ranger,property-files/explore,پنج عرضه فعال,1440x1000,مشاهده شد,evidence/visual/ranger-explore-1440.png,تنظیمات دو نقش دیگر؛ دسترسی‌ها؛ پروفایل؛ موبایل عرضه مدیران
+ranger,property-files/explore,دستیار تا نتیجه ۷۸ درصد,1440x1000,مشاهده شد,evidence/visual/ranger-matching-result-1440.png,تنظیمات دو نقش دیگر؛ دسترسی‌ها؛ پروفایل؛ موبایل عرضه مدیران
+ZaminexAdmin,property-files/27,جزئیات پیش‌نویس,1440x1000,مشاهده شد,evidence/visual/admin-listing-detail-1440.png,تنظیمات دو نقش دیگر؛ دسترسی‌ها؛ پروفایل؛ موبایل عرضه مدیران
+ZaminexAdmin,property-files/explore,پنج عرضه فعال,1440x1000,مشاهده شد,evidence/visual/admin-explore-1440.png,تنظیمات دو نقش دیگر؛ دسترسی‌ها؛ پروفایل؛ موبایل عرضه مدیران
+ZaminexAdmin,settings,فضای کاری بدون تغییر,1440x1000,مشاهده شد,evidence/visual/admin-settings-1440.png,تنظیمات دو نقش دیگر؛ دسترسی‌ها؛ پروفایل؛ موبایل عرضه مدیران
+ZaminexAdmin,settings/ranges,رنج بدون تغییر,1440x1000,مشاهده شد,evidence/visual/admin-settings-ranges-1440.png,تنظیمات دو نقش دیگر؛ دسترسی‌ها؛ پروفایل؛ موبایل عرضه مدیران
+ZaminexAdmin,crm/settings,گردش کار بدون تغییر,1440x1000,مشاهده شد,evidence/visual/admin-settings-workflow-1440.png,تنظیمات دو نقش دیگر؛ دسترسی‌ها؛ پروفایل؛ موبایل عرضه مدیران
+ZaminexAdmin,crm/deal-types,انواع و نسخه‌ها,1440x1000,مشاهده شد,evidence/visual/admin-settings-transactions-1440.png,تنظیمات دو نقش دیگر؛ دسترسی‌ها؛ پروفایل؛ موبایل عرضه مدیران
+ZaminexAdmin,settings/guide,راهنمای ساختار,1440x1000,مشاهده شد,evidence/visual/admin-settings-guide-1440.png,تنظیمات دو نقش دیگر؛ دسترسی‌ها؛ پروفایل؛ موبایل عرضه مدیران
+ZaminexAdmin,crm/deal-types?preview=2,پیش‌نمایش رهن با طرح فروش,390x844,مشاهده شد,evidence/visual/admin-rent-type-preview-390.png,تنظیمات دو نقش دیگر؛ دسترسی‌ها؛ پروفایل؛ موبایل عرضه مدیران
+ZaminexAdmin,permissions,دسترسی‌ها؛ فقط مشاهده,1440x1000,مشاهده شد,evidence/visual/admin-permissions-1440.png,دو نقش دیگر؛ تب‌های مناطق/ویژگی؛ صفحه‌کلید؛ حفظ مجوز/رمز
+ZaminexAdmin,consultants,فهرست با انتخاب پیش‌فرض,1440x1000,مشاهده شد,evidence/visual/admin-staff-list-1440.png,دو نقش دیگر؛ تب‌های مناطق/ویژگی؛ صفحه‌کلید؛ حفظ مجوز/رمز
+ZaminexAdmin,consultants,کارمند آزمایشی انتخاب‌شده,1440x1000,مشاهده شد,evidence/visual/admin-staff-test-detail-1440.png,دو نقش دیگر؛ تب‌های مناطق/ویژگی؛ صفحه‌کلید؛ حفظ مجوز/رمز
+ZaminexAdmin,consultants/15/edit,ویرایش؛ انصراف,1440x1000,مشاهده شد,evidence/visual/admin-staff-edit-test-1440.png,دو نقش دیگر؛ تب‌های مناطق/ویژگی؛ صفحه‌کلید؛ حفظ مجوز/رمز
+ZaminexAdmin,locations,استان‌ها,1440x1000,مشاهده شد,evidence/visual/admin-locations-1440.png,دو نقش دیگر؛ تب‌های مناطق/ویژگی؛ صفحه‌کلید؛ حفظ مجوز/رمز
+ZaminexAdmin,features,فهرست و فرم,1440x1000,مشاهده شد,evidence/visual/admin-features-1440.png,دو نقش دیگر؛ تب‌های مناطق/ویژگی؛ صفحه‌کلید؛ حفظ مجوز/رمز
+ZaminexAdmin,features,فرم موبایل,390x844,مشاهده شد,evidence/visual/admin-features-390.png,دو نقش دیگر؛ تب‌های مناطق/ویژگی؛ صفحه‌کلید؛ حفظ مجوز/رمز
+ZaminexAdmin,features,اتصال به انواع؛ بدون تغییر,390x844,مشاهده شد,evidence/visual/admin-feature-mapping-390.png,دو نقش دیگر؛ تب‌های مناطق/ویژگی؛ صفحه‌کلید؛ حفظ مجوز/رمز
+ZaminexAdmin,profile,نمای کلی,1440x1000,مشاهده شد,evidence/visual/admin-profile-1440.png,دو نقش دیگر؛ تب‌های مناطق/ویژگی؛ صفحه‌کلید؛ حفظ مجوز/رمز
+ZaminexAdmin,profile/edit,ویرایش بدون تغییر,1440x1000,مشاهده شد,evidence/visual/admin-profile-edit-1440.png,دو نقش دیگر؛ تب‌های مناطق/ویژگی؛ صفحه‌کلید؛ حفظ مجوز/رمز
+ZaminexAdmin,profile/security,فرم خالی؛ بدون رمز,1440x1000,مشاهده شد,evidence/visual/admin-profile-security-empty-1440.png,دو نقش دیگر؛ تب‌های مناطق/ویژگی؛ صفحه‌کلید؛ حفظ مجوز/رمز
+ZaminexAdmin,profile/security,فرم خالی موبایل,390x844,مشاهده شد,evidence/visual/admin-profile-security-empty-390.png,دو نقش دیگر؛ تب‌های مناطق/ویژگی؛ صفحه‌کلید؛ حفظ مجوز/رمز
+ranger,settings,فضای کاری فقط‌خواندنی,1440x1000,مشاهده شد,evidence/visual/ranger-settings-1440.png,ذخیره پروفایل؛ کنترل شعبه/رنج؛ صفحه‌کلید؛ تب‌های دیگر
+ranger,settings,دسترسی‌ها فقط مشاهده,1440x1000,مشاهده شد,evidence/visual/ranger-permissions-readonly-1440.png,ذخیره پروفایل؛ کنترل شعبه/رنج؛ صفحه‌کلید؛ تب‌های دیگر
+ranger,settings/ranges,رنج آزمایشی,1440x1000,مشاهده شد,evidence/visual/ranger-settings-ranges-1440.png,ذخیره پروفایل؛ کنترل شعبه/رنج؛ صفحه‌کلید؛ تب‌های دیگر
+ranger,profile,نمای کلی,1440x1000,مشاهده شد,evidence/visual/ranger-profile-1440.png,ذخیره پروفایل؛ کنترل شعبه/رنج؛ صفحه‌کلید؛ تب‌های دیگر
+ranger,profile/edit,ویرایش بدون تغییر,1440x1000,مشاهده شد,evidence/visual/ranger-profile-edit-1440.png,ذخیره پروفایل؛ کنترل شعبه/رنج؛ صفحه‌کلید؛ تب‌های دیگر
+ranger,profile/security,فرم رمز خالی,1440x1000,مشاهده شد,evidence/visual/ranger-profile-security-1440.png,ذخیره پروفایل؛ کنترل شعبه/رنج؛ صفحه‌کلید؛ تب‌های دیگر
+ranger,profile/security,فرم رمز موبایل,390x844,مشاهده شد,evidence/visual/ranger-profile-security-390.png,ذخیره پروفایل؛ کنترل شعبه/رنج؛ صفحه‌کلید؛ تب‌های دیگر
+sajjad,settings,فضای کاری فقط‌خواندنی,1440x1000,مشاهده شد,evidence/visual/consultant-settings-1440.png,ذخیره پروفایل؛ کنترل شعبه/رنج؛ صفحه‌کلید؛ تب‌های دیگر
+sajjad,profile,نمای کلی,1440x1000,مشاهده شد,evidence/visual/consultant-profile-1440.png,ذخیره پروفایل؛ کنترل شعبه/رنج؛ صفحه‌کلید؛ تب‌های دیگر
+sajjad,profile/edit,ویرایش بدون تغییر,1440x1000,مشاهده شد,evidence/visual/consultant-profile-edit-1440.png,ذخیره پروفایل؛ کنترل شعبه/رنج؛ صفحه‌کلید؛ تب‌های دیگر
+sajjad,profile/security,فرم رمز خالی,1440x1000,مشاهده شد,evidence/visual/consultant-profile-security-1440.png,ذخیره پروفایل؛ کنترل شعبه/رنج؛ صفحه‌کلید؛ تب‌های دیگر
+sajjad,profile/security,فرم رمز موبایل,390x844,مشاهده شد,evidence/visual/consultant-profile-security-390.png,ذخیره پروفایل؛ کنترل شعبه/رنج؛ صفحه‌کلید؛ تب‌های دیگر
+sajjad,settings/ranges,رنج فقط‌خواندنی,1440x1000,مشاهده شد,evidence/visual/consultant-settings-ranges-1440.png,ذخیره پروفایل؛ کنترل شعبه/رنج؛ صفحه‌کلید؛ تب‌های دیگر
+ZaminexAdmin,crm/contracts,صف خالی,1440x1000,مشاهده شد,evidence/visual/admin-contracts-empty-1440.png,دو نقش دیگر؛ صفحه‌کلید سایر فرم‌ها؛ گردش دارای داده
+ZaminexAdmin,settings/login-options,مشاهده بدون تغییر,1440x1000,مشاهده شد,evidence/visual/admin-login-options-1440.png,دو نقش دیگر؛ صفحه‌کلید سایر فرم‌ها؛ گردش دارای داده
+ZaminexAdmin,districts,شهرها,1440x1000,مشاهده شد,evidence/visual/admin-locations-cities-1440.png,دو نقش دیگر؛ صفحه‌کلید سایر فرم‌ها؛ گردش دارای داده
+ZaminexAdmin,districts,محله‌ها,1440x1000,مشاهده شد,evidence/visual/admin-locations-districts-1440.png,دو نقش دیگر؛ صفحه‌کلید سایر فرم‌ها؛ گردش دارای داده
+ZaminexAdmin,attributes,دسته‌بندی‌ها,1440x1000,مشاهده شد,evidence/visual/admin-feature-categories-1440.png,دو نقش دیگر؛ صفحه‌کلید سایر فرم‌ها؛ گردش دارای داده
+ZaminexAdmin,attributes,بازکردن دسته با Enter,1440x1000,مشاهده شد,evidence/visual/admin-feature-category-keyboard-1440.png,دو نقش دیگر؛ صفحه‌کلید سایر فرم‌ها؛ گردش دارای داده
+ZaminexAdmin,global-search,Shift Tab به پس‌زمینه,1440x1000,مشاهده شد,evidence/visual/admin-global-search-focus-backward-1440.png,دو نقش دیگر؛ صفحه‌کلید سایر فرم‌ها؛ گردش دارای داده
+ZaminexAdmin,my-tasks?view=board,پنجره ایجاد؛ Escape و Tab,1440x1000,مشاهده شد,evidence/visual/admin-task-modal-keyboard-1440.png,دو نقش دیگر؛ صفحه‌کلید سایر فرم‌ها؛ گردش دارای داده
+ZaminexAdmin,my-tasks?view=board,انتخاب ملک ZF_1123 بدون نتیجه,1440x1000,اجرا شد؛ شاهد در journal,evidence/visual/admin-task-property-search-empty-1440.png,رنج؛ اعتبارسنجی و همزمانی؛ علت جستجوی ملک
+ZaminexAdmin,my-tasks?view=board,ثبت وظیفه ساختگی,1440x1000,اجرا شد؛ شاهد در journal,evidence/visual/admin-task-created-1440.png,رنج؛ اعتبارسنجی و همزمانی؛ علت جستجوی ملک
+ZaminexAdmin,my-tasks?view=board,تغییر درحال انجام موفق,1440x1000,اجرا شد؛ شاهد در journal,evidence/visual/admin-task-updated-1440.png,رنج؛ اعتبارسنجی و همزمانی؛ علت جستجوی ملک
+ZaminexAdmin,my-tasks?view=board,ماندگاری یادداشت و تاریخچه,1440x1000,اجرا شد؛ شاهد در journal,evidence/visual/admin-task-history-note-1440.png,رنج؛ اعتبارسنجی و همزمانی؛ علت جستجوی ملک
+sajjad,my-tasks,وظیفه واگذارشده قابل مشاهده,1440x1000,اجرا شد؛ شاهد در journal,evidence/visual/consultant-assigned-task-list-1440.png,رنج؛ اعتبارسنجی و همزمانی؛ علت جستجوی ملک
+sajjad,my-tasks?view=calendar,وظیفه در روز ۱۲ آبان,1440x1000,اجرا شد؛ شاهد در journal,evidence/visual/consultant-assigned-task-calendar-1440.png,رنج؛ اعتبارسنجی و همزمانی؛ علت جستجوی ملک
+sajjad,my-tasks?view=board,تکمیل موفق مسئول,1440x1000,اجرا شد؛ شاهد در journal,evidence/visual/consultant-task-completed-1440.png,رنج؛ اعتبارسنجی و همزمانی؛ علت جستجوی ملک
+sajjad,my-tasks,فیلتر تکمیل و تازه‌سازی,1440x1000,اجرا شد؛ جزئیات journal,evidence/visual/consultant-task-filter-reload-1440.png,دو نقش دیگر؛ مرزها و صفحه‌کلید
+sajjad,my-tasks,بازه معکوس و خطای فارسی,1440x1000,اجرا شد؛ جزئیات journal,evidence/visual/consultant-task-invalid-date-range-1440.png,دو نقش دیگر؛ مرزها و صفحه‌کلید
+sajjad,my-tasks?view=board,فیلتر درانتظار پس از تغییرنما,1440x1000,اجرا شد؛ جزئیات journal,evidence/visual/consultant-task-filter-switch-board-1440.png,دو نقش دیگر؛ مرزها و صفحه‌کلید
+sajjad,crm-contacts,ثبت خالی؛ خطای native,1440x1000,اجرا شد؛ جزئیات journal,evidence/visual/consultant-contact-empty-validation-1440.png,دو نقش دیگر؛ مرزها و صفحه‌کلید
+sajjad,crm-contacts,ایمیل نامعتبر,1440x1000,اجرا شد؛ جزئیات journal,evidence/visual/consultant-contact-invalid-email-1440.png,دو نقش دیگر؛ مرزها و صفحه‌کلید
+sajjad,crm-contacts,تلفن abc رد شد,1440x1000,اجرا شد؛ جزئیات journal,evidence/visual/consultant-contact-invalid-phone-1440.png,دو نقش دیگر؛ مرزها و صفحه‌کلید
+ZaminexAdmin,crm/inquiries/1,بازه متراژ نامعتبر؛ رد شد,1440x1000,اجرا شد؛ جزئیات journal,evidence/visual/admin-inquiry-invalid-area-save-1440.png,معرفی موفق؛ نقش مسئول؛ ذخیره checkbox
+ZaminexAdmin,crm/inquiries/1,نیاز معتبر؛ ذخیره و بازگشایی,1440x1000,اجرا شد؛ جزئیات journal,evidence/visual/admin-inquiry-valid-needs-saved-1440.png,معرفی موفق؛ نقش مسئول؛ ذخیره checkbox
+ZaminexAdmin,crm/inquiries/1,انتخاب checkbox با Space,1440x1000,اجرا شد؛ جزئیات journal,evidence/visual/admin-inquiry-checkbox-keyboard-1440.png,معرفی موفق؛ نقش مسئول؛ ذخیره checkbox
+ZaminexAdmin,crm/inquiries/1,پیشنهاد پس از نیاز,1440x1000,اجرا شد؛ جزئیات journal,evidence/visual/admin-inquiry-matches-after-needs-1440.png,معرفی موفق؛ نقش مسئول؛ ذخیره checkbox
+ZaminexAdmin,crm/inquiries/1,پنجره معرفی عرضه ساختگی,1440x1000,اجرا شد؛ جزئیات journal,evidence/visual/admin-inquiry-test-introduction-modal-1440.png,معرفی موفق؛ نقش مسئول؛ ذخیره checkbox
+ZaminexAdmin,crm/inquiries/1,معرفی ناسازگار رد شد؛ فهرست خالی,1440x1000,اجرا شد؛ جزئیات journal,evidence/visual/admin-inquiry-test-introduction-rejected-1440.png,معرفی موفق؛ نقش مسئول؛ ذخیره checkbox
+ZaminexAdmin,crm/inquiries/1,معرفی فروش ساختگی موفق,1440x1000,اجرا شد؛ journal,evidence/visual/admin-inquiry-introduced-success-1440.png,دو نقش دیگر؛ مذاکره؛ کنترل وظیفه؛ موبایل داده پر
+ZaminexAdmin,crm/viewings,زمان‌بندی بازدید ساختگی,1440x1000,اجرا شد؛ journal,evidence/visual/admin-viewing-scheduled-test-1440.png,دو نقش دیگر؛ مذاکره؛ کنترل وظیفه؛ موبایل داده پر
+ZaminexAdmin,crm/viewings,روز ۱۲ دارای بازدید با سال غلط,1440x1000,اجرا شد؛ journal,evidence/visual/admin-viewing-calendar-day12-test-1440.png,دو نقش دیگر؛ مذاکره؛ کنترل وظیفه؛ موبایل داده پر
+ZaminexAdmin,crm/viewings,ثبت نتیجه شبیه‌سازی شده,1440x1000,اجرا شد؛ journal,evidence/visual/admin-viewing-test-outcome-1440.png,دو نقش دیگر؛ مذاکره؛ کنترل وظیفه؛ موبایل داده پر
+ranger,crm/introductions,فهرست دارای معرفی,1440x1000,اجرا شد؛ journal,evidence/visual/ranger-introductions-populated-1440.png,تب‌های قرارداد؛ سایر نقش‌ها/موبایل؛ وظیفه مرتبط
+ranger,crm/introductions,جزئیات بازخورد و بازدید,1440x1000,اجرا شد؛ journal,evidence/visual/ranger-introduction-detail-1440.png,تب‌های قرارداد؛ سایر نقش‌ها/موبایل؛ وظیفه مرتبط
+ranger,crm/deals/1,مسیر مستقیم؛ بدون انتخاب خودکار,1440x1000,اجرا شد؛ journal,evidence/visual/ranger-test-negotiation-detail-1440.png,تب‌های قرارداد؛ سایر نقش‌ها/موبایل؛ وظیفه مرتبط
+ranger,crm/deals/1,جزئیات پس از انتخاب,1440x1000,اجرا شد؛ journal,evidence/visual/ranger-test-negotiation-selected-1440.png,تب‌های قرارداد؛ سایر نقش‌ها/موبایل؛ وظیفه مرتبط
+sajjad,crm/introductions,جزئیات معرفی دارای داده,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-introduction-populated-detail-1440.png,تب‌های قرارداد؛ سایر نقش‌ها/موبایل؛ وظیفه مرتبط
+sajjad,crm/deals/1,جزئیات مذاکره مسئول,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-test-negotiation-selected-1440.png,تب‌های قرارداد؛ سایر نقش‌ها/موبایل؛ وظیفه مرتبط
+sajjad,crm/deals/1,نتیجه موفق شبیه‌سازی,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-test-negotiation-success-1440.png,تب‌های قرارداد؛ سایر نقش‌ها/موبایل؛ وظیفه مرتبط
+sajjad,crm/deals/1,توافق موبایل,390x844,اجرا شد؛ journal,evidence/visual/consultant-test-negotiation-agreed-390.png,تب‌های قرارداد؛ سایر نقش‌ها/موبایل؛ وظیفه مرتبط
+ZaminexAdmin,crm/contracts,آماده ساخت از توافق,1440x1000,اجرا شد؛ journal,evidence/visual/admin-contracts-ready-test-1440.png,تب‌های قرارداد؛ سایر نقش‌ها/موبایل؛ وظیفه مرتبط
+ZaminexAdmin,crm/contracts,پیش‌نویس ایجادشده؛ بدون اثر,1440x1000,اجرا شد؛ journal,evidence/visual/admin-test-contract-draft-details-1440.png,تب‌های قرارداد؛ سایر نقش‌ها/موبایل؛ وظیفه مرتبط
+ZaminexAdmin,crm/contracts,parties,1440x1000,اجرا شد؛ journal,evidence/visual/admin-test-contract-parties-1440.png,حالت‌های خطا و موبایل؛ امضا/قطعی‌سازی اجرا نشده
+ZaminexAdmin,crm/contracts,subject,1440x1000,اجرا شد؛ journal,evidence/visual/admin-test-contract-subject-1440.png,حالت‌های خطا و موبایل؛ امضا/قطعی‌سازی اجرا نشده
+ZaminexAdmin,crm/contracts,financial,1440x1000,اجرا شد؛ journal,evidence/visual/admin-test-contract-financial-1440.png,حالت‌های خطا و موبایل؛ امضا/قطعی‌سازی اجرا نشده
+ZaminexAdmin,crm/contracts,dates,1440x1000,اجرا شد؛ journal,evidence/visual/admin-test-contract-dates-1440.png,حالت‌های خطا و موبایل؛ امضا/قطعی‌سازی اجرا نشده
+ZaminexAdmin,crm/contracts,attachments,1440x1000,اجرا شد؛ journal,evidence/visual/admin-test-contract-attachments-1440.png,حالت‌های خطا و موبایل؛ امضا/قطعی‌سازی اجرا نشده
+ZaminexAdmin,crm/contracts,review,1440x1000,اجرا شد؛ journal,evidence/visual/admin-test-contract-review-1440.png,حالت‌های خطا و موبایل؛ امضا/قطعی‌سازی اجرا نشده
+ZaminexAdmin,crm/contracts,پیوست خالی اعتبارسنجی,1440x1000,اجرا شد؛ journal,evidence/visual/admin-contract-attachment-empty-validation-1440.png,حالت‌های خطا و موبایل؛ امضا/قطعی‌سازی اجرا نشده
+ZaminexAdmin,crm/contracts,بازبینی موبایل,390x844,اجرا شد؛ journal,evidence/visual/admin-test-contract-review-390.png,حالت‌های خطا و موبایل؛ امضا/قطعی‌سازی اجرا نشده
+ranger,crm/contracts,مسیر مستقیم هدایت,1440x1000,اجرا شد؛ journal,evidence/visual/ranger-contracts-direct-after-draft-1440.png,حالت‌های خطا و موبایل؛ امضا/قطعی‌سازی اجرا نشده
+ranger,crm/viewings,بازدید روز۱۲ پر,1440x1000,اجرا شد؛ journal,evidence/visual/ranger-viewing-populated-day12-1440.png,حالت‌های خطا و موبایل؛ امضا/قطعی‌سازی اجرا نشده
+sajjad,crm/contracts,مسیر مستقیم هدایت,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-contracts-direct-after-draft-1440.png,حالت‌های خطا و موبایل؛ امضا/قطعی‌سازی اجرا نشده
+sajjad,crm/viewings,بازدید روز۱۲ پر,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-viewing-populated-day12-1440.png,حالت‌های خطا و موبایل؛ امضا/قطعی‌سازی اجرا نشده
+sajjad,my-tasks,وظیفه بازدید تکمیل؛ هماهنگی باز,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-viewing-task-completed-1440.png,حالت‌های خطا و موبایل؛ امضا/قطعی‌سازی اجرا نشده
+sajjad,crm-property-cases,کارت پرونده,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-property-cases-list-1440.png,نیازمنداصلاح؛ سایر نقش‌ها و موبایل؛ ارسال مجدد
+sajjad,crm-property-cases,جدول,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-property-cases-table-1440.png,نیازمنداصلاح؛ سایر نقش‌ها و موبایل؛ ارسال مجدد
+sajjad,crm-property-cases,جستجو و reload,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-property-cases-search-reload-1440.png,نیازمنداصلاح؛ سایر نقش‌ها و موبایل؛ ارسال مجدد
+sajjad,crm-property-cases,جزئیات از جدول,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-case-detail-from-table-1440.png,نیازمنداصلاح؛ سایر نقش‌ها و موبایل؛ ارسال مجدد
+sajjad,crm-property-cases,تمدید/انصراف خالی,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-case-empty-actions-validation-1440.png,نیازمنداصلاح؛ سایر نقش‌ها و موبایل؛ ارسال مجدد
+sajjad,crm-property-cases,جزئیات موبایل,390x844,اجرا شد؛ journal,evidence/visual/consultant-case-detail-390.png,نیازمنداصلاح؛ سایر نقش‌ها و موبایل؛ ارسال مجدد
+ranger,crm-property-cases,جدول,1440x1000,اجرا شد؛ journal,evidence/visual/ranger-property-cases-table-1440.png,نیازمنداصلاح؛ سایر نقش‌ها و موبایل؛ ارسال مجدد
+ranger,crm-reviews,صف انتظار خالی,1440x1000,اجرا شد؛ journal,evidence/visual/ranger-review-queue-empty-1440.png,نیازمنداصلاح؛ سایر نقش‌ها و موبایل؛ ارسال مجدد
+ranger,crm-reviews,صف انتظار موبایل,390x844,اجرا شد؛ journal,evidence/visual/ranger-review-queue-empty-390.png,نیازمنداصلاح؛ سایر نقش‌ها و موبایل؛ ارسال مجدد
+ZaminexAdmin,crm-reviews,تاییدشده نسخه۱,1440x1000,اجرا شد؛ journal,evidence/visual/admin-review-approved-1440.png,نیازمنداصلاح؛ سایر نقش‌ها و موبایل؛ ارسال مجدد
+ZaminexAdmin,crm-reviews,نیازمنداصلاح خالی,1440x1000,اجرا شد؛ journal,evidence/visual/admin-reviews-returned-empty-1440.png,گردش برگشت؛ سایر نقش‌ها/مرزها
+ranger,crm-reviews,تاییدشده نسخه۱,1440x1000,اجرا شد؛ journal,evidence/visual/ranger-reviews-approved-1440.png,گردش برگشت؛ سایر نقش‌ها/مرزها
+sajjad,crm-reviews,ورود مستقیم هدایت,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-reviews-direct-1440.png,گردش برگشت؛ سایر نقش‌ها/مرزها
+sajjad,property-register,ثبت خالی و مرحله آینده مسدود,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-property-register-empty-and-future-stage-1440.png,گردش برگشت؛ سایر نقش‌ها/مرزها
+sajjad,property-register,شخص موجود انتخاب؛ بدون ثبت,390x844,اجرا شد؛ journal,evidence/visual/consultant-property-register-existing-person-390.png,گردش برگشت؛ سایر نقش‌ها/مرزها
+sajjad,crm/inquiries/1,لینک از معرفی؛ فهرست صفر,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-inquiry-linked-from-introduction-1440.png,مقایسه مدیران و بازیابی خطا
+sajjad,crm/inquiries,فهرست دو رکورد پس از قرارداد,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-inquiries-list-after-contract-1440.png,مقایسه مدیران و بازیابی خطا
+sajjad,inquiry-register?id=1,ویزارد پس از قرارداد؛ فرم شروع,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-inquiry-wizard-contract-stage-1440.png,مقایسه مدیران و بازیابی خطا
+sajjad,crm/inquiries,انتخاب درخواست۱ خطای قرارداد,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-inquiry-select-contract-stage-denied-1440.png,مقایسه مدیران و بازیابی خطا
+sajjad,crm/introductions,منفی بدون دلیل؛ ذخیره غیرفعال,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-introduction-negative-reason-required-1440.png,مقایسه مدیران و بازیابی خطا
+sajjad,crm/introductions,جستجوی بدون نتیجه,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-introduction-search-no-result-1440.png,مقایسه مدیران و بازیابی خطا
+sajjad,property-register?id=12,ساخت پرونده جدا,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-return-cycle-case-created-1440.png,تاییدنسخه۲؛ علت برگشت در سایر نماها
+ranger,property-register?id=12,ارجاع با موعد,1440x1000,اجرا شد؛ journal,evidence/visual/ranger-return-cycle-assigned-1440.png,تاییدنسخه۲؛ علت برگشت در سایر نماها
+sajjad,property-register?id=12,ذخیره پیش‌نویس,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-case12-appraisal-draft-saved-1440.png,تاییدنسخه۲؛ علت برگشت در سایر نماها
+sajjad,property-register?id=12,ارسال نسخه۱,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-case12-sent-for-review-1440.png,تاییدنسخه۲؛ علت برگشت در سایر نماها
+ranger,crm-reviews,دلیل برگشت خالی رد شد,1440x1000,اجرا شد؛ journal,evidence/visual/ranger-case12-return-reason-empty-1440.png,تاییدنسخه۲؛ علت برگشت در سایر نماها
+ranger,crm-reviews,صف پس از برگشت,1440x1000,اجرا شد؛ journal,evidence/visual/ranger-case12-returned-1440.png,تاییدنسخه۲؛ علت برگشت در سایر نماها
+sajjad,property-register?id=12,فرم پس از برگشت,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-case12-returned-form-1440.png,تاییدنسخه۲؛ علت برگشت در سایر نماها
+sajjad,property-register?id=12,ارسال مجدد نسخه۲,1440x1000,اجرا شد؛ journal,evidence/visual/consultant-case12-resubmitted-1440.png,تاییدنسخه۲؛ علت برگشت در سایر نماها
+sajjad,crm/property-cases/12,تاریخچه پس از ارسال مجدد,1440x1000,مشاهده شد,evidence/visual/consultant-case12-history-after-resubmit-1440.png,عرضه جدید ساخته نشد؛ پوشش سایر حالت‌ها مستقل است
+ranger,reviews,بررسی نسخه۲,1440x1000,مشاهده شد,evidence/visual/ranger-case12-review-version2-1440.png,عرضه جدید ساخته نشد؛ پوشش سایر حالت‌ها مستقل است
+ranger,reviews,تایید نسخه۲,1440x1000,مشاهده شد,evidence/visual/ranger-case12-approved-version2-1440.png,عرضه جدید ساخته نشد؛ پوشش سایر حالت‌ها مستقل است
+ranger,property-register?id=12,مرحله عرضه پس از تایید,1440x1000,مشاهده شد,evidence/visual/ranger-case12-after-approval-stage-1440.png,عرضه جدید ساخته نشد؛ پوشش سایر حالت‌ها مستقل است
+ranger,property-register?id=12,انتخاب رهن و اجاره و پیش‌نویس بدون ذخیره,1440x1000,انتخاب نوع معامله فقط دکمه ذخیره را فعال کرد؛ فیلد مبلغ ودیعه یا اجاره در فرم ظاهر نشد,evidence/visual/ranger-case12-rent-draft-form-no-financial-fields-1440.png,شرایط احتمالی پس از ذخیره در این برش اجرا نشده
+ranger,consultants,فهرست و جزئیات مشاور آزمایشی,1440x1000,مشاهده شد,evidence/visual/ranger-staff-selected-consultant-1440.png,ساخت حساب، حذف، بایگانی و تغییر رمز/مجوز اجرا نشد
+ranger,consultants/15/edit,فرم ویرایش و لغو بدون ذخیره,1440x1000,مشاهده شد,evidence/visual/ranger-staff-edit-consultant-1440.png,ساخت حساب، حذف، بایگانی و تغییر رمز/مجوز اجرا نشد
+ranger,consultants/new,فرم افزودن؛ نقش فقط کارشناس؛ شعبه با متن انتخاب محله,1440x1000,مشاهده شد,evidence/visual/ranger-staff-create-branch-placeholder-1440.png,ساخت حساب، حذف، بایگانی و تغییر رمز/مجوز اجرا نشد
+ranger,settings/guide,مدل‌ها و روابط؛ متن فنی برای مدیر رنج,1440x1000,مشاهده شد,evidence/visual/ranger-guide-models-1440.png,ساخت حساب، حذف، بایگانی و تغییر رمز/مجوز اجرا نشد
+ranger,permissions,جدول فقط‌خواندنی؛ علامت‌های تصویری وضعیت بدون متن در AX,1440x1000,مشاهده شد,evidence/visual/ranger-permissions-table-1440.png,ساخت حساب، حذف، بایگانی و تغییر رمز/مجوز اجرا نشد
+sajjad,consultants,هدایت به داشبورد پس از ورود مستقیم,1440x1000,مشاهده شد,evidence/visual/consultant-staff-route-redirect-1440.png,مجوز API از هدایت یا نبود کنترل استنتاج نشده
+sajjad,consultants/new,هدایت به داشبورد پس از ورود مستقیم,1440x1000,مشاهده شد,evidence/visual/consultant-staff-create-redirect-1440.png,مجوز API از هدایت یا نبود کنترل استنتاج نشده
+sajjad,settings/guide,راهنمای مدل‌ها قابل خواندن,1440x1000,مشاهده شد,evidence/visual/consultant-guide-models-1440.png,مجوز API از هدایت یا نبود کنترل استنتاج نشده
+sajjad,permissions,جدول فقط‌خواندنی مجوزها از تب راهنما,1440x1000,مشاهده شد,evidence/visual/consultant-permissions-readonly-1440.png,مجوز API از هدایت یا نبود کنترل استنتاج نشده
+sajjad,my-properties,فهرست دو ملک آزمایشی,1440x1000,مشاهده شد,evidence/visual/consultant-my-properties-two-synthetic-1440.png,ثبت نهایی فایل اجرا نشد؛ مبلغ منفی اثبات نشده
+sajjad,my-properties,جستجوی بدون نتیجه و پیام ایجاد اولین ملک,1440x1000,مشاهده شد,evidence/visual/consultant-my-properties-search-empty-wrong-cta-1440.png,ثبت نهایی فایل اجرا نشد؛ مبلغ منفی اثبات نشده
+sajjad,property-files/new,بازبینی اولیه پیش از بارگذاری/تکمیل شرایط,1440x1000,مشاهده شد,evidence/visual/consultant-create-file-rent-review-no-price-1440.png,ثبت نهایی فایل اجرا نشد؛ مبلغ منفی اثبات نشده
+sajjad,property-files/new,بازبینی پس از ورود مبلغ با ابزار setValue؛ اثر ورودی تایید نشد,1440x1000,مشاهده شد,evidence/visual/consultant-create-file-rent-after-negative-1440.png,ثبت نهایی فایل اجرا نشد؛ مبلغ منفی اثبات نشده
+sajjad,property-files/new,مبالغ معتبر در خلاصه و حفظ در برگشت؛ سپس لغو بدون ثبت,1440x1000,مشاهده شد,evidence/visual/consultant-create-file-rent-valid-review-1440.png,ثبت نهایی فایل اجرا نشد؛ مبلغ منفی اثبات نشده
+sajjad,crm/pipelines,سرنخ و ارجاع؛ دو پرونده تکمیل‌شده,1440x1000,مشاهده شد,evidence/visual/consultant-pipeline-cases-1440.png,جابه‌جایی کارت یا تغییر مرحله اجرا نشد؛ مجوز API آزموده نشده
+sajjad,crm/pipelines,درخواست؛ دو رکورد در سرنخ و بازدید,1440x1000,مشاهده شد,evidence/visual/consultant-pipeline-inquiries-1440.png,جابه‌جایی کارت یا تغییر مرحله اجرا نشد؛ مجوز API آزموده نشده
+sajjad,crm/pipelines,عرضه؛ پیش‌نویس۲۷ وفعال۲۸,1440x1000,مشاهده شد,evidence/visual/consultant-pipeline-listings-1440.png,جابه‌جایی کارت یا تغییر مرحله اجرا نشد؛ مجوز API آزموده نشده
+sajjad,crm/pipelines,مذاکره؛ یک رکورد در قرارداد,1440x1000,مشاهده شد,evidence/visual/consultant-pipeline-deals-1440.png,جابه‌جایی کارت یا تغییر مرحله اجرا نشد؛ مجوز API آزموده نشده
+sajjad,crm/pipelines,وظایف؛ ۱۵رکورد با مسئول‌های متفاوت با وجود متن فقط رکوردهای خود شما,1440x1000,مشاهده شد,evidence/visual/consultant-pipeline-tasks-other-assignees-1440.png,جابه‌جایی کارت یا تغییر مرحله اجرا نشد؛ مجوز API آزموده نشده
+sajjad,attributes,هدایت به داشبورد پس از ورود مستقیم,1440x1000,محدودیت رابط مشاهده شد؛ مجوز API آزموده نشده,evidence/visual/consultant-attributes-redirect-1440.png,ذخیره تنظیمات اجرا نشد؛ رابط مقصد نهایی بررسی شد
+sajjad,crm/deal-types,هدایت به داشبورد پس از ورود مستقیم,1440x1000,محدودیت رابط مشاهده شد؛ مجوز API آزموده نشده,evidence/visual/consultant-deal-types-redirect-1440.png,ذخیره تنظیمات اجرا نشد؛ رابط مقصد نهایی بررسی شد
+sajjad,settings/login-options,هدایت به داشبورد پس از ورود مستقیم,1440x1000,محدودیت رابط مشاهده شد؛ مجوز API آزموده نشده,evidence/visual/consultant-login-settings-redirect-1440.png,ذخیره تنظیمات اجرا نشد؛ رابط مقصد نهایی بررسی شد
+sajjad,crm/settings,هدایت به داشبورد پس از ورود مستقیم,1440x1000,محدودیت رابط مشاهده شد؛ مجوز API آزموده نشده,evidence/visual/consultant-workflow-settings-redirect-1440.png,ذخیره تنظیمات اجرا نشد؛ رابط مقصد نهایی بررسی شد
+ranger,attributes,هدایت به داشبورد پس از ورود مستقیم,1440x1000,محدودیت رابط مشاهده شد؛ مجوز API آزموده نشده,evidence/visual/ranger-attributes-redirect-1440.png,ذخیره تنظیمات اجرا نشد؛ رابط مقصد نهایی بررسی شد
+ranger,crm/deal-types,هدایت به داشبورد پس از ورود مستقیم,1440x1000,محدودیت رابط مشاهده شد؛ مجوز API آزموده نشده,evidence/visual/ranger-deal-types-redirect-1440.png,ذخیره تنظیمات اجرا نشد؛ رابط مقصد نهایی بررسی شد
+ranger,settings/login-options,هدایت به داشبورد پس از ورود مستقیم,1440x1000,محدودیت رابط مشاهده شد؛ مجوز API آزموده نشده,evidence/visual/ranger-login-settings-redirect-1440.png,ذخیره تنظیمات اجرا نشد؛ رابط مقصد نهایی بررسی شد
+ranger,crm/settings,هدایت به داشبورد پس از ورود مستقیم,1440x1000,محدودیت رابط مشاهده شد؛ مجوز API آزموده نشده,evidence/visual/ranger-workflow-settings-redirect-1440.png,ذخیره تنظیمات اجرا نشد؛ رابط مقصد نهایی بررسی شد
+ranger,properties,همه رنج؛ دو ملک,1440x1000,مشاهده شد,evidence/visual/ranger-properties-team-1440.png,ثبت، تایید و حذف عرضه اجرا نشد
+ranger,properties,مسئول من؛ صفر ملک,1440x1000,مشاهده شد,evidence/visual/ranger-properties-own-empty-1440.png,ثبت، تایید و حذف عرضه اجرا نشد
+ranger,property-files,همه رنج؛ دو عرضه,1440x1000,مشاهده شد,evidence/visual/ranger-files-team-1440.png,ثبت، تایید و حذف عرضه اجرا نشد
+ranger,property-files,فیلتر پیش‌نویس و نمای جدولی,1440x1000,مشاهده شد,evidence/visual/ranger-files-draft-table-1440.png,ثبت، تایید و حذف عرضه اجرا نشد
+ranger,property-files/27/edit,مرحله۲؛ ملک قفل و مبلغ موجود,1440x1000,مشاهده شد,evidence/visual/ranger-file27-edit-financial-1440.png,ثبت، تایید و حذف عرضه اجرا نشد
+ranger,property-files/27/edit,مرحله۳؛ خلاصه و تاریخ ناسازگار,1440x1000,مشاهده شد,evidence/visual/ranger-file27-edit-final-review-1440.png,ثبت، تایید و حذف عرضه اجرا نشد
+ranger,property-files,انصراف از ویرایش؛ بازگشت به همه و نمای کارتی,1440x1000,مشاهده شد,evidence/visual/ranger-file-edit-cancel-loses-filter-view-1440.png,ثبت، تایید و حذف عرضه اجرا نشد
+ranger,tasks/new,انتخابگر ملک؛ جستجوی ZF_1123 بدون نتیجه,1440x1000,مشاهده شد,evidence/visual/ranger-task-property-picker-empty-existing-code-1440.png,هیچ وظیفه یا پیگیری ذخیره نشد
+ranger,follow-ups/new,فرم خالی؛ پیام عنوان الزامی است,1440x1000,مشاهده شد,evidence/visual/ranger-followup-empty-validation-1440.png,هیچ وظیفه یا پیگیری ذخیره نشد
+ranger,follow-ups/new,انتخاب مسئول و انتخابگر ملک با دو رکورد,1440x1000,مشاهده شد,evidence/visual/ranger-followup-property-picker-two-records-1440.png,هیچ وظیفه یا پیگیری ذخیره نشد
+ranger,tasks/calendar,ماه آبان و جزئیات۱۲آبان؛ Escape نبست,1440x1000,مشاهده شد,evidence/visual/ranger-task-calendar-day12-1440.png,تغییر وظیفه اجرا نشد
+ranger,property-files/new,عنوان خالی رد شد؛ فروش با مبلغ معتبر تا خلاصه؛ لغو بدون ثبت,1440x1000,مشاهده شد,evidence/visual/ranger-create-file-sale-final-1440.png,ثبت نهایی و انتشار اجرا نشد
+ZaminexAdmin,crm/inbox,درخواست آزمایشی در انتظار پذیرش؛ بدون اقدام,1440x1000,مشاهده شد,evidence/visual/admin-inbox-pending-synthetic-1440.png,هیچ پذیرش، ایجاد، تایید یا انتشار اجرا نشد
+ZaminexAdmin,crm/inbox,جستجوی بی‌نتیجه؛ موردی در این بخش نیست,1440x1000,مشاهده شد,evidence/visual/admin-inbox-no-search-result-1440.png,هیچ پذیرش، ایجاد، تایید یا انتشار اجرا نشد
+ZaminexAdmin,crm-property-cases,۱۲پرونده؛ دو آزمایشی و قدیمی؛ بدون تغییر,1440x1000,مشاهده شد,evidence/visual/admin-property-cases-list-1440.png,هیچ پذیرش، ایجاد، تایید یا انتشار اجرا نشد
+ZaminexAdmin,property-register?id=12,مرحله۷ تأییدشده با عنوان صحیح و صفرعرضه,1440x1000,مشاهده شد,evidence/visual/admin-case12-approved-stage7-1440.png,هیچ پذیرش، ایجاد، تایید یا انتشار اجرا نشد
+ZaminexAdmin,property-register,شروع تازه و اعتبارسنجی سه فیلد خالی,1440x1000,مشاهده شد,evidence/visual/admin-new-case-empty-validation-1440.png,هیچ پذیرش، ایجاد، تایید یا انتشار اجرا نشد
+ZaminexAdmin,property-files,فهرست کامل۱۹عرضه و۸فعال پس از بارگذاری,1440x1000,مشاهده شد,evidence/visual/admin-files-list-loaded-1440.png,هیچ پذیرش، ایجاد، تایید یا انتشار اجرا نشد
+ZaminexAdmin,property-files/27/edit,مراحل۲و۳ و خلاصه؛ سپس لغو,1440x1000,مشاهده شد,evidence/visual/admin-file27-edit-final-1440.png,هیچ ذخیره یا تغییر رکورد انجام نشد
+ZaminexAdmin,tasks/calendar,روز۱۲آبان شش وظیفه؛ Escape نبست,1440x1000,مشاهده شد,evidence/visual/admin-task-calendar-day12-1440.png,هیچ ذخیره یا تغییر رکورد انجام نشد
+ZaminexAdmin,follow-ups/new,فرم خالی رد شد؛ سپس لغو,1440x1000,مشاهده شد,evidence/visual/admin-followup-empty-validation-1440.png,هیچ ذخیره یا تغییر رکورد انجام نشد
+ZaminexAdmin,tasks/new,فرم ایجاد از منو؛ ایجاد غیرفعال در حالت خالی؛ لغو,1440x1000,مشاهده شد,evidence/visual/admin-task-new-route-form-1440.png,هیچ ذخیره یا تغییر رکورد انجام نشد
+ZaminexAdmin,crm/pipelines,سرنخ و ارجاع؛ فیلترها و دو رکورد,1440x1000,مشاهده شد,evidence/visual/admin-pipeline-cases-filters-1440.png,تغییر مرحله و جابه‌جایی کارت اجرا نشد
+ZaminexAdmin,crm/pipelines,عرضه؛۲۰رکورد ولی جمع ستون‌ها۱۱,1440x1000,مشاهده شد,evidence/visual/admin-pipeline-listings-count20-visible11-1440.png,تغییر مرحله و جابه‌جایی کارت اجرا نشد
+ZaminexAdmin,crm/pipelines,قرارداد؛ یک پیش‌نویس بدون امضا,1440x1000,مشاهده شد,evidence/visual/admin-pipeline-contract-draft-1440.png,تغییر مرحله و جابه‌جایی کارت اجرا نشد
+ZaminexAdmin,crm/pipelines,متقاضی؛ دو رکورد در سرنخ و بازدید,1440x1000,مشاهده شد,evidence/visual/admin-pipeline-inquiries-1440.png,تغییر مرحله و جابه‌جایی کارت اجرا نشد
+ZaminexAdmin,crm/pipelines,مذاکره؛ یک رکورد در قرارداد,1440x1000,مشاهده شد,evidence/visual/admin-pipeline-deals-1440.png,تغییر مرحله و جابه‌جایی کارت اجرا نشد
+ZaminexAdmin,crm/pipelines,وظایف؛۳۱رکورد برابر۱۰+۱+۱۷+۳,1440x1000,مشاهده شد,evidence/visual/admin-pipeline-tasks-1440.png,تغییر مرحله و جابه‌جایی کارت اجرا نشد
+ZaminexAdmin,property-files/new,عنوان خالی رد؛ ملک آزمایشی و رهن کامل۵۰۰میلیون تاخلاصه؛ لغو,1440x1000,مشاهده شد,evidence/visual/admin-create-file-fullmortgage-final-1440.png,ذخیره نهایی اجرا نشد
+ZaminexAdmin,consultants/new,نقش مدیررنج/مشاور؛ شعبه با متن انتخاب محله؛ لغو,1440x1000,مشاهده شد,evidence/visual/admin-staff-create-branch-placeholder-1440.png,ذخیره نهایی اجرا نشد
+ZaminexAdmin,properties/24/edit,مرحله۱؛ نوع و کاربری پس از بارگذاری صحیح,1440x1000,مشاهده شد,evidence/visual/admin-property24-edit-base-1440.png,ذخیره نهایی، تغییرمسئول و تماس اجرا نشد
+ZaminexAdmin,properties/24/edit,مرور چهارمرحله و خلاصه؛ بدونتغییر لغو,1440x1000,مشاهده شد,evidence/visual/admin-property24-edit-review-1440.png,ذخیره نهایی، تغییرمسئول و تماس اجرا نشد
+ZaminexAdmin,consultants/18,لینک جزئیات کارشناس از ملک؛ sajjad انتخاب شد,1440x1000,مشاهده شد,evidence/visual/admin-consultant18-detail-from-property-1440.png,ذخیره نهایی، تغییرمسئول و تماس اجرا نشد
+ZaminexAdmin,my-properties,ورودمستقیم؛ عنوان املاک من ولی۱۲ملک شامل مسئول‌های دیگر,1440x1000,مشاهده شد,evidence/visual/admin-my-properties-twelve-1440.png,فقط خواندن؛ دامنه API بررسی نشده
+ZaminexAdmin,my-property-files,ورودمستقیم؛ همه فایل‌ها۱۹مورد۸فعال,1440x1000,مشاهده شد,evidence/visual/admin-my-property-files-route-1440.png,فقط خواندن؛ دامنه API بررسی نشده
+ZaminexAdmin,my-follow-ups,ورودمستقیم؛ صفرپیگیری شخصی,1440x1000,مشاهده شد,evidence/visual/admin-my-followups-empty-1440.png,فقط خواندن؛ دامنه API بررسی نشده
+ZaminexAdmin,consultant/dashboard,ورودمستقیم مدیرکل؛۱۱املاک‌من۸فعال۱۱وظیفه‌باز ولی کل‌وظایف۱تکمیل۱,1440x1000,مشاهده شد,evidence/visual/admin-consultant-dashboard-route-1440.png,فقط خواندن؛ دامنه API بررسی نشده
+ranger,districts,هدایت ورودمستقیم به داشبورد,1440x1000,مشاهده شد,evidence/visual/ranger-districts-redirect-1440.png,فقط خواندن و لغو؛ مجوزAPI یا ذخیره آزموده نشد
+ranger,my-properties,دو ملک مشاور با عنوان املاک من,1440x1000,مشاهده شد,evidence/visual/ranger-my-properties-route-1440.png,فقط خواندن و لغو؛ مجوزAPI یا ذخیره آزموده نشد
+ranger,my-property-files,همه فایل‌ها؛۲مورد۱فعال در مسیر شخصی,1440x1000,مشاهده شد,evidence/visual/ranger-my-property-files-route-1440.png,فقط خواندن و لغو؛ مجوزAPI یا ذخیره آزموده نشد
+ranger,consultant/dashboard,داشبورد مشاور با نام مدیررنج؛۲ملک۱فعال۳کارباز,1440x1000,مشاهده شد,evidence/visual/ranger-consultant-dashboard-route-1440.png,فقط خواندن و لغو؛ مجوزAPI یا ذخیره آزموده نشد
+ranger,crm/pipelines,هدایت ورودمستقیم به داشبورد,1440x1000,مشاهده شد,evidence/visual/ranger-pipeline-redirect-1440.png,فقط خواندن و لغو؛ مجوزAPI یا ذخیره آزموده نشد
+ranger,properties/24/edit,مرحله۱ مجاز؛ عنوان و مسئول موجود,1440x1000,مشاهده شد,evidence/visual/ranger-property24-edit-base-1440.png,فقط خواندن و لغو؛ مجوزAPI یا ذخیره آزموده نشد
+ranger,properties/24/edit,مرور چهارمرحله تاخلاصه؛ لغو بدونذخیره,1440x1000,مشاهده شد,evidence/visual/ranger-property24-edit-review-1440.png,فقط خواندن و لغو؛ مجوزAPI یا ذخیره آزموده نشد
+ranger,consultants/18,ازملک به جزئیاتsajjad؛دوکارمند درفهرست,1440x1000,مشاهده شد,evidence/visual/ranger-consultant18-detail-1440.png,فقط خواندن و لغو؛ مجوزAPI یا ذخیره آزموده نشد
+sajjad,admin/dashboard,هدایت به داشبورد مشاور,1440x1000,مشاهده شد,evidence/visual/consultant-admin-dashboard-redirect-1440.png,ذخیره/مجوزAPIآزموده نشده؛فقط‌خواندن‌ولغو
+sajjad,districts,هدایت به داشبورد مشاور,1440x1000,مشاهده شد,evidence/visual/consultant-districts-redirect-1440.png,ذخیره/مجوزAPIآزموده نشده؛فقط‌خواندن‌ولغو
+sajjad,properties,مسیرعمومی فقط۲ملک مربوط به مشاور,1440x1000,مشاهده شد,evidence/visual/consultant-properties-general-route-1440.png,ذخیره/مجوزAPIآزموده نشده؛فقط‌خواندن‌ولغو
+sajjad,app/property-files,مسیرعمومی۲عرضه۱فعال مربوط به مشاور,1440x1000,مشاهده شد,evidence/visual/consultant-files-general-route-1440.png,ذخیره/مجوزAPIآزموده نشده؛فقط‌خواندن‌ولغو
+sajjad,follow-ups,مسیرعمومی؛حالت‌خالی,1440x1000,مشاهده شد,evidence/visual/consultant-followups-general-empty-1440.png,ذخیره/مجوزAPIآزموده نشده؛فقط‌خواندن‌ولغو
+sajjad,consultants/18,هدایت به داشبورد مشاور,1440x1000,مشاهده شد,evidence/visual/consultant-staff18-detail-redirect-1440.png,ذخیره/مجوزAPIآزموده نشده؛فقط‌خواندن‌ولغو
+sajjad,properties/24/edit,مرحله۱؛عنوان قابل‌ویرایش درAX؛مسئول پنهان,1440x1000,مشاهده شد,evidence/visual/consultant-property24-edit-title-editable-1440.png,ذخیره/مجوزAPIآزموده نشده؛فقط‌خواندن‌ولغو
+sajjad,properties/24/edit,چهارمرحله بدونتغییر تاخلاصه؛لغو,1440x1000,مشاهده شد,evidence/visual/consultant-property24-edit-review-1440.png,ذخیره/مجوزAPIآزموده نشده؛فقط‌خواندن‌ولغو
+sajjad,tasks/new,ایجاد؛انتخابگرملک دو رکورد نشان داد؛لغو,1440x1000,مشاهده شد,evidence/visual/consultant-task-new-property-picker-two-1440.png,ذخیره/مجوزAPIآزموده نشده؛فقط‌خواندن‌ولغو
+sajjad,tickets/new,رکورد مرتبط اجباری؛ انتخابگر۱۵وظیفه مرتبط شامل مسئول‌های دیگر,1440x1000,مشاهده شد,evidence/visual/consultant-ticket-task-picker-team-records-1440.png,ارسال پیام به دیگران انجام نشد؛ پیوست هنوز آزموده نشده
+sajjad,tickets/new,رکوردوگیرنده‌انتخاب‌شده؛ پیام خالی رد؛ لغو بدونارسال,1440x1000,مشاهده شد,evidence/visual/consultant-ticket-message-required-1440.png,ارسال پیام به دیگران انجام نشد؛ پیوست هنوز آزموده نشده
+sajjad,crm-contacts/17,ایجاد شخص با شماره۱۲۳؛ خطایresetولی پسازتازه‌سازی ثبت‌شده,1440x1000,شکست تجربه ثبت؛ رکورد واقعاً ایجاد شد,evidence/visual/consultant-contact-create-reset-error-1440.png,ویرایش و شماره تکراری هنوز آزموده نشده؛ از ثبت دوباره پرهیز شود
+sajjad,crm-contacts/17,ویرایش شماره/یادداشت موفق وپس‌ازreloadحفظ‌شد,1440x1000,مشاهده شد,evidence/visual/consultant-contact17-edit-saved-1440.png,اثرسایرنقش‌ها مستقل است
+sajjad,crm-contacts/18,شماره‌تکراری‌ثبت‌شد؛خطایreset؛پسازتازه‌سازی‌هشدار‌مشابه,1440x1000,مشاهده شد,evidence/visual/consultant-contact-duplicate-warning-after-save-1440.png,حذف/ادغام‌اجرانشد؛حساب‌های‌دیگرهنوز آزموده نشده
+sajjad,properties/24,نوعTXTنامعتبر؛پیام‌فارسی,1440x1000,مشاهده شد,evidence/visual/consultant-appraisal-upload-invalid-type-1440.png,حذف‌یاجایگزینی‌موفق‌انجام‌نشد؛دونقش‌مدیرهنوزاین‌فایل‌را‌ندیده‌اند
+sajjad,properties/24,PDF۶۱۶بایت‌بارگذاری‌موفق؛نام/اندازه/تاریخ/بارگذار,1440x1000,مشاهده شد,evidence/visual/consultant-appraisal-pdf-upload-success-1440.png,حذف‌یاجایگزینی‌موفق‌انجام‌نشد؛دونقش‌مدیرهنوزاین‌فایل‌را‌ندیده‌اند
+sajjad,properties/24,پیش‌نمایش‌واقعی‌PDFیک‌صفحه‌در‌تب‌جدا,804x837,مشاهده شد,evidence/visual/consultant-appraisal-pdf-preview-native.png,حذف‌یاجایگزینی‌موفق‌انجام‌نشد؛دونقش‌مدیرهنوزاین‌فایل‌را‌ندیده‌اند
+sajjad,properties/24,PDF۱۱MiBردشد؛فایل‌معتبرپس‌ازreloadحفظ‌شد,1440x1000,مشاهده شد,evidence/visual/consultant-appraisal-oversize-rejected-1440.png,حذف‌یاجایگزینی‌موفق‌انجام‌نشد؛دونقش‌مدیرهنوزاین‌فایل‌را‌ندیده‌اند
+ranger,properties/24,گزارشPDFساختگی‌ثبت‌شده؛نام/اندازه/تاریخ/بارگذارودکمه‌ها,1440x1000,مشاهده شد,evidence/visual/ranger-appraisal-report-visible-1440.png,دانلودمدیررنج‌نامعین؛حذف/جایگزینی‌اجرانشد
+ZaminexAdmin,properties/24,گزارشPDFساختگی‌ثبت‌شده؛نام/اندازه/تاریخ/بارگذارودکمه‌ها,1440x1000,مشاهده شد,evidence/visual/admin-appraisal-report-visible-1440.png,دانلودمدیررنج‌نامعین؛حذف/جایگزینی‌اجرانشد
+ZaminexAdmin,districts,شهر/محله؛دکمه‌خالی‌غیرفعال؛انتخاب‌والدونام‌موقت‌فعال؛بدونذخیره,1440x1000,مشاهده شد,evidence/visual/admin-district-neighborhood-form-desktop-1440.png,ذخیره‌تنظیمات‌وتکرارسرورآزموده‌نشد
+ZaminexAdmin,attributes,انتخاب‌نوع‌انتخاب‌یکی؛راهنمای‌افزودن‌گزینه‌پس‌ازایجاد,1440x1000,مشاهده شد,evidence/visual/admin-attribute-choice-type-help-1440.png,ذخیره‌تنظیمات‌وتکرارسرورآزموده‌نشد
+ZaminexAdmin,attributes,اتصال آپارتمان؛۱۶ویژگی و کنترل ترتیب/اجباری؛بدونتغییر,1440x1000,مشاهده شد,evidence/visual/admin-attribute-apartment-mapping-desktop-1440.png,ذخیره اتصال/ترتیب/اجباری اجرا نشد
+ZaminexAdmin,attributes,اتصال فروش؛صفرمتصل و ویژگی قابل افزودنی نیست,1440x1000,مشاهده شد,evidence/visual/admin-attribute-sale-mapping-empty-desktop-1440.png,ذخیره اتصال/ترتیب/اجباری اجرا نشد
+ZaminexAdmin,crm-property-cases/13,ارجاع‌پیش‌ازرنج؛جستجویsajjadبی‌نتیجه‌وفارسی‌فقط‌مدیر,1440x1000,مشاهده شد,evidence/visual/admin-case13-assignee-search-no-consultant-1440.png,پذیرش‌مشاور/تمدید/انصراف‌هنوزاجرانشده
+ZaminexAdmin,crm-property-cases/13,انتقال‌به‌رنج‌آزمایشی‌موفق؛نسخه۲,1440x1000,مشاهده شد,evidence/visual/admin-case13-scope-transfer-success-1440.png,پذیرش‌مشاور/تمدید/انصراف‌هنوزاجرانشده
+ZaminexAdmin,crm-property-cases/13,ارجاع‌بهsajjadموعد۱۳آبان؛پذیرش‌مشاورنسخه۳,1440x1000,مشاهده شد,evidence/visual/admin-case13-assigned-sajjad-1440.png,پذیرش‌مشاور/تمدید/انصراف‌هنوزاجرانشده
+sajjad,crm-property-cases/13,علت‌خالی‌تمدید/انصراف؛اعتبارسنجی‌بومی‌انگلیسی,1440x1000,مشاهده شد,evidence/visual/consultant-case13-empty-request-validation-1440.png,تصمیم‌مدیر‌وانعکاس‌به‌مشاورباقی؛تمدیدموفق‌پس‌ازموعداجرانشده
+sajjad,crm-property-cases/13,تمدیدقبل‌ازموعد۱۳آبان‌به۱۵آبان‌ردشد,1440x1000,مشاهده شد,evidence/visual/consultant-case13-extension-before-due-rejected-1440.png,تصمیم‌مدیر‌وانعکاس‌به‌مشاورباقی؛تمدیدموفق‌پس‌ازموعداجرانشده
+sajjad,crm-property-cases/13,درخواست‌انصراف‌بامتن‌آزمایشی‌ثبت؛نسخه۵WITHDRAWAL_PENDING,1440x1000,مشاهده شد,evidence/visual/consultant-case13-withdrawal-requested-1440.png,تصمیم‌مدیر‌وانعکاس‌به‌مشاورباقی؛تمدیدموفق‌پس‌ازموعداجرانشده
+ranger,crm-property-cases/13,کارتابل‌درخواست‌انصراف‌با‌دلیل‌درخواست‌کننده,1440x1000,مشاهده شد,evidence/visual/ranger-case13-withdrawal-inbox-1440.png,تاییدانصراف‌مدیرکل‌وتمدیدموفق‌پس‌ازموعدباقی
+ranger,crm-property-cases/13,ردبامتن‌آزمایشی‌موفق؛کارت‌ازصف‌خارج‌شد,1440x1000,مشاهده شد,evidence/visual/ranger-case13-withdrawal-rejected-1440.png,تاییدانصراف‌مدیرکل‌وتمدیدموفق‌پس‌ازموعدباقی
+ranger,crm-property-cases/13,پرونده‌نسخه۶کارشناسی؛دلیل‌رددر‌تاریخچه,1440x1000,مشاهده شد,evidence/visual/ranger-case13-after-withdrawal-rejection-1440.png,تاییدانصراف‌مدیرکل‌وتمدیدموفق‌پس‌ازموعدباقی
+sajjad,crm-property-cases/13,پس‌ازورود‌مجددنسخه۶کارشناسی‌ودلیل‌رد‌مدیردیده‌شد,1440x1000,مشاهده شد,evidence/visual/consultant-case13-rejection-reason-visible-1440.png,تاییدانصراف‌مدیرکل‌وتمدیدموفق‌پس‌ازموعدباقی
+ZaminexAdmin,crm-property-cases/13,درخواست‌دوم‌مشاوردرکارتابل,1440x1000,مشاهده شد,evidence/visual/admin-case13-second-withdrawal-inbox-1440.png,اعلان‌نتیجه‌مشاورهنوزبررسی‌نشده؛تمدید‌پس‌ازموعداجرانشده
+ZaminexAdmin,crm-property-cases/13,تایید‌موفق؛نسخه۸ارجاع،مسئول‌وموعدبرداشته‌شد,1440x1000,مشاهده شد,evidence/visual/admin-case13-withdrawal-approved-state-1440.png,اعلان‌نتیجه‌مشاورهنوزبررسی‌نشده؛تمدید‌پس‌ازموعداجرانشده
+sajjad,crm-property-cases/13,پس‌ازتایید،ورودمجددپیام‌فنی‌انگلیسی‌نبودپرونده,1440x1000,مشاهده شد,evidence/visual/consultant-case13-after-withdrawal-approved-1440.png,اعلان‌نتیجه‌مشاورهنوزبررسی‌نشده؛تمدید‌پس‌ازموعداجرانشده
+sajjad,notifications,اعلان‌ردوتایید‌انصراف۱۳موجود؛Escapeنبست,1440x1000,مشاهده شد,evidence/visual/consultant-withdrawal-result-notifications-1440.png,باقی‌فیلترها‌وسایرنقش‌ها‌مستقل‌ثبت‌شوند
+sajjad,crm/reports,ورودمستقیم‌به‌داشبورد‌مشاورهدایت‌شد,1440x1000,مشاهده شد,evidence/visual/consultant-reports-access-redirect-1440.png,باقی‌فیلترها‌وسایرنقش‌ها‌مستقل‌ثبت‌شوند
+ranger,crm/reports,بازه۷روزدرURLوتب‌عملکردمشاور؛داده‌تیم‌خوانده‌شد,1440x1000,مشاهده شد,evidence/visual/ranger-report-seven-days-performance-1440.png,باقی‌فیلترها‌وسایرنقش‌ها‌مستقل‌ثبت‌شوند
+ranger,property-files,لینک‌شاخص۱فایل‌فعال‌به‌فهرست‌همه۲موردشامل‌پیش‌نویس‌رفت,1440x1000,مشاهده شد,evidence/visual/ranger-report-active-files-link-unfiltered-1440.png,باقی‌فیلترها‌وسایرنقش‌ها‌مستقل‌ثبت‌شوند
+ranger,crm/reports,تب‌مالی‌بازه۷روز؛تب‌توقف‌خالیومذاکره۱نیزدرAXخوانده‌شد,1440x1000,مشاهده شد,evidence/visual/ranger-report-finance-tab-seven-days-1440.png,تطبیق‌مدیرکل‌باقی
+ranger,crm/reports,شروع۱۵آبان‌پس‌ازپایان۱۰آبان؛اعمال‌بازه‌غیرفعال,1440x1000,مشاهده شد,evidence/visual/ranger-report-invalid-range-disabled-1440.png,تطبیق‌مدیرکل‌باقی
+ranger,crm/reports,بازیابی‌بازه۳۰روز،URLوتب‌مالی‌حفظ,1440x1000,مشاهده شد,evidence/visual/ranger-report-thirty-days-finance-1440.png,تطبیق‌مدیرکل‌باقی
+ZaminexAdmin,crm/reports,بازه۹۰روز؛صف‌قراردادباامضاهاکامل,1440x1000,مشاهده شد,evidence/visual/admin-report-ninety-days-contract-signatures-label-1440.png,علت‌کدی‌بررسی‌نشد؛امضا/قطعی‌اجرانشد
+ZaminexAdmin,crm/contracts,بازبینی‌همان‌قرارداد۰از۲امضا؛قطعی‌غیرفعال,1440x1000,مشاهده شد,evidence/visual/admin-contract-review-zero-of-two-signatures-1440.png,علت‌کدی‌بررسی‌نشد؛امضا/قطعی‌اجرانشد
+ZaminexAdmin,crm/reports,مقایسه‌برچسب‌امضاهاکامل‌صف‌قرارداد,1440x1000,مشاهده شد,evidence/visual/admin-report-contract-signatures-complete-1440.png,علت‌کدی‌بررسی‌نشد؛امضا/قطعی‌اجرانشد
+ZaminexAdmin,crm/reports,فایل‌های‌متوقف‌دارای۷ردیف‌قدیمی؛بدونتغییر,1440x1000,مشاهده شد,evidence/visual/admin-report-stalled-ninety-days-1440.png,آمارمالی‌واقعی‌وصحت‌محاسبات‌کد‌آزموده‌نشد
+ZaminexAdmin,crm/reports,تب‌عملکردمشاور۹۰روز؛مالی‌نیزخوانده‌شد,1440x1000,مشاهده شد,evidence/visual/admin-report-advisors-ninety-days-1440.png,آمارمالی‌واقعی‌وصحت‌محاسبات‌کد‌آزموده‌نشد
+ZaminexAdmin,crm/reports,شروع۱۵آبان‌پایان۱۰آبان؛اعمال‌غیرفعال؛بازیابی‌پیش‌فرض,1440x1000,مشاهده شد,evidence/visual/admin-report-invalid-range-disabled-1440.png,آمارمالی‌واقعی‌وصحت‌محاسبات‌کد‌آزموده‌نشد
+ZaminexAdmin,manage-attributes,فرم افزودن ویژگی؛ دسته‌بندی باز و اعتبارسنجی نام,۱۴۴۰×۸۴۴,دسته‌بندی شناسه فنی essential/non_essential نشان داد؛ افزودن خالی غیرفعال و با نام موقت فعال شد؛ نام پاک شد و افزودن غیرفعال ماند؛ بدون ذخیره,admin-attributes-category-options-1440.png,ثبت ویژگی، شهر/محله و اتصال ویژگی‌ها هنوز اجرا نشده
+ZaminexAdmin+ranger,property-register/property-cases/14,ثبت و ارجاع پروندهٔ آزمایشی؛ فهرست مشاور، انتقال رنج و موعد,۱۴۴۰×۸۴۴,جستجوی مشاور در گام مستقیم مدیرکل خالی؛ انتقال به رنج و ارجاع توسط مدیر رنج موفق؛ موعد گذشته با خطای فارسی رد شد,admin-case14-assignee-search-sajjad-empty-1440.png; ranger-case14-referral-saved-1440.png,پذیرش مشاور و تمدید بعد از سررسید هنوز اجرا نشده
+sajjad,property-cases/14,نمایش پرونده ارجاع‌شده و پذیرش مشاور,۱۴۴۰×۸۴۴,لینک مستقیم دسترسی داشت؛ پذیرش با پیام موفق انجام شد؛ کارشناسی فعال و موعد حفظ شد,consultant-case14-referral-accepted-1440.png,گزارش کارشناسی و تمدید موفق بعد از سررسید اجرا نشده
+sajjad,manage-attributes,ورود مستقیم به مسیر ویژگی‌ها با نقش مشاور,۱۴۴۰×۸۴۴,پس از بارگذاری به داشبورد مشاور هدایت شد؛ منوی مشاور نیز مسیر مدیریت ویژگی‌ها ندارد,بدون تصویر؛ مسیر و داشبورد نهایی در journal ثبت شد,اثبات مجوز API نیست؛ سایر تنظیمات مدیر جداگانه پوشش داده شوند
+ranger,manage-attributes,ورود مستقیم به مسیر ویژگی‌ها با نقش مدیر رنج,۱۴۴۰×۸۴۴,پس از بارگذاری به /app/admin/dashboard/ هدایت شد؛ صفحه ویژگی نهایی نمایش نشد و منو گزینه ندارد,بدون تصویر؛ مسیر و داشبورد نهایی در journal ثبت شد,اثبات مجوز API نیست
+ranger,crm/reports,کلیک شاخص سرنخ‌های بدون مسئول در بازه ۱۰ مهر تا ۱۰ آبان,۱۴۴۰×۱۰۰۰,شاخص عدد ۲ داشت اما کلیک به داشبورد عمومی رفت و فهرست مقصد باز نشد,بدون تصویر؛ عنوان شاخص و URL مقصد در journal ثبت شد,دیگر شاخص‌ها و فیلترهای مقصد هنوز کامل تطبیق نشده‌اند
+ranger,crm/reports,کلیک شاخص درخواست‌های باز در همان بازه,۱۴۴۰×۱۰۰۰,به /app/crm/inquiries/ رفت و دو کارت درخواست را نشان داد؛ عدد مقصد ۲ بود,بدون تصویر؛ URL و دو کارت در journal ثبت شد,فیلتر دقیق تعریف شاخص با داده‌ها اثبات نشده
+ZaminexAdmin,dashboard,داشبورد پس از ورود مستقل مدیرکل,۱۴۴۰×۱۰۰۰,صفر ملک/فایل فعال/وظیفه/کارشناس و نبود فعالیت ثبت‌شده؛ نشست ranger در همین ارزیابی ۲ ملک و ۳ وظیفه داشت,بدون تصویر ذخیره‌شده؛ مقادیر AX و مقایسه در journal ثبت شد,علت و دامنهٔ سازمانی این تفاوت از رابط روشن نیست
+ranger,tickets/new,ثبت تیکت مرتبط با ملک آزمایشی,۱۴۴۰×۱۰۰۰,انتخاب ملک ZF_1123 و پرکردن عنوان/پیام ممکن بود؛ پس از ارسال محدودیت فقط مدیران مجازند نمایش داده شد و ثبت نشد,متن قرمز پس از submit در مرورگر مشاهده شد؛ تصویر جدا ذخیره نشد,تعیین روشن دامنه مجاز ranger برای سایر انواع تیکت
+ZaminexAdmin,tickets/new,ticket آزمایشی مرتبط با ملک,۱۴۴۰×۱۰۰۰,تیکت TKT-00000005 برای ملک آزمایشی ZF_1123 به sajjad ثبت شد و پیام موفقیت/یک مورد در ارسال‌شده دیده شد,مشاهده در رابط و journal؛ تصویر جدا ذخیره نشد,مسیرهای پیوست و اولویت‌های دیگر
+sajjad,tickets/received,دریافت تیکت تازه و نشان خوانده‌نشده,۱۴۴۰×۱۰۰۰,نشان منو ۱ بود اما صفحه ۰ تیکت نشان داد؛ پس از تازه‌سازی دستی تیکت TKT-00000005 نمایان شد,پیش و پس از refresh در AX مرورگر ثبت شد؛ تصویر جدا ذخیره نشد,همگام‌سازی خودکار و فیلترهای تیکت
+sajjad,tickets/received,پاسخ به تیکت آزمایشی مدیرکل,۱۴۴۰×۱۰۰۰,پاسخ موفق؛ شمار پاسخ ۱ و وضعیت پاسخ‌داده‌شده در کارت/جزئیات نمایش یافت,پیام موفقیت و متن پاسخ در AX مرورگر ثبت شد؛ تصویر جدا ذخیره نشد,بستن/بازگشایی و پاسخ‌های چندمرحله‌ای
+ranger,crm/reports,کلیک فعالیت روز و مقصد اعلان‌ها,۱۴۴۰×۱۰۰۰,به صفحه عمومی /app/activity/ رفت؛ اعلان‌ها انتخاب‌شده بود و برای سوابق فعالیت تب دستی لازم شد؛ روز/نوع مشخص به مقصد منتقل نشد,URL /app/activity/ و تب دستی /app/activity/?tab=activity در journal ثبت شد,تعریف عدد فعالیت روز و دیگر شاخص‌ها
+ranger,crm/reports,کلیک شاخص سرنخ‌های جدید بازه,۱۴۴۰×۱۰۰۰,به /app/crm/inbox/ رفت؛ یک درخواست I-9274DC48 در انتظار پذیرش مدیر رنج دیده شد که با عدد ۱ شاخص سازگار بود,URL مقصد و کارت درخواست در AX مرورگر ثبت شد,صحت شرط تاریخ شاخص و دیگر شاخص‌ها کامل آزموده نشده
+ZaminexAdmin,districts/cities,افزودن شهر آزمایشی زیر مازندران,۱۴۴۰×۱۰۰۰,شهر «شهر آزمایشی ارزیابی ۱۴۰۵» با پیام موفقیت ذخیره شد و در فهرست پنج‌تایی نمایش یافت,رابط پیام موفقیت و سطر شهر در AX مرورگر؛ تصویر ذخیره نشد,ویرایش/غیرفعال‌کردن شهر آزمایشی آزموده نشد
+ZaminexAdmin,districts/neighborhoods,افزودن محله زیر شهر آزمایشی,۱۴۴۰×۱۰۰۰,محله «محله آزمایشی ارزیابی ۱۴۰۵» با پیام موفقیت ذخیره و زیر شهر آزمایشی در فهرست هشت‌تایی دیده شد,رابط پیام موفقیت و سطر شهر/محله در AX مرورگر؛ تصویر ذخیره نشد,اتصال این مکان به ملک جدید آزموده نشد
+ZaminexAdmin,manage-attributes/type-assignments,اتصال ویژگی به نوع معامله فروش,۱۴۴۰×۱۰۰۰,فهرست فروش صفر و افزودن غیرفعال با متن ویژگی قابل افزودنی نیست؛ آپارتمان ۱۶ ویژگی داشت؛ هیچ اتصالی تغییر نکرد,وضعیت کنترل و فهرست در AX مرورگر؛ تصویر ذخیره نشد,علت کسب‌وکاری/فنی و نوع‌های دیگر آزموده نشده
+ZaminexAdmin,properties/24/appraisal-report,پیش‌نمایش/دانلود و پنجره حذف پیوست آزمایشی,۱۴۴۰×۱۰۰۰,پیش‌نمایش و دانلود تغییر دیداری/URL قابل تأیید ندادند؛ حذف پیام دائمی و غیرقابل‌بازگشت داشت و لغو شد,متن پیوست و تأیید حذف در AX؛ تصویر ذخیره نشد,نتیجه دانلود نامعین؛ جایگزینی فایل PDF آزمایشی اجرا نشده
+ZaminexAdmin,crm/reports,کلیک فایل‌های منتظر تأیید صفر,۱۴۴۰×۱۰۰۰,به /app/reviews/ رفت و «۰ مورد در این نما»/حالت خالی هماهنگ نشان داد,URL و متن حالت خالی در AX ثبت شد,مسیر فیلترهای دیگر صف بررسی
+ZaminexAdmin,crm/reports,کلیک مذاکرات فعال صفر,۱۴۴۰×۱۰۰۰,به /app/crm/deals/ بدون فیلتر همه مراحل رفت؛ کارت پرونده آزمایشی I-892D3F8E در مرحله قرارداد دیده شد,URL فهرست و متن کارت در AX ثبت شد,تعریف دقیق مراحل مشمول KPI روشن نیست
+ZaminexAdmin,crm/reports,کلیک قراردادهای جدید بازه یک,۱۴۴۰×۱۰۰۰,به /app/crm/contracts/ رفت و یک قرارداد C-202610-00001 در فهرست نشان داد,URL و کارت قرارداد در AX ثبت شد,صحت بازه محاسبه مستقل آزموده نشد
+ZaminexAdmin,crm/reports,کلیک شاخص پیگیری‌های عقب‌افتاده نیازمند اقدام هشت,۱۴۴۰×۱۰۰۰,به /app/my-tasks/ بدون فیلتر رفت؛ فهرست وظایف یک رکورد تکمیل‌شده نشان داد و بازهٔ موعد از گزارش منتقل نشد,URL مقصد، کنترل‌های فیلتر و کارت تکمیل‌شده در AX ثبت شد,تعریف KPI و صحت محاسبه از سورس آزموده نشده
+ZaminexAdmin,properties/24,کارت تحلیل هوش مصنوعی غیرفعال,۱۴۴۰×۱۰۰۰,پیام راه‌اندازی فنی می‌گوید API را در پنل مدیریت پیکربندی کنید,متن دقیق کارت در AX مرورگر ثبت شد,علت یا وضعیت فعال‌سازی بررسی کد نشده
+ZaminexAdmin,dashboard,بازآزمایی بارگذاری شاخص‌های داشبورد,۱۴۴۰×۱۰۰۰,در نمایش اولیه ۴ شاخص صفر بود؛ پس از بارگذاری به ۱۱ ملک، ۸ فایل فعال، ۱۱ وظیفه و ۶ کارشناس تغییر کرد,AX همان صفحه در دو وضعیت متوالی؛ تصویر جداگانه ذخیره نشد,حالت بارگذاری تا دریافت داده و نمایش صفر فقط پس از پاسخ موفق پیشنهاد می‌شود
+ZaminexAdmin,dashboard,تطبیق شمار پیگیری‌های پیش‌رو با فهرست پایین داشبورد,۱۴۴۰×۱۰۰۰,کارت شمار پیگیری پیش‌رو ۰ است اما بخش «پیگیری‌های پیش‌رو» چند مورد با تاریخ گذشته و برچسب «از تاریخ گذشته» نشان می‌دهد,AX کامل صفحه در نشست مدیرکل؛ نمای بالای داشبورد در مرورگر قابل مشاهده بود؛ تصویر مستقل پایین صفحه ذخیره نشد,پیشنهاد تفکیک پیش‌رو از عقب‌افتاده و تطبیق عنوان/عدد با فهرست؛ علت محاسبه بررسی نشده
+ZaminexAdmin,crm-inquiries,بازکردن تب نیاز و بودجه درخواست آزمایشی I-9274DC48,۸۰۴×۸۲۷,sale، apartment، office، villa و بعضی مناطق به‌شکل کد/slug فنی و در کنار برچسب‌های فارسی دیده شدند,AX و تصویر مرورگر؛ تغییر داده انجام نشد,ترجمهٔ فارسی ثابت و هم‌خوان برای معامله، نوع ملک و مناطق؛ یافته V48
+ZaminexAdmin,crm-inquiry-register,بازکردن فرم جدید و فهرست انتخاب شخص,۸۰۴×۸۲۷,فرم تازه از ابتدا تت تست تست [شماره حذف شد] را انتخاب کرده؛ انتخابگر چند شخص هم‌نام با شماره/ارتباط متفاوت دارد,AX انتخابگر و فرم؛ هیچ ثبت/ذخیره‌ای انجام نشد,انتخاب اولیه خالی و نمایش شناسه/شماره برای تشخیص هویت؛ یافته V49
+ZaminexAdmin,crm-inquiries,ادامهٔ مسیر مرحله‌ای برای درخواست آزمایشی I-9274DC48,دسکتاپ؛ عرض پنجره در شواهد جاری ۸۰۴px,از کارت I-9274DC48 به /app/inquiry-register/?id=2 رفت؛ wizard پروندهٔ اخیر I-892D3F8E را معرفی کرد و اقدام ثبت درخواست تازه را نشان داد,AX و URL؛ هیچ تغییری ذخیره نشد,ادامه باید همان پرونده/مرحله را باز کند؛ یافته V50
+ranger,crm-inquiries,ادامهٔ مسیر و نوار پروندهٔ اخیر,دسکتاپ؛ عرض پنجره در شواهد جاری ۸۰۴px,پس از انتخاب I-9274DC48 wizard ثبت درخواست تازه و انتخاب متقاضی خالی نشان داد؛ ادامهٔ پروندهٔ اخیر I-892D3F8E به ?id=1 رفت ولی محتوای wizard تازه/پذیرش مسئول ماند,AX و URL؛ ثبت درخواست غیرفعال و هیچ تغییری ذخیره نشد,شناسه، مرحله و مسئول پرونده باید با مقصد/اقدام هماهنگ باشند؛ یافته V50
+sajjad,crm-inquiries,انتخاب درخواست غیرقراردادی و تلاش دوباره برای دیدن جزئیات,دسکتاپ؛ عرض پنجرهٔ جاری ۸۰۴px,فهرست ۲ درخواست را نشان می‌دهد؛ انتخاب I-9274DC48 در مرحلهٔ پذیرش مدیر رنج پیام «شما اجازه مشاهده قراردادها را ندارید» می‌دهد و پنل جزئیات باز نمی‌شود؛ تلاش دوباره همان خطا را برمی‌گرداند,AX پیش و پس از تلاش دوباره و تصویر مرورگر؛ تغییری ایجاد نشد,جزئیات/تب‌های مجاز را از بارگذاری قرارداد جدا کنید؛ دسترسی API هنوز بررسی نشده؛ یافته V51
+sajjad,crm-inquiry-register,انتخاب شخص صریح در فرم و بررسی وضعیت دکمهٔ ثبت,دسکتاپ؛ عرض پنجرهٔ جاری ۸۰۴px,فرم خالی بود و دکمهٔ ثبت غیرفعال؛ با انتخاب شخص آزمایشی «مالک آزمایشی ارزیابی ۱۴۰۵۰۸۰۸» دکمه فعال شد؛ هیچ شرحی/ثبت نهایی انجام نشد,AX فرم و انتخابگر؛ صفحه پیش از ذخیره ترک شد,الزام انتخاب متقاضی پیش از ثبت مشاهده شد؛ موفقیت ثبت برای مشاور اجرا نشد
+sajjad,my-properties,مشاهدهٔ فهرست املاک من پس از ورود مستقل,پنجرهٔ مرورگر ۸۰۴×۸۲۷,فهرست ۲ ملک قابل مشاهده نشان داد؛ هر دو کارت با عنوان و کد آزمایشی و وضعیت «آماده واگذاری» بودند,AX کامل و تصویر صفحه؛ بازکردن یکی از کارت‌ها به جزئیات property 25 رفت؛ هیچ داده‌ای تغییر نکرد,موفقیت/ویرایش/بایگانی یا مجوز سرور از مشاهدهٔ فهرست استنتاج نشده
+sajjad,dashboard,تطبیق شمارنده و پیش‌نمایش وظایف؛ شاهد تکمیلی V14,804x827 desktop,پس از بارگذاری: ۲ ملک، ۱ فایل فعال، ۳ وظیفهٔ باز، ۰ پیگیری پیش‌رو؛ پیش‌نمایش ۱ کار در انتظار و ۳ تکمیل‌شده؛ خلاصهٔ عملکرد ۸ کل و ۶ تکمیل‌شده,AX کامل و تصویر مرورگر در نشست؛ هیچ تغییری انجام نشد,فهرست کامل وظایف قبلاً آزموده شده؛ به V14 ارجاع شود و دوباره اجرا نشود
+ranger,crm/reports→my-tasks,کلیک شاخص پیگیری عقب‌افتاده صفر و تطبیق مقصد,804x827 desktop,شاخص ۰ به /app/my-tasks/ بدون فیلتر رفت؛ صفحه در نمای همهٔ وظایف یک مورد تکمیل‌شده و یک درخواست در انتظار را نشان داد؛ موعد گزارش منتقل نشد,AX گزارش و AX/تصویر مقصد؛ فقط مشاهده,شاهد تکمیلی V45؛ محاسبهٔ KPI بررسی نشده؛ از آزمون دوبارهٔ همین لینک خودداری شود
+ranger,crm/reports→admin-dashboard,کلیک شاخص قراردادهای جدید بازه صفر,804x827 desktop,شاخص ۰ به /app/admin/dashboard/ رفت؛ مقصد عمومی بود و فهرست قراردادها باز نشد,AX گزارش و مقصد؛ فقط خواندن,شاهد تکمیلی V38؛ شاخص قراردادهای جدید مدیرکل با مقدار ۱ قبلاً به فهرست قرارداد رسید؛ یافتهٔ جدا نسازد
+ranger,properties/24 → گزارش کارشناسی,پیش‌نمایش و جایگزینی پیوست آزمایشی,804x827 desktop,پیش‌نمایش PDF ساختگی باز شد و جایگزینی موفق با پیام تأیید انجام شد؛ دانلود با شاهد قابل‌اعتماد تأیید نشد؛ حذف انجام نشد,ZF_1123 آزمایشی؛ PDF با برچسب SYNTHETIC UI AUDIT؛ فقط فایل همین رکورد آزمایشی جایگزین شد,دانلود همچنان نامطمئن؛ بررسی بیشتر در این مرحله تکرار نشود
+ZaminexAdmin,crm/property-cases/12,تطبیق نشان‌های وضعیت با اقدام بعدی,804x827 desktop,کارشناسی تکمیل‌شده و وضعیت ملک تکمیل‌نشده هم‌زمان؛ متن می‌گوید ملک تأیید شده و ساخت/مدیریت فایل عرضه قدم بعد است,AX کامل و تصویر مرورگر؛ فقط خواندن، هیچ تغییری ثبت نشد,V52؛ وضعیت پرونده در سوابق تأیید را نشان می‌دهد اما badge ملک تناقض دارد؛ علت کدی بررسی نشده
+ZaminexAdmin,property-register/12,مشاهده فرم اولین فایل عرضه در مرحله ۷,804x827 desktop,وضعیت فایل عرضه از ابتدا «فعال (نمایش در اکسپلور)» است و هنوز نوع معامله انتخاب نشده؛ دکمه ذخیره غیرفعال,AX کامل و تصویر مرورگر؛ هیچ نوعی انتخاب و هیچ فایلی ذخیره/منتشر نشد,V53؛ صرفاً خطر پیش‌فرض انتشار مشاهده شد؛ نتیجهٔ ارسال فرم آزموده نشده
+sajjad,property-register/12,دسترسی نقش مشاور به فرم عرضه؛ انتخاب موقت فروش,804x827 desktop,فرم مرحله ۷ قابل مشاهده بود؛ پس از انتخاب فروش دکمه ذخیره فعال شد؛ وضعیت پیش‌فرض فعال در اکسپلور باقی ماند,AX کامل و تصویر مرورگر؛ انتخاب موقت فرم، ذخیره/انتشار انجام نشد,V53 تکمیل شواهد دسترسی رابط برای سه نقش؛ مجوز API/نتیجه submit آزموده نشده
+ZaminexAdmin,tickets/sent/TKT-00000005,بازبینی پاسخ مشاور در حساب فرستنده,804x827 desktop,مدیرکل پاسخ آزمایشی sajjad را در رشتهٔ گفتگو دید؛ یک پاسخ و وضعیت «در انتظار پاسخ من» نمایش داده شد؛ نشان خوانده‌نشده پس از بازکردن گفتگو دیگر نبود,AX کامل و تصویر صفحهٔ تیکت؛ فقط خواندن,مرحلهٔ برگشت تیکت مشاهده شد؛ پاسخ مدیر نفرستاد؛ پیوست و تغییر اولویت آزموده نشد
+ZaminexAdmin,crm/reports→activity,شاخص فعالیت روز به سوابق,804x827 desktop,به /app/activity/ رفت؛ اعلان‌ها (۳) پیش‌فرض بود؛ انتخاب دستی سوابق فعالیت URL را به ?tab=activity تغییر داد و بازهٔ ۱۰ مهر تا ۱۰ آبان را نشان داد؛ فیلتر روز/نوعِ متناظر با عدد دیده نشد,AX کامل مقصد سوابق فعالیت,V42؛ مقایسهٔ نقش مدیرکل با شاهد قبلی ranger؛ مقدار عدد با رویدادهای تاریخچه تطبیق قطعی نشد؛ فقط مشاهده
+ZaminexAdmin,tickets/sent/TKT-00000005,بستن و بازگشایی تیکت آزمایشی؛ مشاهده فیلترها,804x827 desktop,بستن فوری موفق؛ بازگشایی موفق و بازگشت به پاسخ‌داده‌شده/در انتظار پاسخ من؛ پیام جدید ارسال نشد,AX و تصاویر گفتگو پیش از توقف؛ ثبت پسینی بدون تست جدید,پیوست و تغییر اولویت تیکت و اجرای همین اقدام در نقش‌های دیگر آزموده نشد؛ یافته مستقل تازه ثبت نشد

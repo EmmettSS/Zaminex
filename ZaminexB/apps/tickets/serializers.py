@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from apps.accounts.names import staff_display_name
+
 import json
 
 from django.contrib.auth import get_user_model
+from apps.accounts.permissions import user_is_general_manager
 from rest_framework import serializers
 
 from .access import (
@@ -106,11 +109,7 @@ def _normalise_request_data(data, *, aliases, list_fields, file_fields=()):
 
 
 def user_display_name(user) -> str:
-    if not user:
-        return "سیستم"
-    profile = getattr(user, "consultant_profile", None)
-    profile_name = (getattr(profile, "full_name", "") or "").strip()
-    return profile_name or (user.get_full_name() or "").strip() or user.username
+    return staff_display_name(user) if user is not None else "سیستم"
 
 
 def user_summary(user) -> dict | None:
@@ -311,7 +310,7 @@ class TicketListSerializer(serializers.ModelSerializer):
         participant = self._participant(obj)
         if (
             viewer
-            and getattr(viewer, "role", "") != "ADMIN"
+            and not user_is_general_manager(viewer)
             and participant
             and participant.role == TicketParticipantRole.RECIPIENT
         ):
@@ -323,7 +322,7 @@ class TicketListSerializer(serializers.ModelSerializer):
         participant = self._participant(obj)
         if (
             viewer
-            and getattr(viewer, "role", "") != "ADMIN"
+            and not user_is_general_manager(viewer)
             and participant
             and participant.role == TicketParticipantRole.RECIPIENT
             and obj.status != TicketStatus.CLOSED
@@ -372,7 +371,7 @@ class TicketListSerializer(serializers.ModelSerializer):
 
         if (
             viewer
-            and not getattr(viewer, "role", "") == "ADMIN"
+            and not user_is_general_manager(viewer)
             and obj.created_by_id != viewer.pk
         ):
             participants = [p for p in participants if p.user_id == viewer.pk]
@@ -391,7 +390,7 @@ class TicketListSerializer(serializers.ModelSerializer):
         if participant:
             return bool(participant.is_read)
 
-        return True if viewer and getattr(viewer, "role", "") == "ADMIN" else False
+        return True if viewer and user_is_general_manager(viewer) else False
 
     def get_isUnread(self, obj):
         return not self.get_isRead(obj)
@@ -498,7 +497,7 @@ class TicketCreateSerializer(serializers.Serializer):
         subject_type = attrs["subject_type"]
         if (
             subject_type == TicketSubject.PROPERTY
-            and getattr(user, "role", "") != "ADMIN"
+            and not user_is_general_manager(user)
         ):
             raise serializers.ValidationError(
                 {"subject_type": "ثبت تیکت مرتبط با ملک فقط برای مدیران مجاز است."}
@@ -655,7 +654,7 @@ class TicketReplySerializer(serializers.Serializer):
                     {"thread_recipient_id": "پاسخ خصوصی فقط برای رشته خودتان مجاز است."}
                 )
             target = user.pk
-        elif getattr(user, "role", "") == "ADMIN":
+        elif user_is_general_manager(user):
             if target is not None and target not in recipient_ids:
                 raise serializers.ValidationError(
                     {"thread_recipient_id": "گیرنده این رشته معتبر نیست."}
@@ -691,7 +690,7 @@ class TicketAuditSerializer(serializers.ModelSerializer):
         viewer = getattr(request, "user", None)
         if (
             viewer
-            and getattr(viewer, "role", "") != "ADMIN"
+            and not user_is_general_manager(viewer)
             and instance.ticket.created_by_id != viewer.pk
         ):
             metadata = dict(data.get("metadata") or {})

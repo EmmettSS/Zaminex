@@ -1,0 +1,1177 @@
+{
+  "date": "2026-11-11",
+  "candidate": "zaminex-2026-11-11-rc1",
+  "source_file_count": 1174,
+  "source_manifest_sha256": "f501d00ea0188871f99c540e653e2a9f0ec57b8949d9c961c176e83056bb81db",
+  "source_drift": 0,
+  "backend_initial": {
+    "tests": 1845,
+    "failure_records": 57,
+    "error_records": 10,
+    "skipped": 0,
+    "seconds": 611.023
+  },
+  "backend_final": {
+    "tests": 1849,
+    "failure_records": 46,
+    "error_records": 10,
+    "unique_unsuccessful_test_ids": 51,
+    "skipped": 0,
+    "seconds": 497.123,
+    "exit_code": 1,
+    "entry_prepared_tests": 864,
+    "method": "Original assertions/middleware retained. Temporary runner enters configured private gate once per client for historical/baseline unsuccessful tests; does not regrant after logout. MD5 hashing and dedicated PostgreSQL are test-process-only."
+  },
+  "native_focused": {
+    "tests": 20,
+    "failures": 0,
+    "errors": 0,
+    "entry_fixture_interceptor": false
+  },
+  "frontend": {
+    "tests": 998,
+    "passed": 998,
+    "failed": 0,
+    "success": true,
+    "max_workers": 2,
+    "initial_failed": 3,
+    "independent_property_registration_passed": true,
+    "initial_property_registration_failure_root_cause_confirmed": false
+  },
+  "lint": "passed",
+  "django_check": "no issues",
+  "makemigrations_check": "no changes",
+  "source_syntax_added_whitespace": "passed",
+  "independent_review": "no actionable findings",
+  "frontend_build_sources_checked": 235,
+  "new_build_performed": false,
+  "new_migrations": false,
+  "main_business_data_changed": false,
+  "browser_tested": false,
+  "manual_desktop_acceptance": "user explicitly reports not yet performed",
+  "real_sms_sent": false,
+  "sms_provider_reception_template": "not yet created by user",
+  "external_deployment_performed": false,
+  "commit_push_performed": false,
+  "database_connection_fix": {
+    "development_conn_max_age": 0,
+    "production_conn_max_age": 600,
+    "paths_tested": [
+      "default",
+      "DATABASE_URL"
+    ],
+    "red_failures": 2,
+    "green_tests": 4,
+    "observed_local5432_connections_before": 97,
+    "observed_local5432_connections_after": 7,
+    "manual_process_termination": false
+  },
+  "cleanup": {
+    "remaining_test_databases": 0,
+    "native_test_database_dropped": true,
+    "temporary_postgres_stopped": true,
+    "main_postgres_stopped": false
+  },
+  "unresolved_records": [
+    {
+      "kind": "failures",
+      "test_id": "apps.accounts.tests.LogoutFlowTests.test_logout_with_cookie_token_succeeds",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/accounts/tests.py",
+          "line": 554
+        }
+      ],
+      "historical_assessment_group": "T16",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.basics.tests.test_attribute_admin.AttributeOptionTests.test_a_consultant_cannot_change_options",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/basics/tests/test_attribute_admin.py",
+          "line": 215
+        }
+      ],
+      "historical_assessment_group": "T01",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.basics.tests.test_attribute_categories_api.AttributeCategoryApiTests.test_consultant_cannot_delete_a_category",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/basics/tests/test_attribute_categories_api.py",
+          "line": 363
+        }
+      ],
+      "historical_assessment_group": "T01",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.basics.tests.test_models.SoftDeleteSignalTests.test_the_reference_caches_are_dropped_by_a_queryset_delete",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/basics/tests/test_models.py",
+          "line": 138
+        }
+      ],
+      "historical_assessment_group": "legacy_catalog_cache_key_expectation",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.common.tests.test_csrf_origin.ReferrerPolicyTests.test_middleware_constant_matches_response",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_csrf_origin.py",
+          "line": 42
+        }
+      ],
+      "historical_assessment_group": "T03",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.common.tests.test_document_search.DocumentSearchTests.test_other_roles_can_search_but_cannot_see_unrelated_records",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_document_search.py",
+          "line": 80
+        }
+      ],
+      "historical_assessment_group": "T16",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.common.tests.test_fuzzy_search.PropertySearchAPITests.test_consultant_only_sees_their_own_rows",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_fuzzy_search.py",
+          "line": 202
+        },
+        {
+          "file": "ZaminexB/apps/common/tests/test_fuzzy_search.py",
+          "line": 149
+        }
+      ],
+      "historical_assessment_group": "T01",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.common.tests.test_phase5_caching.PollCacheTests.test_notifications_poll_second_read_is_a_hit",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_phase5_caching.py",
+          "line": 275
+        }
+      ],
+      "historical_assessment_group": "T01",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.common.tests.test_phase5_caching.PollCacheTests.test_poll_fail_open_with_dead_cache",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_phase5_caching.py",
+          "line": 387
+        }
+      ],
+      "historical_assessment_group": "T01",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.common.tests.test_phase6_sessions.FailOpenTests.test_login_requests_and_logout_work_with_a_dead_cache",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_phase6_sessions.py",
+          "line": 125
+        }
+      ],
+      "historical_assessment_group": "T16",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.common.tests.test_phase6_sessions.FailOpenTests.test_logout_clears_the_session_from_table_and_cache",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_phase6_sessions.py",
+          "line": 140
+        }
+      ],
+      "historical_assessment_group": "T16",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.common.tests.test_print_letterhead.PrintLetterheadTests.test_manager_uploads_letterhead_and_authenticated_users_can_read_logo",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_print_letterhead.py",
+          "line": 42
+        }
+      ],
+      "historical_assessment_group": "T16",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.common.tests.test_security.ProtectedMediaTests.test_owner_and_admin_can_download",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_security.py",
+          "line": 434
+        }
+      ],
+      "historical_assessment_group": "T01",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.common.tests.test_security.ProtectedMediaTests.test_owner_and_admin_can_download_appraisal_pdf",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_security.py",
+          "line": 459
+        }
+      ],
+      "historical_assessment_group": "T01",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.common.tests.test_security.ProtectedMediaTests.test_owner_and_admin_can_download_avatar",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_security.py",
+          "line": 472
+        }
+      ],
+      "historical_assessment_group": "T01",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.crm.tests.test_contract_content.ContractContentTests.test_contract_roles_follow_version_for_api_and_finalization",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/crm/tests/test_contract_content.py",
+          "line": 292
+        }
+      ],
+      "historical_assessment_group": "T05",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.crm.tests.test_contract_content.ContractContentTests.test_existing_draft_general_specific_and_payments_can_change_before_signature_only",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/crm/tests/test_contract_content.py",
+          "line": 24
+        }
+      ],
+      "historical_assessment_group": "T05",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.crm.tests.test_contract_content.ContractContentTests.test_missing_signature_record_cannot_be_treated_as_signed",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/crm/tests/test_contract_content.py",
+          "line": 184
+        }
+      ],
+      "historical_assessment_group": "T05",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.crm.tests.test_contract_content.ContractContentTests.test_required_family_field_blocks_finalization",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/crm/tests/test_contract_content.py",
+          "line": 321
+        }
+      ],
+      "historical_assessment_group": "T05",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.crm.tests.test_contract_party_contact_sync.ContractPartyContactSyncTests.test_inconsistent_sides_cannot_be_signed_or_billed",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/crm/tests/test_contract_party_contact_sync.py",
+          "line": 102
+        }
+      ],
+      "historical_assessment_group": "T06",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.crm.tests.test_contract_party_contact_sync.ContractPartyContactSyncTests.test_owner_cannot_be_added_as_buyer_and_failure_does_not_remove_existing_buyer",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/crm/tests/test_contract_party_contact_sync.py",
+          "line": 51
+        }
+      ],
+      "historical_assessment_group": "T06",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.crm.tests.test_inquiry_workflow.DealAndContractTests.test_conflicting_finalized_contract_is_blocked_and_state_is_unchanged",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/crm/tests/test_inquiry_workflow.py",
+          "line": 721
+        }
+      ],
+      "historical_assessment_group": "T07",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.crm.tests.test_inquiry_workflow.DealAndContractTests.test_contract_terms_must_match_schema",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/crm/tests/test_inquiry_workflow.py",
+          "line": 687
+        }
+      ],
+      "historical_assessment_group": "T05",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.crm.tests.test_mandatory_property_assignment.MandatoryPropertyAssignmentTests.test_assignment_opens_appraisal_without_consultant_confirmation",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/crm/tests/test_mandatory_property_assignment.py",
+          "line": 22
+        }
+      ],
+      "historical_assessment_group": "T08",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.crm.tests.test_mandatory_property_assignment.MandatoryPropertyAssignmentTests.test_legacy_pending_assignment_is_not_a_separate_step",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/crm/tests/test_mandatory_property_assignment.py",
+          "line": 31
+        }
+      ],
+      "historical_assessment_group": "T08",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.crm.tests.test_supply_pipeline.SupplyPipelineTests.test_assignable_staff_matches_the_people_the_server_accepts",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/crm/tests/test_supply_pipeline.py",
+          "line": 565
+        }
+      ],
+      "historical_assessment_group": "T08",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.crm.tests.test_supply_pipeline.SupplyPipelineTests.test_contract_lock_mark_duplicate_paused_listing_and_finance_forbidden",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/crm/tests/test_supply_pipeline.py",
+          "line": 986
+        }
+      ],
+      "historical_assessment_group": "T10",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.crm.tests.test_workflow.CrmWorkflowTests.test_case_task_and_followup_links_are_searchable_and_timeline_visible",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/crm/tests/test_workflow.py",
+          "line": 523
+        }
+      ],
+      "historical_assessment_group": "T11",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.listings.tests.ListingExploreAndRecommendationTests.test_public_explore_filters_using_listing_deal_type",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/listings/tests.py",
+          "line": 1016
+        }
+      ],
+      "historical_assessment_group": "T10",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.listings.tests.ListingExploreAndRecommendationTests.test_public_explore_hides_active_listing_when_property_is_unapproved",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/listings/tests.py",
+          "line": 1006
+        }
+      ],
+      "historical_assessment_group": "T10",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.listings.tests.ListingExploreAndRecommendationTests.test_public_explore_only_returns_active_website_listings",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/listings/tests.py",
+          "line": 988
+        }
+      ],
+      "historical_assessment_group": "T10",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.listings.tests.ListingExploreAndRecommendationTests.test_public_explore_page_is_available_without_login",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/listings/tests.py",
+          "line": 983
+        }
+      ],
+      "historical_assessment_group": "T10",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.listings.tests.ListingExploreAndRecommendationTests.test_public_listing_detail_filters_property_attributes_by_property_type",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/listings/tests.py",
+          "line": 1179
+        }
+      ],
+      "historical_assessment_group": "T10",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.listings.tests.ListingExploreAndRecommendationTests.test_public_listing_detail_is_shareable_and_exposes_only_safe_listing_data",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/listings/tests.py",
+          "line": 1058
+        }
+      ],
+      "historical_assessment_group": "T10",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.listings.tests.ListingExploreAndRecommendationTests.test_public_price_details_hide_private_invalid_and_nested_values",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/listings/tests.py",
+          "line": 1036
+        }
+      ],
+      "historical_assessment_group": "T10",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.listings.tests.ListingExploreAndRecommendationTests.test_public_price_details_with_non_dictionary_payload_are_empty",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/listings/tests.py",
+          "line": 1046
+        }
+      ],
+      "historical_assessment_group": "T10",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.reports.tests.PropertyReportPrintTests.test_stranger_cannot_print_non_shared",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/reports/tests.py",
+          "line": 337
+        }
+      ],
+      "historical_assessment_group": "T12",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.reports.tests.PropertyReportPrintTests.test_unknown_property_is_404",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/reports/tests.py",
+          "line": 356
+        }
+      ],
+      "historical_assessment_group": "T12",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.tasks.tests.TaskHistoryAPITests.test_api_create_and_patch_history_uses_request_user",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/tasks/tests.py",
+          "line": 175
+        }
+      ],
+      "historical_assessment_group": "T11",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.tasks.tests.TaskHistoryAPITests.test_note_can_be_saved_and_returned",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/tasks/tests.py",
+          "line": 235
+        }
+      ],
+      "historical_assessment_group": "T11",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.common.tests.test_app_routes.CrmAliasRouteTests.test_crm_aliases_redirect_to_canonical_app_pages_and_require_login (url='/crm')",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_app_routes.py",
+          "line": 49
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 1127
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 475
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 671
+        },
+        {
+          "file": "ZaminexB/apps/accounts/models.py",
+          "line": 438
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/manager.py",
+          "line": 87
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 948
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 631
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 368
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 1954
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 93
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/sql/compiler.py",
+          "line": 1621
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/testcases.py",
+          "line": 201
+        }
+      ],
+      "historical_assessment_group": "T13",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.common.tests.test_app_routes.CrmAliasRouteTests.test_crm_aliases_redirect_to_canonical_app_pages_and_require_login (url='/crm/')",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_app_routes.py",
+          "line": 49
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 1127
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 475
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 671
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 1090
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 805
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/exception.py",
+          "line": 55
+        },
+        {
+          "file": "ZaminexB/apps/accounts/crm_entry_middleware.py",
+          "line": 43
+        },
+        {
+          "file": "ZaminexB/apps/accounts/models.py",
+          "line": 438
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/manager.py",
+          "line": 87
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 948
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 631
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 368
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 1954
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 93
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/sql/compiler.py",
+          "line": 1621
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/testcases.py",
+          "line": 201
+        }
+      ],
+      "historical_assessment_group": "T13",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.common.tests.test_app_routes.CrmAliasRouteTests.test_crm_aliases_redirect_to_canonical_app_pages_and_require_login (url='/crm/setting')",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_app_routes.py",
+          "line": 49
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 1127
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 475
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 671
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 1090
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 805
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/exception.py",
+          "line": 55
+        },
+        {
+          "file": "ZaminexB/apps/accounts/crm_entry_middleware.py",
+          "line": 43
+        },
+        {
+          "file": "ZaminexB/apps/accounts/models.py",
+          "line": 438
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/manager.py",
+          "line": 87
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 948
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 631
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 368
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 1954
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 93
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/sql/compiler.py",
+          "line": 1621
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/testcases.py",
+          "line": 201
+        }
+      ],
+      "historical_assessment_group": "T13",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.common.tests.test_app_routes.CrmAliasRouteTests.test_crm_aliases_redirect_to_canonical_app_pages_and_require_login (url='/crm/setting/')",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_app_routes.py",
+          "line": 49
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 1127
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 475
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 671
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 1090
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 805
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/exception.py",
+          "line": 55
+        },
+        {
+          "file": "ZaminexB/apps/accounts/crm_entry_middleware.py",
+          "line": 43
+        },
+        {
+          "file": "ZaminexB/apps/accounts/models.py",
+          "line": 438
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/manager.py",
+          "line": 87
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 948
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 631
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 368
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 1954
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 93
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/sql/compiler.py",
+          "line": 1621
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/testcases.py",
+          "line": 201
+        }
+      ],
+      "historical_assessment_group": "T13",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.common.tests.test_app_routes.CrmAliasRouteTests.test_crm_aliases_redirect_to_canonical_app_pages_and_require_login (url='/crm/settings')",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_app_routes.py",
+          "line": 49
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 1127
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 475
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 671
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 1090
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 805
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/exception.py",
+          "line": 55
+        },
+        {
+          "file": "ZaminexB/apps/accounts/crm_entry_middleware.py",
+          "line": 43
+        },
+        {
+          "file": "ZaminexB/apps/accounts/models.py",
+          "line": 438
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/manager.py",
+          "line": 87
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 948
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 631
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 368
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 1954
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 93
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/sql/compiler.py",
+          "line": 1621
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/testcases.py",
+          "line": 201
+        }
+      ],
+      "historical_assessment_group": "T13",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "failures",
+      "test_id": "apps.common.tests.test_app_routes.CrmAliasRouteTests.test_crm_aliases_redirect_to_canonical_app_pages_and_require_login (url='/crm/settings/')",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_app_routes.py",
+          "line": 49
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 1127
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 475
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 671
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 1090
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 805
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/core/handlers/exception.py",
+          "line": 55
+        },
+        {
+          "file": "ZaminexB/apps/accounts/crm_entry_middleware.py",
+          "line": 43
+        },
+        {
+          "file": "ZaminexB/apps/accounts/models.py",
+          "line": 438
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/manager.py",
+          "line": 87
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 948
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 631
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 368
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 1954
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/query.py",
+          "line": 93
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/db/models/sql/compiler.py",
+          "line": 1621
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/testcases.py",
+          "line": 201
+        }
+      ],
+      "historical_assessment_group": "T13",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "errors",
+      "test_id": "apps.common.tests.test_csrf_origin.LoginOriginTests.test_login_after_logout_succeeds",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_csrf_origin.py",
+          "line": 96
+        },
+        {
+          "file": "ZaminexB/apps/common/tests/test_csrf_origin.py",
+          "line": 74
+        }
+      ],
+      "historical_assessment_group": "T01",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "errors",
+      "test_id": "apps.common.tests.test_csrf_origin.LoginOriginTests.test_repeated_login_logout_cycles",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_csrf_origin.py",
+          "line": 105
+        },
+        {
+          "file": "ZaminexB/apps/common/tests/test_csrf_origin.py",
+          "line": 74
+        }
+      ],
+      "historical_assessment_group": "T01",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "errors",
+      "test_id": "apps.common.tests.test_phase5_caching.PollCacheTests.test_mark_read_invalidates_the_notifications_poll",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_phase5_caching.py",
+          "line": 316
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 951
+        }
+      ],
+      "historical_assessment_group": "T01",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "errors",
+      "test_id": "apps.common.tests.test_phase5_caching.PollCacheTests.test_mark_read_invalidates_the_ticket_unread_poll",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_phase5_caching.py",
+          "line": 366
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 951
+        }
+      ],
+      "historical_assessment_group": "T01",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "errors",
+      "test_id": "apps.common.tests.test_phase5_caching.PollCacheTests.test_notifications_are_isolated_per_user",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/common/tests/test_phase5_caching.py",
+          "line": 296
+        },
+        {
+          "file": "ZaminexB/venv/lib/python3.14/site-packages/django/test/client.py",
+          "line": 951
+        }
+      ],
+      "historical_assessment_group": "T01",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "errors",
+      "test_id": "apps.crm.tests.test_contract_content.ContractContentTests.test_details_and_payment_schedule_are_versioned_private_and_locked",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/crm/tests/test_contract_content.py",
+          "line": 110
+        }
+      ],
+      "historical_assessment_group": "T14",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "errors",
+      "test_id": "apps.tasks.tests.TaskHistoryAPITests.test_assignee_can_read_history_stranger_cannot",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/tasks/tests.py",
+          "line": 212
+        }
+      ],
+      "historical_assessment_group": "T11",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "errors",
+      "test_id": "apps.crm.tests.test_financial_article_document.FinancialArticleDocumentTests.test_other_article_documents_are_private_to_known_snapshot_articles",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/crm/tests/test_financial_article_document.py",
+          "line": 48
+        },
+        {
+          "file": "ZaminexB/apps/crm/tests/test_financial_article_document.py",
+          "line": 19
+        },
+        {
+          "file": "ZaminexB/apps/crm/services/inquiry_workflow.py",
+          "line": 1211
+        },
+        {
+          "file": "ZaminexB/apps/crm/services/ownership_transfer.py",
+          "line": 78
+        }
+      ],
+      "historical_assessment_group": "T15",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "errors",
+      "test_id": "apps.crm.tests.test_financial_article_document.FinancialArticleDocumentTests.test_rejects_on_legacy_contract_and_after_signature",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/crm/tests/test_financial_article_document.py",
+          "line": 32
+        },
+        {
+          "file": "ZaminexB/apps/crm/tests/test_financial_article_document.py",
+          "line": 19
+        },
+        {
+          "file": "ZaminexB/apps/crm/services/inquiry_workflow.py",
+          "line": 1211
+        },
+        {
+          "file": "ZaminexB/apps/crm/services/ownership_transfer.py",
+          "line": 78
+        }
+      ],
+      "historical_assessment_group": "T15",
+      "status": "unresolved_after_final_full_run"
+    },
+    {
+      "kind": "errors",
+      "test_id": "apps.crm.tests.test_financial_article_document.FinancialArticleDocumentTests.test_saves_rich_article_without_changing_canonical_financial_details",
+      "project_frames": [
+        {
+          "file": "ZaminexB/apps/crm/tests/test_financial_article_document.py",
+          "line": 23
+        },
+        {
+          "file": "ZaminexB/apps/crm/tests/test_financial_article_document.py",
+          "line": 19
+        },
+        {
+          "file": "ZaminexB/apps/crm/services/inquiry_workflow.py",
+          "line": 1211
+        },
+        {
+          "file": "ZaminexB/apps/crm/services/ownership_transfer.py",
+          "line": 78
+        }
+      ],
+      "historical_assessment_group": "T15",
+      "status": "unresolved_after_final_full_run"
+    }
+  ]
+}

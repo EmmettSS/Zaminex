@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { ConsultantsPage } from './ConsultantsPage';
+const state = vi.hoisted(() => ({ grants: new Set<string>(), fetchApi: vi.fn() }));
+vi.mock('../../../shared/lib/permissions', () => ({ usePermissions: () => ({ can: (code: string) => state.grants.has(code) }), userRoleLabel: (role: string) => role }));
+vi.mock('../../../shared/components/ui/AIDescription', () => ({ AIDescription: () => null, makeAIDescriptionFetcher: () => vi.fn() }));
+vi.mock('../components/ConsultantAnalyticsSection', () => ({ ConsultantAnalyticsSection: () => null }));
+vi.mock('../../../shared/components/AdminPasswordChangeModal', () => ({ AdminPasswordChangeModal: () => null }));
+vi.mock('../../../shared/lib/apiClient', () => ({ apiFetch: state.fetchApi, readJson: (r: any) => r.json() }));
+const props = { navigate: vi.fn(), consultants: [{id:17,full_name:'کارمند آزمایشی',user:{id:30,role:'GENERAL_MANAGER'},is_active:true},{id:18,full_name:'کارمند دوم آزمایشی',user:{id:31,role:'GENERAL_MANAGER'},is_active:true}], loading:false, error:null, onToggleActive:vi.fn(),onDelete:vi.fn(),onEdit:vi.fn(), csrfToken:'test' };
+afterEach(() => { cleanup(); state.grants.clear(); vi.resetAllMocks(); });
+const grant = () => { state.grants.add('staff.manage'); state.grants.add('activity.view'); };
+const openHistory = () => { fireEvent.click(screen.getByRole('button', {name:'عملیات کارمند دوم آزمایشی'})); fireEvent.click(screen.getByRole('button',{name:'مشاهده سوابق'})); };
+it('selecting employees does not load inline history; menu opens a read-only modal', async () => {
+ grant();
+ state.fetchApi.mockResolvedValue({ok:true,json:async()=>({results:[],count:0})});
+ render(<ConsultantsPage {...props} />);
+ await screen.findByText('اطلاعات تماس و شعبه');
+ expect(screen.queryByText('سوابق فعالیت کارمند')).toBeNull();
+ expect(state.fetchApi).not.toHaveBeenCalled();
+ expect(state.fetchApi).not.toHaveBeenCalled();
+ expect(screen.queryByRole('button',{name:'عملیات کارمند منتخب'})).toBeNull();
+ openHistory();
+ const dialog = await screen.findByRole('dialog',{name:'سوابق کارمند'});
+ expect(within(dialog).getByText('کارمند دوم آزمایشی')).toBeTruthy();
+ await waitFor(()=>expect(state.fetchApi).toHaveBeenCalledTimes(1));
+ expect(state.fetchApi.mock.calls[0][0]).toContain('/staff/18/activity/');
+ expect(state.fetchApi.mock.calls[0][1].method).toBe('GET');
+ fireEvent.keyDown(dialog,{key:'Escape'});
+ expect(screen.queryByRole('dialog')).toBeNull();
+ await waitFor(()=>expect(document.activeElement).toBe(screen.getByRole('button',{name:'عملیات کارمند دوم آزمایشی'})));
+ openHistory();
+ await waitFor(()=>expect(state.fetchApi).toHaveBeenCalledTimes(2));
+ expect(state.fetchApi.mock.calls.every((call:any[])=>call[1].method==='GET')).toBe(true);
+});
+it('hides history without both grants and aborts modal requests on revocation', async () => {
+ state.grants.add('staff.manage');
+ state.fetchApi.mockImplementation(() => new Promise(() => {}));
+ const view = render(<ConsultantsPage {...props} />);
+ await screen.findByText('اطلاعات تماس و شعبه');
+ expect(screen.queryByRole('button',{name:'عملیات کارمند دوم آزمایشی'})).toBeNull();
+ expect(state.fetchApi).not.toHaveBeenCalled();
+ state.grants.add('activity.view');
+ view.rerender(<ConsultantsPage {...props} />);
+ openHistory();
+ await waitFor(() => expect(state.fetchApi).toHaveBeenCalledTimes(1));
+ const signal = state.fetchApi.mock.calls[0][1].signal;
+ state.grants.delete('activity.view');
+ view.rerender(<ConsultantsPage {...props} />);
+ expect(signal.aborted).toBe(true);
+ expect(screen.queryByRole('dialog')).toBeNull();
+ expect(state.fetchApi).toHaveBeenCalledTimes(1);
+});
+
+it('opens the clicked sidebar employee without switching the selected detail', async () => {
+ grant(); state.fetchApi.mockResolvedValue({ok:true,json:async()=>({results:[],count:0})});
+ render(<ConsultantsPage {...props} />);
+ await screen.findByText('اطلاعات تماس و شعبه');
+ openHistory();
+ const dialog = await screen.findByRole('dialog',{name:'سوابق کارمند'});
+ expect(within(dialog).getByText('کارمند دوم آزمایشی')).toBeTruthy();
+ await waitFor(()=>expect(state.fetchApi.mock.calls[0][0]).toContain('/staff/18/activity/'));
+});

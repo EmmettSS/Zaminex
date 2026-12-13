@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 
 from .crypto import SecretDecryptionError, decrypt_secret
-from .models import AIConfiguration, CompanySettings
+from .models import AIConfiguration, BusinessNumber, CompanySettings, NumberingRule
 
 
 def read_probe_result(settings_row) -> dict | None:
@@ -56,9 +56,20 @@ class AIApiKeyFormMixin:
 
 
 class CompanySettingsAdminForm(forms.ModelForm):
+    def clean_print_logo(self):
+        logo = self.cleaned_data.get("print_logo")
+        if not logo or not hasattr(logo, "temporary_file_path") and not hasattr(logo, "image"):
+            return logo
+        from .serializers import CompanySettingsSerializer
+        from rest_framework.exceptions import ValidationError
+        try:
+            return CompanySettingsSerializer().validate_printLogo(logo)
+        except ValidationError as exc:
+            raise forms.ValidationError(exc.detail)
+
     class Meta:
         model = CompanySettings
-        fields = ("company_name", "license_number", "email", "phone", "address")
+        fields = ("company_name", "office_manager_name", "city", "license_number", "guild_id", "real_estate_id", "email", "phone", "address", "print_logo", "print_description")
 
 
 class AIConfigurationAdminForm(AIApiKeyFormMixin, forms.ModelForm):
@@ -78,14 +89,26 @@ class AIConfigurationAdminForm(AIApiKeyFormMixin, forms.ModelForm):
         }
 
 
+class CompanySettingsFieldSaveMixin:
+    def save_model(self, request, obj, form, change):
+        if not change:
+            return super().save_model(request, obj, form, change)
+        fields = {field.name for field in obj._meta.concrete_fields}
+        changed = set(form.changed_data) & fields
+        if getattr(form, 'cleaned_data', {}).get('clear_ai_api_key'):
+            changed.add('ai_api_key')
+        # Provider/branding forms do not own per-section AI policy switches.
+        obj.save(update_fields=changed | {'updated_at'})
+
+
 @admin.register(CompanySettings)
-class CompanySettingsAdmin(admin.ModelAdmin):
+class CompanySettingsAdmin(CompanySettingsFieldSaveMixin, admin.ModelAdmin):
     form = CompanySettingsAdminForm
     list_display = ['company_name', 'email', 'phone', 'updated_at']
     fieldsets = (
         (
             "اطلاعات شرکت",
-            {"fields": ("company_name", "license_number", "email", "phone", "address")},
+            {"fields": ("company_name", "office_manager_name", "city", "license_number", "guild_id", "real_estate_id", "email", "phone", "address", "print_logo", "print_description")},
         ),
         (
             "هوش مصنوعی (API مرکزی)",
@@ -99,6 +122,12 @@ class CompanySettingsAdmin(admin.ModelAdmin):
         ),
     )
     readonly_fields = ("ai_settings_link",)
+
+    def get_readonly_fields(self, request, obj=None):
+        from apps.accounts.permissions import user_is_general_manager
+        if user_is_general_manager(request.user):
+            return self.readonly_fields
+        return (*self.readonly_fields, "print_logo", "print_description")
 
     def get_queryset(self, request):
         CompanySettings.get_solo()
@@ -120,7 +149,7 @@ class CompanySettingsAdmin(admin.ModelAdmin):
 
 
 @admin.register(AIConfiguration)
-class AIConfigurationAdmin(admin.ModelAdmin):
+class AIConfigurationAdmin(CompanySettingsFieldSaveMixin, admin.ModelAdmin):
     form = AIConfigurationAdminForm
     change_form_template = "admin/common/aiconfiguration/change_form.html"
     fieldsets = (
@@ -347,3 +376,49 @@ class AIConfigurationAdmin(admin.ModelAdmin):
             '<div class="ai-status"><table class="ai-status-table">{}</table></div>',
             cells,
         )
+
+
+@admin.register(NumberingRule)
+class NumberingRuleAdmin(admin.ModelAdmin):
+    fields = ("prefix", "width", "last_value")
+    readonly_fields = ("last_value",)
+    list_display = ("prefix", "width", "last_value")
+
+    def get_queryset(self, request):
+        from django.db import transaction
+        from .numbering import locked_rule
+        with transaction.atomic():
+            locked_rule()
+        return super().get_queryset(request)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def save_model(self, request, obj, form, change):
+        # A stale admin form must never rewind a counter advanced by another request.
+        obj.save(update_fields=["prefix", "width"])
+
+
+@admin.register(BusinessNumber)
+class BusinessNumberAdmin(admin.ModelAdmin):
+    list_display = ("number", "target_type", "target_id", "previous_number", "created_at")
+    list_filter = ("target_model",)
+    search_fields = ("number", "previous_number", "=target_id")
+    readonly_fields = ("number", "sequence_value", "target_model", "target_id", "previous_number", "created_at")
+
+    @admin.display(description="بخش", ordering="target_model")
+    def target_type(self, obj):
+        from django.apps import apps
+        return apps.get_model(obj.target_model)._meta.verbose_name
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

@@ -44,7 +44,7 @@ function AttributeInput({
   switch (field.dataType) {
     case "boolean":
       return (
-        <label className="flex items-center gap-2.5 rounded-xl border border-border bg-input-background px-3.5 py-2.5 cursor-pointer hover:border-primary transition-colors">
+        <label className="flex items-center gap-2.5 rounded-xl border border-input bg-input-background px-3.5 py-2.5 cursor-pointer hover:border-primary transition-colors">
           <input
             type="checkbox"
             checked={value === true}
@@ -180,7 +180,7 @@ function DynamicAttributeFields({
   if (!schema) return null;
 
   const fields = schema.fields.filter((f) => !f.isCore);
-  const facilities = schema.facilities;
+  const facilities = schema.facilities.filter((f) => !f.isCore);
 
   if (fields.length === 0 && facilities.length === 0) return null;
 

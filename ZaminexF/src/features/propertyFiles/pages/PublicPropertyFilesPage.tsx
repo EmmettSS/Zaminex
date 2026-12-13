@@ -1,3 +1,8 @@
+import { replaceAppHistory } from "../../../shared/lib/appNavigationGuard";
+import zaminexLogo from "../../../assets/zaminex-logo.svg";
+import { useErrorState } from "../../../shared/lib/useErrorState";
+import { apiFetch } from "../../../shared/lib/apiClient";
+import { UnifiedSelect } from "../../../shared/components/ui/UnifiedSelect";
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Building2, ChevronLeft, ChevronRight, MapPin, Search, Sparkles } from "lucide-react";
 import { ThemeModeSwitch } from "../../../shared/components/ThemeModeSwitch";
@@ -50,7 +55,7 @@ function PublicPropertyFilesPage() {
   const [propertyFiles, setPropertyFiles] = useState<PublicPropertyFile[]>([]);
   const [count, setCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useErrorState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(query.trim()), 300);
@@ -63,7 +68,7 @@ function PublicPropertyFilesPage() {
     if (dealType) params.set("dealType", dealType);
     if (page > 1) params.set("page", String(page));
     const suffix = params.toString();
-    window.history.replaceState({}, "", `${window.location.pathname}${suffix ? `?${suffix}` : ""}`);
+    replaceAppHistory({}, `${window.location.pathname}${suffix ? `?${suffix}` : ""}`);
   }, [query, dealType, page]);
 
   useEffect(() => {
@@ -74,7 +79,7 @@ function PublicPropertyFilesPage() {
 
     setLoading(true);
     setError(null);
-    fetch(`/crm/api/explore/?${params.toString()}`, {
+    apiFetch(`/crm/api/explore/?${params.toString()}`, {
       headers: { Accept: "application/json" },
       credentials: "same-origin",
       signal: controller.signal,
@@ -156,8 +161,8 @@ function PublicPropertyFilesPage() {
       <header className="border-b border-border-strong bg-card">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <a href="/property-files/explore/" className="flex items-center gap-3" aria-label="زمینکس">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-sm">
-              <Building2 size={20} />
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl">
+              <img src={zaminexLogo} alt="" className="h-9 w-9 object-contain" />
             </span>
             <span>
               <span className="block text-base font-extrabold tracking-tight">زمینکس</span>
@@ -166,9 +171,9 @@ function PublicPropertyFilesPage() {
           </a>
           <div className="flex items-center gap-2">
             <ThemeModeSwitch />
-  <a href="/accounts/login/" className="inline-flex items-center gap-2 rounded-xl border border-border-strong px-4 py-2 text-sm font-semibold text-foreground-soft transition hover:border-emerald-300 dark:hover:border-emerald-500/35 hover:text-emerald-700 dark:hover:text-emerald-300">
+  <a href="/accounts/login/" className="inline-flex items-center gap-2 rounded-xl border border-border-strong px-4 py-2 text-sm font-semibold text-foreground-soft transition hover:border-primary dark:hover:border-primary hover:text-primary dark:hover:text-primary">
               ورود به سامانه
-              <ArrowUpRight size={15} />
+              <ArrowUpRight size="1rem" />
             </a>
           </div>
         </div>
@@ -176,13 +181,13 @@ function PublicPropertyFilesPage() {
 
       <section className="relative overflow-hidden bg-slate-950 text-white">
         <div className="absolute inset-0 opacity-40" style={{ backgroundImage: "radial-gradient(circle at 15% 20%, color-mix(in srgb, var(--primary) 70%, transparent) 0, transparent 34%), radial-gradient(circle at 85% 80%, color-mix(in srgb, var(--chart-1) 55%, transparent) 0, transparent 30%)" }} />
-        <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[1fr_360px] lg:items-center lg:px-8">
+        <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[1fr_22.5rem] lg:items-center lg:px-8">
           <div>
             <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-emerald-200">
-              <Sparkles size={14} />
+              <Sparkles size="1rem" />
               فایل‌های فعال منتشرشده در وب‌سایت
             </div>
-            <h1 className="max-w-3xl text-3xl font-extrabold leading-tight sm:text-5xl">
+            <h1 className="max-w-3xl text-3xl font-extrabold leading-tight sm:text-4xl">
               خانه‌ای که می‌خواهید،
               <span className="block text-emerald-300">با جست‌وجویی ساده‌تر</span>
             </h1>
@@ -193,21 +198,21 @@ function PublicPropertyFilesPage() {
           <div className="rounded-3xl border border-white/10 bg-white/5 p-5 shadow-2xl backdrop-blur-sm sm:p-6">
             <label htmlFor="propertyFile-search" className="mb-2 block text-sm font-semibold text-white">جست‌وجوی فایل</label>
             <div className="relative">
-              <Search size={17} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Search size="1.0625rem" className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
                 id="propertyFile-search"
                 value={query}
                 onChange={(event) => updateQuery(event.target.value)}
                 placeholder="عنوان، شهر یا محله را بنویسید"
-                className="w-full rounded-2xl border border-white/10 bg-white/10 py-3 pr-10 pl-4 text-sm text-white outline-none transition placeholder:text-muted-foreground focus:border-emerald-300 dark:focus:border-emerald-500/35 focus:ring-2 focus:ring-emerald-400/20"
+                className="w-full rounded-2xl border border-white/60 bg-white/10 py-3 pr-10 pl-4 text-sm text-white outline-none transition placeholder:text-muted-foreground focus:border-primary dark:focus:border-primary focus:ring-2 focus:ring-ring"
               />
             </div>
             <label htmlFor="deal-type" className="mb-2 mt-4 block text-sm font-semibold text-white">نوع معامله</label>
-            <select
+            <UnifiedSelect
               id="deal-type"
               value={dealType}
               onChange={(event) => updateDealType(event.target.value)}
-              className="w-full rounded-2xl border border-white/10 bg-slate-900 px-4 py-3 text-sm text-white outline-none transition focus:border-emerald-300 dark:focus:border-emerald-500/35 focus:ring-2 focus:ring-emerald-400/20"
+              className="w-full rounded-2xl border border-white/60 bg-slate-900 px-4 py-3 text-sm text-white outline-none transition focus:border-primary dark:focus:border-primary focus:ring-2 focus:ring-ring"
             >
               <option value="">همه فایل‌ها</option>
               <option value="sale">فروش</option>
@@ -216,7 +221,7 @@ function PublicPropertyFilesPage() {
               <option value="presale">پیش‌فروش</option>
               <option value="exchange">معاوضه</option>
               <option value="partnership">مشارکت در ساخت</option>
-            </select>
+            </UnifiedSelect>
             <p className="mt-3 text-xs leading-6 text-muted-foreground">هر فایل بر اساس نوع معامله خودش نمایش داده می‌شود.</p>
           </div>
         </div>
@@ -232,7 +237,7 @@ function PublicPropertyFilesPage() {
             <button
               type="button"
               onClick={() => { updateQuery(""); updateDealType(""); }}
-              className="text-sm font-semibold text-emerald-700 dark:text-emerald-300 transition hover:text-emerald-900 dark:hover:text-emerald-300"
+              className="text-sm font-semibold text-emerald-700 dark:text-emerald-300 transition hover:text-primary dark:hover:text-primary"
             >
               پاک‌کردن فیلترها
             </button>
@@ -245,7 +250,7 @@ function PublicPropertyFilesPage() {
 
         {loading ? (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, index) => <div key={index} className="h-[340px] animate-pulse rounded-3xl bg-surface-muted" />)}
+            {Array.from({ length: 6 }).map((_, index) => <div key={index} className="h-[21.25rem] animate-pulse rounded-3xl bg-surface-muted" />)}
           </div>
         ) : propertyFiles.length ? (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -253,11 +258,11 @@ function PublicPropertyFilesPage() {
               const price = propertyFilePrice(propertyFile);
               return (
                 <article key={propertyFile.id} className="group overflow-hidden rounded-3xl border border-border-strong bg-card shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
-                  <div className="relative h-52 overflow-hidden bg-surface-muted">
+                  <div className="relative h-44 overflow-hidden bg-surface-muted">
                     {propertyFile.imageUrl ? (
-                      <img src={propertyFile.imageUrl} alt={propertyFile.title} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                      <img src={propertyFile.imageUrl} alt={propertyFile.title} loading="lazy" className="h-full w-full object-contain" />
                     ) : (
-                      <div className="flex h-full items-center justify-center text-muted-foreground/70"><Building2 size={48} strokeWidth={1.25} /></div>
+                      <div className="flex h-full items-center justify-center text-muted-foreground/70"><Building2 size="3rem" strokeWidth={1.25} /></div>
                     )}
                     <span className="absolute right-4 top-4 rounded-full bg-card/95 px-3 py-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300 shadow-sm">
                       {propertyFile.dealTypeDisplay || propertyFile.dealTypeName || "فایل"}
@@ -268,7 +273,7 @@ function PublicPropertyFilesPage() {
                     {propertyFile.propertyTitle && <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{propertyFile.propertyTitle}</p>}
                     <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
                       {(propertyFile.city || propertyFile.district) && (
-                        <span className="inline-flex items-center gap-1"><MapPin size={13} />{[propertyFile.city, propertyFile.district].filter(Boolean).join("، ")}</span>
+                        <span className="inline-flex items-center gap-1"><MapPin size="1rem" />{[propertyFile.city, propertyFile.district].filter(Boolean).join("، ")}</span>
                       )}
                       {propertyFile.area > 0 && <span>{propertyFile.area.toLocaleString("fa-IR")} متر مربع</span>}
                       {propertyFile.propertyType && <span>{propertyFile.propertyType}</span>}
@@ -280,7 +285,7 @@ function PublicPropertyFilesPage() {
                     </div>
                     <a href={`/property-files/${propertyFile.id}/`} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/12 px-3.5 py-2 text-sm font-bold text-emerald-800 dark:text-emerald-300 transition hover:bg-emerald-100 dark:hover:bg-emerald-500/18">
                       مشاهده جزئیات
-                      <ArrowUpRight size={15} />
+                      <ArrowUpRight size="1rem" />
                     </a>
                   </div>
                 </article>
@@ -289,7 +294,7 @@ function PublicPropertyFilesPage() {
           </div>
         ) : (
           <div className="rounded-3xl border border-dashed border-border-strong bg-card px-6 py-16 text-center">
-            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-surface-muted text-muted-foreground"><Building2 size={24} /></span>
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-surface-muted text-muted-foreground"><Building2 size="1.5rem" /></span>
             <h3 className="mt-4 text-base font-bold text-foreground">فایل‌ای پیدا نشد</h3>
             <p className="mt-2 text-sm text-muted-foreground">عبارت جست‌وجو یا نوع معامله را تغییر دهید.</p>
           </div>
@@ -302,14 +307,14 @@ function PublicPropertyFilesPage() {
               onClick={() => setPage((current) => Math.max(1, current - 1))}
               disabled={page <= 1}
               className="inline-flex items-center gap-1 rounded-xl border border-border-strong bg-card px-3 py-2 text-sm font-semibold text-foreground-soft disabled:cursor-not-allowed disabled:opacity-40"
-            ><ChevronRight size={16} />قبلی</button>
+            ><ChevronRight size="1rem" />قبلی</button>
             <span className="text-sm text-muted-foreground">صفحه {page.toLocaleString("fa-IR")} از {totalPages.toLocaleString("fa-IR")}</span>
             <button
               type="button"
               onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
               disabled={page >= totalPages}
               className="inline-flex items-center gap-1 rounded-xl border border-border-strong bg-card px-3 py-2 text-sm font-semibold text-foreground-soft disabled:cursor-not-allowed disabled:opacity-40"
-            >بعدی<ChevronLeft size={16} /></button>
+            >بعدی<ChevronLeft size="1rem" /></button>
           </nav>
         )}
       </section>
@@ -317,7 +322,7 @@ function PublicPropertyFilesPage() {
       <footer className="border-t border-border-strong bg-card">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <span>© زمینکس</span>
-          <a href="/accounts/login/" className="inline-flex items-center gap-1 font-semibold text-foreground-soft hover:text-emerald-700 dark:hover:text-emerald-300">ورود کارشناسان و مدیران <ArrowLeft size={13} /></a>
+          <a href="/accounts/login/" className="inline-flex items-center gap-1 font-semibold text-foreground-soft hover:text-primary dark:hover:text-primary">ورود کارشناسان و مدیران <ArrowLeft size="1rem" /></a>
         </div>
       </footer>
     </main>

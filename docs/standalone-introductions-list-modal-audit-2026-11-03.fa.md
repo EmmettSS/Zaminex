@@ -1,0 +1,246 @@
+# اصلاح صفحه مستقل معرفی‌ها — ۳ نوامبر ۲۰۲۶
+
+قبل: فهرست و جزئیات دو ستون کشیده داشتند و اقدام‌های قدیمی مستقل با مسیر درخواست هماهنگ نبودند. بعد: فهرست سطری با عکس کوچک سمت راست؛ جزئیات در مودال مشترک و اقدام‌های واقعی مشترک. نام متقاضی با برچسب و نام مشاور متقاضی و مشاور ملک در دو سطر آیکون‌دار دیده می‌شود؛ نام خالی تعیین‌نشده است.
+
+قواعد: معرفی بسته قابل تغییر نیست؛ بازدید غیرلغوشده همان درخواست/فایل حتی از چرخه معرفی قبلی جلوی تکرار را می‌گیرد؛ لغوشده مانع نیست. سابقه چرخه قبلی فقط خواندنی است. لینک مستقیم شناسه معرفی دقیق را باز می‌کند. دریافت فهرست، بازدید و مذاکره جداست؛ خطای منبع جانبی فهرست را خالی نمی‌کند و نبود دسترسی/دریافت با نبود داده اشتباه نمی‌شود. کنترل جدید viewingBlocked فقط ثبت بازدید را تا دریافت وضعیت محدود می‌کند.
+
+تطبیق گزارش تاریخی: حالت خالی زائد معرفی‌ها و V09 مبنای اصلاح حالت خالی/خطا بودند؛ V25 با مودال مشترک موجود پوشش ساختاری دارد. F19 تمایز استعلام تیکتی و معرفی رسمی باقی است و رفع کامل آن در همه صفحات ادعا نمی‌شود. V17 تاریخی علت ساعت صفر رکورد فعلی اثبات نشده و داده زمان تغییر نکرد. پوشش مرورگری گزارش ارزیابی پیش نرفته است.
+
+## مسیرها و دلیل
+
+- `ZaminexF/src/features/crm/components/PropertyFileActivityCard.tsx`: حذف h-full عامل کشیدگی قاب در چیدمان قبلی.
+- `ZaminexF/src/features/crm/components/IntroductionListRow.tsx`: ردیف جدید عکس/متقاضی/مشاورهای دو طرف/وضعیت/زمان.
+- `ZaminexF/src/features/crm/pages/IntroductionsPage.tsx`: فهرست سطری و مودال، منابع مستقل، دسترسی و قواعد بازدید و مذاکره.
+- `ZaminexF/src/features/crm/components/IntroductionActions.tsx`: گزینه اختیاری منع ثبت بازدید تا آماده‌بودن داده؛ سایر مصرف‌کنندگان محفوظ.
+- `ZaminexF/src/features/crm/standaloneIntroductions.runtime.test.tsx`: چهار آزمون مسیر واقعی، بسته، لینک مستقیم، چرخه قبلی و نمایش نام‌ها.
+- `ZaminexF/src/features/guide/guideContent.ts`: اصلاح متن راهنما: دلیل عدم علاقه اجباری نیست.
+- `DESIGN.md`: ثبت الگوی فهرست مستقل و عنوان‌داربودن افراد.
+- `docs/DEVELOPER-HANDOFF.fa.md`: ثبت تحویل همین نوبت.
+- `docs/standalone-introductions-list-modal-audit-2026-11-03.fa.md`: گزارش حاضر.
+
+## بررسی و انتقال
+
+چهار آزمون نهایی صفحه موفق؛ lint/build نهایی موفق (۱۳٫۴۶ ثانیه) و Django check بدون ایراد. مجموعه کامل قبلی همین نوبت ۶۱۸ آزمون موفق بود؛ نتیجه اجرای کامل تازه در سند تحویل ثبت می‌شود. مرورگر و آزمون بک‌اند اجرا نشدند. diff-check کل مخزن به دلیل whitespace قدیمی فایل‌های دیگر قابل استناد نیست. backend، مدل، migration، داده اصلی، وابستگی و تنظیمات تغییر نکردند. فرانت و خروجی ساخت هم‌نسخه منتقل یا در مقصد ساخته شود؛ commit/push/استقرار خارجی انجام نشد. تغییرات قبلی مخزن به این کار نسبت داده نشده‌اند.
+
+## خروجی ساخت نسبت به ابتدای این نوبت
+
+- ساخته: `ZaminexB/static/frontend/.vite/build-sources.json`
+- ساخته: `ZaminexB/static/frontend/.vite/manifest.json`
+- ساخته: `ZaminexB/static/frontend/assets/AIDescription-CAvs0H1E.js`
+- ساخته: `ZaminexB/static/frontend/assets/ActionMenu-CLXzw0eN.js`
+- ساخته: `ZaminexB/static/frontend/assets/AddConsultantPage-Ch_HgAIY.js`
+- ساخته: `ZaminexB/static/frontend/assets/AddPropertyWizard-0AlXXx7O.js`
+- ساخته: `ZaminexB/static/frontend/assets/AdminDashboard-Dt5sZo_f.js`
+- ساخته: `ZaminexB/static/frontend/assets/App-DU49B0qq.js`
+- ساخته: `ZaminexB/static/frontend/assets/AreaChart-DvanZmzy.js`
+- ساخته: `ZaminexB/static/frontend/assets/AttributesPage-BB1Ntf9N.js`
+- ساخته: `ZaminexB/static/frontend/assets/Badge-DWMnOGRG.js`
+- ساخته: `ZaminexB/static/frontend/assets/BulkActionBar-DOjXSz9G.js`
+- ساخته: `ZaminexB/static/frontend/assets/CityCombobox-CQnSbs05.js`
+- ساخته: `ZaminexB/static/frontend/assets/ConsultantAnalyticsSection-SN3P9HQN.js`
+- ساخته: `ZaminexB/static/frontend/assets/ConsultantCombobox-qbyOcojo.js`
+- ساخته: `ZaminexB/static/frontend/assets/ConsultantDashboard-CxT_G8Kn.js`
+- ساخته: `ZaminexB/static/frontend/assets/ConsultantsPage-BEIzhiYt.js`
+- ساخته: `ZaminexB/static/frontend/assets/CreateFollowUp-CnD7mCOS.js`
+- ساخته: `ZaminexB/static/frontend/assets/CreatePropertyFileWizard-C8lcpn6i.js`
+- ساخته: `ZaminexB/static/frontend/assets/CrmPages-04DN34kx.js`
+- ساخته: `ZaminexB/static/frontend/assets/DistrictCombobox-CN8GAQow.js`
+- ساخته: `ZaminexB/static/frontend/assets/DistrictsPage-D8xOVeHs.js`
+- ساخته: `ZaminexB/static/frontend/assets/DynamicAttributeFields-BMaLbt2-.js`
+- ساخته: `ZaminexB/static/frontend/assets/EditConsultantPage-CfdjFPSa.js`
+- ساخته: `ZaminexB/static/frontend/assets/EditPropertyWizard-xGo94Yrp.js`
+- ساخته: `ZaminexB/static/frontend/assets/EmptyChart-CVBS13-J.js`
+- ساخته: `ZaminexB/static/frontend/assets/FollowUpsPage-ADujgb0G.js`
+- ساخته: `ZaminexB/static/frontend/assets/IRAN-Rounded-D2Kyv3j2.ttf`
+- ساخته: `ZaminexB/static/frontend/assets/IRAN-Rounded-ZboYwLJ5.woff`
+- ساخته: `ZaminexB/static/frontend/assets/IRAN-Rounded-riRwvuG0.eot`
+- ساخته: `ZaminexB/static/frontend/assets/Input-CXjG3kHc.js`
+- ساخته: `ZaminexB/static/frontend/assets/JalaliDateInput-DvkJYoi5.js`
+- ساخته: `ZaminexB/static/frontend/assets/KpiCard-DvV5PXuh.js`
+- ساخته: `ZaminexB/static/frontend/assets/LocationSelect-rDOGr0h2.js`
+- ساخته: `ZaminexB/static/frontend/assets/LoginPage-D6A7YqoC.js`
+- ساخته: `ZaminexB/static/frontend/assets/MyProfilePage-xrSSywcK.js`
+- ساخته: `ZaminexB/static/frontend/assets/MyPropertiesPage-CSaRRZQK.js`
+- ساخته: `ZaminexB/static/frontend/assets/NotificationsRecordsPage-Cc6EuUDx.js`
+- ساخته: `ZaminexB/static/frontend/assets/PageHeader-GACEBKuv.js`
+- ساخته: `ZaminexB/static/frontend/assets/Pagination-BWPHHdHo.js`
+- ساخته: `ZaminexB/static/frontend/assets/PieChart-B2p8oYjZ.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertiesPage-f5fGEQxE.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertyCombobox-BhUUG1T5.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertyDetail-CAM8Sbms.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertyDistributionMap-D0WKyIQe.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertyFileDetailPage-CDx6Qc7O.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertyFileExplorer-D-vOHBgf.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertyFilesPage-B7P2Cegt.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertyMapPicker-Dwny1SKk.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertyMarkerPopup-Cg6zMY8E.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertyReportsPage-C5RjPz0-.js`
+- ساخته: `ZaminexB/static/frontend/assets/PublicPropertyFileDetailPage-CmZ-tnLx.js`
+- ساخته: `ZaminexB/static/frontend/assets/PublicPropertyFilesPage-DR22xaY6.js`
+- ساخته: `ZaminexB/static/frontend/assets/RadarChart-B1A31ULJ.js`
+- ساخته: `ZaminexB/static/frontend/assets/SelectField-Ckw0MpCa.js`
+- ساخته: `ZaminexB/static/frontend/assets/SettingsPage-UBrDW1bn.js`
+- ساخته: `ZaminexB/static/frontend/assets/StatusBadge-eM8uG6bP.js`
+- ساخته: `ZaminexB/static/frontend/assets/StatusChangeModal-BSKSngdO.js`
+- ساخته: `ZaminexB/static/frontend/assets/TaskDetailModal-2yJbYuOl.js`
+- ساخته: `ZaminexB/static/frontend/assets/TaskRelatedLink-yOJJyp4L.js`
+- ساخته: `ZaminexB/static/frontend/assets/TasksWorkspacePage-BNPhUFW0.js`
+- ساخته: `ZaminexB/static/frontend/assets/ThemeModeSwitch-BqWPsfrw.js`
+- ساخته: `ZaminexB/static/frontend/assets/TicketsPage-Byi3tpL5.js`
+- ساخته: `ZaminexB/static/frontend/assets/Time24Input-BcktZ0lH.js`
+- ساخته: `ZaminexB/static/frontend/assets/YAxis-Dr7j8Hoi.js`
+- ساخته: `ZaminexB/static/frontend/assets/archive-BZ27lsBa.js`
+- ساخته: `ZaminexB/static/frontend/assets/arrow-left-Dy4eNitG.js`
+- ساخته: `ZaminexB/static/frontend/assets/arrow-up-right-ejcXp3lO.js`
+- ساخته: `ZaminexB/static/frontend/assets/building-hxofdVUC.js`
+- ساخته: `ZaminexB/static/frontend/assets/chevron-up-dF6w1Ae0.js`
+- ساخته: `ZaminexB/static/frontend/assets/circle-alert-B1D9QnEX.js`
+- ساخته: `ZaminexB/static/frontend/assets/clock-3-kGsb8VMC.js`
+- ساخته: `ZaminexB/static/frontend/assets/clock-BbMydj4m.js`
+- ساخته: `ZaminexB/static/frontend/assets/constants-DzYkPT1g.js`
+- ساخته: `ZaminexB/static/frontend/assets/consultantColors-DGyzCnBA.js`
+- ساخته: `ZaminexB/static/frontend/assets/download-BMJY2JhF.js`
+- ساخته: `ZaminexB/static/frontend/assets/eye-CpRb8P5e.js`
+- ساخته: `ZaminexB/static/frontend/assets/funnel-Dn7QXP-_.js`
+- ساخته: `ZaminexB/static/frontend/assets/grip-vertical-DAbCPRW1.js`
+- ساخته: `ZaminexB/static/frontend/assets/history-esQ5kUN-.js`
+- ساخته: `ZaminexB/static/frontend/assets/image-CQWRLuZC.js`
+- ساخته: `ZaminexB/static/frontend/assets/jdate-fJPPaTJa.js`
+- ساخته: `ZaminexB/static/frontend/assets/layers-B_NwFTIU.js`
+- ساخته: `ZaminexB/static/frontend/assets/leaflet-CIGW-MKW.css`
+- ساخته: `ZaminexB/static/frontend/assets/leaflet-CnOVvaVm.js`
+- ساخته: `ZaminexB/static/frontend/assets/list-CPlFk4xD.js`
+- ساخته: `ZaminexB/static/frontend/assets/loader-circle-BRlmjjPy.js`
+- ساخته: `ZaminexB/static/frontend/assets/mail-D7qOp03h.js`
+- ساخته: `ZaminexB/static/frontend/assets/main-CwPNF__q.js`
+- ساخته: `ZaminexB/static/frontend/assets/main-XtipOzc6.css`
+- ساخته: `ZaminexB/static/frontend/assets/message-square-Bz3c5d6C.js`
+- ساخته: `ZaminexB/static/frontend/assets/pageQuery-BS9lQeKO.js`
+- ساخته: `ZaminexB/static/frontend/assets/pen-Bhy6b8s6.js`
+- ساخته: `ZaminexB/static/frontend/assets/phone-B-HAgN_9.js`
+- ساخته: `ZaminexB/static/frontend/assets/refresh-cw-BkrMEv00.js`
+- ساخته: `ZaminexB/static/frontend/assets/ruler-Fg94N9ge.js`
+- ساخته: `ZaminexB/static/frontend/assets/search-DCwe_wnr.js`
+- ساخته: `ZaminexB/static/frontend/assets/send-BFPBtWYc.js`
+- ساخته: `ZaminexB/static/frontend/assets/smartphone-DOBuHDyC.js`
+- ساخته: `ZaminexB/static/frontend/assets/sparkles-CNj63gVp.js`
+- ساخته: `ZaminexB/static/frontend/assets/tag-DiRIPNCA.js`
+- ساخته: `ZaminexB/static/frontend/assets/target-CTTe9u-H.js`
+- ساخته: `ZaminexB/static/frontend/assets/trash-2-DpNCZB-U.js`
+- ساخته: `ZaminexB/static/frontend/assets/upload-yKBC4qOF.js`
+- ساخته: `ZaminexB/static/frontend/assets/useAttributeSchema-DakxIjQb.js`
+- ساخته: `ZaminexB/static/frontend/assets/useLinkedRecord-fZjHiZMV.js`
+- ساخته: `ZaminexB/static/frontend/assets/useRoles-DfBlU6-P.js`
+- ساخته: `ZaminexB/static/frontend/assets/user-round-DmFeWnvm.js`
+- ساخته: `ZaminexB/static/frontend/assets/x-Cy_xBBdJ.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/.vite/build-sources.json`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/.vite/manifest.json`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/AIDescription-CCsiT-nV.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/ActionMenu-1ChnE6rX.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/AddConsultantPage-YRToDmaN.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/AddPropertyWizard-BzMOwiZE.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/AdminDashboard-b1hwBjiM.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/App-DC-JVJCq.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/AreaChart-bBKZvqdz.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/AttributesPage-D3OrHVmW.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/Badge-_jD9FGb6.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/BulkActionBar-vMzYwD6H.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/CityCombobox-ByaN-gAa.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/ConsultantAnalyticsSection-BYnpWvMA.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/ConsultantCombobox-C1b1VzMK.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/ConsultantDashboard-D_hN7pkc.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/ConsultantsPage-Cbe4p8P5.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/CreateFollowUp-Cq25SF-k.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/CreatePropertyFileWizard-Dkf44LbY.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/CrmPages-DXr4dY-1.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/DistrictCombobox-DlHAqGVo.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/DistrictsPage-rlxPqfZP.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/DynamicAttributeFields-CHbW30Xh.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/EditConsultantPage-D5EC4bnP.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/EditPropertyWizard-B2gzwtoh.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/EmptyChart-CS_WMlVM.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/FollowUpsPage-BlE5pv_o.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/IRAN-Rounded-D2Kyv3j2.ttf`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/IRAN-Rounded-ZboYwLJ5.woff`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/IRAN-Rounded-riRwvuG0.eot`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/Input-CToIdMwj.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/JalaliDateInput-DL-Jmubf.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/KpiCard-Bz7nHj84.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/LocationSelect-B_F4_GLZ.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/LoginPage-BorzPtBg.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/MyProfilePage-Bry0cXRI.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/MyPropertiesPage-Cm9dvigh.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/NotificationsRecordsPage-4QPMmvx6.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/PageHeader-DU2epyjA.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/Pagination-lek4jZK9.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/PieChart-CpJQi1iE.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/PropertiesPage-D9-Z6ggv.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/PropertyCombobox-hphr4_Gx.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/PropertyDetail-CO5qezAG.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/PropertyDistributionMap-BF8Vj1pS.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/PropertyFileDetailPage-G9OccFW5.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/PropertyFileExplorer-DvxRngC7.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/PropertyFilesPage-gNwM4mqE.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/PropertyMapPicker-Uy7sXxr_.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/PropertyMarkerPopup-BWiqAA0J.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/PropertyReportsPage-BDqkaRNi.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/PublicPropertyFileDetailPage-DLiTrx0l.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/PublicPropertyFilesPage-l_XisTSn.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/RadarChart-Ck68hE8t.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/SelectField-C3gXT5T_.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/SettingsPage-C7OekYx-.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/StatusBadge-C8OPljBY.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/StatusChangeModal-BeHKmTnM.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/TaskDetailModal-CZGtfmJq.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/TaskRelatedLink-9acXuECx.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/TasksWorkspacePage-CaOxtVwp.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/ThemeModeSwitch-x94AjkDY.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/TicketsPage-jBQzQJtl.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/Time24Input-CKT5Oqp6.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/YAxis-DThTdlyG.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/archive-DOgUIpI0.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/arrow-left-CYWenVRQ.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/arrow-up-right-BfWx4gQV.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/building-CqP4eK47.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/chevron-up-P2sLgF7U.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/circle-alert-BGLzl8CA.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/clock-3-Db00pc-7.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/clock-gdqdDVF6.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/constants-DzYkPT1g.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/consultantColors-DGyzCnBA.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/download-C8sk0bon.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/eye-DTU9qamf.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/funnel-DHvTffEM.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/grip-vertical-EyhftL7w.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/history-COfE5PSZ.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/image-YpBzcORX.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/jdate-fJPPaTJa.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/layers-C21XpN-f.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/leaflet-CIGW-MKW.css`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/leaflet-Mg_qWxZu.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/list-Bd1GHSOU.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/loader-circle-q62ntUq0.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/mail-V175duSW.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/main-9gfcC-0o.css`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/main-yp5D7ss7.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/message-square-Cp62TIbW.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/pageQuery-CTRGUU7U.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/pen-BjbXZJ81.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/phone-DypRF9gD.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/refresh-cw-DA2Sm5Ve.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/ruler-BtqPao2S.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/search-B9yu5tIL.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/send-CpZSMS4D.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/smartphone-B7__4QO6.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/sparkles-wo7UScqr.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/tag-qURPhh4s.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/target-CUkDibBS.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/trash-2-BoE_Z59U.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/upload-BrrERFVu.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/useAttributeSchema-B_uhLhoB.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/useLinkedRecord-DEs4eDmp.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/useRoles-DPvvHKTx.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/user-round-w1XEki6v.js`
+- حذف: `ZaminexB/static/frontend/ZaminexB/static/frontend/assets/x-Bli6KDND.js`
+
+اجرای کامل تازه نتیجه قابل استناد تولید نکرد؛ موفق محسوب نیست. پس از جداسازی منابع ۱۷ آزمون مرتبط و پس از نمایش نام‌ها چهار آزمون صفحه موفق شدند.

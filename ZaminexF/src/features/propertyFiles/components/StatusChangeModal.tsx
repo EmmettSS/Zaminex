@@ -26,10 +26,19 @@ import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Se
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, ReferenceLine, ScatterChart, Scatter, ZAxis, RadialBarChart, RadialBar } from "recharts";
 function StatusChangeModal({ propertyFile, onClose, onApply, canReject = false }: { propertyFile: PropertyFile; onClose: () => void; onApply: (status: string, reason?: string) => void; canReject?: boolean; }) {
   const allowed = propertyFile.status === "DRAFT"
-    ? (canReject ? ["ACTIVE", "DRAFT"] : ["DRAFT"])
+    ? ["ACTIVE"]
     : ["ACTIVE", "PAUSED", "SOLD", "ARCHIVED", ...(canReject ? ["DRAFT"] : [])];
   const [next, setNext] = useState(allowed.includes(propertyFile.status) ? propertyFile.status : "ACTIVE");
   const [reason, setReason] = useState("");
+  if (propertyFile.can_change_supply_status !== true && !propertyFile.supply_period_ended) return <div role="alert" className="p-6"><p>مجوز یا مسئولیت تغییر وضعیت این عرضه معتبر نیست؛ اطلاعات را تازه کنید.</p><Btn onClick={onClose}>بستن</Btn></div>;
+  if (propertyFile.supply_period_ended) return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm">
+      <Card className="w-full max-w-sm p-6 shadow-2xl">
+        <p className="text-sm text-muted-foreground">دورهٔ عرضهٔ این فایل پایان یافته است؛ برای عرضهٔ مجدد، فایل تازه‌ای برای همین ملک بسازید.</p>
+        <Btn variant="secondary" size="sm" onClick={onClose}>بستن</Btn>
+      </Card>
+    </div>
+  );
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm">
       <Card className="w-full max-w-sm p-6 shadow-2xl">
@@ -47,7 +56,7 @@ function StatusChangeModal({ propertyFile, onClose, onApply, canReject = false }
               rows={4}
               required
               aria-required="true"
-              className="w-full resize-y rounded-xl border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="w-full resize-y rounded-xl border border-input bg-input-background px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               placeholder="شرح دهید چه مواردی باید اصلاح شوند."
             />
             <p className="mt-1 text-xs text-muted-foreground">این توضیح برای کارشناس نمایش داده می‌شود.</p>
@@ -55,7 +64,7 @@ function StatusChangeModal({ propertyFile, onClose, onApply, canReject = false }
         )}
         <div className="flex gap-2 justify-end mt-4">
           <Btn variant="secondary" size="sm" onClick={onClose}>انصراف</Btn>
-          <Btn variant="primary" size="sm" disabled={next === "DRAFT" && canReject && !reason.trim()} onClick={() => { onApply(next, reason.trim()); onClose(); }}><Check size={13} />اعمال</Btn>
+          <Btn variant="primary" size="sm" disabled={next === "DRAFT" && canReject && !reason.trim()} onClick={() => { onApply(next, reason.trim()); onClose(); }}><Check size="1rem" />اعمال</Btn>
         </div>
       </Card>
     </div>

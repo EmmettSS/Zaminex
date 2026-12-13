@@ -1,3 +1,4 @@
+import { localDateTimeParts } from "./dateTime";
 const div = (a: number, b: number) => Math.trunc(a / b);
 const mod = (a: number, b: number) => a - Math.trunc(a / b) * b;
 
@@ -122,8 +123,7 @@ export function gregorianToJalali(v?: string | null): JalaliDate | null {
 }
 
 export function todayJalali(): JalaliDate {
-  const n = new Date();
-  return g2j(n.getFullYear(), n.getMonth() + 1, n.getDate());
+  return gregorianToJalali(tehranCalendarDate(new Date().toISOString()))!;
 }
 
 export function toJalaliISO(v?: string | null): string {
@@ -175,17 +175,12 @@ export function formatJalali(v?: string | null, withYear = true): string {
 
 export function formatJalaliFromDT(v?: string | null, withYear = true): string {
   if (!v) return "—";
-  return formatJalali(String(v).split("T")[0], withYear);
+  return formatJalali(tehranCalendarDate(v), withYear);
 }
 
 export function formatJalaliDT(v?: string | null): string {
   if (!v) return "—";
-  const s = String(v).replace(" ", "T");
-  const [datePart, timePart] = s.split("T");
-  const dateLabel = formatJalali(datePart, true);
-  if (!timePart) return dateLabel;
-  const hm = timePart.slice(0, 5);
-  return `${dateLabel}، ${hm}`;
+  return formatJalaliDateTime(v).full;
 }
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -207,21 +202,8 @@ export function isDateInRange(
 
 export function tehranCalendarDate(value: string | null | undefined): string {
   if (!value) return "";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) {
-    const m = String(value).match(/^(\d{4}-\d{2}-\d{2})/);
-    return m ? m[1] : "";
-  }
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Tehran",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(d);
-  const y = parts.find((p) => p.type === "year")?.value;
-  const m = parts.find((p) => p.type === "month")?.value;
-  const day = parts.find((p) => p.type === "day")?.value;
-  return y && m && day ? `${y}-${m}-${day}` : "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  return localDateTimeParts(value).date;
 }
 
 export function isDateTimeInTehranRange(
@@ -241,25 +223,12 @@ export function isInvalidDateOrder(
 
 export function formatJalaliDateTime(v?: string | null): { date: string; time: string; full: string } {
   if (!v) return { date: "—", time: "", full: "—" };
-  const d = new Date(v);
-  if (Number.isNaN(d.getTime())) {
-    return { date: formatJalaliDT(v), time: "", full: formatJalaliDT(v) };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+    const date = formatJalali(v);
+    return { date, time: "", full: date };
   }
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Tehran",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    })
-      .formatToParts(d)
-      .map((p) => [p.type, p.value])
-  ) as Record<string, string>;
-  const hour = parts.hour === "24" ? "00" : parts.hour;
-  const date = formatJalali(`${parts.year}-${parts.month}-${parts.day}`);
-  const time = hour && parts.minute ? `${hour}:${parts.minute}` : "";
-  return { date, time, full: time ? `${date}، ${time}` : date };
+  const parts = localDateTimeParts(v);
+  if (!parts.date) return { date: "—", time: "", full: "—" };
+  const date = formatJalali(parts.date);
+  return { date, time: parts.time, full: `${date}، ${parts.time}` };
 }

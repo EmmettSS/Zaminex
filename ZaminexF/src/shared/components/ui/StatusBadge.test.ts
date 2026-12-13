@@ -59,7 +59,7 @@ describe("task status presentation", () => {
   it("renders every marker at a legible size and weight", () => {
     for (const status of ["PENDING", "IN_PROGRESS", "COMPLETED", "CANCELLED"]) {
       const icon = renderIcon(status);
-      expect(icon).toContain('width="14"');
+      expect(icon).toContain('width="1rem"');
       expect(icon).toContain("stroke-width=");
     }
     expect(renderIcon("PENDING")).not.toContain("<path");

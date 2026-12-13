@@ -1,9 +1,10 @@
+from apps.common.testing import CRMClient
 import datetime
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient
 
 from apps.accounts.models import ConsultantProfile, UserRole
 from apps.analytics.views import consultant_detail_report
@@ -23,6 +24,7 @@ User = get_user_model()
 
 
 class OverdueFlagTests(TestCase):
+    client_class = CRMClient
     def setUp(self):
         self.agent = User.objects.create_user(
             username="overdue_agent", password="pass12345", role=UserRole.AGENT
@@ -174,6 +176,7 @@ class OverdueFlagTests(TestCase):
 
 
 class OverdueAPITests(TestCase):
+    client_class = CRMClient
     def setUp(self):
         self.client = APIClient()
         self.agent = User.objects.create_user(

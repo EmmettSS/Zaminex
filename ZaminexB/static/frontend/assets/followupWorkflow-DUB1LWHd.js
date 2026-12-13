@@ -1,0 +1,1 @@
+function d(s){return[...s].sort((e,r)=>{const n=t=>t.status==="scheduled"&&!t.is_archived;if(n(e)!==n(r))return n(e)?-1:1;const i=t=>new Date(t.updatedAt||t.createdAt||t.date||0).getTime()||0;return i(r)-i(e)||String(r.id??"").localeCompare(String(e.id??""))})}export{d as s};

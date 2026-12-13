@@ -1,3 +1,4 @@
+from apps.accounts.names import staff_display_name
 from django.middleware.csrf import get_token
 
 from .models import UserRole
@@ -8,13 +9,17 @@ from apps.common.models import CompanySettings
 
 FRONTEND_ROLE_MAP = {
     UserRole.ADMIN: "admin",
+    UserRole.GENERAL_MANAGER: "general_manager",
+    UserRole.INTERNAL_MANAGER: "internal_manager",
     UserRole.RANGE_MANAGER: "range_manager",
     UserRole.AGENT: "consultant",
     UserRole.FINANCE: "finance",
 }
 
 ROLE_LABELS = {
-    UserRole.ADMIN: "مدیر",
+    UserRole.ADMIN: "مدیر سیستم",
+    UserRole.GENERAL_MANAGER: "مدیر کل",
+    UserRole.INTERNAL_MANAGER: "مدیر داخلی",
     UserRole.RANGE_MANAGER: "مدیر رنج",
     UserRole.AGENT: "کارشناس",
     UserRole.FINANCE: "مالی",
@@ -22,14 +27,10 @@ ROLE_LABELS = {
 
 
 def frontend_role_for(user) -> str:
-    if user_is_general_manager(user):
-        return "admin"
     return FRONTEND_ROLE_MAP.get(getattr(user, "role", ""), "consultant")
 
 
 def role_label_for(user) -> str:
-    if user_is_general_manager(user):
-        return ROLE_LABELS[UserRole.ADMIN]
     return ROLE_LABELS.get(getattr(user, "role", ""), "کارشناس")
 
 
@@ -60,7 +61,7 @@ def build_initial_data(request, page_name=None) -> dict:
         ),
         "permissions": sorted(permission_codes_for_user(user)),
         "rangeNames": range_names_for_user(user),
-        "userName": user.get_full_name() or user.username,
+        "userName": staff_display_name(user),
         "currentConsultantId": str(user.id),
         "initialPage": page_name or default_page_for(user),
         "loginUrl": "/accounts/login/",

@@ -1,13 +1,33 @@
+from apps.accounts.names import staff_display_name
+from .profile_history import snapshot, record_changes, own_history, ensure_profile_writable
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
 from apps.analytics.metrics import consultant_performance_metrics
+from apps.basics.models import City, DealType, District
 
 from .models import AdminProfile, ConsultantProfile, ROLE_GROUP_MAP, Role, SalesRange, UserRole, group_name_for_role
 
+from .range_users import range_manager_candidates
+
 User = get_user_model()
+
+
+class StaffUsernameSerializer(serializers.Serializer):
+    username = serializers.CharField(max_length=150, allow_blank=False,
+                                     validators=User._meta.get_field("username").validators)
+
+    def validate_username(self, value):
+        if User.objects.exclude(pk=self.context["user_id"]).filter(username=value).exists():
+            raise serializers.ValidationError("این نام کاربری قبلاً ثبت شده است.")
+        return value
+
+    def validate(self, attrs):
+        if set(self.initial_data) != {"username"}:
+            raise serializers.ValidationError("فقط نام کاربری را ارسال کنید.")
+        return attrs
 
 
 class ConsultantProfileSerializer(serializers.ModelSerializer):
@@ -25,7 +45,7 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
         },
     )
     role = serializers.ChoiceField(
-        choices=[UserRole.AGENT, UserRole.RANGE_MANAGER],
+        choices=[UserRole.AGENT, UserRole.RANGE_MANAGER, UserRole.GENERAL_MANAGER, UserRole.INTERNAL_MANAGER, UserRole.FINANCE],
         write_only=True,
         required=False,
     )
@@ -75,6 +95,9 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
         return [Group.objects.get_or_create(name=group_name_for_role(role.code))[0] for role in roles]
 
     def validate(self, attrs):
+        if not self.context.get("is_admin_request"):
+            if "extra_roles" in attrs or ("role" in attrs and (self.instance or attrs["role"] != UserRole.AGENT)):
+                raise serializers.ValidationError({"role": "فقط مدیر سیستم می‌تواند نقش تعیین کند."})
         if attrs.get("mobile") == "":
             attrs["mobile"] = None
 
@@ -140,7 +163,10 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def update(self, instance, validated_data):
-        if not self.context.get("is_admin_request"):
+        ensure_profile_writable(instance, self.context.get("request"))
+        instance = type(instance).objects.select_for_update().select_related("user").get(pk=instance.pk)
+        before = snapshot(instance)
+        if not self.context.get("can_change_staff_status", self.context.get("is_admin_request")):
             validated_data.pop("is_active", None)
 
         first_name = validated_data.pop("first_name", None)
@@ -168,18 +194,29 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
             user.username = username
         if email is not None:
             user.email = email
+        if "is_active" in validated_data:
+            user.is_active = validated_data["is_active"]
         user.save()
+        if not user.is_active:
+            from apps.common.session_security import flush_user_sessions
+            flush_user_sessions(user)
 
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
+        instance._skip_generic_profile_log = True
         instance.save()
+        record_changes(instance, before, self.context.get("request"))
 
         return instance
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
         user = instance.user
+        data["full_name"] = staff_display_name(user)
 
+        history = own_history(instance, self.context.get("request"))
+        if history is not None:
+            data["profile_history"] = history
         data["user"] = {
             "id": user.id,
             "username": user.username,
@@ -191,16 +228,23 @@ class ConsultantProfileSerializer(serializers.ModelSerializer):
         data["extra_roles"] = sorted(
             group.name for group in user.groups.all() if group.name not in set(ROLE_GROUP_MAP.values())
         )
-        perf = consultant_performance_metrics(instance)
-        data["agentId"] = perf["agentId"]
-        data["tenureDays"] = perf["tenureDays"]
-        data["tasksOverdueCount"] = perf["tasksOverdueCount"]
-        data["followupsOverdueCount"] = perf["followupsOverdueCount"]
-        data["closedDealsCount"] = perf["closedDealsCount"]
-        data["completedWorkCount"] = perf["completedWorkCount"]
-        data["overdueWorkCount"] = perf["overdueWorkCount"]
-        data["headlineValue"] = perf["headlineValue"]
-        data["headlineLabel"] = perf["headlineLabel"]
+        from .permissions import has_permission
+        from .scoping import can_manage_team_member
+        request = self.context.get("request")
+        data["can_set_password"] = bool(request and has_permission(request.user, "consultant.password_reset") and can_manage_team_member(request.user, user))
+        if request and has_permission(request.user, "consultant.analytics"):
+            perf = consultant_performance_metrics(instance)
+            data["agentId"] = perf["agentId"]
+            data["tenureDays"] = perf["tenureDays"]
+            if has_permission(request.user, "task.view"):
+                data["tasksOverdueCount"] = perf["tasksOverdueCount"]
+            if has_permission(request.user, "followup.view"):
+                data["followupsOverdueCount"] = perf["followupsOverdueCount"]
+            if has_permission(request.user, "deal.view"):
+                data["closedDealsCount"] = perf["closedDealsCount"]
+            if all(has_permission(request.user, code) for code in ("task.view", "followup.view", "deal.view")):
+                for key in ("completedWorkCount", "overdueWorkCount", "headlineValue", "headlineLabel"):
+                    data[key] = perf[key]
         return data
 
 class AdminProfileSerializer(serializers.ModelSerializer):
@@ -259,6 +303,9 @@ class AdminProfileSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def update(self, instance, validated_data):
+        ensure_profile_writable(instance, self.context.get("request"))
+        instance = type(instance).objects.select_for_update().select_related("user").get(pk=instance.pk)
+        before = snapshot(instance)
         first_name = validated_data.pop("first_name", None)
         last_name = validated_data.pop("last_name", None)
         username = validated_data.pop("username", None)
@@ -284,12 +331,18 @@ class AdminProfileSerializer(serializers.ModelSerializer):
             if full:
                 instance.full_name = full
 
+        instance._skip_generic_profile_log = True
         instance.save()
+        record_changes(instance, before, self.context.get("request"))
         return instance
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
         user = instance.user
+        data["full_name"] = staff_display_name(user)
+        history = own_history(instance, self.context.get("request"))
+        if history is not None:
+            data["profile_history"] = history
         data["user"] = {
             "id": user.id,
             "username": user.username,
@@ -309,18 +362,27 @@ class RangeUserSerializer(serializers.ModelSerializer):
         fields = ["id", "username", "name", "role"]
 
     def get_name(self, obj):
-        return obj.get_full_name().strip() or obj.username
+        return staff_display_name(obj)
 
 
 class SalesRangeSerializer(serializers.ModelSerializer):
-    managers = RangeUserSerializer(many=True, read_only=True)
+    deal_type_ids = serializers.PrimaryKeyRelatedField(
+        many=True, source="deal_types", required=False, queryset=DealType.objects.filter(is_active=True),
+    )
+    city_ids = serializers.PrimaryKeyRelatedField(
+        many=True, source="cities", required=False, queryset=City.objects.filter(is_active=True),
+    )
+    district_ids = serializers.PrimaryKeyRelatedField(
+        many=True, source="districts", required=False, queryset=District.objects.filter(is_active=True),
+    )
+    managers = serializers.SerializerMethodField()
     members = RangeUserSerializer(many=True, read_only=True)
     manager_ids = serializers.PrimaryKeyRelatedField(
         many=True,
         source="managers",
         write_only=True,
         required=False,
-        queryset=User.objects.filter(groups__name="RANGE_MANAGER", is_active=True),
+        queryset=range_manager_candidates(),
     )
     member_ids = serializers.PrimaryKeyRelatedField(
         many=True,
@@ -338,11 +400,26 @@ class SalesRangeSerializer(serializers.ModelSerializer):
             "is_active",
             "managers",
             "members",
+            "deal_type_ids",
+            "city_ids",
+            "district_ids",
             "manager_ids",
             "member_ids",
             "created_at",
         ]
         read_only_fields = ["id", "created_at"]
+
+    def get_managers(self, obj):
+        # Match the options and write validation so saved ranges can be edited.
+        if not hasattr(self, "_range_manager_candidate_ids"):
+            self._range_manager_candidate_ids = set(
+                range_manager_candidates().values_list("pk", flat=True)
+            )
+        managers = [
+            user for user in obj.managers.all()
+            if user.pk in self._range_manager_candidate_ids
+        ]
+        return RangeUserSerializer(managers, many=True, context=self.context).data
 
     def validate_name(self, value):
         name = (value or "").strip()

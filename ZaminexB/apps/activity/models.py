@@ -1,3 +1,4 @@
+from apps.accounts.names import staff_display_name
 from django.conf import settings
 from django.db import models
 
@@ -52,8 +53,19 @@ class ActivityLog(models.Model):
 
     def __str__(self):
         user_name = (
-            (self.user.get_full_name().strip() or self.user.username)
+            (staff_display_name(self.user))
             if self.user
             else "سیستم"
         )
         return f"[{self.get_action_display()}] {user_name}: {self.description}"
+
+
+class NavigationDailyVisit(models.Model):
+    """Aggregate navigation only; never store URLs or business record data."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='navigation_visits')
+    page = models.CharField(max_length=48)
+    day = models.DateField(db_index=True)
+    count = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['user', 'page', 'day'], name='navigation_user_page_day_unique')]

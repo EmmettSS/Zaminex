@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const sourceRoot = path.resolve(process.cwd(), "src");
@@ -15,31 +16,13 @@ function sourceFiles(directory = sourceRoot): string[] {
 }
 
 function quotedStrings(content: string): string[] {
+  const tree = ts.createSourceFile("surface.tsx", content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const strings: string[] = [];
-  let current = "";
-  let open: string | null = null;
-  for (let index = 0; index < content.length; index += 1) {
-    const char = content[index];
-    if (open) {
-      if (char === "\\") {
-        current += content[index + 1] ?? "";
-        index += 1;
-        continue;
-      }
-      if (char === open) {
-        strings.push(current);
-        current = "";
-        open = null;
-        continue;
-      }
-      current += char;
-      continue;
-    }
-    if (char === '"' || char === "`" || char === "'") {
-      open = char;
-      current = "";
-    }
+  function visit(node: ts.Node) {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) strings.push(node.text);
+    ts.forEachChild(node, visit);
   }
+  visit(tree);
   return strings;
 }
 

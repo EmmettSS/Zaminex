@@ -45,11 +45,11 @@ const CHART_AXIS_COLOR = "var(--muted-foreground)";
 const CHART_NEUTRAL_COLOR = "var(--border-strong)";
 
 const CHART_TOOLTIP_STYLE: CSSProperties = {
-  fontSize: 12,
-  borderRadius: 12,
-  padding: "8px 12px",
+  fontSize: "0.875rem",
+  borderRadius: "0.75rem",
+  padding: "0.5rem 0.75rem",
   backgroundColor: "var(--card)",
-  border: "1px solid var(--border-strong)",
+  border: "0.0625rem solid var(--border-strong)",
   color: "var(--foreground)",
   boxShadow: "var(--shadow-lg)",
 };

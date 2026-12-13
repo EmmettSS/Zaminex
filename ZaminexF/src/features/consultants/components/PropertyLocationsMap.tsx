@@ -1,3 +1,4 @@
+import { mapTileOptions } from "../../../shared/lib/mapTiles";
 import React, { useMemo } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
@@ -54,10 +55,7 @@ function PropertyLocationsMap({ points }: { points: MapPoint[] }) {
           className="zaminex-map-picker zaminex-map-readonly"
           style={{ height: "100%", width: "100%", cursor: "grab" }}
         >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
+          <TileLayer {...mapTileOptions} />
           <FitMapSize />
           {points.map((p) => (
             <Marker key={p.id} position={[p.lat, p.lng]} icon={makePinIcon(statusInfo(p.status).pin)}>
@@ -73,14 +71,14 @@ function PropertyLocationsMap({ points }: { points: MapPoint[] }) {
             </Marker>
           ))}
         </MapContainer>
-        <div className="pointer-events-none absolute bottom-2 left-2 bg-card/95 backdrop-blur rounded-lg px-2.5 py-1.5 text-[11px] text-muted-foreground shadow-sm font-mono">
+        <div className="pointer-events-none absolute bottom-2 left-2 bg-card/95 backdrop-blur rounded-lg px-2.5 py-1.5 text-[0.875rem] text-muted-foreground shadow-sm font-mono">
           {points.length.toLocaleString("fa-IR")} موقعیت ثبت‌شده
         </div>
-        <div className="pointer-events-none absolute top-2 right-2 bg-card/95 rounded-lg px-2 py-1 text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-1 shadow-sm">
-          <MapPin size={11} />نقشهٔ املاک کارشناس
+        <div className="pointer-events-none absolute top-2 right-2 bg-card/95 rounded-lg px-2 py-1 text-[0.875rem] text-primary font-semibold flex items-center gap-1 shadow-sm">
+          <MapPin size="1rem" />نقشهٔ املاک کارمند
         </div>
       </div>
-      <div className="flex flex-wrap gap-3 text-[11px] text-muted-foreground">
+      <div className="flex flex-wrap gap-3 text-[0.875rem] text-muted-foreground">
         <span>کلیک روی هر پین برای دیدن اطلاعات ملک</span>
         <span>·</span>
         <span>دکمه‌های + و − برای زوم</span>

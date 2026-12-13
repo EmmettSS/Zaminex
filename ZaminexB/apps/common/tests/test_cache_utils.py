@@ -1,3 +1,4 @@
+from apps.common.testing import CRMClient
 import logging
 import os
 import threading
@@ -5,7 +6,8 @@ import time
 from decimal import Decimal
 from unittest import mock
 
-from django.test import TestCase, Client, override_settings
+from django.test import TestCase, override_settings
+from apps.common.testing import CRMClient as Client
 
 from apps.common import cache_utils
 from apps.common.cache_utils import (
@@ -23,6 +25,7 @@ def _never():
 
 
 class MakeKeyTests(TestCase):
+    client_class = CRMClient
     def test_key_is_versioned_and_namespaced(self):
         self.assertEqual(
             make_key("report", "property", 42),
@@ -43,6 +46,7 @@ class MakeKeyTests(TestCase):
 
 
 class JsonRoundTripTests(TestCase):
+    client_class = CRMClient
     def test_decimal_none_and_persian_text_round_trip_exactly(self):
         value = {
             "price": Decimal("12345.6700"),
@@ -85,6 +89,7 @@ class JsonRoundTripTests(TestCase):
 
 
 class VersioningTests(TestCase):
+    client_class = CRMClient
     def test_bumping_the_version_invalidates_previous_entries(self):
         key_v1 = make_key("stats", "neighborhoods")
         self.assertTrue(cache_set(key_v1, {"avg": Decimal("1000")}, 300))
@@ -97,6 +102,7 @@ class VersioningTests(TestCase):
 
 
 class FailOpenTests(TestCase):
+    client_class = CRMClient
     class _DeadCache:
         def __getattr__(self, _name):
             raise ConnectionError("redis is down")
@@ -119,6 +125,7 @@ class FailOpenTests(TestCase):
 
 
 class DeadRedisRequestTests(TestCase):
+    client_class = CRMClient
     DEAD_CACHE = {
         "default": {
             "BACKEND": "django_redis.cache.RedisCache",
@@ -147,6 +154,7 @@ class DeadRedisRequestTests(TestCase):
 
 
 class CacheOrComputeTests(TestCase):
+    client_class = CRMClient
     def test_hit_avoids_compute(self):
         key = make_key("test", "hit")
         self.assertTrue(cache_set(key, {"v": 1}, 60))
@@ -219,6 +227,7 @@ class CacheOrComputeTests(TestCase):
 
 
 class CacheSettingsTests(TestCase):
+    client_class = CRMClient
     def test_defaults_to_locmem_without_redis_url(self):
         from config.settings import _cache_settings
 
@@ -288,6 +297,7 @@ class _CountingCache:
 
 
 class CircuitBreakerTests(TestCase):
+    client_class = CRMClient
     REDIS_CACHES = {"default": {"BACKEND": "django_redis.cache.RedisCache"}}
 
     def setUp(self):
@@ -370,6 +380,7 @@ class CircuitBreakerTests(TestCase):
 
 
 class CacheAddTests(TestCase):
+    client_class = CRMClient
     def test_first_caller_wins_and_the_second_loses(self):
         key = make_key("test", "add")
         cache_delete(key)
@@ -415,6 +426,7 @@ class CacheAddTests(TestCase):
 
 
 class FailOpenScopeTests(TestCase):
+    client_class = CRMClient
     REDIS_OPTIONS = {
         "CLIENT_CLASS": "django_redis.client.DefaultClient",
         "SERIALIZER": "django_redis.serializers.json.JSONSerializer",
@@ -485,6 +497,7 @@ class FailOpenScopeTests(TestCase):
 
 
 class CacheAccessDisciplineTests(TestCase):
+    client_class = CRMClient
     ALLOWED = {
         "apps/common/cache_utils.py",
     }
@@ -497,7 +510,10 @@ class CacheAccessDisciplineTests(TestCase):
 
         root = Path(__file__).resolve().parents[3]
         importers = []
-        for path in sorted(root.rglob("*.py")):
+        project_paths = [root / "manage.py"]
+        for directory in ("apps", "config"):
+            project_paths.extend((root / directory).rglob("*.py"))
+        for path in sorted(project_paths):
             relative = path.relative_to(root).as_posix()
             if any(part in self.SKIPPED_PARTS for part in path.parts):
                 continue

@@ -44,6 +44,7 @@ export type PipelineBoard = {
   stall_threshold_days: number;
   available: { kind: string; label: string }[];
   filters: Record<string, string>;
+  filter_options?: { staff: { id: number; name: string }[]; ranges: { id: number; name: string }[]; deal_types: { id: number; display_name: string }[] };
 };
 
 export type PipelineFilters = {

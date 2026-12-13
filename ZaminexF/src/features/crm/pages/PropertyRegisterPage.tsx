@@ -1,47 +1,82 @@
-import React, { useEffect, useMemo, useState } from "react";
+import {VersionedTermsFields} from "../components/VersionedTermsFields";
+import {buildAppraisalSupplies, buildAppraisalWorkspace, type AppraisalSupplyDraft} from "../lib/unrangedAppraisal";
+import { AppraisalCompletionProgress } from "../components/AppraisalCompletionProgress";
+import { InlineSupplyEditor } from "../components/InlineSupplyEditor";
+import { isPropertyCompletionReady } from "../lib/completionState";
+import {PropertyRequesterCard} from "../components/PropertyRequesterCard";
+import {ClosePropertyCaseAction} from "../components/ClosePropertyCaseAction";
+import {CaseReferralsModal,CaseSupplyManagementModal} from "../components/CaseReferralsModal";
+import { useMarketingChannels, channelOptions } from "../../../shared/lib/marketingChannels";
+import {CaseRangeField} from "../components/CaseRangeField";
+import { UtmCoordinateInput } from "../../../shared/components/ui/UtmCoordinateInput";
+import { replaceAppHistory } from "../../../shared/lib/appNavigationGuard";
+import { PropertyAppraiserPicker, type NewAppraiser } from "../components/PropertyAppraiserPicker";
+import { usePermissions } from "../../../shared/lib/permissions";
+import { toast } from "../../../shared/lib/utils";
+import { CaseActionBar } from "../components/CaseActionBar";
+import { AssignmentDeadlineForm } from "../components/AssignmentDeadlineForm";
+import { PropertyVideoUpload } from "../components/PropertyVideoUpload";
+import { useWorkflowPolicy } from "../lib/workflowPolicy";
+import { useErrorState } from "../../../shared/lib/useErrorState";
+import { UnifiedSelect } from "../../../shared/components/ui/UnifiedSelect";
+import {PersonalCaseNameButton} from "../components/PersonalCaseNameButton";
+import { useAppraisalExpired } from "../components/AppraisalDeadline";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
   CheckCircle2,
-  FolderSearch,
+  ClipboardList,
+  UserPlus,
+  UserCheck,
+  House,
+  GripVertical,
+  Image as ImageIcon,
   Lock,
+  MapPin,
   Plus,
   RotateCcw,
   Trash2,
+  Upload,
+  X,
 } from "lucide-react";
 import { Badge } from "../../../shared/components/ui/Badge";
 import { EmptyState } from "../../../shared/components/ui/EmptyState";
-import { useLocationTree } from "../../../shared/components/ui/LocationSelect";
+import { LocationSelect, findLocationPath, useLocationTree } from "../../../shared/components/ui/LocationSelect";
+import { useContactChoice } from "../components/ContactChoice";
+import { ContractContactPicker } from "../components/ContractContactPicker";
+import { DynamicAttributeFields } from "../../../shared/components/ui/DynamicAttributeFields";
+import { Input } from "../../../shared/components/ui/Input";
+import { FieldHint } from "../../../shared/components/ui/FieldHint";
+import { JalaliDateTimeInput } from "../../../shared/components/ui/JalaliDateTimeInput";
+import { PropertyMapPicker } from "../../../shared/components/ui/PropertyMapPicker";
+import { apiErrorMessage, apiFetch, readJson } from "../../../shared/lib/apiClient";
+import { useAttributeSchema, useBasicsCatalog } from "../../../shared/lib/useAttributeSchema";
 import type { Role } from "../../../shared/lib/types";
+import { AppraisalDetails } from "../components/AppraisalDetails";
 import { AccessibleModal } from "../components/AccessibleModal";
-import { Btn, Card, Field, SearchBar, Shell, inputCls } from "../components/CrmUIKit";
-import { patch, post } from "../lib/crmApi";
+import { Btn, Card, Field, Shell, inputCls } from "../components/CrmUIKit";
+import { post, newIdempotencyKey } from "../lib/crmApi";
+import { buildAssignableStaffOptions, type AssignableStaffRow } from "../lib/staffDomain";
 import { useLoad } from "../lib/useCrmLoad";
 import {
-  LEAD_SOURCE_OPTIONS,
+  DEFAULT_LEAD_SOURCE,
   STAGE_LABELS_FA,
   WIZARD_STEPS,
   clearSupplyDraft,
   computeStallInfo,
   deriveWizardStage,
   emitSupplyCountersRefresh,
-  formatFaAmount,
-  formatFaInt,
-  normalizePersianSearch,
-  previewDealTypeChange,
   readSupplyDraft,
   stageGuidanceForRole,
-  supplyStatusBadgeMeta,
   wizardStepIndex,
   writeSupplyDraft,
-  type DealTermsSchema,
-  type DealTypeCatalogItem,
-  type DealTypeChangePreview,
   type PropertyCaseRecord,
   type PropertyPartyRow,
   type WizardStepKey,
 } from "../lib/supplyDomain";
 import type { CrmPageProps, Row } from "../types";
+
 
 type AppraisalDraftState = {
   contactMode: "new" | "existing";
@@ -50,21 +85,26 @@ type AppraisalDraftState = {
   contactPhone: string;
   leadSource: string;
   leadSummary: string;
-  desiredDealTypes: number[];
+  salesRangeId: string;
   propertyTitle: string;
   districtId: string;
+  provinceId: string;
+  cityId: string;
   neighborhood: string;
   address: string;
   propertyType: string;
+  propertyTypeRef: string;
+  propertyUsageId: string;
+  latitude: string;
+  longitude: string;
+  attributes: Record<string, unknown>;
   area: string;
-  rooms: string;
-  floor: string;
-  builtYear: string;
   reportText: string;
   visitNotes: string;
   documentStatus: string;
   isComplete: boolean;
   parties: PropertyPartyRow[];
+  ownershipVersion?: number;
 };
 
 const EMPTY_DRAFT: AppraisalDraftState = {
@@ -72,18 +112,22 @@ const EMPTY_DRAFT: AppraisalDraftState = {
   existingContactId: "",
   contactFullName: "",
   contactPhone: "",
-  leadSource: "DIRECT_CALL",
+  leadSource: DEFAULT_LEAD_SOURCE,
   leadSummary: "",
-  desiredDealTypes: [],
+  salesRangeId: "",
   propertyTitle: "",
   districtId: "",
+  provinceId: "",
+  cityId: "",
   neighborhood: "",
   address: "",
   propertyType: "APARTMENT",
+  propertyTypeRef: "",
+  propertyUsageId: "",
+  latitude: "",
+  longitude: "",
+  attributes: {},
   area: "",
-  rooms: "",
-  floor: "",
-  builtYear: "",
   reportText: "",
   visitNotes: "",
   documentStatus: "تک‌برگ",
@@ -91,52 +135,24 @@ const EMPTY_DRAFT: AppraisalDraftState = {
   parties: [{ fullName: "", phone: "", role: "OWNER", sharePercent: "100", isPrimary: true }],
 };
 
-type LocationProvince = {
-  id: number;
-  displayName: string;
-  cities?: Array<{
-    id: number;
-    displayName: string;
-    districts?: Array<{ id: number; displayName: string }>;
-  }>;
-};
-
-type ExistingListingSummary = {
-  id: number;
-  title: string;
-  status: string;
-  deal_type: number | null;
-  dealType?: number | null;
-  dealTypeDisplay?: string;
-  sale_price?: string | number | null;
-  salePrice?: string | number | null;
-  deposit?: string | number | null;
-  monthly_rent?: string | number | null;
-  monthlyRent?: string | number | null;
-  terms?: Record<string, string | number | boolean>;
-  version?: number;
-};
-
 function readInitialWizardUrlParams() {
   if (typeof window === "undefined") {
-    return { caseId: "", chooseCase: false, reviewRequestId: "" };
+    return { caseId: "", reviewRequestId: "" };
   }
   const params = new URLSearchParams(window.location.search);
   return {
     caseId: params.get("id") || params.get("case") || params.get("reviewRequest") || "",
-    chooseCase: params.get("chooseCase") === "1",
     reviewRequestId: params.get("reviewRequest") || "",
   };
 }
 
-function syncWizardUrlParams(caseId: string | number | null, opts?: { chooseCase?: boolean; reviewRequest?: string | number | null }) {
+function syncWizardUrlParams(caseId: string | number | null, opts?: { reviewRequest?: string | number | null }) {
   if (typeof window === "undefined") return;
   const params = new URLSearchParams();
   if (caseId) params.set("id", String(caseId));
-  if (opts?.chooseCase) params.set("chooseCase", "1");
   if (opts?.reviewRequest) params.set("reviewRequest", String(opts.reviewRequest));
   const suffix = params.toString();
-  window.history.replaceState({}, "", `/app/property-register/${suffix ? `?${suffix}` : ""}`);
+  replaceAppHistory({}, `/app/property-register/${suffix ? `?${suffix}` : ""}`);
 }
 
 export function PropertyRegisterPage({
@@ -148,50 +164,162 @@ export function PropertyRegisterPage({
   embedded,
 }: CrmPageProps) {
   const typedRole = (role || "consultant") as Role;
-  const isManager = typedRole === "admin" || typedRole === "range_manager";
+  const { can, permissions } = usePermissions();
+  const canAssignCase = permissions !== null && can("case.assign");
+  const [appraisalDealTypeIds, setAppraisalDealTypeIds] = useState<number[]>([]);
+  const [appraisalSupplies, setAppraisalSupplies] = useState<Record<number,AppraisalSupplyDraft>>({});
+  const missionSaving = useRef(false);
+  const missionRequest = useRef<{signature:string;key:string}|null>(null);
+  const missionFileIds = useRef(new WeakMap<File,string>());
+  const [missionSavedId, setMissionSavedId] = useState<number|null>(null);
+  const canManageIntake = canAssignCase && can("case.accept_lead");
+  const canViewContacts = permissions !== null && can("contact.view");
   const userKey = `${typedRole}:${currentUserId || "self"}`;
 
   const urlInit = useMemo(() => readInitialWizardUrlParams(), []);
   const [selectedCaseId, setSelectedCaseId] = useState<string>(recordId || urlInit.caseId || "");
-  const [pickerOpen, setPickerOpen] = useState<boolean>(urlInit.chooseCase);
-  const [pickerSearch, setPickerSearch] = useState("");
   const [reviewSummaryOpen, setReviewSummaryOpen] = useState<boolean>(Boolean(urlInit.reviewRequestId));
-  const [submittedReviewVersion, setSubmittedReviewVersion] = useState<number | null>(null);
+  const [supplyFlowConfirmed, setSupplyFlowConfirmed] = useState(false);
+  const [completionStage, setCompletionStage] = useState<number|null>(null);
+  const [completedSupply, setCompletedSupply] = useState<{listing:number;deal_type_name:string} | null>(null);
+  const [supplyEditorOpen, setSupplyEditorOpen] = useState(false);
+  const [supplySummaryRevision, setSupplySummaryRevision] = useState(0);
 
   const [viewedStepOverride, setViewedStepOverride] = useState<WizardStepKey | null>(null);
   const [draft, setDraft] = useState<AppraisalDraftState>(EMPTY_DRAFT);
   const [restoredDraftAt, setRestoredDraftAt] = useState<string>("");
+  const [gallery, setGallery] = useState<File[]>([]);
+  const [videoFiles, setVideoFiles] = useState<File[]>([]);
+  const [galleryError, setGalleryError] = useErrorState("");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const imageUploadKeys = useRef(new WeakMap<File, string>());
+  const [galleryPreviews, setGalleryPreviews] = useState<Array<{ file: File; url: string }>>([]);
+  const galleryPreviewUrls = useRef(new Map<File, string>());
+  // Drag bookkeeping for the upload queue: which photo is being carried and which slot it is over.
+  const [queueDragIndex, setQueueDragIndex] = useState<number | null>(null);
+  const [queueDropIndex, setQueueDropIndex] = useState<number | null>(null);
 
   const [assigneeId, setAssigneeId] = useState("");
+  const [contactPickerOpen, setContactPickerOpen] = useState(false);
+  const [pickedContact, setPickedContact] = useState<Row | null>(null);
+  function actionBar(children: React.ReactNode) {
+    return <CaseActionBar label="اقدام‌های ثبت ملک">{children}</CaseActionBar>;
+  }
+  const receptionDefaultCase = useRef<number | null>(null);
   const [dueAt, setDueAt] = useState("");
-  const [rejectReason, setRejectReason] = useState("");
-  const [reviewDecision, setReviewDecision] = useState<"APPROVED" | "CHANGES_REQUIRED">("APPROVED");
-  const [reviewReason, setReviewReason] = useState("");
 
-  const [selectedDealTypeId, setSelectedDealTypeId] = useState<string>("");
-  const [pendingDealTypeId, setPendingDealTypeId] = useState<string>("");
-  const [dealTypePreview, setDealTypePreview] = useState<DealTypeChangePreview | null>(null);
-  const [listingTerms, setListingTerms] = useState<Record<string, string | number | boolean>>({});
-  const [listingStatus, setListingStatus] = useState<"DRAFT" | "ACTIVE" | "PAUSED">("ACTIVE");
-  const [listingDescription, setListingDescription] = useState("");
-
+  const channelState = useMarketingChannels(csrfToken);
+  useEffect(() => {
+    if (channelState.loading || channelState.error || selectedCaseId) return;
+    const choices = channelOptions(channelState.rows, "incoming");
+    if (!choices.some(row => row.code === draft.leadSource)) {
+      const fallback = choices.find(row => row.code === DEFAULT_LEAD_SOURCE)?.code || choices[0]?.code || "";
+      if (draft.leadSource !== fallback) setDraft(previous => ({ ...previous, leadSource: fallback }));
+    }
+  }, [channelState, selectedCaseId, draft.leadSource]);
+  const { chooseContact, choiceDialog } = useContactChoice(csrfToken);
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState("");
-  const [formError, setFormError] = useState("");
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  const { tree: locationTree } = useLocationTree(csrfToken);
-  const districtOptions = useMemo(() => {
-    const out: Array<{ id: number; label: string }> = [];
-    for (const prov of (locationTree || []) as LocationProvince[]) {
-      for (const city of prov.cities || []) {
-        for (const dist of city.districts || []) {
-          out.push({ id: dist.id, label: `${dist.displayName} (${city.displayName})` });
-        }
+  const [formError, setFormError] = useErrorState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const actionSession = useRef(0);
+  const previousCaseId = useRef(selectedCaseId);
+  const permissionKey = permissions === null ? "unknown" : [...permissions].sort().join("|");
+  useEffect(() => {
+    actionSession.current += 1;
+    missionSaving.current = false;
+    missionRequest.current = null;
+    setAppraisalSupplies({});
+    setBusy(false);
+    setCompletionStage(null);
+    if (previousCaseId.current !== selectedCaseId) {
+      previousCaseId.current = selectedCaseId;
+      setReviewSummaryOpen(false);
+      setSupplyFlowConfirmed(false);
+      setCompletedSupply(null);
+      setSupplyEditorOpen(false);
+    }
+    return () => { actionSession.current += 1; };
+  }, [selectedCaseId, recordId, userKey, permissionKey]);
+
+
+  const { tree: allLocations, loading: rawLocationLoading, resolveDistrict } = useLocationTree(csrfToken);
+  // Appraisal location is independent of commercial range coverage.
+  const locationTree = allLocations;
+  const locationLoading = rawLocationLoading;
+  const { catalog, loading: catalogLoading } = useBasicsCatalog(csrfToken);
+  const selectedPropertyType = catalog?.propertyTypes.find(
+    (item) => String(item.id) === draft.propertyTypeRef,
+  );
+  const selectedLocationNames = useMemo(() => {
+    const province = locationTree.find((item) => String(item.id) === draft.provinceId);
+    const city = province?.cities.find((item) => String(item.id) === draft.cityId);
+    const district = city?.districts.find((item) => String(item.id) === draft.districtId);
+    return {
+      provinceName: province?.displayName,
+      cityName: city?.displayName,
+      districtName: district?.displayName,
+    };
+  }, [locationTree, draft.provinceId, draft.cityId, draft.districtId]);
+  const mapPoint = useMemo<[number, number] | null>(() => {
+    if (!draft.latitude.trim() || !draft.longitude.trim()) return null;
+    const latitude = Number(draft.latitude);
+    const longitude = Number(draft.longitude);
+    if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) return null;
+    if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) return null;
+    return [latitude, longitude];
+  }, [draft.latitude, draft.longitude]);
+
+  // One object URL per queued photo, kept across re-renders: recreating them on every reorder made
+  // the previews reload (and flicker) while a photo was being dragged.
+  useEffect(() => {
+    // Release the object URL of every photo that left the queue.
+    for (const [file, url] of galleryPreviewUrls.current) {
+      if (!gallery.includes(file)) {
+        URL.revokeObjectURL(url);
+        galleryPreviewUrls.current.delete(file);
       }
     }
-    return out;
-  }, [locationTree]);
+    setGalleryPreviews(
+      gallery.map((file) => {
+        let url = galleryPreviewUrls.current.get(file);
+        if (!url) {
+          url = URL.createObjectURL(file);
+          galleryPreviewUrls.current.set(file, url);
+        }
+        return { file, url };
+      }),
+    );
+  }, [gallery]);
+
+  useEffect(
+    () => () => {
+      for (const url of galleryPreviewUrls.current.values()) URL.revokeObjectURL(url);
+      galleryPreviewUrls.current.clear();
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!draft.propertyTypeRef && catalog?.propertyTypes.length) {
+      const first = catalog.propertyTypes[0];
+      setDraft((previous) => ({
+        ...previous,
+        propertyTypeRef: String(first.id),
+        propertyUsageId: String(first.propertyUsage ?? ""),
+      }));
+    }
+  }, [catalog, draft.propertyTypeRef]);
+
+  useEffect(() => {
+    if (selectedPropertyType?.propertyUsage != null) {
+      setDraft((previous) =>
+        previous.propertyUsageId === String(selectedPropertyType.propertyUsage)
+          ? previous
+          : { ...previous, propertyUsageId: String(selectedPropertyType.propertyUsage) },
+      );
+    }
+  }, [selectedPropertyType]);
 
   useEffect(() => {
     if (recordId && recordId !== selectedCaseId) {
@@ -200,50 +328,133 @@ export function PropertyRegisterPage({
   }, [recordId]);
 
   const caseDetailUrl = selectedCaseId ? `/crm/api/property-cases/${selectedCaseId}/` : "";
+  const assignableStaffUrl = selectedCaseId ? `/crm/api/property-cases/${selectedCaseId}/assignable-staff/` : "";
   const baseUrls = [
-    "/crm/api/property-cases/",
-    "/crm/api/contacts/",
-    "/crm/api/scope-memberships/",
-    "/crm/api/deal-types/",
+    ...(canViewContacts ? ["/crm/api/contacts/"] : []),
+    // The ranges this user may work in, so a consultant without an assignment is told before
+    // filling the whole lead form instead of losing it to a 400 at the last click.
+    "/crm/api/scopes/form-options/",
     ...(caseDetailUrl ? [caseDetailUrl] : []),
+    // Only a range manager (or a general manager) may read the candidate list, and only they see
+    // the assignment form, so the request is scoped to them to keep the page error-free otherwise.
+    ...(assignableStaffUrl && canAssignCase ? [assignableStaffUrl] : []),
   ];
-  const { data, error, loading, reload } = useLoad(baseUrls, csrfToken, [selectedCaseId]);
+  const { data, error, loading, reload } = useLoad(baseUrls, csrfToken, [selectedCaseId, canAssignCase]);
 
   const activeCase = caseDetailUrl ? ((data[caseDetailUrl] || null) as PropertyCaseRecord | null) : null;
-  const allCases = (data["/crm/api/property-cases/"] || []) as PropertyCaseRecord[];
-  const contacts = (data["/crm/api/contacts/"] || []) as Row[];
-  const memberships = (data["/crm/api/scope-memberships/"] || []) as Row[];
-  const dealTypes = ((data["/crm/api/deal-types/"] || []) as DealTypeCatalogItem[]).filter(
-    (dt) => dt.is_active && dt.published_version,
+  const rangedAppraiserCompletion = Boolean(activeCase?.sales_range && currentUserId && String(activeCase.assigned_to) === String(currentUserId) && isPropertyCompletionReady(activeCase));
+  const showSupplyManagement = (supplyFlowConfirmed || rangedAppraiserCompletion) && permissions !== null && can("case.view") && can("listing.view");
+  const appraisalExpired = useAppraisalExpired(activeCase);
+  const contacts = (canViewContacts ? data["/crm/api/contacts/"] || [] : []) as Row[];
+  const selectedExistingContact = canViewContacts ? contacts.find(person => String(person.id) === draft.existingContactId) || (String(pickedContact?.id) === draft.existingContactId ? pickedContact : null) : null;
+  const activeScopes = ((data["/crm/api/scopes/form-options/"] || []) as Array<{ id: number; name: string; is_active?: boolean }>).filter(
+    (scope) => scope.is_active !== false,
   );
+
 
   const propId = activeCase?.resulting_property ?? null;
   const propDetailUrl = propId ? `/properties/api/properties/${propId}/` : "";
-  const propListingsUrl = propId ? `/crm/api/properties/${propId}/listings/` : "";
+  const canLoadProperty = Boolean(propId && !(reviewSummaryOpen && activeCase?.status !== "COMPLETED") && (activeCase?.status !== "COMPLETED" || activeCase.can_view_property || activeCase.can_edit_appraisal === true));
   const propLoad = useLoad(
-    propId ? [propDetailUrl, propListingsUrl] : [],
+    canLoadProperty ? [propDetailUrl] : [],
     csrfToken,
-    [propId, activeCase?.version],
+    [propId, activeCase?.version, canLoadProperty],
   );
   const loadedProperty = propId ? (propLoad.data[propDetailUrl] as Row | undefined) : undefined;
-  const propertyListings = (propId ? propLoad.data[propListingsUrl] || [] : []) as ExistingListingSummary[];
+  const existingImages = Array.isArray(loadedProperty?.images) ? loadedProperty.images as Array<{ id: number; url: string }> : [];
+  const existingImageCount = existingImages.length;
 
   const serverStep = deriveWizardStage(activeCase);
   const currentStep = viewedStepOverride || serverStep;
+  const activeStepRef = useRef<HTMLButtonElement | null>(null);
+  const isAssignee = currentUserId != null && activeCase?.assigned_to != null && String(activeCase.assigned_to) === String(currentUserId);
+  const canFinalizeAppraisal = can("case.appraise") && Boolean(activeCase?.status === "ACTIVE" && (activeCase.can_finalize ?? (isAssignee && !appraisalExpired)));
+  const missionInstruction = activeCase?.unranged_appraisal;
+  const mission = missionInstruction && !missionInstruction.submitted_at && isAssignee ? missionInstruction : null;
+  const missionLocked = Boolean(missionInstruction && (isAssignee || String(missionInstruction.submitted_by) === String(currentUserId)) && (missionInstruction.submitted_at || missionSavedId === activeCase?.id));
+  const canEditAppraisal = !missionLocked && can("case.appraise") && (activeCase?.can_edit_appraisal ?? canFinalizeAppraisal);
+  const { schema: propertySchema, loading: schemaLoading } = useAttributeSchema(
+    "property", canEditAppraisal ? draft.propertyTypeRef : loadedProperty?.propertyTypeRef, csrfToken,
+  );
+  const policy = useWorkflowPolicy();
   const serverIndex = wizardStepIndex(serverStep);
   const currentIndex = wizardStepIndex(currentStep);
+  useEffect(() => {
+    activeStepRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [currentStep]);
   const isViewingPast = currentIndex < serverIndex;
   const isViewingFuture = currentIndex > serverIndex;
   const guidance = stageGuidanceForRole(activeCase, typedRole, currentUserId);
+  const activeScopeIds = activeScopes.map((scope) => String(scope.id));
+  const canCreateAppraisalSupplies = canManageIntake && can("listing.create") && can("property_file.assign");
+  const missionTypesLoad = useLoad(!selectedCaseId && canCreateAppraisalSupplies ? ["/crm/api/deal-types/"] : [], csrfToken);
+  const missionTypes = ((missionTypesLoad.data["/crm/api/deal-types/"] || []) as Row[]).filter(item=>item.is_active !== false && item.published_version);
+  const allowUnrangedCase = can("case.assign") && can("case.accept_lead");
+  const selectedScopeId = activeScopeIds.includes(draft.salesRangeId) ? draft.salesRangeId : !allowUnrangedCase && activeScopes.length === 1 ? String(activeScopes[0].id) : "";
+  const selectedScope = activeScopes.find((scope) => String(scope.id) === selectedScopeId) ?? null;
+  const skipsReception = activeCase ? Boolean(activeCase.lead_auto_accepted) : canManageIntake || !selectedScopeId || policy?.auto_accept_property_leads === true;
+  const visibleSteps = WIZARD_STEPS.filter(step => step.key !== "reception" || !skipsReception);
+  const firstStepStaffUrl = !activeCase && !loading && canManageIntake && can("case.assign")
+    ? selectedScope ? `/crm/api/scopes/${selectedScope.id}/assignable-staff/`
+      : "/crm/api/scopes/assignable-staff/"
+    : "";
+  const firstStepStaffLoad = useLoad(firstStepStaffUrl ? [firstStepStaffUrl] : [], csrfToken);
+  const assignableStaff = buildAssignableStaffOptions(
+    (activeCase ? data[assignableStaffUrl] : firstStepStaffLoad.data[firstStepStaffUrl]) as AssignableStaffRow[] | undefined,
+    currentUserId,
+  );
+  const canAssignToSelf = assignableStaff.some(person => String(person.id) === String(currentUserId));
+  const createAppraiser = async (payload: NewAppraiser) => {
+    if (typedRole !== "admin" || !can("consultant.manage")) throw new Error("ساخت مسئول پرونده فقط برای مدیرکل مجاز است.");
+    const response = await apiFetch("/accounts/staff/", {method: "POST", body: JSON.stringify({...payload, role: "AGENT", full_name: `${payload.first_name} ${payload.last_name}`, is_active: true})}, csrfToken);
+    const person = await readJson(response);
+    if (!response.ok) throw new Error(apiErrorMessage(person, "ساخت مسئول پرونده انجام نشد."));
+    if (!person?.user?.id) throw new Error("حساب ساخته شد اما شناسه حساب در پاسخ موجود نیست؛ از فهرست مسئولان پرونده بررسی کنید.");
+    void firstStepStaffLoad.reload();
+    return {id: person.user.id, full_name: person.full_name, role: person.user.role};
+  };
+  const staffLoading = activeCase ? loading && !assignableStaff.length : firstStepStaffLoad.loading;
+  const staffAvailabilityError = canManageIntake && !activeCase && !loading && !staffLoading
+    ? firstStepStaffLoad.error || (!firstStepStaffUrl
+      ? "فهرست مسئولان پرونده در دسترس نیست؛ رنج فعالی برای دریافت فهرست مشخص نشده است."
+      : !assignableStaff.length ? "کارشناس فعالی برای این ارجاع در دسترس نیست." : "")
+    : "";
+  useEffect(() => { if (!activeCase) setAssigneeId(""); }, [selectedScopeId]);
+  const staffIds = assignableStaff.map(person => String(person.id)).join(",");
+  useEffect(() => {
+    if (!activeCase || activeCase.stage !== "reception" && activeCase.stage !== "assignment") return;
+    const creatorId = String(activeCase.created_by || "");
+    if (!staffIds) { setAssigneeId(""); return; }
+    const isNewCase = receptionDefaultCase.current !== activeCase.id;
+    receptionDefaultCase.current = activeCase.id;
+    setAssigneeId(current => !isNewCase && staffIds.split(",").includes(current) ? current : staffIds.split(",").includes(creatorId) ? creatorId : "");
+  }, [activeCase?.id, activeCase?.created_by, staffIds]);
 
   useEffect(() => {
     setViewedStepOverride(null);
+    setGallery([]);
+    setVideoFiles([]);
+    setGalleryError("");
   }, [serverStep, selectedCaseId]);
 
+  // Restore after the initial tree load; merging a newly added district must not reset the active draft.
   useEffect(() => {
+    const leadPhone = activeCase?.contact_phone || activeCase?.contact_phones?.[0] || "";
+    const fillLeadPhone = (parties: PropertyPartyRow[]) => parties.map(party =>
+      activeCase?.contact != null && party.contactId != null && String(party.contactId) === String(activeCase.contact) && !party.phone?.trim()
+        ? { ...party, phone: leadPhone }
+        : party,
+    );
     const saved = readSupplyDraft<AppraisalDraftState>(userKey, selectedCaseId || null);
-    if (saved) {
-      setDraft({ ...EMPTY_DRAFT, ...saved.fields });
+    if (saved && (!activeCase || activeCase.stage === "appraisal" || activeCase.stage === "acceptance")) {
+      setDraft({
+        ...EMPTY_DRAFT,
+        ...saved.fields,
+        parties: fillLeadPhone(saved.fields.parties || EMPTY_DRAFT.parties),
+        leadSource: String((saved.fields as Partial<AppraisalDraftState>).leadSource || DEFAULT_LEAD_SOURCE),
+        salesRangeId: String((saved.fields as Partial<AppraisalDraftState>).salesRangeId ?? ""),
+        ...findLocationPath(locationTree, (saved.fields as Partial<AppraisalDraftState>).districtId),
+      });
       setRestoredDraftAt(saved.savedAt);
       return;
     }
@@ -253,8 +464,9 @@ export function PropertyRegisterPage({
         ? (loadedProperty.parties as PropertyPartyRow[])
         : [
             {
+              contactId: activeCase.contact,
               fullName: activeCase.contact_name || "",
-              phone: activeCase.contact_phones?.[0] || "",
+              phone: leadPhone,
               role: "OWNER" as const,
               sharePercent: "100",
               isPrimary: true,
@@ -264,23 +476,41 @@ export function PropertyRegisterPage({
         ...EMPTY_DRAFT,
         propertyTitle: activeCase.property_title || "",
         districtId: loadedProperty?.districtId ? String(loadedProperty.districtId) : "",
+        ...findLocationPath(locationTree, loadedProperty?.districtId),
         neighborhood: String(loadedProperty?.neighborhood || ""),
         address: String(loadedProperty?.address || loadedProperty?.fullAddress || ""),
         propertyType: String(loadedProperty?.type || "APARTMENT"),
+        propertyTypeRef: loadedProperty?.propertyTypeRef ? String(loadedProperty.propertyTypeRef) : "",
+        propertyUsageId: loadedProperty?.propertyUsage ? String(loadedProperty.propertyUsage) : "",
+        latitude: loadedProperty?.latitude != null ? String(loadedProperty.latitude) : "",
+        longitude: loadedProperty?.longitude != null ? String(loadedProperty.longitude) : "",
+        attributes: (loadedProperty?.attributes && typeof loadedProperty.attributes === "object"
+          ? loadedProperty.attributes
+          : {}) as Record<string, unknown>,
         area: loadedProperty?.area ? String(loadedProperty.area) : "",
-        rooms: loadedProperty?.beds != null ? String(loadedProperty.beds) : "",
-        floor: loadedProperty?.floor != null ? String(loadedProperty.floor) : "",
-        builtYear: loadedProperty?.constructionYear ? String(loadedProperty.constructionYear) : "",
         reportText: activeCase.appraisal?.report_text || "",
         visitNotes: activeCase.appraisal?.visit_notes || "",
         documentStatus: String(activeCase.appraisal?.findings?.document_status || "تک‌برگ"),
         isComplete: activeCase.appraisal?.is_complete ?? true,
-        parties: propParties,
+        parties: fillLeadPhone(propParties),
+        ownershipVersion: Number(loadedProperty?.ownershipVersion||0),
       });
     } else {
       setDraft(EMPTY_DRAFT);
     }
-  }, [userKey, selectedCaseId, activeCase?.id, loadedProperty?.id]);
+  }, [userKey, selectedCaseId, activeCase?.id, activeCase?.version, activeCase?.contact_phone, loadedProperty, locationLoading]);
+
+  useEffect(() => {
+    if (canViewContacts) return;
+    setContactPickerOpen(false);setPickedContact(null);
+    if (selectedCaseId) return;
+    setDraft(previous => {
+      if (previous.contactMode !== "existing" && !previous.existingContactId) return previous;
+      const sanitized = {...previous, existingContactId: "", ...(previous.contactMode === "existing" ? {contactFullName: "", contactPhone: ""} : {})};
+      writeSupplyDraft(userKey, null, sanitized as unknown as Record<string, unknown>, null);
+      return sanitized;
+    });
+  }, [canViewContacts, selectedCaseId, userKey]);
 
   function updateDraft<K extends keyof AppraisalDraftState>(key: K, value: AppraisalDraftState[K]) {
     setDraft((prev) => {
@@ -302,214 +532,347 @@ export function PropertyRegisterPage({
     }
   }
 
-  const currentDealType = useMemo(
-    () => dealTypes.find((d) => String(d.id) === String(selectedDealTypeId)) || null,
-    [dealTypes, selectedDealTypeId],
-  );
-  const currentSchema: DealTermsSchema | null = currentDealType?.published_version?.terms_schema || null;
-
-  function handleDealTypeSelect(nextId: string) {
-    if (!selectedDealTypeId || !nextId || nextId === selectedDealTypeId) {
-      setSelectedDealTypeId(nextId);
-      setDealTypePreview(null);
-      return;
-    }
-    const nextDeal = dealTypes.find((d) => String(d.id) === String(nextId));
-    const preview = previewDealTypeChange(
-      currentSchema,
-      nextDeal?.published_version?.terms_schema || null,
-      listingTerms,
-    );
-    if (preview.incompatibleFields.length > 0) {
-      setPendingDealTypeId(nextId);
-      setDealTypePreview(preview);
-      return;
-    }
-    setSelectedDealTypeId(nextId);
-    setListingTerms(preview.preservedTerms);
-    setDealTypePreview(null);
-  }
-
-  function confirmDealTypeSwitch() {
-    if (!pendingDealTypeId || !dealTypePreview) return;
-    setSelectedDealTypeId(pendingDealTypeId);
-    setListingTerms(dealTypePreview.preservedTerms);
-    setPendingDealTypeId("");
-    setDealTypePreview(null);
-  }
-
-  const pickerFilteredCases = useMemo(() => {
-    const q = normalizePersianSearch(pickerSearch);
-    if (!q) return allCases;
-    return allCases.filter((item) =>
-      normalizePersianSearch(
-        `${item.code} ${item.contact_name || ""} ${item.property_title || ""} ${item.description || ""} ${item.scope_name || ""}`,
-      ).includes(q),
-    );
-  }, [allCases, pickerSearch]);
-
-  const selectableStaff = useMemo(() => {
-    const activeRows = memberships.filter((m) => !m.ended_at);
-    const inScope = activeCase
-      ? activeRows.filter((m) => Number(m.scope) === Number(activeCase.scope))
-      : activeRows;
-    const pool = inScope.length ? inScope : activeRows;
-    const seen = new Set<string>();
-    return pool.filter((m) => {
-      const uid = String(m.user ?? m.id);
-      if (seen.has(uid)) return false;
-      seen.add(uid);
-      return true;
+  function updateAttribute(name: string, value: unknown) {
+    updateDraft("attributes", { ...draft.attributes, [name]: value });
+    setFieldErrors((previous) => {
+      if (!(name in previous)) return previous;
+      const next = { ...previous };
+      delete next[name];
+      return next;
     });
-  }, [memberships, activeCase]);
+  }
+
+  function addMediaFiles(files: File[]) {
+    const videos = files.filter(file => file.type.startsWith("video/") || /\.(mp4|webm|mov|avi|mkv)$/i.test(file.name));
+    const photos = files.filter(file => !videos.includes(file));
+    if (photos.length) addGalleryFiles(photos);
+    if (videos.length) {
+      const count = Array.isArray(loadedProperty?.videos) ? loadedProperty.videos.length : 0;
+      const accepted = [...videoFiles]; const errors: string[] = [];
+      for (const file of videos) {
+        if (!/\.(mp4|webm)$/i.test(file.name) || !file.size || file.size > 50 * 1024 * 1024) {errors.push(`${file.name}: ویدئو باید MP4 یا WebM و حداکثر ۵۰ مگابایت باشد.`);continue;}
+        if (accepted.some(item => item.name === file.name && item.size === file.size && item.lastModified === file.lastModified)) continue;
+        if (count + accepted.length >= 3) {errors.push("حداکثر سه ویدئو برای هر ملک مجاز است.");break;}
+        accepted.push(file);
+      }
+      setVideoFiles(accepted);
+      if (errors.length) setGalleryError(errors.join(" "));
+    }
+  }
+
+  function addGalleryFiles(files: File[]) {
+    setGalleryError("");
+    const existingKeys = new Set(gallery.map((file) => `${file.name}:${file.size}:${file.lastModified}`));
+    const accepted: File[] = [];
+    const errors: string[] = [];
+    for (const file of files) {
+      const extOk = /\.(jpe?g|png|webp)$/i.test(file.name);
+      const mimeOk = !file.type || ["image/jpeg", "image/png", "image/webp"].includes(file.type);
+      if (!extOk || !mimeOk) {
+        errors.push(`«${file.name}» فرمت مجاز ندارد.`);
+      } else if (file.size > 5 * 1024 * 1024) {
+        errors.push(`«${file.name}» بیش از ۵ مگابایت است.`);
+      } else if (existingKeys.has(`${file.name}:${file.size}:${file.lastModified}`)) {
+        errors.push(`«${file.name}» تکراری است.`);
+      } else {
+        existingKeys.add(`${file.name}:${file.size}:${file.lastModified}`);
+        accepted.push(file);
+      }
+    }
+    const remaining = Math.max(0, 30 - existingImageCount - gallery.length);
+    if (accepted.length > remaining) errors.push(`برای این ملک حداکثر ${remaining} تصویر دیگر مجاز است.`);
+    const clipped = accepted.slice(0, remaining);
+    if (clipped.length) setGallery((previous) => [...previous, ...clipped]);
+    if (errors.length) setGalleryError(errors.join(" "));
+  }
+
+  function moveGalleryItem(from: number, to: number) {
+    if (from === to) return;
+    // Both bounds are clamped so a drop outside the strip can never drop the photo.
+    const target = Math.max(0, Math.min(to, gallery.length - 1));
+    if (from < 0 || from >= gallery.length) return;
+    setGallery((previous) => {
+      const next = [...previous];
+      const [moved] = next.splice(from, 1);
+      next.splice(target, 0, moved);
+      return next;
+    });
+  }
+
+  function validateDynamicAttributes() {
+    const errors: Record<string, string> = {};
+    const fields = [...(propertySchema?.fields || []), ...(propertySchema?.facilities || [])];
+    for (const field of fields) {
+      if (field.isCore || !field.isRequired) continue;
+      const value = draft.attributes[field.name];
+      if (value == null || value === "" || (Array.isArray(value) && value.length === 0)) {
+        errors[field.name] = `تکمیل «${field.displayName}» الزامی است.`;
+      }
+    }
+    return errors;
+  }
 
   async function handleCreateLead(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || !can("case.create")) return;
+    const session = actionSession.current;
     setFormError("");
-    setFeedback("");
+
     const errs: Record<string, string> = {};
+    if (channelState.loading || channelState.error || !channelOptions(channelState.rows, "incoming").some(row => row.code === draft.leadSource)) {
+      setFormError(channelState.error || "یک منبع ورودی فعال انتخاب کنید.");
+      return;
+    }
     if (draft.contactMode === "existing") {
-      if (!draft.existingContactId) errs.existingContactId = "یک شخص موجود از فهرست انتخاب کنید.";
+      if (!canViewContacts) errs.existingContactId = "مجوز انتخاب اشخاص موجود را ندارید؛ برای ثبت شخص تازه، گزینهٔ ثبت شخص جدید را صریحاً انتخاب کنید.";
+      else if (!draft.existingContactId) errs.existingContactId = "یک شخص موجود از فهرست انتخاب کنید.";
     } else {
       if (!draft.contactFullName.trim()) errs.contactFullName = "نام کامل مالک یا متقاضی ثبت الزامی است.";
       if (!draft.contactPhone.trim()) errs.contactPhone = "ثبت حداقل یک شماره تماس معتبر الزامی است.";
     }
+    if (!allowUnrangedCase && !selectedScopeId) errs.salesRangeId = activeScopes.length ? "رنج پرونده را انتخاب کنید." : "برای ثبت پرونده باید عضو یک رنج فعال باشید.";
     if (!draft.leadSummary.trim()) errs.leadSummary = "خلاصهٔ اولیهٔ ملک را وارد کنید.";
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs);
       return;
     }
 
+    if (canManageIntake && can("case.assign") && !assigneeId && !canAssignToSelf) {
+      setFormError("مسئول پرونده را از فهرست افراد مجاز انتخاب کنید.");
+      return;
+    }
     setBusy(true);
     try {
       const payload: Row = {
         lead_source: draft.leadSource,
         description: draft.leadSummary.trim(),
-        desired_deal_type_ids: draft.desiredDealTypes,
       };
+      payload.sales_range = selectedScope?.id ?? null;
+      if (!selectedScopeId && canManageIntake && !canCreateAppraisalSupplies) throw new Error("برای ثبت کارشناسی بدون رنج، مجوز ایجاد عرضه و تعیین مسئول عرضه لازم است؛ یک رنج انتخاب کنید یا با مدیر سیستم تماس بگیرید.");
+      if (!selectedScopeId && canCreateAppraisalSupplies) {
+        if (!appraisalDealTypeIds.length) throw new Error("نوع‌های عرضهٔ موردنیاز کارشناسی را انتخاب کنید.");
+        payload.appraisal_deal_type_ids = appraisalDealTypeIds;
+      }
+      if (canManageIntake && assigneeId) {
+        if (!dueAt || !Number.isFinite(new Date(dueAt).getTime()) || new Date(dueAt).getTime() <= Date.now()) throw new Error("مهلت آینده برای مسئول پرونده الزامی است.");
+        payload.case_owner = Number(assigneeId);
+        payload.assigned_to = Number(assigneeId);
+        if (dueAt) payload.due_at = new Date(dueAt).toISOString();
+      }
       if (draft.contactMode === "existing") {
         payload.contact = Number(draft.existingContactId);
       } else {
-        payload.contact_full_name = draft.contactFullName.trim();
-        payload.contact_phone = draft.contactPhone.trim();
+        const choice = canViewContacts ? await chooseContact(draft.contactPhone.trim()) : null;
+        if (actionSession.current !== session || choice === undefined) return;
+        if (choice) payload.contact = Number(choice.id);
+        else {
+          payload.contact_full_name = draft.contactFullName.trim();
+          payload.contact_phone = draft.contactPhone.trim();
+        }
       }
       const created = (await post(csrfToken, "/crm/api/property-cases/", payload)) as PropertyCaseRecord;
+      if (actionSession.current !== session) return;
       clearSupplyDraft(userKey, null);
       setSelectedCaseId(String(created.id));
       syncWizardUrlParams(created.id);
       emitSupplyCountersRefresh();
-      setFeedback(`پرونده ${created.code} ایجاد شد و به مرحلهٔ «${STAGE_LABELS_FA[created.stage]}» وارد گردید.`);
+      toast({type: 'success', message: `پرونده ${created.code} ایجاد شد و به مرحلهٔ «${STAGE_LABELS_FA[created.stage]}» وارد گردید.`});
       reload();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "ثبت اولیهٔ پرونده ناموفق بود.");
+      if (actionSession.current === session) setFormError(err instanceof Error ? err.message : "ثبت اولیهٔ پرونده ناموفق بود.");
     } finally {
-      setBusy(false);
+      if (actionSession.current === session) setBusy(false);
     }
   }
 
   async function handleSaveAppraisal(submitAfterSave: boolean) {
-    if (!activeCase) return;
+    if (missionSaving.current || busy || !activeCase || !canEditAppraisal || (submitAfterSave && !canFinalizeAppraisal)) return;
+    const session = actionSession.current;
+    if (propId && !loadedProperty) { setFormError("ابتدا اطلاعات ملک باید دریافت شود؛ دوباره تلاش کنید."); return; }
     setFormError("");
-    setFeedback("");
+
     const errs: Record<string, string> = {};
+    if (channelState.loading || channelState.error || !channelOptions(channelState.rows, "incoming").some(row => row.code === draft.leadSource)) {
+      setFormError(channelState.error || "یک منبع ورودی فعال انتخاب کنید.");
+      return;
+    }
     if (submitAfterSave) {
       if (!draft.address.trim()) errs.address = "نشانی دقیق ملک الزامی است.";
-      if (!draft.districtId) errs.districtId = "انتخاب منطقه الزامی است.";
+      if (!draft.provinceId) errs.provinceId = "انتخاب استان الزامی است.";
+      if (!draft.cityId) errs.cityId = "انتخاب شهر الزامی است.";
+      if (!draft.districtId) errs.districtId = "انتخاب محله الزامی است.";
+      if (catalog?.propertyTypes.length && !draft.propertyTypeRef) errs.propertyTypeRef = "انتخاب نوع مرجع ملک الزامی است.";
       if (!draft.area || Number(draft.area) <= 0) errs.area = "متراژ ملک باید عددی بزرگ‌تر از صفر باشد.";
       if (!draft.reportText.trim()) errs.reportText = "متن گزارش کارشناسی الزامی است.";
+      if (schemaLoading) errs.attributes = "لطفاً تا بارگذاری ویژگی‌های نوع ملک صبر کنید.";
+      Object.assign(errs, validateDynamicAttributes());
+    }
+    const hasLatitude = draft.latitude.trim() !== "";
+    const hasLongitude = draft.longitude.trim() !== "";
+    if (hasLatitude !== hasLongitude) {
+      errs.latitude = "برای ثبت موقعیت، هر دو مختصات عرض و طول را وارد کنید.";
+    } else if (hasLatitude && hasLongitude) {
+      const latitude = Number(draft.latitude);
+      const longitude = Number(draft.longitude);
+      if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) errs.latitude = "عرض جغرافیایی معتبر نیست.";
+      if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) errs.longitude = "طول جغرافیایی معتبر نیست.";
     }
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs);
+      setFormError(`لطفاً خطاهای فرم را اصلاح کنید: ${Object.values(errs).join(" ")}`);
       return;
     }
+    setGalleryError("");
 
+    if (mission) missionSaving.current = true;
     setBusy(true);
     try {
-      const validParties = draft.parties
-        .filter((p) => p.fullName.trim())
-        .map((p) => ({
-          full_name: p.fullName.trim(),
-          phone: p.phone.trim(),
-          role: p.role,
-          share_percent: p.sharePercent ? Number(p.sharePercent) : null,
-          is_primary: Boolean(p.isPrimary),
-        }));
+      const validParties: Row[] = [];
+      for (const party of draft.parties.filter((p) => p.fullName.trim())) {
+        let contactId = party.contactId;
+        if (!contactId && party.phone.trim()) {
+          const choice = canViewContacts ? await chooseContact(party.phone.trim()) : null;
+          if (actionSession.current !== session || choice === undefined) return;
+          contactId = choice ? Number(choice.id) : undefined;
+        }
+        validParties.push({
+          ...(contactId ? { contact: contactId } : {}),
+          full_name: party.fullName.trim(), phone: party.phone.trim(), role: party.role,
+          share_percent: party.sharePercent ? Number(party.sharePercent) : null,
+          is_primary: Boolean(party.isPrimary),
+        });
+      }
+      if (submitAfterSave) setCompletionStage(0);
       const workspaceBody: Row = {
         address: draft.address.trim(),
         neighborhood: draft.neighborhood.trim(),
         district: draft.districtId ? Number(draft.districtId) : null,
         property_type: draft.propertyType,
+        property_type_ref: draft.propertyTypeRef ? Number(draft.propertyTypeRef) : null,
+        property_usage: draft.propertyUsageId ? Number(draft.propertyUsageId) : null,
+        latitude: draft.latitude.trim() ? Number(draft.latitude) : null,
+        longitude: draft.longitude.trim() ? Number(draft.longitude) : null,
+        attributes: draft.attributes,
         area: draft.area ? Number(draft.area) : 0,
-        rooms: draft.rooms ? Number(draft.rooms) : 0,
-        floor: draft.floor ? Number(draft.floor) : null,
-        built_year: draft.builtYear ? Number(draft.builtYear) : null,
         report_text: draft.reportText.trim(),
         visit_notes: draft.visitNotes.trim(),
         findings: { document_status: draft.documentStatus },
         is_complete: submitAfterSave ? true : draft.isComplete,
         parties: validParties,
+        ownership_version: draft.ownershipVersion||0,
         version: activeCase.version,
       };
-      if (isManager && draft.propertyTitle.trim()) {
-        workspaceBody.property_title = draft.propertyTitle.trim();
+      const workspaceUrl = `/crm/api/property-cases/${activeCase.id}/save_workspace/`;
+      let saved: PropertyCaseRecord;
+      if (mission) {
+        workspaceBody.is_complete = true;
+        workspaceBody.appraisal_supplies = buildAppraisalSupplies(mission.requirements, appraisalSupplies);
+        const signature = JSON.stringify([session,workspaceUrl,workspaceBody,[gallery,videoFiles].map(files=>files.map(file=>{
+          let identity=missionFileIds.current.get(file);
+          if (!identity) {identity=newIdempotencyKey();missionFileIds.current.set(file,identity);}
+          return [identity,file.name,file.type,file.size,file.lastModified];
+        }))]);
+        if (missionRequest.current?.signature !== signature) missionRequest.current={signature,key:newIdempotencyKey()};
+        const response = await apiFetch(workspaceUrl, {method:"POST",body:buildAppraisalWorkspace(workspaceBody,gallery,videoFiles),headers:{"Idempotency-Key":missionRequest.current.key}}, csrfToken);
+        const data = await readJson(response);
+        if (!response.ok) throw new Error(apiErrorMessage(data,"ثبت یکپارچهٔ کارشناسی ناموفق بود."));
+        saved = data as PropertyCaseRecord;
+      } else saved = await post(csrfToken,workspaceUrl,workspaceBody) as PropertyCaseRecord;
+      if (actionSession.current !== session) return;
+
+      if (mission) {
+        setMissionSavedId(activeCase.id);
+        setGallery([]); setVideoFiles([]);
+        clearSupplyDraft(userKey, activeCase.id);
+        emitSupplyCountersRefresh(); reload(); propLoad.reload();
+        toast({type:'success',message:'کارشناسی و عرضه‌ها ثبت شدند؛ ویرایش کارشناسی قفل شد. مسئولیت عرضه‌ها با مدیر ثبت‌کننده است.'});
+        return;
       }
-      const saved = (await post(
-        csrfToken,
-        `/crm/api/property-cases/${activeCase.id}/save_workspace/`,
-        workspaceBody,
-      )) as PropertyCaseRecord;
+      if (submitAfterSave) setCompletionStage(1);
+      if (gallery.length > 0 || videoFiles.length > 0) {
+        const propertyId = String(saved.property_id ?? saved.resulting_property ?? "");
+        if (!propertyId) {
+          setFormError("ملک ذخیره شد اما شناسهٔ آن برای بارگذاری تصویر دریافت نشد؛ پرونده برای بررسی ارسال نشد.");
+          reload();
+          return;
+        }
+        for (const file of [...gallery, ...videoFiles]) {
+          if (actionSession.current !== session) return;
+          const isVideo = videoFiles.includes(file);
+          const formData = new FormData();
+          formData.append(isVideo ? "videos" : "images", file);
+          let idempotencyKey = imageUploadKeys.current.get(file);
+          if (!idempotencyKey) {
+            idempotencyKey = typeof crypto !== "undefined" && "randomUUID" in crypto
+              ? crypto.randomUUID()
+              : `${file.name}:${file.size}:${file.lastModified}:${Math.random().toString(36).slice(2)}`;
+            imageUploadKeys.current.set(file, idempotencyKey);
+          }
+          try {
+            const response = await apiFetch(
+              `/properties/api/properties/${propertyId}/${isVideo ? "videos" : "images"}/`,
+              { method: "POST", body: formData, headers: { "Idempotency-Key": idempotencyKey } },
+              csrfToken,
+            );
+            const responseData = await readJson(response);
+            if (actionSession.current !== session) return;
+            if (!response.ok) throw new Error(apiErrorMessage(responseData, "بارگذاری رسانه ناموفق بود."));
+            if (isVideo) setVideoFiles(previous => previous.filter(queued => queued !== file));
+            else setGallery((previous) => previous.filter((queued) => queued !== file));
+          } catch (err) {
+            if (actionSession.current !== session) return;
+            setGalleryError(err instanceof Error ? err.message : "بارگذاری تصاویر و ویدئوها کامل نشد.");
+            toast({type: 'warning', message: "اطلاعات کارشناسی ذخیره شد، اما همهٔ تصاویر و ویدئوها بارگذاری نشدند. فایل‌های باقی‌مانده را دوباره بارگذاری کنید؛ تأیید خودکار هنوز انجام نشده است."});
+            reload();
+            propLoad.reload();
+            return;
+          }
+        }
+      }
 
       if (submitAfterSave) {
+        setCompletionStage(2);
         const reviewResp = (await post(
           csrfToken,
-          `/crm/api/property-cases/${activeCase.id}/submit_property_for_review/`,
+          `/crm/api/property-cases/${activeCase.id}/finalize-appraisal/`,
           { version: saved.version },
-        )) as { version?: number };
+        )) as { version?: number; completion?: {status:string;property_id:number;supply_flow?:boolean;supplies:Array<{listing:number;deal_type_name:string;can_edit_supply?:boolean}>} };
+        if (actionSession.current !== session) return;
+        if (reviewResp.completion?.status !== "COMPLETED" || !reviewResp.completion.property_id) {
+          throw new Error("تأیید نهایی ساخت ملک دریافت نشد؛ اطلاعات پرونده را تازه کنید.");
+        }
+        const readySupplies = reviewResp.completion.supplies.filter(item => item.can_edit_supply && Number(item.listing)>0);
+        setSupplyFlowConfirmed(reviewResp.completion.supply_flow === true);
+        setCompletedSupply(readySupplies.length===1 ? readySupplies[0] : null);
+        setSupplyEditorOpen(readySupplies.length===1);
         clearSupplyDraft(userKey, activeCase.id);
-        setSubmittedReviewVersion(reviewResp.version ?? null);
         setReviewSummaryOpen(true);
         syncWizardUrlParams(activeCase.id, { reviewRequest: activeCase.id });
         emitSupplyCountersRefresh();
-        setFeedback("گزارش کارشناسی با موفقیت برای بررسی و تأیید مدیر رنج ارسال شد.");
+        toast({type: 'success', message: "کارشناسی تکمیل و پرونده بسته شد. عرضه‌های مجاز را در پنجرهٔ پایان بررسی کنید."});
       } else {
-        setFeedback("اطلاعات ملک و گزارش کارشناسی ذخیره شد (بدون ایجاد فایل عرضه).");
+        toast({type: 'success', message: "اطلاعات ملک و گزارش کارشناسی ذخیره شد (بدون ایجاد فایل عرضه)."});
       }
       reload();
-      propLoad.reload();
+      if (!submitAfterSave) propLoad.reload();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "ذخیرهٔ اطلاعات کارشناسی ناموفق بود.");
+      if (actionSession.current === session) setFormError(err instanceof Error ? err.message : "ذخیرهٔ اطلاعات کارشناسی ناموفق بود.");
     } finally {
-      setBusy(false);
+      missionSaving.current = false;
+      if (actionSession.current === session) {
+        setCompletionStage(null);
+        setBusy(false);
+      }
     }
   }
 
-  async function handleSaveListing(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!propId || !selectedDealTypeId) {
-      setFormError("انتخاب نوع معامله الزامی است.");
-      return;
-    }
-    setBusy(true);
-    setFormError("");
-    setFeedback("");
-    try {
-      await post(csrfToken, `/crm/api/properties/${propId}/listings/`, {
-        deal_type: Number(selectedDealTypeId),
-        terms: listingTerms,
-        sale_price: listingTerms.sale_price ?? null,
-        deposit: listingTerms.deposit ?? null,
-        monthly_rent: listingTerms.monthly_rent ?? null,
-        description: listingDescription.trim(),
-        status: listingStatus,
-      });
-      setFeedback("فایل عرضه ذخیره شد و نسخهٔ شرایط معامله ثبت گردید.");
-      propLoad.reload();
-      reload();
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : "ذخیرهٔ فایل عرضه ناموفق بود.");
-    } finally {
-      setBusy(false);
-    }
+  if (!selectedCaseId && (!can("case.create") || loading || error)) {
+    return (
+      <Shell title="ثبت ملک" embedded={embedded} loading={loading} error={error} onReload={reload}>
+        {!can("case.create") ? <Card><p role="alert">شما مجوز ثبت سرنخ و ایجاد پرونده را ندارید.</p></Card>
+          : null}
+      </Shell>
+    );
   }
 
   if (typedRole === "finance") {
@@ -525,70 +888,68 @@ export function PropertyRegisterPage({
 
   return (
     <Shell
-      title="جریان یکپارچهٔ تأمین ملک"
-      subtitle="از ثبت سرنخ تا پذیرش، کارشناسی، تأیید ملک و انتشار فایل عرضه در یک مسیر پیوسته"
+      title="ثبت ملک"
+      subtitle="ثبت سرنخ، تعیین مسئول پرونده و تکمیل کارشناسی ملک"
       error={error}
       loading={loading}
       onReload={reload}
       embedded={embedded}
     >
+      {choiceDialog}
+      <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-2">
-          <Btn
-            type="button"
-            color="light"
-            onClick={() => {
-              setPickerOpen(true);
-              syncWizardUrlParams(selectedCaseId || null, { chooseCase: true });
-            }}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <FolderSearch size={14} />
-              ادامهٔ پروندهٔ قبلی ({formatFaInt(allCases.length, "۰")})
-            </span>
-          </Btn>
           {selectedCaseId ? (
             <Btn
               type="button"
               color="light"
+              disabled={busy}
               onClick={() => {
+                if (busy) return;
                 setSelectedCaseId("");
                 setViewedStepOverride(null);
                 syncWizardUrlParams(null);
               }}
             >
               <span className="inline-flex items-center gap-1.5">
-                <Plus size={14} />
+                <Plus size="1rem" />
                 شروع پروندهٔ جدید
               </span>
             </Btn>
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
+          {activeCase ? <ClosePropertyCaseAction record={activeCase} csrfToken={csrfToken} onChanged={reload}/> : null}
+          {activeCase ? <><span className="self-center text-sm font-semibold">{activeCase.personal_name}</span><PersonalCaseNameButton kind="property-cases" id={activeCase.id} name={activeCase.personal_name} code={activeCase.code} csrfToken={csrfToken} onChanged={reload}/></> : null}
           {activeCase ? (
             <Btn type="button" color="light" onClick={() => navigate("crm-property-cases", activeCase.id)}>
               نمای کامل پرونده ({activeCase.code})
             </Btn>
           ) : null}
+          {activeCase ? <CaseReferralsModal key={`referrals-${activeCase.id}`} caseId={Number(activeCase.id)} caseInfo={activeCase} closed={activeCase.status !== "ACTIVE"} caseStatus={activeCase.status} role={typedRole} currentUserId={currentUserId} autoOpen={false} csrfToken={csrfToken} onChanged={reload} navigate={navigate}/> : null}
           <Btn type="button" color="light" onClick={() => navigate("crm-property-cases")}>
             فهرست پرونده‌ها
           </Btn>
         </div>
       </div>
 
-      <nav aria-label="مراحل هفت‌گانه تأمین ملک" className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-        {WIZARD_STEPS.map((step) => {
+      <nav aria-label="مراحل تأمین ملک" className="mb-5 grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-2">
+        {visibleSteps.map((step, visibleIndex) => {
+          const StepIcon = ({ lead: UserPlus, reception: UserCheck, appraisal: House, completed: CheckCircle2 })[step.key as "lead" | "reception" | "appraisal" | "completed"] || ClipboardList;
           const isCompleted = step.index < serverIndex;
           const isServerCurrent = step.index === serverIndex;
           const isSelected = step.key === currentStep;
           return (
             <button
               key={step.key}
+              ref={isSelected ? activeStepRef : undefined}
               type="button"
-              aria-current={isSelected ? "step" : undefined}
+              aria-label={`مشاهده مرحله ${step.label}`}
+              aria-pressed={isSelected}
+              aria-current={isServerCurrent ? "step" : undefined}
               onClick={() => setViewedStepOverride(step.key === serverStep ? null : step.key)}
-              className={`flex flex-col items-start rounded-2xl border p-3 text-right transition-colors ${
-                isSelected
+              className={`min-w-0 flex flex-col items-start rounded-2xl border p-3 text-right text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${isSelected ? "ring-2 ring-primary/50" : ""} ${
+                isServerCurrent
                   ? "border-primary bg-primary/10 text-foreground"
                   : isCompleted
                     ? "border-emerald-500/40 bg-emerald-500/5 text-foreground hover:bg-emerald-500/10"
@@ -596,13 +957,13 @@ export function PropertyRegisterPage({
               }`}
             >
               <div className="flex w-full items-center justify-between text-xs font-bold">
-                <span>مرحله {(step.index + 1).toLocaleString("fa-IR")}</span>
+                <span className="inline-flex items-center gap-2"><span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${isServerCurrent ? "bg-primary text-primary-foreground" : isCompleted ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-secondary text-muted-foreground"}`}><StepIcon size="1.125rem" aria-hidden="true" /></span><span>مرحله {(visibleIndex + 1).toLocaleString("fa-IR")}</span></span>
                 {isCompleted ? (
-                  <Check size={13} className="text-emerald-600 dark:text-emerald-400" />
+                  <Check aria-label="مرحله انجام‌شده" role="img" size="1rem" className="text-emerald-600 dark:text-emerald-400" />
                 ) : isServerCurrent ? (
                   <span className="h-2 w-2 rounded-full bg-primary" />
                 ) : (
-                  <Lock size={12} className="text-muted-foreground/70" />
+                  <Lock size="1rem" className="text-muted-foreground/70" />
                 )}
               </div>
               <strong className="mt-1 text-xs font-bold text-foreground">{step.label}</strong>
@@ -612,11 +973,15 @@ export function PropertyRegisterPage({
         })}
       </nav>
 
-      <div className="mb-5 rounded-2xl border border-primary/30 bg-primary/5 p-4">
+      {activeCase && !loading && !error ? <PropertyRequesterCard key={`${activeCase.id}:${activeCase.contact}`} name={activeCase.contact_name} phone={activeCase.contact_phone || activeCase.contact_phones?.[0]} /> : null}
+
+      {activeCase?.next_step ? (
+        viewedStepOverride ? <div className="mb-5 flex justify-start"><Btn color="light" onClick={()=>setViewedStepOverride(null)}>بازگشت به مرحله جاری</Btn></div> : null
+      ) : (<div className="mb-5 rounded-2xl border border-primary/30 bg-primary/5 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <span className="text-xs font-bold text-primary">الان چه کاری انجام بدهم؟</span>
-            <h2 className="mt-0.5 text-sm font-bold text-foreground">{guidance.headline}</h2>
+            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-primary"><CheckCircle2 size="1rem" aria-hidden="true" />الان چه کاری انجام بدهم؟</span>
+            <h2 className="mt-1 text-base font-bold text-foreground">{guidance.headline}</h2>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{guidance.body}</p>
           </div>
           {viewedStepOverride ? (
@@ -625,7 +990,40 @@ export function PropertyRegisterPage({
             </Btn>
           ) : null}
         </div>
-      </div>
+      </div>)}
+
+      {activeCase?.status === "COMPLETED" && activeCase.resulting_property && activeCase.can_edit_title === true && can("property.edit") ? (
+        <Card className="mb-5 space-y-4">
+          <h3 className="text-sm font-bold">تغییر عنوان ملک</h3>
+            <form id="property-register-title" className="space-y-5" onSubmit={async (event) => {
+              event.preventDefault();
+              if (!draft.propertyTitle.trim()) {
+                setFormError("عنوان ملک نمی‌تواند خالی باشد.");
+                return;
+              }
+              setBusy(true);
+              setFormError("");
+              try {
+                await post(csrfToken, `/crm/api/property-cases/${activeCase.id}/set_property_title/`, {
+                  property_title: draft.propertyTitle.trim(), version: activeCase.version,
+                });
+                toast({type: 'success', message: "عنوان ملک ذخیره شد."});
+                reload();
+                propLoad.reload();
+              } catch (err) {
+                setFormError(err instanceof Error ? err.message : "ذخیره عنوان ملک ناموفق بود.");
+              } finally {
+                setBusy(false);
+              }
+            }}>
+              <Field label="عنوان ملک">
+                <input value={draft.propertyTitle} onChange={(e) => updateDraft("propertyTitle", e.target.value)} className={inputCls} />
+              </Field>
+
+              <Btn type="submit" disabled={busy}>ذخیره عنوان ملک</Btn>
+            </form>
+        </Card>
+      ) : null}
 
       {restoredDraftAt ? (
         <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-secondary/70 px-4 py-2.5 text-xs">
@@ -639,30 +1037,27 @@ export function PropertyRegisterPage({
               setRestoredDraftAt("");
               setDraft(EMPTY_DRAFT);
             }}
-            className="inline-flex items-center gap-1 font-semibold text-destructive hover:underline"
+            className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-normal text-muted-foreground hover:text-destructive hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
           >
-            <RotateCcw size={12} />
+            <RotateCcw size="0.875rem" />
             پاک کردن پیش‌نویس محلی
           </button>
         </div>
       ) : null}
 
-      {feedback ? (
-        <div role="status" className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-3 text-sm text-foreground">
-          <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400" />
-          <span>{feedback}</span>
-        </div>
-      ) : null}
+      </>
+
+
       {formError ? (
         <div role="alert" className="mb-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
           {formError}
         </div>
       ) : null}
 
-      {isViewingFuture ? (
+      {isViewingFuture && !(currentStep === "appraisal" && canEditAppraisal) ? (
         <Card className="space-y-3 py-8 text-center">
           <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-secondary text-muted-foreground">
-            <Lock size={20} />
+            <Lock size="1.25rem" />
           </div>
           <h3 className="text-base font-bold text-foreground">
             مرحلهٔ «{WIZARD_STEPS[currentIndex]?.label}» هنوز فعال نشده است
@@ -676,7 +1071,15 @@ export function PropertyRegisterPage({
             </Btn>
           </div>
         </Card>
-      ) : isViewingPast && activeCase ? (
+      ) : activeCase && currentStep === "appraisal" && !canEditAppraisal ? (
+        <Card>
+          {appraisalExpired ? <p role="alert" className="mb-3 text-sm text-destructive">مهلت کارشناسی گذشته است؛ ثبت و تکمیل کارشناسی قفل است. برای تمدید یا تغییر مسئول پرونده با مدیر رنج تماس بگیرید.</p> : null}
+          {!isAssignee && <p className="mb-3 text-sm text-muted-foreground">ثبت و تکمیل کارشناسی فقط توسط مسئول تعیین‌شدهٔ این پرونده مجاز است.</p>}
+          {propLoad.error ? <div role="alert" className="space-y-3"><p>{propLoad.error}</p><Btn onClick={propLoad.reload}>تلاش دوباره</Btn></div>
+            : !loadedProperty ? <p role="status">{propId ? "در حال دریافت جزئیات کارشناسی…" : "هنوز اطلاعات کارشناسی ثبت نشده است."}</p>
+            : <AppraisalDetails inProgress={serverStep === "appraisal"} record={activeCase} property={loadedProperty} schema={propertySchema} schemaLoading={schemaLoading} />}
+        </Card>
+      ) : isViewingPast && activeCase && currentStep !== "review" && !(currentStep === "appraisal" && canEditAppraisal) ? (
         <Card className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
             <div>
@@ -691,7 +1094,7 @@ export function PropertyRegisterPage({
           </div>
           <div className="grid gap-3 text-xs sm:grid-cols-3">
             <div className="rounded-xl bg-secondary p-3">
-              <span className="text-muted-foreground">کد پرونده و شخص</span>
+              <span className="text-muted-foreground">کد پرونده و شخص</span><span className="block">{activeCase.personal_name}</span>
               <strong className="mt-1 block text-foreground">
                 {activeCase.code} · {activeCase.contact_name}
               </strong>
@@ -709,9 +1112,47 @@ export function PropertyRegisterPage({
           </div>
         </Card>
       ) : currentStep === "lead" ? (
-        <Card>
-          <form onSubmit={handleCreateLead} className="space-y-4">
-            <h3 className="text-base font-bold text-foreground">مرحلهٔ ۱: ثبت سرنخ و شخص مرتبط</h3>
+        <div>
+          <form id="property-register-lead-form" onSubmit={handleCreateLead} className="space-y-6">
+            <h3 className="flex items-center gap-3 text-lg font-bold text-foreground">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <ClipboardList className="h-6 w-6" aria-hidden="true" />
+              </span>
+              مرحلهٔ ۱: اطلاعات اولیه
+            </h3>
+            <section role="group" aria-labelledby="initial-range-title" className="form-section min-w-0 space-y-4 rounded-xl border border-border p-5 bg-card">
+              <h4 id="initial-range-title" className="text-sm font-bold text-foreground"><span className="inline-flex items-center gap-2"><span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">۱</span>رنج پرونده</span></h4>
+              <CaseRangeField ranges={activeScopes} value={selectedScopeId} onChange={value=>updateDraft("salesRangeId",value)} allowWithoutRange={allowUnrangedCase} optional={allowUnrangedCase}/>
+            </section>
+            {!selectedScopeId && canCreateAppraisalSupplies ? <section aria-labelledby="appraisal-supply-types-title" className="form-section space-y-4 rounded-xl border border-border bg-card p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 id="appraisal-supply-types-title" className="text-sm font-bold text-foreground">عرضه‌های موردنیاز کارشناسی <span className="font-normal text-muted-foreground">(الزامی)</span></h4>
+                <span aria-live="polite" className="text-xs text-muted-foreground">{appraisalDealTypeIds.length ? `${appraisalDealTypeIds.length.toLocaleString("fa-IR")} مورد انتخاب شده` : "امکان انتخاب چند مورد"}</span>
+              </div>
+              <p className="text-sm leading-6 text-muted-foreground">کارشناس عرضه‌های انتخابی را تکمیل می‌کند؛ مسئولیت آن‌ها برای شما می‌ماند.</p>
+              {missionTypesLoad.loading ? <p role="status" className="text-sm text-muted-foreground">در حال دریافت نوع‌های معامله…</p> : missionTypesLoad.error ? <p role="alert" className="text-sm text-destructive">دریافت نوع‌های معامله ناموفق بود.</p> : <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                {missionTypes.map(item => {
+                  const selected = appraisalDealTypeIds.includes(Number(item.id));
+                  return <label key={item.id} className={`relative flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border px-4 py-4 text-sm transition-colors focus-within:outline-none focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:ring-offset-card ${selected ? "border-primary bg-primary/10 text-foreground" : "border-border bg-background text-foreground hover:border-primary/50 hover:bg-muted/50"}`}>
+                    <input type="checkbox" className="peer sr-only" checked={selected} onChange={event => setAppraisalDealTypeIds(previous => event.target.checked ? [...previous, Number(item.id)] : previous.filter(id => id !== Number(item.id)))} />
+                    <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${selected ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/50 bg-card"}`}>
+                      {selected ? <Check size="0.875rem" strokeWidth={3} /> : null}
+                    </span>
+                    <span className="min-w-0 break-words font-semibold leading-6">{item.display_name || item.name}</span>
+                  </label>;
+                })}
+              </div>}
+            </section> : null}
+            {!canManageIntake && policy?.auto_accept_property_leads ? <p className="text-sm text-muted-foreground">پذیرش خودکار فعال است؛ پرونده مستقیم به خودتان ارجاع می‌شود و مهلت پیش‌فرض گردش کار اعمال می‌شود.</p> : null}
+            {canManageIntake ? <section role="group" aria-labelledby="initial-assignment-title" data-assignment-picker="initial" className="form-section grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] items-start gap-x-4 gap-y-5 rounded-xl border border-border p-4 bg-card">
+              <p className="col-span-full text-xs text-muted-foreground">{canAssignToSelf ? "اگر مسئول دیگری انتخاب نکنید، خودتان مسئول پرونده و انجام کارشناسی می‌شوید؛ پرونده مستقیم وارد کارشناسی خواهد شد." : "مسئول پرونده را از فهرست افراد مجاز انتخاب کنید."}</p>
+              <h4 id="initial-assignment-title" className="col-span-full text-sm font-bold text-foreground"><span className="inline-flex items-center gap-2"><span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">{"۲"}</span>مسئول پرونده و مهلت</span></h4>
+              <PropertyAppraiserPicker personLabel="مسئول پرونده" label="مسئول پرونده" consultants={assignableStaff} currentUserId={currentUserId} loading={staffLoading} value={assigneeId} onChange={setAssigneeId} availabilityMessage={staffAvailabilityError} onCreate={typedRole === "admin" && can("consultant.manage") ? createAppraiser : undefined} />
+              <JalaliDateTimeInput compact name="initial_due_at" label="مهلت کارشناسی" value={dueAt} onChange={setDueAt} required={Boolean(assigneeId)} />
+
+            </section> : null}
+            <section role="group" aria-labelledby="initial-contact-title" className="form-section min-w-0 space-y-4 rounded-xl border border-border p-5 bg-card">
+              <h4 id="initial-contact-title" className="col-span-full text-sm font-bold text-foreground"><span className="inline-flex items-center gap-2"><span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">{canManageIntake ? "۳" : "۲"}</span>اطلاعات مالک یا معرف</span></h4>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -722,394 +1163,416 @@ export function PropertyRegisterPage({
               >
                 ثبت شخص جدید
               </button>
-              <button
+              {canViewContacts ? <button
                 type="button"
-                onClick={() => updateDraft("contactMode", "existing")}
+                onClick={() => setContactPickerOpen(true)}
                 className={`rounded-xl border px-3 py-1.5 text-xs font-semibold ${
                   draft.contactMode === "existing" ? "border-primary bg-primary text-primary-foreground" : "bg-card text-foreground"
                 }`}
               >
                 انتخاب از اشخاص موجود
-              </button>
+              </button> : null}
             </div>
 
             {draft.contactMode === "new" ? (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
                 <Field label="نام کامل مالک / معرف (الزامی)">
                   <input
-                    value={draft.contactFullName}
+                    aria-invalid={Boolean(fieldErrors.contactFullName)} aria-describedby={fieldErrors.contactFullName ? "property-register-contactFullName-error" : undefined} value={draft.contactFullName}
                     onChange={(e) => updateDraft("contactFullName", e.target.value)}
                     placeholder="مانند رضا کریمی"
                     className={inputCls}
                   />
                   {fieldErrors.contactFullName ? (
-                    <span className="mt-1 block text-xs text-destructive">{fieldErrors.contactFullName}</span>
+                    <span id="property-register-contactFullName-error" className="mt-1 block text-xs text-destructive">{fieldErrors.contactFullName}</span>
                   ) : null}
                 </Field>
                 <Field label="شماره تماس (الزامی)">
                   <input
-                    value={draft.contactPhone}
+                    aria-invalid={Boolean(fieldErrors.contactPhone)} aria-describedby={fieldErrors.contactPhone ? "property-register-contactPhone-error" : undefined} value={draft.contactPhone}
                     onChange={(e) => updateDraft("contactPhone", e.target.value)}
                     placeholder="09121234567"
                     className={inputCls}
                   />
                   {fieldErrors.contactPhone ? (
-                    <span className="mt-1 block text-xs text-destructive">{fieldErrors.contactPhone}</span>
+                    <span id="property-register-contactPhone-error" className="mt-1 block text-xs text-destructive">{fieldErrors.contactPhone}</span>
                   ) : null}
                 </Field>
               </div>
             ) : (
-              <Field label="شخص موجود در CRM">
-                <select
-                  value={draft.existingContactId}
-                  onChange={(e) => updateDraft("existingContactId", e.target.value)}
-                  className={inputCls}
-                >
-                  <option value="">انتخاب شخص</option>
-                  {contacts.map((c) => (
-                    <option key={String(c.id)} value={String(c.id)}>
-                      {String(c.full_name || "")}
-                    </option>
-                  ))}
-                </select>
-                {fieldErrors.existingContactId ? (
-                  <span className="mt-1 block text-xs text-destructive">{fieldErrors.existingContactId}</span>
-                ) : null}
-              </Field>
+              <div className="space-y-2">
+
+                {!canViewContacts ? <p className="text-sm text-muted-foreground">انتخاب قبلی شخص پاک شد؛ برای ثبت شخص تازه، گزینهٔ ثبت شخص جدید را انتخاب و اطلاعات را وارد کنید.</p> : null}
+                {selectedExistingContact ? <div className="rounded-xl bg-secondary/50 p-3"><strong className="block text-sm">{selectedExistingContact.full_name}</strong><span className="mt-1 block text-xs text-muted-foreground">{(selectedExistingContact.phones || []).map((phone: Row) => phone.phone).join("، ") || "شماره تماس ثبت نشده"}</span></div> : null}
+                {fieldErrors.existingContactId ? <p id="property-register-contact-error" role="alert" className="text-xs text-destructive">{fieldErrors.existingContactId}</p> : null}
+
+              </div>
             )}
 
-            <div className="grid gap-3 sm:grid-cols-2">
+                {canViewContacts ? <ContractContactPicker open={contactPickerOpen} csrfToken={csrfToken} subtitle="مالک یا معرف را از اشخاص موجود انتخاب کنید؛ شخص تازه‌ای ساخته نمی‌شود." onClose={() => setContactPickerOpen(false)} onSelect={person => { if (!canViewContacts) return; setPickedContact(person); updateDraft("contactMode", "existing"); updateDraft("existingContactId", String(person.id)); setContactPickerOpen(false); }} /> : null}
+            </section>
+            <section role="group" aria-labelledby="initial-property-title" className="form-section min-w-0 space-y-4 rounded-xl border border-border p-5 bg-card">
+              <h4 id="initial-property-title" className="col-span-full text-sm font-bold text-foreground"><span className="inline-flex items-center gap-2"><span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">{canManageIntake ? "۴" : "۳"}</span>مشخصات اولیهٔ ملک</span></h4>
+            <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
               <Field label="منبع سرنخ">
-                <select
+                {channelState.error && <p role="alert" className="text-xs text-destructive">{channelState.error}</p>}
+                <UnifiedSelect
                   value={draft.leadSource}
                   onChange={(e) => updateDraft("leadSource", e.target.value)}
                   className={inputCls}
                 >
-                  {LEAD_SOURCE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
+                  <option value="">منبع ورودی را انتخاب کنید</option>
+                  {channelOptions(channelState.rows, "incoming", selectedCaseId ? draft.leadSource : null).map((opt) => (
+                    <option key={opt.code} value={opt.code}>
                       {opt.label}
                     </option>
                   ))}
-                </select>
+                </UnifiedSelect>
               </Field>
-              <Field label="انواع معاملهٔ مد نظر مالک">
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {dealTypes.map((dt) => {
-                    const checked = draft.desiredDealTypes.includes(dt.id);
-                    return (
-                      <button
-                        key={dt.id}
-                        type="button"
-                        onClick={() =>
-                          updateDraft(
-                            "desiredDealTypes",
-                            checked
-                              ? draft.desiredDealTypes.filter((id) => id !== dt.id)
-                              : [...draft.desiredDealTypes, dt.id],
-                          )
-                        }
-                        className={`rounded-lg border px-2.5 py-1 text-xs ${
-                          checked ? "border-primary bg-primary/15 font-semibold text-foreground" : "text-muted-foreground"
-                        }`}
-                      >
-                        {dt.display_name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </Field>
+
             </div>
 
             <Field label="خلاصهٔ اولیهٔ ملک و توضیحات سرنخ (الزامی)">
               <textarea
                 rows={3}
-                value={draft.leadSummary}
+                aria-invalid={Boolean(fieldErrors.leadSummary)} aria-describedby={fieldErrors.leadSummary ? "property-register-leadSummary-error" : undefined} value={draft.leadSummary}
                 onChange={(e) => updateDraft("leadSummary", e.target.value)}
-                placeholder="محدودهٔ تقریبی، نوع ملک، متراژ تقریبی و خواستهٔ اولیهٔ مالک"
+                placeholder="محدودهٔ تقریبی، نوع ملک، متراژ تقریبی و توضیحات اولیهٔ ملک"
                 className={inputCls}
               />
               {fieldErrors.leadSummary ? (
-                <span className="mt-1 block text-xs text-destructive">{fieldErrors.leadSummary}</span>
+                <span id="property-register-leadSummary-error" className="mt-1 block text-xs text-destructive">{fieldErrors.leadSummary}</span>
               ) : null}
             </Field>
 
-            <div className="flex justify-end">
-              <Btn type="submit" disabled={busy}>
-                ثبت سرنخ و ایجاد پرونده
-              </Btn>
-            </div>
+            </section>
+            {actionBar(<button form="property-register-lead-form" type="submit" disabled={busy} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"><Plus size="1.125rem" aria-hidden="true" />{busy ? "در حال ثبت…" : "ثبت سرنخ و ایجاد پرونده"}</button>)}
           </form>
-        </Card>
+        </div>
       ) : activeCase && currentStep === "reception" ? (
         <Card className="space-y-4">
-          <h3 className="text-base font-bold text-foreground">مرحلهٔ ۲: پذیرش سرنخ توسط مدیر رنج</h3>
+          <h3 className="text-base font-bold text-foreground"><UserCheck className="inline-block align-middle text-primary me-2" size="1.25rem" aria-hidden="true" />مرحلهٔ ۲: تأیید سرنخ و تعیین مسئول پرونده</h3>
           <p className="text-xs text-muted-foreground">
             پرونده <strong>{activeCase.code}</strong> برای <strong>{activeCase.contact_name}</strong> ثبت شده است.
           </p>
-          {isManager ? (
-            <Btn
-              type="button"
-              disabled={busy}
-              onClick={async () => {
+          {canManageIntake ? (
+            <div className="space-y-3">
+              <FieldHint>اگر ثبت‌کننده هنوز مشاور مجاز همین رنج باشد، پیش‌فرض انتخاب می‌شود؛ می‌توانید آن را تغییر دهید.</FieldHint>
+              <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+                <PropertyAppraiserPicker personLabel="مسئول پرونده" label="مسئول پرونده" required consultants={assignableStaff} currentUserId={currentUserId} loading={staffLoading} value={assigneeId} onChange={setAssigneeId} />
+                <JalaliDateTimeInput name="reception_due_at" label="مهلت کارشناسی (الزامی)" value={dueAt} onChange={setDueAt} required />
+              </div>
+              {actionBar(<Btn disabled={busy} onClick={async () => {
+                if (!assigneeId || !dueAt || !Number.isFinite(new Date(dueAt).getTime()) || new Date(dueAt).getTime() <= Date.now()) { setFormError("انتخاب مسئول پرونده و مهلت کارشناسی برای تأیید سرنخ الزامی است."); return; }
                 setBusy(true);
+                setFormError("");
                 try {
                   await post(csrfToken, `/crm/api/property-cases/${activeCase.id}/accept_lead/`, {
-                    version: activeCase.version,
+                    version: activeCase.version, case_owner: Number(assigneeId), assigned_to: Number(assigneeId), due_at: new Date(dueAt).toISOString(),
                   });
                   emitSupplyCountersRefresh();
-                  setFeedback("سرنخ پذیرفته شد؛ اکنون مشاور مسئول و مهلت کارشناسی را مشخص کنید.");
+                  toast({type: 'success', message: "سرنخ تأیید و مسئول پرونده تعیین شد؛ کارشناسی فعال است."});
                   reload();
-                } catch (err) {
-                  setFormError(err instanceof Error ? err.message : "پذیرش سرنخ ناموفق بود.");
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              تأیید و پذیرش سرنخ
-            </Btn>
+                } catch (err) { setFormError(err instanceof Error ? err.message : "تأیید و ارجاع سرنخ ناموفق بود."); }
+                finally { setBusy(false); }
+              }}>تأیید سرنخ و تعیین مسئول پرونده</Btn>)}
+            </div>
           ) : (
             <div className="rounded-xl bg-secondary p-4 text-xs text-muted-foreground">
               سرنخ در انتظار بررسی و پذیرش مدیر رنج است. به محض پذیرش و ارجاع، اعلان برای شما ارسال می‌شود.
             </div>
           )}
         </Card>
-      ) : activeCase && currentStep === "assignment" ? (
-        <Card className="space-y-4">
-          <h3 className="text-base font-bold text-foreground">مرحلهٔ ۳: ارجاع به مشاور و تعیین مهلت الزامی</h3>
-          {isManager ? (
-            <form
-              onSubmit={async (event) => {
-                event.preventDefault();
-                if (!assigneeId || !dueAt) {
-                  setFormError("انتخاب مشاور مسئول و مهلت انجام کارشناسی الزامی است.");
-                  return;
-                }
-                setBusy(true);
-                setFormError("");
-                try {
-                  await post(csrfToken, `/crm/api/property-cases/${activeCase.id}/assign/`, {
-                    assigned_to: Number(assigneeId),
-                    due_at: new Date(dueAt).toISOString(),
-                    version: activeCase.version,
-                  });
-                  emitSupplyCountersRefresh();
-                  setFeedback("پرونده با مهلت مشخص به مشاور ارجاع شد.");
-                  reload();
-                } catch (err) {
-                  setFormError(err instanceof Error ? err.message : "ارجاع پرونده ناموفق بود.");
-                } finally {
-                  setBusy(false);
-                }
-              }}
-              className="grid gap-3 sm:grid-cols-3"
-            >
-              <Field label="مشاور مسئول">
-                <select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} className={inputCls} required>
-                  <option value="">انتخاب مشاور</option>
-                  {selectableStaff.map((s) => {
-                    const uid = s.user_detail?.id ?? s.user ?? s.id;
-                    const label = s.user_detail?.full_name || s.full_name || s.username || `کاربر ${String(uid)}`;
-                    return (
-                      <option key={String(uid)} value={String(uid)}>
-                        {String(label)}
-                      </option>
-                    );
-                  })}
-                </select>
-              </Field>
-              <Field label="مهلت کارشناسی (الزامی)">
-                <input
-                  type="datetime-local"
-                  value={dueAt}
-                  onChange={(e) => setDueAt(e.target.value)}
-                  className={inputCls}
-                  required
-                />
-              </Field>
-              <div className="flex items-end">
-                <Btn type="submit" disabled={busy}>
-                  ثبت ارجاع
-                </Btn>
-              </div>
-            </form>
-          ) : (
-            <p className="rounded-xl bg-secondary p-4 text-xs text-muted-foreground">
-              در انتظار تعیین مشاور مسئول و مهلت کارشناسی توسط مدیر رنج.
-            </p>
-          )}
-        </Card>
-      ) : activeCase && currentStep === "acceptance" ? (
-        <Card className="space-y-4">
-          <h3 className="text-base font-bold text-foreground">مرحلهٔ ۴: پذیرش یا رد ارجاع توسط مشاور</h3>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-secondary p-3.5 text-xs">
-            <span>مشاور ارجاع‌شده: <strong>{activeCase.assigned_to_name || "نامشخص"}</strong></span>
-            <span>مهلت تعیین‌شده: <strong>{activeCase.due_at ? new Date(activeCase.due_at).toLocaleString("fa-IR") : "نامشخص"}</strong></span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Btn
-              type="button"
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                setFormError("");
-                try {
-                  await post(csrfToken, `/crm/api/property-cases/${activeCase.id}/accept_assignment/`, {
-                    version: activeCase.version,
-                  });
-                  emitSupplyCountersRefresh();
-                  setFeedback("ارجاع پذیرفته شد؛ فرم کارشناسی ملک اکنون فعال است.");
-                  reload();
-                } catch (err) {
-                  setFormError(err instanceof Error ? err.message : "پذیرش ارجاع ناموفق بود.");
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              پذیرش ارجاع و شروع کارشناسی
-            </Btn>
-          </div>
-          <div className="grid gap-2 border-t pt-3 sm:grid-cols-3">
-            <div className="sm:col-span-2">
-              <input
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                placeholder="در صورت عدم امکان انجام کارشناسی، علت دقیق رد ارجاع را بنویسید"
-                className={inputCls}
-              />
-            </div>
-            <Btn
-              type="button"
-              color="danger"
-              disabled={busy}
-              onClick={async () => {
-                if (!rejectReason.trim()) {
-                  setFormError("ثبت دلیل برای رد ارجاع الزامی است.");
-                  return;
-                }
-                setBusy(true);
-                setFormError("");
-                try {
-                  await post(csrfToken, `/crm/api/property-cases/${activeCase.id}/reject_assignment/`, {
-                    reason: rejectReason.trim(),
-                    version: activeCase.version,
-                  });
-                  emitSupplyCountersRefresh();
-                  setFeedback("ارجاع با ذکر دلیل به مدیر رنج بازگردانده شد.");
-                  reload();
-                } catch (err) {
-                  setFormError(err instanceof Error ? err.message : "رد ارجاع ناموفق بود.");
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              رد ارجاع با ذکر دلیل
-            </Btn>
-          </div>
-        </Card>
       ) : activeCase && currentStep === "appraisal" ? (
         <Card className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
             <div>
-              <h3 className="text-base font-bold text-foreground">مرحلهٔ ۵: تکمیل مشخصات ملک، مالکان و گزارش کارشناسی</h3>
+              <h3 className="text-base font-bold text-foreground"><House className="inline-block align-middle text-primary me-2" size="1.25rem" aria-hidden="true" />مرحلهٔ {skipsReception ? "۲" : "۳"}: تکمیل مشخصات ملک، مالکان و گزارش کارشناسی</h3>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                ذخیرهٔ این بخش فقط ملک و گزارش کارشناسی را ثبت می‌کند و هیچ فایل عرضه‌ای پیش از تأیید مدیر ایجاد نمی‌شود.
+                با تکمیل معتبر کارشناسی، پرونده بسته می‌شود و ملک در بخش املاک در دسترس می‌ماند.
               </p>
             </div>
+            <div className="shrink-0"><AssignmentDeadlineForm key={`deadline-${activeCase.id}`} csrfToken={csrfToken} subject={activeCase as unknown as Row} resource="property-cases" enabled={canAssignCase} onChanged={reload} /></div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <Field label={isManager ? "عنوان مدیریتی ملک (اختصاصی مدیر)" : "عنوان مدیریتی ملک (توسط مدیر تعیین می‌شود)"}>
+          <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+            <Field label="عنوان خودکار ملک">
               <input
                 value={draft.propertyTitle}
-                onChange={(e) => updateDraft("propertyTitle", e.target.value)}
-                readOnly={!isManager}
-                placeholder={isManager ? "مانند آپارتمان ۱۴۵ متری جردن" : "فقط قابل مشاهده برای مشاور"}
-                className={`${inputCls} ${!isManager ? "opacity-70" : ""}`}
+                readOnly
+                placeholder="پس از ذخیره، از نوع ملک، متراژ و محله ساخته می‌شود"
+                className={inputCls}
               />
             </Field>
-            <Field label="منطقه (الزامی)">
-              <select
-                value={draft.districtId}
-                onChange={(e) => updateDraft("districtId", e.target.value)}
+            <Field label="نوع مرجع ملک">
+              <UnifiedSelect
+                aria-invalid={Boolean(fieldErrors.propertyTypeRef)} aria-describedby={fieldErrors.propertyTypeRef ? "property-register-propertyTypeRef-error" : undefined} value={draft.propertyTypeRef}
+                disabled={catalogLoading || !catalog?.propertyTypes.length}
+                onChange={(e) => {
+                  const type = catalog?.propertyTypes.find((item) => String(item.id) === e.target.value);
+                  updateDraft("propertyTypeRef", e.target.value);
+                  updateDraft("propertyUsageId", String(type?.propertyUsage ?? ""));
+                  updateDraft("attributes", {});
+                  setFieldErrors((previous) => {
+                    const next = { ...previous };
+                    delete next.propertyTypeRef;
+                    delete next.attributes;
+                    for (const field of [...(propertySchema?.fields || []), ...(propertySchema?.facilities || [])]) {
+                      delete next[field.name];
+                    }
+                    return next;
+                  });
+                }}
                 className={inputCls}
               >
-                <option value="">انتخاب منطقه</option>
-                {districtOptions.map((d) => (
-                  <option key={d.id} value={String(d.id)}>
-                    {d.label}
-                  </option>
+                <option value="">{catalogLoading ? "در حال بارگذاری انواع ملک…" : "انتخاب نوع ملک"}</option>
+                {(catalog?.propertyTypes || []).map((type) => (
+                  <option key={type.id} value={String(type.id)}>{type.displayName}</option>
                 ))}
-              </select>
-              {fieldErrors.districtId ? <span className="mt-1 block text-xs text-destructive">{fieldErrors.districtId}</span> : null}
+              </UnifiedSelect>
+              {fieldErrors.propertyTypeRef ? <span id="property-register-propertyTypeRef-error" className="mt-1 block text-xs text-destructive">{fieldErrors.propertyTypeRef}</span> : null}
             </Field>
-            <Field label="نوع ملک">
-              <select
-                value={draft.propertyType}
-                onChange={(e) => updateDraft("propertyType", e.target.value)}
-                className={inputCls}
-              >
-                <option value="APARTMENT">آپارتمان</option>
-                <option value="VILLA">ویلایی</option>
-                <option value="OFFICE">اداری</option>
-                <option value="COMMERCIAL">تجاری</option>
-                <option value="LAND">زمین / کلنگی</option>
-              </select>
+            <Field label="کاربری">
+              <input
+                readOnly
+                value={selectedPropertyType?.propertyUsageName || catalog?.usages.find((item) => String(item.id) === draft.propertyUsageId)?.displayName || ""}
+                placeholder="بر اساس نوع ملک تعیین می‌شود"
+                className={`${inputCls} opacity-80`}
+              />
             </Field>
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-border p-3.5 bg-card">
+            <div>
+              <h4 className="text-sm font-bold text-foreground">ویژگی‌های ملک</h4>
+              <FieldHint>متراژ برای همهٔ انواع ملک مشترک است؛ سایر ویژگی‌ها بر اساس نوع مرجع انتخاب‌شده بارگذاری می‌شوند.</FieldHint>
+            </div>
             <Field label="متراژ به متر مربع (الزامی)">
               <input
                 type="number"
                 min={1}
-                value={draft.area}
+                aria-invalid={Boolean(fieldErrors.area)} aria-describedby={fieldErrors.area ? "property-register-area-error" : undefined} value={draft.area}
                 onChange={(e) => updateDraft("area", e.target.value)}
                 className={inputCls}
               />
-              {fieldErrors.area ? <span className="mt-1 block text-xs text-destructive">{fieldErrors.area}</span> : null}
+              {fieldErrors.area ? <span id="property-register-area-error" className="mt-1 block text-xs text-destructive">{fieldErrors.area}</span> : null}
             </Field>
-            <Field label="تعداد اتاق">
-              <input
-                type="number"
-                min={0}
-                value={draft.rooms}
-                onChange={(e) => updateDraft("rooms", e.target.value)}
-                className={inputCls}
-              />
-            </Field>
-            <Field label="طبقه / سال ساخت">
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="number"
-                  value={draft.floor}
-                  onChange={(e) => updateDraft("floor", e.target.value)}
-                  placeholder="طبقه"
-                  className={inputCls}
-                />
-                <input
-                  type="number"
-                  value={draft.builtYear}
-                  onChange={(e) => updateDraft("builtYear", e.target.value)}
-                  placeholder="سال ساخت"
-                  className={inputCls}
-                />
-              </div>
-            </Field>
+            <DynamicAttributeFields
+              schema={propertySchema}
+              values={draft.attributes}
+              onChange={updateAttribute}
+              errors={fieldErrors}
+              loading={schemaLoading}
+            />
+            {fieldErrors.attributes ? <span className="block text-xs text-destructive">{fieldErrors.attributes}</span> : null}
+          </div>
+
+          <div role="separator" aria-hidden="true" className="border-t border-border" />
+
+          <div className="space-y-2">
+            <span className="block text-sm text-muted-foreground">موقعیت سلسله‌مراتبی ملک (استان، شهر و محله)</span>
+            <LocationSelect
+              tree={locationTree}
+              provinceId={draft.provinceId}
+              cityId={draft.cityId}
+              districtId={draft.districtId}
+              onProvinceChange={(value) => {
+                updateDraft("provinceId", value);
+                updateDraft("cityId", "");
+                updateDraft("districtId", "");
+                updateDraft("neighborhood", "");
+              }}
+              onCityChange={(value) => {
+                updateDraft("cityId", value);
+                updateDraft("districtId", "");
+                updateDraft("neighborhood", "");
+              }}
+              onDistrictCreate={can("basics.manage") ? (name) => resolveDistrict(name, draft.cityId, draft.provinceId) : undefined}
+              onDistrictChange={(value, created) => {
+                const province = locationTree.find((item) => String(item.id) === draft.provinceId);
+                const city = province?.cities.find((item) => String(item.id) === draft.cityId);
+                const district = created || city?.districts.find((item) => String(item.id) === value);
+                updateDraft("districtId", value);
+                updateDraft("neighborhood", district?.displayName || "");
+              }}
+              errors={fieldErrors}
+              required
+            />
+            {locationLoading ? <span className="text-xs text-muted-foreground">در حال بارگذاری درخت مکان…</span> : null}
           </div>
 
           <Field label="نشانی دقیق ملک (محرمانه در سامانهٔ داخلی — الزامی)">
             <input
-              value={draft.address}
+              aria-invalid={Boolean(fieldErrors.address)} aria-describedby={fieldErrors.address ? "property-register-address-error" : undefined} value={draft.address}
               onChange={(e) => updateDraft("address", e.target.value)}
               placeholder="خیابان، کوچه، پلاک و واحد"
               className={inputCls}
             />
-            {fieldErrors.address ? <span className="mt-1 block text-xs text-destructive">{fieldErrors.address}</span> : null}
+            {fieldErrors.address ? <span id="property-register-address-error" className="mt-1 block text-xs text-destructive">{fieldErrors.address}</span> : null}
           </Field>
 
-          <div className="space-y-2 rounded-xl border p-3.5">
+          <section className="space-y-3 rounded-xl border border-border p-3.5 bg-card">
+            <div className="flex items-start gap-2">
+              <MapPin size="1rem" className="mt-0.5 text-primary" />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-3"><h4 className="text-sm font-bold text-foreground">مختصات دقیق روی نقشه (اختیاری)</h4><UtmCoordinateInput onApply={point=>{updateDraft("latitude",String(point[0]));updateDraft("longitude",String(point[1]));}} /></div>
+                <FieldHint>نقطه را روی نقشه انتخاب کنید یا مختصات را وارد کنید. نشانی و مختصات دقیق فقط برای کاربران مجاز داخلی است.</FieldHint>
+              </div>
+            </div>
+            <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+              <Field label="عرض جغرافیایی">
+                <input aria-invalid={Boolean(fieldErrors.latitude)} aria-describedby={fieldErrors.latitude ? "property-register-latitude-error" : undefined} value={draft.latitude} onChange={(e) => updateDraft("latitude", e.target.value)} inputMode="decimal" placeholder="مثال: 35.7219" className={inputCls} />
+                {fieldErrors.latitude ? <span id="property-register-latitude-error" className="mt-1 block text-xs text-destructive">{fieldErrors.latitude}</span> : null}
+              </Field>
+              <Field label="طول جغرافیایی">
+                <input aria-invalid={Boolean(fieldErrors.longitude)} aria-describedby={fieldErrors.longitude ? "property-register-longitude-error" : undefined} value={draft.longitude} onChange={(e) => updateDraft("longitude", e.target.value)} inputMode="decimal" placeholder="مثال: 51.3347" className={inputCls} />
+                {fieldErrors.longitude ? <span id="property-register-longitude-error" className="mt-1 block text-xs text-destructive">{fieldErrors.longitude}</span> : null}
+              </Field>
+            </div>
+            <PropertyMapPicker
+              showUtmEntry={false}
+              value={mapPoint}
+              onChange={(point) => {
+                updateDraft("latitude", String(point[0]));
+                updateDraft("longitude", String(point[1]));
+              }}
+              provinceName={selectedLocationNames.provinceName}
+              cityName={selectedLocationNames.cityName}
+              districtName={selectedLocationNames.districtName}
+              csrfToken={csrfToken}
+            />
+          </section>
+
+          <div role="separator" aria-hidden="true" className="border-t border-border" />
+
+          <section className="space-y-3 rounded-xl border border-border p-3.5 bg-card">
+            <div className="flex items-start gap-2">
+              <ImageIcon size="1rem" className="mt-0.5 text-primary" />
+              <div>
+                <h4 className="text-sm font-bold text-foreground">عکس و ویدئو</h4>
+                <FieldHint>JPEG، PNG یا WebP؛ حداکثر ۵ مگابایت برای هر تصویر و ۳۰ تصویر برای هر ملک. تصاویر پیش از تکمیل کارشناسی و بستن پرونده بارگذاری می‌شوند.</FieldHint>
+              </div>
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,.mp4,.webm"
+              multiple
+              className="hidden"
+              onChange={(event) => {
+                addMediaFiles(Array.from(event.target.files || []));
+                event.currentTarget.value = "";
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => { event.preventDefault(); addMediaFiles(Array.from(event.dataTransfer.files || [])); }}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border px-4 py-5 text-sm font-semibold hover:border-primary hover:bg-primary/5"
+            >
+              <Upload size="1rem" /> افزودن عکس و ویدئو
+            </button>
+            {galleryError ? <p role="alert" className="text-xs text-destructive">{galleryError}</p> : null}
+            {existingImages.length ? (
+              <div>
+                <p className="mb-2 text-xs font-semibold text-muted-foreground">تصاویر ذخیره‌شدهٔ ملک ({existingImages.length})</p>
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                  {existingImages.map((image) => (
+                    <a key={image.id} href={image.url} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-lg bg-secondary">
+                      <img src={image.url} alt={`تصویر ذخیره‌شدهٔ ملک ${image.id}`} className="h-full w-full object-contain" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {galleryPreviews.length ? (
+              <div data-testid="gallery-queue" className="flex flex-nowrap gap-2 overflow-x-auto pb-1">
+                {galleryPreviews.map(({ file, url }, index) => {
+                  const key = `${file.name}:${file.size}:${file.lastModified}`;
+                  const isDragging = queueDragIndex === index;
+                  const isDropTarget = queueDropIndex === index && queueDragIndex !== index;
+                  return (
+                    <div
+                      key={key}
+                      draggable
+                      onDragStart={(event) => {
+                        setQueueDragIndex(index);
+                        event.dataTransfer.effectAllowed = "move";
+                        event.dataTransfer.setData("text/plain", String(index));
+                      }}
+                      onDragOver={(event) => {
+                        event.preventDefault();
+                        event.dataTransfer.dropEffect = "move";
+                        setQueueDropIndex(index);
+                      }}
+                      onDragLeave={() => setQueueDropIndex((current) => (current === index ? null : current))}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        const from = queueDragIndex ?? Number(event.dataTransfer.getData("text/plain"));
+                        setQueueDropIndex(null);
+                        setQueueDragIndex(null);
+                        moveGalleryItem(Number.isFinite(from) ? from : index, index);
+                      }}
+                      onDragEnd={() => {
+                        setQueueDragIndex(null);
+                        setQueueDropIndex(null);
+                      }}
+                      className={`group relative aspect-square w-24 flex-shrink-0 overflow-hidden rounded-lg bg-secondary transition-all ${
+                        isDragging ? "opacity-40" : ""
+                      } ${isDropTarget ? "ring-2 ring-primary ring-offset-2" : ""}`}
+                    >
+                      <img
+                        src={url}
+                        alt={`پیش‌نمایش ${(index + 1).toLocaleString("fa-IR")}`}
+                        className="pointer-events-none h-full w-full object-contain"
+                      />
+                      {/* Delete sits top-right, the reorder handle top-left, like the gallery tab. */}
+                      <button
+                        type="button"
+                        aria-label={`حذف ${file.name}`}
+                        onClick={() => setGallery((previous) => previous.filter((item) => item !== file))}
+                        className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-background/90 text-destructive"
+                      >
+                        <X size="1rem" />
+                      </button>
+                      <span
+                        aria-hidden="true"
+                        title="جابه‌جایی با کشیدن"
+                        className="absolute left-1 top-1 flex h-6 w-6 cursor-grab items-center justify-center rounded-full bg-background/90 text-muted-foreground active:cursor-grabbing"
+                      >
+                        <GripVertical size="1rem" />
+                      </span>
+                      <span className="absolute bottom-1 left-1 rounded bg-black/50 px-1.5 py-0.5 font-mono text-[0.875rem] text-white">
+                        {(index + 1).toLocaleString("fa-IR")}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+            <p className="text-xs text-muted-foreground">
+              در صف بارگذاری: {gallery.length.toLocaleString("fa-IR")} تصویر؛ تصاویر به همین ترتیب ثبت می‌شوند و
+              بارگذاری موفق از صف حذف می‌شود تا در تلاش مجدد دوباره ثبت نشود. برای جابه‌جایی، هر تصویر را بکشید.
+            </p>
+          </section>
+
+          <PropertyVideoUpload files={videoFiles} onChange={setVideoFiles} existing={Array.isArray(loadedProperty?.videos) ? loadedProperty.videos as Array<{id: number; url: string}> : []} disabled={busy} onDelete={async id => {
+            if (!propId || busy) return;
+            setBusy(true); setGalleryError("");
+            try {
+              const response = await apiFetch(`/properties/api/properties/${propId}/videos/${id}/`, {method: "DELETE"}, csrfToken);
+              if (!response.ok) throw new Error(apiErrorMessage(await readJson(response), "حذف ویدئو انجام نشد."));
+              await propLoad.reload();
+            } catch (err) {setGalleryError(err instanceof Error ? err.message : "حذف ویدئو انجام نشد.");}
+            finally {setBusy(false);}
+          }} />
+
+          <div role="separator" aria-hidden="true" className="border-t border-border" />
+
+          <div className="space-y-2 rounded-xl border border-border p-3.5 bg-card">
             <div className="flex items-center justify-between">
-              <strong className="text-xs font-bold text-foreground">مالکان و نمایندگان قانونی ملک (PropertyParty)</strong>
+              <strong className="text-xs font-bold text-foreground">مالکان و نمایندگان قانونی ملک</strong>
               <button
                 type="button"
                 onClick={() =>
@@ -1120,7 +1583,7 @@ export function PropertyRegisterPage({
                 }
                 className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold hover:bg-secondary"
               >
-                <Plus size={12} />
+                <Plus size="1rem" />
                 افزودن مالک / نماینده
               </button>
             </div>
@@ -1130,7 +1593,7 @@ export function PropertyRegisterPage({
                   value={party.fullName}
                   onChange={(e) => {
                     const next = [...draft.parties];
-                    next[idx] = { ...next[idx], fullName: e.target.value };
+                    next[idx] = { ...next[idx], contactId: undefined, fullName: e.target.value };
                     updateDraft("parties", next);
                   }}
                   placeholder="نام کامل"
@@ -1140,13 +1603,13 @@ export function PropertyRegisterPage({
                   value={party.phone}
                   onChange={(e) => {
                     const next = [...draft.parties];
-                    next[idx] = { ...next[idx], phone: e.target.value };
+                    next[idx] = { ...next[idx], contactId: undefined, phone: e.target.value };
                     updateDraft("parties", next);
                   }}
                   placeholder="شماره تماس"
                   className={inputCls}
                 />
-                <select
+                <UnifiedSelect
                   value={party.role}
                   onChange={(e) => {
                     const next = [...draft.parties];
@@ -1157,7 +1620,7 @@ export function PropertyRegisterPage({
                 >
                   <option value="OWNER">مالک</option>
                   <option value="OWNER_REPRESENTATIVE">نماینده مالک</option>
-                </select>
+                </UnifiedSelect>
                 <input
                   type="number"
                   min={0}
@@ -1179,7 +1642,7 @@ export function PropertyRegisterPage({
                       onClick={() => updateDraft("parties", draft.parties.filter((_, i) => i !== idx))}
                       className="rounded-lg p-2 text-destructive hover:bg-destructive/10"
                     >
-                      <Trash2 size={14} />
+                      <Trash2 size="1rem" />
                     </button>
                   ) : null}
                 </div>
@@ -1187,17 +1650,17 @@ export function PropertyRegisterPage({
             ))}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
             <Field label="متن کامل گزارش کارشناسی (الزامی)">
               <textarea
                 rows={4}
-                value={draft.reportText}
+                aria-invalid={Boolean(fieldErrors.reportText)} aria-describedby={fieldErrors.reportText ? "property-register-reportText-error" : undefined} value={draft.reportText}
                 onChange={(e) => updateDraft("reportText", e.target.value)}
                 placeholder="کیفیت ساخت، نورگیری، وضعیت مشاعات، وضعیت سند و ارزیابی کارشناسی"
                 className={inputCls}
               />
               {fieldErrors.reportText ? (
-                <span className="mt-1 block text-xs text-destructive">{fieldErrors.reportText}</span>
+                <span id="property-register-reportText-error" className="mt-1 block text-xs text-destructive">{fieldErrors.reportText}</span>
               ) : null}
             </Field>
             <Field label="یادداشت‌های داخلی بازدید و هماهنگی کلید">
@@ -1211,387 +1674,119 @@ export function PropertyRegisterPage({
             </Field>
           </div>
 
-          <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
-            <Btn type="button" color="light" disabled={busy} onClick={() => void handleSaveAppraisal(false)}>
-              ذخیره پیش‌نویس کارشناسی
-            </Btn>
-            <Btn type="button" disabled={busy} onClick={() => void handleSaveAppraisal(true)}>
-              ذخیره و ارسال برای تأیید مدیر
-            </Btn>
-          </div>
+          {mission ? <section className="space-y-4 rounded-xl border border-border p-4">
+            <h4 className="font-bold">عرضه‌های خواسته‌شدهٔ مدیر</h4>
+            <p className="text-sm text-muted-foreground">مسئول عرضه‌ها: {mission.owner_name}. همهٔ اطلاعات و رسانه‌ها با یک ثبت ذخیره می‌شوند؛ پس از اولین ذخیرهٔ موفق امکان ویرایش ندارید. عرضه‌ها پیش‌نویس می‌مانند.</p>
+            {mission.requirements.map(requirement=>{
+              const value=appraisalSupplies[requirement.deal_type_id] || {terms:{}};
+              const update=(patch:Partial<AppraisalSupplyDraft>)=>setAppraisalSupplies(previous=>({...previous,[requirement.deal_type_id]:{...value,...patch}}));
+              return <section key={requirement.deal_type_id} className="space-y-3 rounded-xl border border-border p-4"><h5 className="font-semibold">{requirement.deal_type_name}</h5>
+                {requirement.ranges.length===1 ? <p className="text-sm">رنج عرضه: {requirement.ranges[0].name}</p> : <Field label={`رنج عرضهٔ ${requirement.deal_type_name}`}><UnifiedSelect aria-label={`رنج عرضهٔ ${requirement.deal_type_name}`} value={String(value.sales_range_id || '')} onChange={event=>update({sales_range_id:Number(event.target.value)})}><option value="">انتخاب کنید</option>{requirement.ranges.map(range=><option key={range.id} value={range.id}>{range.name}</option>)}</UnifiedSelect></Field>}
+                <VersionedTermsFields fields={requirement.terms_schema.fields} values={value.terms} onChange={(key,term)=>update({terms:{...value.terms,[key]:term}})}/>
+                <Field label={`توضیحات عرضهٔ ${requirement.deal_type_name}`}><textarea className={inputCls} value={value.description || ''} onChange={event=>update({description:event.target.value})}/></Field>
+              </section>;
+            })}
+          </section> : null}
+          {actionBar(<>
+            {canFinalizeAppraisal ? <Btn type="button" disabled={busy} onClick={() => void handleSaveAppraisal(true)}>
+              {mission ? "ثبت یکپارچه و قفل کارشناسی" : "تکمیل کارشناسی و بستن پرونده"}
+            </Btn> : null}
+            {!mission ? <Btn type="button" color="light" disabled={busy || Boolean(propId && !loadedProperty)} onClick={() => void handleSaveAppraisal(false)}>
+              {canFinalizeAppraisal ? "ذخیره پیش‌نویس کارشناسی" : "ذخیره اصلاحات کارشناسی"}
+            </Btn> : null}
+          </>)}
         </Card>
       ) : activeCase && currentStep === "review" ? (
         <Card className="space-y-4">
-          <h3 className="text-base font-bold text-foreground">مرحلهٔ ۶: بررسی گزارش کارشناسی و تأیید ملک</h3>
+          <h3 className="text-base font-bold text-foreground"><CheckCircle2 className="inline-block align-middle text-primary me-2" size="1.25rem" aria-hidden="true" />مرحلهٔ {skipsReception ? "۳" : "۴"}: تأیید خودکار ملک</h3>
           <div className="rounded-xl bg-secondary/70 p-4 text-xs leading-relaxed">
             <strong>گزارش کارشناسی ارسالی:</strong>
             <p className="mt-1 whitespace-pre-wrap text-muted-foreground">
               {activeCase.appraisal?.report_text || "گزارش ثبت نشده است."}
             </p>
           </div>
-          {isManager ? (
-            <div className="space-y-3">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="عنوان مدیریتی ملک (الزامی برای تأیید)">
-                  <input
-                    value={draft.propertyTitle}
-                    onChange={(e) => updateDraft("propertyTitle", e.target.value)}
-                    placeholder="عنوان رسمی ملک"
-                    className={inputCls}
-                  />
-                </Field>
-                <Field label="نتیجه بررسی">
-                  <select
-                    value={reviewDecision}
-                    onChange={(e) => setReviewDecision(e.target.value as "APPROVED" | "CHANGES_REQUIRED")}
-                    className={inputCls}
-                  >
-                    <option value="APPROVED">تأیید نهایی ملک</option>
-                    <option value="CHANGES_REQUIRED">نیازمند اصلاح کارشناسی</option>
-                  </select>
-                </Field>
-              </div>
-              {reviewDecision === "CHANGES_REQUIRED" ? (
-                <Field label="علت نیازمند اصلاح بودن (الزامی)">
-                  <textarea
-                    rows={2}
-                    value={reviewReason}
-                    onChange={(e) => setReviewReason(e.target.value)}
-                    className={inputCls}
-                  />
-                </Field>
-              ) : null}
-              <div className="flex justify-end gap-2">
-                <Btn
-                  type="button"
-                  disabled={busy}
-                  onClick={async () => {
-                    if (reviewDecision === "APPROVED" && !draft.propertyTitle.trim()) {
-                      setFormError("تعیین عنوان مدیریتی ملک پیش از تأیید نهایی الزامی است.");
-                      return;
-                    }
-                    if (reviewDecision === "CHANGES_REQUIRED" && !reviewReason.trim()) {
-                      setFormError("ثبت دلیل اصلاح برای بازگرداندن پرونده الزامی است.");
-                      return;
-                    }
-                    setBusy(true);
-                    setFormError("");
-                    try {
-                      await post(csrfToken, `/crm/api/property-cases/${activeCase.id}/review_property/`, {
-                        decision: reviewDecision,
-                        property_title: draft.propertyTitle.trim(),
-                        reason: reviewReason.trim(),
-                        case_version: activeCase.version,
-                      });
-                      emitSupplyCountersRefresh();
-                      setFeedback(
-                        reviewDecision === "APPROVED"
-                          ? "ملک تأیید نهایی شد؛ اکنون می‌توانید فایل‌های عرضه را تعریف کنید."
-                          : "پرونده برای اصلاح کارشناسی بازگردانده شد.",
-                      );
-                      reload();
-                    } catch (err) {
-                      setFormError(err instanceof Error ? err.message : "ثبت تصمیم بررسی ناموفق بود.");
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  ثبت تصمیم نهایی بررسی
-                </Btn>
-              </div>
-            </div>
-          ) : (
-            <p className="rounded-xl bg-secondary p-4 text-xs text-muted-foreground">
-              گزارش کارشناسی در صف تأیید مدیر رنج قرار دارد.
-            </p>
-          )}
+          <p className="rounded-xl bg-secondary p-4 text-xs text-muted-foreground">
+            {serverIndex > wizardStepIndex("review")
+              ? "ملک به‌صورت خودکار تأیید شده است."
+              : "با تکمیل معتبر کارشناسی، تأیید ملک به‌صورت خودکار ثبت می‌شود."}
+          </p>
+          <p className="text-sm">عنوان ملک: {activeCase.property_title}</p>
+          {serverStep === "review" && canFinalizeAppraisal ? actionBar(<>
+          {serverStep === "review" && canFinalizeAppraisal ? (
+            <Btn type="button" disabled={busy} onClick={async () => {
+              if (busy || !canFinalizeAppraisal) return;
+              const session = actionSession.current;
+              setBusy(true);
+              setFormError("");
+              try {
+                setCompletionStage(2);
+                const result = await post(csrfToken, `/crm/api/property-cases/${activeCase.id}/finalize-appraisal/`, { version: activeCase.version });
+                if (actionSession.current !== session) return;
+                if (result.completion?.status !== "COMPLETED" || !result.completion.property_id) throw new Error("تأیید نهایی ساخت ملک دریافت نشد؛ اطلاعات پرونده را تازه کنید.");
+                const supplies = (result.completion.supplies || []).filter((item: {listing:number;can_edit_supply?:boolean})=>item.can_edit_supply && Number(item.listing)>0);
+                setSupplyFlowConfirmed(result.completion.supply_flow === true);
+                setCompletedSupply(supplies.length===1 ? supplies[0] : null);
+                setSupplyEditorOpen(supplies.length===1);
+                setReviewSummaryOpen(true);
+                syncWizardUrlParams(activeCase.id,{reviewRequest:activeCase.id});
+                toast({type: 'success', message: "کارشناسی تکمیل شد و ملک ثبت و تأیید شد."});
+                emitSupplyCountersRefresh();
+                reload();
+              } catch (err) {
+                if (actionSession.current === session) setFormError(err instanceof Error ? err.message : "تأیید خودکار ناموفق بود.");
+              } finally { if (actionSession.current === session) {setCompletionStage(null); setBusy(false);} }
+            }}>تکمیل تأیید خودکار پرونده قبلی</Btn>
+          ) : null}
+          </>) : null}
+
         </Card>
       ) : activeCase ? (
-        <div className="space-y-4">
-          <Card className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-              <div>
-                <h3 className="text-base font-bold text-foreground">
-                  مرحلهٔ ۷: تعریف و مدیریت فایل‌های عرضه برای ملک «{activeCase.property_title}»
-                </h3>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  برای هر نوع معاملهٔ فعال، یک فایل عرضه با شرایط اختصاصی همان نوع معامله ثبت یا به‌روزرسانی می‌شود.
-                </p>
-              </div>
-              {propId ? (
-                <div className="flex gap-2">
-                  <Btn type="button" color="light" onClick={() => navigate("property-detail", propId)}>
-                    صفحهٔ جزئیات ملک
-                  </Btn>
-                  <Btn type="button" color="light" onClick={() => navigate("property-files-explore")}>
-                    اکسپلور فایل‌ها
-                  </Btn>
-                </div>
-              ) : null}
-            </div>
-
-            {dealTypePreview ? (
-              <div role="alert" className="space-y-2 rounded-xl border border-amber-500/45 bg-amber-500/10 p-3.5 text-xs">
-                <div className="flex items-center gap-1.5 font-bold text-foreground">
-                  <AlertTriangle size={15} className="text-amber-600 dark:text-amber-400" />
-                  <span>پیش‌نمایش تأثیر تغییر نوع معامله</span>
-                </div>
-                <p className="text-muted-foreground">
-                  با تغییر نوع معامله، فیلدهای ناسازگار زیر بدون انتقال پنهان حذف می‌شوند:{" "}
-                  <strong className="text-foreground">
-                    {dealTypePreview.incompatibleFields.map((f) => f.label).join("، ")}
-                  </strong>
-                </p>
-                <div className="flex gap-2">
-                  <Btn type="button" onClick={confirmDealTypeSwitch}>
-                    تأیید و تغییر نوع معامله
-                  </Btn>
-                  <Btn
-                    type="button"
-                    color="light"
-                    onClick={() => {
-                      setPendingDealTypeId("");
-                      setDealTypePreview(null);
-                    }}
-                  >
-                    انصراف
-                  </Btn>
-                </div>
-              </div>
-            ) : null}
-
-            <form onSubmit={handleSaveListing} className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="نوع معامله (نسخهٔ منتشرشده)">
-                  <select
-                    value={selectedDealTypeId}
-                    onChange={(e) => handleDealTypeSelect(e.target.value)}
-                    className={inputCls}
-                    required
-                  >
-                    <option value="">انتخاب نوع معامله</option>
-                    {dealTypes.map((dt) => (
-                      <option key={dt.id} value={String(dt.id)}>
-                        {dt.display_name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label="وضعیت فایل عرضه">
-                  <select
-                    value={listingStatus}
-                    onChange={(e) => setListingStatus(e.target.value as "DRAFT" | "ACTIVE" | "PAUSED")}
-                    className={inputCls}
-                  >
-                    <option value="ACTIVE">فعال (نمایش در اکسپلور)</option>
-                    <option value="DRAFT">پیش‌نویس</option>
-                    <option value="PAUSED">متوقف</option>
-                  </select>
-                </Field>
-              </div>
-
-              {currentSchema?.fields?.length ? (
-                <div className="grid gap-3 rounded-xl border p-3.5 sm:grid-cols-2">
-                  {currentSchema.fields.map((field) => (
-                    <Field
-                      key={field.key}
-                      label={`${field.label}${field.unit ? ` (${field.unit})` : ""}${field.required ? " *" : ""}`}
-                    >
-                      {field.type === "boolean" ? (
-                        <input
-                          type="checkbox"
-                          checked={Boolean(listingTerms[field.key])}
-                          onChange={(e) =>
-                            setListingTerms((prev) => ({ ...prev, [field.key]: e.target.checked }))
-                          }
-                        />
-                      ) : (
-                        <input
-                          type={field.type === "integer" || field.type === "decimal" ? "number" : field.type === "date" ? "date" : "text"}
-                          value={String(listingTerms[field.key] ?? "")}
-                          onChange={(e) =>
-                            setListingTerms((prev) => ({
-                              ...prev,
-                              [field.key]:
-                                field.type === "integer" || field.type === "decimal"
-                                  ? e.target.value === ""
-                                    ? ""
-                                    : Number(e.target.value)
-                                  : e.target.value,
-                            }))
-                          }
-                          required={field.required}
-                          className={inputCls}
-                        />
-                      )}
-                    </Field>
-                  ))}
-                </div>
-              ) : null}
-
-              <Field label="توضیحات عمومی فایل عرضه">
-                <textarea
-                  rows={2}
-                  value={listingDescription}
-                  onChange={(e) => setListingDescription(e.target.value)}
-                  placeholder="توضیحات قابل نمایش برای معرفی و اکسپلور"
-                  className={inputCls}
-                />
-              </Field>
-
-              <div className="flex justify-end">
-                <Btn type="submit" disabled={busy || !selectedDealTypeId}>
-                  ذخیره فایل عرضه
-                </Btn>
-              </div>
-            </form>
-          </Card>
-
-          <Card className="space-y-3">
-            <h4 className="text-sm font-bold text-foreground">
-              فایل‌های عرضهٔ ثبت‌شده برای این ملک ({formatFaInt(propertyListings.length, "۰")})
-            </h4>
-            {!propertyListings.length ? (
-              <EmptyState
-                title="هنوز فایل عرضه‌ای برای این ملک ثبت نشده است"
-                description="از فرم بالا اولین فایل عرضه را بر اساس نوع معاملهٔ مورد نظر ایجاد کنید."
-              />
-            ) : (
-              <div className="space-y-2">
-                {propertyListings.map((lf) => {
-                  const meta = supplyStatusBadgeMeta("listing", lf.status);
-                  const saleVal = lf.salePrice ?? lf.sale_price;
-                  const depVal = lf.deposit;
-                  const rentVal = lf.monthlyRent ?? lf.monthly_rent;
-                  return (
-                    <div key={lf.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 text-xs">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <strong className="text-sm text-foreground">{lf.title}</strong>
-                          <Badge label={meta.label} variant={meta.variant} dot />
-                          {lf.dealTypeDisplay ? (
-                            <span className="text-muted-foreground">({lf.dealTypeDisplay})</span>
-                          ) : null}
-                        </div>
-                        <div className="text-muted-foreground">
-                          {saleVal ? `ثمن: ${formatFaAmount(saleVal)} ` : ""}
-                          {depVal ? `ودیعه: ${formatFaAmount(depVal)} ` : ""}
-                          {rentVal ? `اجاره: ${formatFaAmount(rentVal)}` : ""}
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {lf.status !== "PAUSED" ? (
-                          <Btn
-                            type="button"
-                            color="light"
-                            onClick={async () => {
-                              await patch(csrfToken, `/crm/api/listings/${lf.id}/`, {
-                                deal_type: lf.dealType ?? lf.deal_type,
-                                status: "PAUSED",
-                              });
-                              propLoad.reload();
-                            }}
-                          >
-                            توقف عرضه
-                          </Btn>
-                        ) : (
-                          <Btn
-                            type="button"
-                            color="light"
-                            onClick={async () => {
-                              await patch(csrfToken, `/crm/api/listings/${lf.id}/`, {
-                                deal_type: lf.dealType ?? lf.deal_type,
-                                status: "ACTIVE",
-                              });
-                              propLoad.reload();
-                            }}
-                          >
-                            فعال‌سازی مجدد
-                          </Btn>
-                        )}
-                        <Btn type="button" color="light" onClick={() => navigate("property-file-detail", lf.id)}>
-                          جزئیات فایل
-                        </Btn>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </Card>
-        </div>
+        <Card className="space-y-4">
+          <h3 className="text-base font-bold">پایان پرونده تأمین</h3>
+          <p className="text-sm text-muted-foreground">پروندهٔ کارشناسی تکمیل و بسته شده است. ارجاع و مدیریت مستقل عرضه‌های فروش یا اجاره از بخش املاک انجام می‌شود.</p>
+          <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            <div><dt>مشاور مسئول پرونده</dt><dd>{activeCase.assigned_to_name || activeCase.case_owner_name || "تعیین نشده"}</dd></div>
+            <div><dt>زمان تکمیل</dt><dd>{activeCase.completed_at ? new Date(activeCase.completed_at).toLocaleString("fa-IR",{timeZone:"Asia/Tehran"}) : "در سابقهٔ قدیمی ثبت نشده"}</dd></div>
+          </dl>
+          {propId && activeCase.can_view_property ? actionBar(<Btn onClick={()=>navigate("property-detail",String(propId))}>مشاهده ملک</Btn>) : null}
+          {loadedProperty ? <AppraisalDetails record={activeCase} property={loadedProperty} schema={propertySchema} schemaLoading={schemaLoading}/> : null}
+        </Card>
       ) : null}
 
+      <AppraisalCompletionProgress stage={completionStage}/>
+      {showSupplyManagement && activeCase ? <CaseSupplyManagementModal
+        open={reviewSummaryOpen && (Boolean(completedSupply) || isPropertyCompletionReady(activeCase))}
+        onClose={() => {setReviewSummaryOpen(false);syncWizardUrlParams(activeCase.id);}}
+        caseId={Number(activeCase.id)}
+        caseInfo={activeCase}
+        caseStatus="COMPLETED"
+        closed
+        csrfToken={csrfToken}
+        onChanged={emitSupplyCountersRefresh}
+        navigate={navigate}
+        role={typedRole}
+        currentUserId={currentUserId}
+        autoOpenSupply={false}
+        completionRangeId={activeCase.sales_range ? Number(activeCase.sales_range) : null}
+        panelRevision={supplySummaryRevision}
+      /> : null}
       <AccessibleModal
-        open={pickerOpen}
-        onClose={() => {
-          setPickerOpen(false);
-          syncWizardUrlParams(selectedCaseId || null);
-        }}
-        title="ادامهٔ پروندهٔ قبلی"
-        subtitle="جست‌وجو بر اساس کد پرونده، نام شخص، عنوان ملک یا رنج (حساسیت یکسان برای ارقام و حروف فارسی/عربی)"
-        maxWidthClass="max-w-2xl"
-      >
-        <SearchBar
-          value={pickerSearch}
-          onChange={setPickerSearch}
-          placeholder="کد پرونده، نام مالک یا محله را وارد کنید…"
-        />
-        <div className="max-h-96 space-y-2 overflow-y-auto">
-          {pickerFilteredCases.map((item) => {
-            const stall = computeStallInfo(item);
-            return (
-              <div
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs hover:bg-secondary/40"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <strong className="font-mono text-foreground">{item.code}</strong>
-                    <Badge label={STAGE_LABELS_FA[item.stage] || item.stage} variant="teal" dot />
-                    {stall.isStalled ? <Badge label="راکد" variant="danger" /> : null}
-                  </div>
-                  <div className="mt-1 text-muted-foreground">
-                    {item.property_title || item.description || item.contact_name} · مسئول: {item.assigned_to_name || "تعیین‌نشده"}
-                  </div>
-                </div>
-                <Btn
-                  type="button"
-                  onClick={() => {
-                    setSelectedCaseId(String(item.id));
-                    setPickerOpen(false);
-                    syncWizardUrlParams(item.id);
-                  }}
-                >
-                  انتخاب و ادامه
-                </Btn>
-              </div>
-            );
-          })}
-          {!pickerFilteredCases.length ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">پروندهٔ منطبقی یافت نشد.</p>
-          ) : null}
-        </div>
-      </AccessibleModal>
-
-      <AccessibleModal
-        open={reviewSummaryOpen && Boolean(activeCase)}
+        open={!showSupplyManagement && reviewSummaryOpen && (Boolean(completedSupply) || isPropertyCompletionReady(activeCase))}
+        closeOnBackdrop={false}
         onClose={() => {
           setReviewSummaryOpen(false);
           syncWizardUrlParams(activeCase?.id || null);
         }}
-        title="درخواست تأیید ملک ثبت شد"
-        subtitle="خلاصهٔ اطلاعات کارشناسی ارسال‌شده به صف بررسی مدیر رنج"
-        maxWidthClass="max-w-lg"
+        title="کارشناسی تکمیل و پرونده بسته شد"
+        subtitle={activeCase?.can_view_property ? "ملک در بخش املاک در دسترس است" : "کارشناسی ثبت شد؛ ادامهٔ عرضه به مجوز و ارجاع معتبر نیاز دارد"}
+        maxWidthClass={permissions !== null && can("case.view") && can("listing.view") ? "max-w-4xl" : "max-w-lg"}
       >
         {activeCase ? (
           <div className="space-y-3 text-xs">
             <div className="rounded-xl bg-secondary p-3.5 space-y-1.5">
-              <div>کد پرونده: <strong className="font-mono">{activeCase.code}</strong></div>
+              <div>کد پرونده: <strong>{activeCase.code}</strong></div>
               <div>شخص مرتبط: <strong>{activeCase.contact_name}</strong></div>
-              <div>نسخهٔ ارسالی بررسی: <strong>{formatFaInt(submittedReviewVersion ?? activeCase.version)}</strong></div>
-              <div>وضعیت کنونی: <strong>در انتظار بررسی و تأیید مدیر رنج</strong></div>
+              <div>وضعیت کنونی: <strong>تکمیل و بسته‌شده</strong></div>
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Btn
@@ -1604,19 +1799,39 @@ export function PropertyRegisterPage({
               >
                 مشاهده پرونده
               </Btn>
-              <Btn
+              {activeCase.can_view_property ? <Btn
                 type="button"
                 onClick={() => {
                   setReviewSummaryOpen(false);
-                  syncWizardUrlParams(activeCase.id);
+                  navigate("property-detail",String(activeCase.resulting_property));
                 }}
               >
-                متوجه شدم
-              </Btn>
+                مشاهده ملک
+              </Btn> : null}
             </div>
           </div>
         ) : null}
       </AccessibleModal>
+      {completedSupply && can("listing.view") && can("listing.edit") ? <AccessibleModal
+        open={reviewSummaryOpen && supplyEditorOpen}
+        title={`ثبت ${completedSupply.deal_type_name}`}
+        closeOnBackdrop={false}
+        maxWidthClass="max-w-2xl"
+        onClose={() => setSupplyEditorOpen(false)}
+      >
+        <InlineSupplyEditor
+          key={completedSupply.listing}
+          listingId={completedSupply.listing}
+          dealName={completedSupply.deal_type_name}
+          csrfToken={csrfToken}
+          onSaved={() => {
+            setSupplyEditorOpen(false);
+            setSupplySummaryRevision(value => value + 1);
+            emitSupplyCountersRefresh();
+            reload();
+          }}
+        />
+      </AccessibleModal> : null}
     </Shell>
   );
 }

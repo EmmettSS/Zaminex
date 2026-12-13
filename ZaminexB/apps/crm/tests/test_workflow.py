@@ -1,3 +1,4 @@
+from apps.common.test_deal_schemas import dynamic_version_fixture, versioned_listing_metadata
 from datetime import timedelta
 from decimal import Decimal
 from tempfile import TemporaryDirectory
@@ -6,7 +7,7 @@ from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient
 
 from apps.accounts.models import ManagementScope, ScopeMembership, User
 from apps.basics.models import DealType, DealTypeVersion, District, City, Province
@@ -45,9 +46,11 @@ class CrmWorkflowTests(TestCase):
         models.ContactPhone.objects.create(contact=self.contact, phone="09120000000", normalized_phone="09120000000", is_primary=True)
         self.buyer = models.Contact.objects.create(full_name="متقاضی تست", created_by=self.agent)
         self.deal_type, _ = DealType.objects.get_or_create(name="sale", defaults={"display_name": "فروش"})
-        DealTypeVersion.objects.get_or_create(deal_type=self.deal_type, version_number=1, defaults={"status": DealTypeVersion.Status.PUBLISHED, "published_at": timezone.now()})
+        self.deal_version = dynamic_version_fixture(self.deal_type, 'SALE')
 
     def auth(self, user):
+        from apps.accounts.models import CRMEntrySettings
+        self.client.get("/" + CRMEntrySettings.get_solo().path + "/")
         self.client.force_authenticate(user=user)
 
     def make_case(self):
@@ -67,11 +70,12 @@ class CrmWorkflowTests(TestCase):
         assert res.status_code == 200, res.content
         res = self.client.post(f"/crm/api/property-cases/{case.pk}/save_workspace/", {"address": "تهران ونک", "district": self.district.pk, "area": 120, "rooms": 3, "report_text": "گزارش کامل", "is_complete": True, "findings": {"visit": "done"}}, format="json")
         assert res.status_code == 200, res.content
+        self.auth(self.manager)
+        res = self.client.post(f"/crm/api/property-cases/{case.pk}/set_property_title/", {"property_title": "آپارتمان ونک"}, format="json")
+        assert res.status_code == 200, res.content
+        self.auth(self.agent)
         res = self.client.post(f"/crm/api/property-cases/{case.pk}/submit_review/", {}, format="json")
         assert res.status_code == 201, res.content
-        self.auth(self.manager)
-        res = self.client.post(f"/crm/api/property-cases/{case.pk}/review/", {"decision": "APPROVED", "property_title": "آپارتمان ونک"}, format="json")
-        assert res.status_code == 200, res.content
         case.refresh_from_db()
         return case
 
@@ -82,7 +86,7 @@ class CrmWorkflowTests(TestCase):
         prop = case.resulting_property
         self.assertEqual(prop.review_status, Property.ReviewStatus.APPROVED)
         self.auth(self.agent)
-        res = self.client.post("/crm/api/crm-listings/save_listing/", {"property": prop.pk, "deal_type": self.deal_type.pk, "sale_price": "1000000", "status": "ACTIVE"}, format="json")
+        res = self.client.post(f"/crm/api/properties/{prop.pk}/listings/", {"deal_type":self.deal_type.pk, "deal_type_version":self.deal_version.pk, "terms":{"sale_price":1000000}, "status":"ACTIVE"}, format="json")
         self.assertEqual(res.status_code, 200, res.content)
         listing = Listing.objects.get(property=prop, deal_type=self.deal_type)
         self.auth(self.agent2)
@@ -91,7 +95,7 @@ class CrmWorkflowTests(TestCase):
         inquiry = models.Inquiry.objects.get(pk=res.data["id"])
         self.assertEqual(pipeline_stage(inquiry), "LEAD")
         self.auth(self.manager)
-        self.client.post(f"/crm/api/inquiries/{inquiry.pk}/accept_lead/", {}, format="json")
+        self.client.post(f"/crm/api/inquiries/{inquiry.pk}/accept_lead/", {"assigned_to":self.agent2.pk,"due_at":(timezone.now()+timedelta(days=5)).isoformat()}, format="json")
         self.client.post(f"/crm/api/inquiries/{inquiry.pk}/assign/", {"assigned_to": self.agent2.pk, "due_at": (timezone.now() + timedelta(days=5)).isoformat()}, format="json")
         self.auth(self.agent2)
         self.client.post(f"/crm/api/inquiries/{inquiry.pk}/accept_assignment/", {}, format="json")
@@ -104,6 +108,12 @@ class CrmWorkflowTests(TestCase):
         res = self.client.post(f"/crm/api/inquiries/{inquiry.pk}/introduce/", {"listing_id": listing.pk}, format="json")
         self.assertEqual(res.status_code, 201, res.content)
         intro = models.Introduction.objects.get(pk=res.data["id"])
+        res = self.client.post(
+            f"/crm/api/introductions/{intro.pk}/feedback/",
+            {"customer_interest": "INTERESTED", "version": intro.version},
+            format="json",
+        )
+        assert res.status_code == 200, res.content
         self.assertEqual(pipeline_stage(inquiry), "INTRODUCTION")
         res = self.client.post("/crm/api/viewings/", {"introduction": intro.pk, "scheduled_at": (timezone.now() + timedelta(days=1)).isoformat()}, format="json")
         self.assertEqual(res.status_code, 201, res.content)
@@ -164,10 +174,12 @@ class CrmWorkflowTests(TestCase):
             self.auth(self.finance)
             self.assertEqual(self.client.get(media_path).status_code, 403)
             self.client.force_authenticate(user=None)
-            self.assertEqual(self.client.get(media_path).status_code, 403)
+            self.assertEqual(self.client.get(media_path).status_code, 404)
             from django.test import Client
 
             browser = Client()
+            from apps.accounts.models import CRMEntrySettings
+            browser.get("/" + CRMEntrySettings.get_solo().path + "/")
             browser.force_login(self.admin)
             downloaded = browser.get(media_path)
             self.assertEqual(downloaded.status_code, 200)
@@ -186,11 +198,14 @@ class CrmWorkflowTests(TestCase):
             )
             self.assertEqual(invalid_upload.status_code, 400)
             self.assertEqual(contract.attachments.count(), 1)
-        self.client.post(f"/crm/api/contracts/{contract.pk}/save_terms/", {"sale_price": "900000", "terms_snapshot": {"note": "شرایط"}}, format="json")
+        terms_response = self.client.post(f"/crm/api/contracts/{contract.pk}/save_terms/", {"terms": {"sale_price": "900000"}, "payment_terms": "شرایط"}, format="json")
+        self.assertEqual(terms_response.status_code, 200, terms_response.content)
+        from .ownership_test_support import prepare_test_sale_transfer
+        contract=prepare_test_sale_transfer(contract,self.admin)
         for party in contract.parties.all():
-            res = self.client.post(f"/crm/api/contracts/{contract.pk}/sign/", {"contract_party": party.pk}, format="json")
+            res = self.client.post(f"/crm/api/contracts/{contract.pk}/sign/", {"contract_party": party.pk,"version":models.Contract.objects.get(pk=contract.pk).version}, format="json")
             self.assertEqual(res.status_code, 200, res.content)
-        res = self.client.post(f"/crm/api/contracts/{contract.pk}/finalize/", {}, format="json")
+        res = self.client.post(f"/crm/api/contracts/{contract.pk}/finalize/", {"version":models.Contract.objects.get(pk=contract.pk).version}, format="json")
         self.assertEqual(res.status_code, 200, res.content)
         contract.refresh_from_db()
         self.assertEqual(contract.status, models.Contract.Status.FINALIZED)
@@ -254,7 +269,7 @@ class CrmWorkflowTests(TestCase):
         self.assertEqual(changed_payload.status_code, 400)
         self.assertFalse(models.Contact.objects.filter(full_name="نام متفاوت").exists())
 
-    def test_matches_and_introduction_are_limited_to_the_inquiry_scope(self):
+    def test_shared_listing_can_be_introduced_only_to_an_authorized_inquiry(self):
         outside_user = User.objects.create_user(username="outside-agent", password="x", role="AGENT")
         outside_contact = models.Contact.objects.create(full_name="مالک بیرون رنج", created_by=outside_user)
         now = timezone.now()
@@ -283,6 +298,7 @@ class CrmWorkflowTests(TestCase):
             review_status=Property.ReviewStatus.APPROVED,
         )
         outside_listing = Listing.objects.create(
+            **versioned_listing_metadata(self.deal_type),
             property=outside_property,
             deal_type=self.deal_type,
             title="فایل خارج از رنج",
@@ -298,16 +314,29 @@ class CrmWorkflowTests(TestCase):
             is_primary=True,
         )
         self.auth(self.agent2)
+        needs = self.client.post(
+            f"/crm/api/inquiries/{inquiry.pk}/save_needs/",
+            {"preferences": [{"deal_type": self.deal_type.pk}], "version": inquiry.version},
+            format="json",
+        )
+        self.assertEqual(needs.status_code, 200, needs.content)
         matches = self.client.get(f"/crm/api/inquiries/{inquiry.pk}/matches/")
         self.assertEqual(matches.status_code, 200, matches.content)
-        self.assertEqual(matches.data, [])
+        self.assertIn(outside_listing.pk, [item["listing_id"] for item in matches.data])
         introduced = self.client.post(
             f"/crm/api/inquiries/{inquiry.pk}/introduce/",
             {"listing_id": outside_listing.pk},
             format="json",
         )
-        self.assertEqual(introduced.status_code, 404)
-        self.assertFalse(models.Introduction.objects.filter(inquiry=inquiry).exists())
+        self.assertEqual(introduced.status_code, 201, introduced.content)
+        self.assertEqual(models.Introduction.objects.filter(inquiry=inquiry).count(), 1)
+        self.auth(outside_user)
+        denied = self.client.post(
+            f"/crm/api/inquiries/{inquiry.pk}/introduce/",
+            {"listing_id": outside_listing.pk}, format="json",
+        )
+        self.assertEqual(denied.status_code, 404)
+        self.assertEqual(models.Introduction.objects.filter(inquiry=inquiry).count(), 1)
 
     def test_dashboard_counts_only_the_users_active_scope(self):
         in_scope_case = self.make_case()
@@ -439,7 +468,12 @@ class CrmWorkflowTests(TestCase):
             {"status": "COMPLETED", "version": case.version},
             format="json",
         )
-        self.assertEqual(current_status.status_code, 200, current_status.content)
+        self.assertEqual(current_status.status_code, 400, current_status.content)
+        case.refresh_from_db()
+        self.assertEqual(case.status, models.CaseStatus.ACTIVE)
+        self.assertEqual(case.version, 2)
+        closed = self.client.post(f"/crm/api/property-cases/{case.pk}/change_status/", {"status":"CLOSED", "closure_reason":"بستن آزمایشی", "version":case.version}, format="json")
+        self.assertEqual(closed.status_code, 200, closed.content)
 
         timeline = self.client.get(
             f"/crm/api/property-cases/{case.pk}/timeline/?page_size=100"
@@ -489,7 +523,7 @@ class CrmWorkflowTests(TestCase):
                 "description": "پیگیری مدارک پرونده",
                 "assigned_to": self.agent.pk,
                 "propertyCaseId": case.pk,
-                "due_date": due_at.date().isoformat(),
+                "due_at": due_at.isoformat(),
                 "priority": "HIGH",
                 "taskType": "DOCUMENT",
             },
@@ -564,7 +598,7 @@ class CrmWorkflowTests(TestCase):
         self.assertEqual(finance_followups.data["results"], [])
         self.assertEqual(
             self.client.get(f"/crm/api/property-cases/{case.pk}/timeline/").status_code,
-            404,
+            403,
         )
 
     def test_listing_review_endpoints_removed(self):

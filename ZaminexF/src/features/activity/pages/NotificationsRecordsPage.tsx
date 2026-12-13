@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { BellRing, CheckCheck, History, Loader2 } from "lucide-react";
+import { toast } from "../../../shared/lib/utils";
+import { useErrorState } from "../../../shared/lib/useErrorState";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BellRing, CheckCheck, Filter, History, Loader2 } from "lucide-react";
 import { Badge } from "../../../shared/components/ui/Badge";
 import { EmptyState } from "../../../shared/components/ui/EmptyState";
 import { PageHeader } from "../../../shared/components/ui/PageHeader";
 import { Card } from "../../../shared/components/ui/Card";
 import { Btn } from "../../../shared/components/ui/Btn";
 import { JalaliDateInput } from "../../../shared/components/ui/JalaliDateInput";
-import { jalaliToGregorianISO, toJalaliISO } from "../../../shared/lib/jdate";
+import { SelectField } from "../../../shared/components/ui/SelectField";
+import { isISODate, tehranCalendarDate } from "../../../shared/lib/jdate";
 import { usePageQuery } from "../../../shared/lib/pageQuery";
 import { apiFetch, readJson } from "../../../shared/lib/apiClient";
-import { buildAppPath } from "../../../shared/lib/appRouting";
-import type { Page } from "../../../shared/lib/types";
+import { notificationTargetLabel, notificationTargetPath, openWorkPath, resolveNotificationTarget } from "../../../shared/lib/notificationTarget";
 
 type NotificationItem = {
   id: number;
@@ -60,128 +62,141 @@ const ACTIVITY_FILTERS = [
   { value: "reject", label: "رد" },
 ];
 
-const SUBJECT_TARGETS: Record<string, Page> = {
-  PROPERTY_CASE: "crm-property-cases",
-  PROPERTY_REGISTRATION_REQUEST: "crm-property-cases",
-  INQUIRY: "crm-inquiries",
-  INTRODUCTION: "crm-introductions",
-  VIEWING: "crm-viewings",
-  DEAL: "crm-deals",
-  CONTRACT: "crm-contracts",
-  TICKET: "tickets-received",
-  FOLLOWUP: "follow-ups",
-  TASK: "my-tasks",
-};
+const EARLIEST_GREGORIAN_YEAR = 1900;
+const LATEST_GREGORIAN_YEAR = 2100;
 
-function resolveTarget(metadata: Record<string, unknown>): { page: Page; id?: string } | null {
-  const subjectType = String(metadata.subject_type || "").toUpperCase();
-  const subjectId = metadata.subject_id;
-  const page = SUBJECT_TARGETS[subjectType];
-  if (page && (typeof subjectId === "number" || typeof subjectId === "string")) {
-    return { page, id: String(subjectId) };
-  }
-  const ticketId = metadata.ticket_id ?? metadata.ticketId;
-  if (typeof ticketId === "number" || typeof ticketId === "string") {
-    return { page: metadata.ticketFolder === "sent" ? "tickets-sent" : "tickets-received", id: String(ticketId) };
-  }
-  const fileId = metadata.property_file_id ?? metadata.propertyFileId;
-  if (typeof fileId === "number" || typeof fileId === "string") return { page: "property-file-detail", id: String(fileId) };
-  const propertyId = metadata.property_id ?? metadata.propertyId;
-  if (typeof propertyId === "number" || typeof propertyId === "string") return { page: "property-detail", id: String(propertyId) };
-  return null;
-}
-
-function openTarget(target: { page: Page; id?: string }) {
-  const path = buildAppPath(target.page, target.id);
-  window.history.pushState({ page: target.page }, "", path);
-  window.dispatchEvent(new PopStateEvent("popstate"));
+/**
+ * A Gregorian `YYYY-MM-DD` a date field can safely show. A Jalali value such as
+ * `1405-07-04` also matches the ISO shape, so the year is bounded to reject it and
+ * keep a stale or hand-edited address from rendering a nonsense year again.
+ */
+function isCalendarISODate(value: string | null): value is string {
+  if (!isISODate(value)) return false;
+  const year = Number(value.slice(0, 4));
+  return year >= EARLIEST_GREGORIAN_YEAR && year <= LATEST_GREGORIAN_YEAR;
 }
 
 export function NotificationsRecordsPage({ csrfToken }: { csrfToken: string }) {
   const { query, update } = usePageQuery();
+  const [mineOnly, setMineOnly] = useState(query.get("mine") === "1");
+  const requestRef = useRef<AbortController | null>(null);
   const [tab, setTab] = useState(query.get("tab") === "activity" ? "activity" : "notifications");
-  const fallbackFrom = useMemo(() => toJalaliISO(new Date(Date.now() - 30 * 86400000).toISOString()), []);
-  const fallbackTo = useMemo(() => toJalaliISO(new Date().toISOString()), []);
-  const [fromDate, setFromDate] = useState(query.get("from") || fallbackFrom);
-  const [toDate, setToDate] = useState(query.get("to") || fallbackTo);
+  // The filter dates live in Gregorian ISO form: that is the contract of
+  // `JalaliDateInput` (it renders Gregorian ISO as a Jalali calendar) and the form the
+  // notifications API expects. Storing Jalali here used to render a nonsense year and
+  // send a far-future range once a date was picked.
+  const defaultRange = useMemo(
+    () => ({
+      from: tehranCalendarDate(new Date(Date.now() - 30 * 86400000).toISOString()),
+      to: tehranCalendarDate(new Date().toISOString()),
+    }),
+    [],
+  );
+  const [fromDate, setFromDate] = useState(() => {
+    const fromQuery = query.get("from");
+    return isCalendarISODate(fromQuery) ? fromQuery : defaultRange.from;
+  });
+  const [toDate, setToDate] = useState(() => {
+    const toQuery = query.get("to");
+    return isCalendarISODate(toQuery) ? toQuery : defaultRange.to;
+  });
+  const rangeInvalid = Boolean(fromDate && toDate && fromDate > toDate);
   const [typeFilter, setTypeFilter] = useState(query.get("type") || "");
   const [activityFilter, setActivityFilter] = useState(query.get("action") || "");
-  const [unreadOnly, setUnreadOnly] = useState(query.get("unread") === "1");
+  const [unreadOnly, setUnreadOnly] = useState(query.get("unread") !== "0");
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [activity, setActivity] = useState<ActivityItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [error, setError] = useErrorState("");
+  
   const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
+    requestRef.current?.abort();
+    if (rangeInvalid) {
+      // An inverted range would only ever return an empty page; keep the last list
+      // and let the inline message explain what to fix.
+      setError("");
+      setLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    requestRef.current = controller;
     setLoading(true);
     setError("");
     try {
       const params = new URLSearchParams({ page_size: "100" });
       if (typeFilter) params.set("type", typeFilter);
       if (unreadOnly) params.set("unread", "1");
-      if (fromDate) params.set("from", jalaliToGregorianISO(fromDate));
-      if (toDate) params.set("to", jalaliToGregorianISO(toDate));
-      const notificationsResponse = await apiFetch(`/common/api/notifications/?${params.toString()}`, { method: "GET" }, csrfToken);
+      if (fromDate) params.set("from", fromDate);
+      if (toDate) params.set("to", toDate);
+      const notificationsResponse = await apiFetch(`/common/api/notifications/?${params.toString()}`, { method: "GET", signal: controller.signal }, csrfToken);
       const notificationsData = await readJson(notificationsResponse);
       if (!notificationsResponse.ok) throw new Error("دریافت اعلان‌ها ناموفق بود.");
+      if (controller.signal.aborted) return;
       setNotifications((notificationsData.notifications || []) as NotificationItem[]);
       setUnreadCount(Number(notificationsData.unreadCount || 0));
 
       const activityParams = new URLSearchParams({ page_size: "50" });
       if (activityFilter) activityParams.set("action", activityFilter);
-      const days = fromDate ? Math.max(1, Math.ceil((Date.now() - new Date(jalaliToGregorianISO(fromDate)).getTime()) / 86400000)) : 30;
-      activityParams.set("days", String(Math.min(days, 365)));
-      const activityResponse = await apiFetch(`/common/api/activity-log/?${activityParams.toString()}`, { method: "GET" }, csrfToken);
+      if (fromDate) activityParams.set("from", fromDate);
+      if (toDate) activityParams.set("to", toDate);
+      if (!fromDate && !toDate) activityParams.set("days", "30");
+      if (mineOnly) activityParams.set("mine", "1");
+      const activityResponse = await apiFetch(`/common/api/activity-log/?${activityParams.toString()}`, { method: "GET", signal: controller.signal }, csrfToken);
       const activityData = await readJson(activityResponse);
       if (!activityResponse.ok) throw new Error("دریافت سوابق فعالیت ناموفق بود.");
+      if (controller.signal.aborted) return;
       setActivity((activityData.results || []) as ActivityItem[]);
       setLoaded(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "دریافت اطلاعات ناموفق بود.");
+      if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "دریافت اطلاعات ناموفق بود.");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, [csrfToken, typeFilter, unreadOnly, fromDate, toDate, activityFilter]);
+  }, [csrfToken, typeFilter, unreadOnly, fromDate, toDate, activityFilter, rangeInvalid, mineOnly]);
 
   useEffect(() => {
     void load();
+    return () => requestRef.current?.abort();
   }, [load]);
 
   function applyFilters() {
     update({
+      mine: mineOnly ? "1" : null,
       tab: tab === "notifications" ? null : tab,
       type: typeFilter || null,
       action: activityFilter || null,
-      unread: unreadOnly ? "1" : null,
-      from: fromDate ? jalaliToGregorianISO(fromDate) : null,
-      to: toDate ? jalaliToGregorianISO(toDate) : null,
+      unread: unreadOnly ? "1" : "0",
+      from: fromDate || null,
+      to: toDate || null,
     });
     void load();
   }
 
   async function markRead(item: NotificationItem) {
-    setMessage("");
+    
     try {
-      await apiFetch(`/common/api/notifications/${item.id}/read/`, { method: "POST" }, csrfToken);
-      setNotifications((current) => current.map((entry) => (entry.id === item.id ? { ...entry, isRead: true } : entry)));
+      const response = await apiFetch(`/common/api/notifications/${item.id}/read/`, { method: "POST", notifyErrors: false }, csrfToken);
+      if (!response.ok) throw new Error("علامت‌گذاری خوانده‌شده ناموفق بود.");
+      setNotifications((current) => unreadOnly ? current.filter((entry) => entry.id !== item.id) : current.map((entry) => (entry.id === item.id ? { ...entry, isRead: true } : entry)));
       setUnreadCount((count) => Math.max(0, count - 1));
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "علامت‌گذاری خوانده‌شده ناموفق بود.");
+       toast({ type: "error", message: err instanceof Error ? err.message : "علامت‌گذاری خوانده‌شده ناموفق بود." });
     }
   }
 
   async function markAllRead() {
-    setMessage("");
+    
     try {
-      await apiFetch("/common/api/notifications/read-all/", { method: "POST" }, csrfToken);
-      setNotifications((current) => current.map((entry) => ({ ...entry, isRead: true })));
+      const response = await apiFetch("/common/api/notifications/read-all/", { method: "POST", notifyErrors: false }, csrfToken);
+      if (!response.ok) throw new Error("خوانده‌شدن اعلان‌ها ناموفق بود.");
+      setNotifications((current) => unreadOnly ? [] : current.map((entry) => ({ ...entry, isRead: true })));
       setUnreadCount(0);
-      setMessage("همه اعلان‌ها خوانده‌شده شدند.");
+      toast({type: 'success', message: "همه اعلان‌ها خوانده‌شده شدند."});
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "عملیات ناموفق بود.");
+       toast({ type: "error", message: err instanceof Error ? err.message : "عملیات ناموفق بود." });
     }
   }
 
@@ -190,34 +205,45 @@ export function NotificationsRecordsPage({ csrfToken }: { csrfToken: string }) {
       <PageHeader
         title="اعلان‌ها و سوابق"
         subtitle="اعلان شخصی با پیوند مقصد و سابقه فعالیت در یک صفحه؛ بازه و نوع در نشانی صفحه باقی می‌مانند."
-        actions={<Btn variant="secondary" size="sm" onClick={load} disabled={loading}>{loading ? <Loader2 size={13} className="animate-spin" /> : <History size={13} />} تازه‌سازی</Btn>}
+        actions={<Btn variant="secondary" size="sm" onClick={load} disabled={loading}>{loading ? <Loader2 size="1rem" className="animate-spin" /> : <History size="1rem" />} تازه‌سازی</Btn>}
       />
-      <div role="status" aria-live="polite" className={message ? "rounded-xl bg-surface-muted px-4 py-2 text-sm" : "sr-only"}>{message}</div>
+      {tab === "activity" && mineOnly ? <div className="flex items-center gap-3 text-sm text-muted-foreground"><span>فقط فعالیت‌های ثبت‌شدهٔ من در بازهٔ انتخاب‌شده، به وقت تهران</span><Btn variant="secondary" size="sm" onClick={() => {setMineOnly(false); update({mine:null});}}>نمایش همه فعالیت‌های مجاز</Btn></div> : null}
+      
       <Card className="p-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="w-44"><JalaliDateInput label="از تاریخ" value={fromDate} onChange={setFromDate} /></div>
-          <div className="w-44"><JalaliDateInput label="تا تاریخ" value={toDate} onChange={setToDate} /></div>
+        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
+          <Filter size="1rem" className="text-primary" aria-hidden />
+          فیلترها
+        </div>
+        <div className="grid grid-cols-1 items-end gap-x-4 gap-y-5 sm:grid-cols-2 xl:grid-cols-4">
+          <JalaliDateInput label="از تاریخ" value={fromDate} onChange={setFromDate} />
+          <JalaliDateInput label="تا تاریخ" value={toDate} onChange={setToDate} />
           {tab === "notifications" ? (
-            <>
-              <label className="text-sm">
-                <span className="mb-1 block text-muted-foreground">نوع اعلان</span>
-                <select className="rounded-xl border bg-background px-3 py-2 text-sm" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
-                  {NOTIFICATION_FILTERS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-                </select>
-              </label>
-              <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={unreadOnly} onChange={(event) => setUnreadOnly(event.target.checked)} /> فقط خوانده‌نشده</label>
-            </>
+            <SelectField label="نوع اعلان" value={typeFilter} onChange={setTypeFilter} options={NOTIFICATION_FILTERS} />
           ) : (
-            <label className="text-sm">
-              <span className="mb-1 block text-muted-foreground">نوع فعالیت</span>
-              <select className="rounded-xl border bg-background px-3 py-2 text-sm" value={activityFilter} onChange={(event) => setActivityFilter(event.target.value)}>
-                {ACTIVITY_FILTERS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
-            </label>
+            <SelectField label="نوع فعالیت" value={activityFilter} onChange={setActivityFilter} options={ACTIVITY_FILTERS} />
           )}
-          <Btn variant="primary" size="sm" onClick={applyFilters}>اعمال فیلتر</Btn>
+          {tab === "notifications" ? (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium text-foreground">وضعیت خواندن</span>
+              <label className="flex min-h-[2.625rem] w-full cursor-pointer items-center gap-2 rounded-xl border border-input bg-input-background px-3.5 py-2.5 text-sm text-foreground transition-colors focus-within:ring-2 focus-within:ring-ring">
+                <input
+                  type="checkbox"
+                  className="size-4 shrink-0 accent-[var(--primary)]"
+                  checked={unreadOnly}
+                  onChange={(event) => setUnreadOnly(event.target.checked)}
+                />
+                <span className="min-w-0 truncate">فقط خوانده‌نشده</span>
+              </label>
+            </div>
+          ) : null}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Btn variant="primary" size="sm" onClick={applyFilters} disabled={rangeInvalid}>اعمال فیلتر</Btn>
           {tab === "notifications" && unreadCount > 0 ? (
-            <Btn variant="secondary" size="sm" onClick={markAllRead}><CheckCheck size={13} /> خوانده‌شدن همه ({unreadCount.toLocaleString("fa-IR")})</Btn>
+            <Btn variant="secondary" size="sm" onClick={markAllRead}><CheckCheck size="1rem" /> خوانده‌شدن همه ({unreadCount.toLocaleString("fa-IR")})</Btn>
+          ) : null}
+          {rangeInvalid ? (
+            <p role="alert" className="text-xs text-destructive">تاریخ شروع نمی‌تواند پس از تاریخ پایان باشد.</p>
           ) : null}
         </div>
       </Card>
@@ -233,7 +259,7 @@ export function NotificationsRecordsPage({ csrfToken }: { csrfToken: string }) {
             type="button"
             aria-selected={tab === item.key}
             onClick={() => { setTab(item.key); update({ tab: item.key === "notifications" ? null : "activity" }); }}
-            className={`rounded-xl px-3 py-1.5 text-sm ${tab === item.key ? "bg-emerald-700 text-white" : "border bg-card hover:bg-secondary"}`}
+            className={`rounded-xl px-3 py-1.5 text-sm ${tab === item.key ? "bg-primary text-primary-foreground" : "border bg-card hover:bg-secondary"}`}
           >
             {item.label}
           </button>
@@ -250,11 +276,11 @@ export function NotificationsRecordsPage({ csrfToken }: { csrfToken: string }) {
       {tab === "notifications" ? (
         <Card className="divide-y p-0">
           {loaded && notifications.length === 0 ? (
-            <EmptyState icon={<BellRing size={22} />} title="اعلانی در این بازه نیست" description="با تغییر بازه یا نوع اعلان دوباره بررسی کنید." />
+            <EmptyState icon={<BellRing size="1.375rem" />} title={unreadOnly ? "اعلان خوانده‌نشده‌ای در این بازه نیست" : "اعلانی در این بازه نیست"} description={unreadOnly ? "برای دیدن اعلان‌های قبلی، تیک فقط خوانده‌نشده را بردارید یا بازه را تغییر دهید." : "با تغییر بازه یا نوع اعلان دوباره بررسی کنید."} />
           ) : (
             <ul>
               {notifications.map((item) => {
-                const target = resolveTarget(item.metadata || {});
+                const target = notificationTargetPath(resolveNotificationTarget(item));
                 return (
                   <li key={item.id} className={`flex flex-wrap items-start justify-between gap-3 p-4 ${item.isRead ? "" : "bg-secondary/40"}`}>
                     <div className="min-w-0">
@@ -267,8 +293,8 @@ export function NotificationsRecordsPage({ csrfToken }: { csrfToken: string }) {
                     </div>
                     <div className="flex items-center gap-2">
                       {target ? (
-                        <Btn variant="ghost" size="sm" onClick={() => { if (!item.isRead) void markRead(item); openTarget(target); }}>
-                          مشاهده مقصد
+                        <Btn variant="ghost" size="sm" onClick={() => { if (!item.isRead) void markRead(item); openWorkPath(target); }}>
+                          {notificationTargetLabel(resolveNotificationTarget(item))}
                         </Btn>
                       ) : null}
                       {!item.isRead ? <Btn variant="secondary" size="sm" onClick={() => markRead(item)}>خوانده شد</Btn> : null}
@@ -282,7 +308,7 @@ export function NotificationsRecordsPage({ csrfToken }: { csrfToken: string }) {
       ) : (
         <Card className="p-0">
           {loaded && activity.length === 0 ? (
-            <EmptyState icon={<History size={22} />} title="سابقه‌ای در این بازه نیست" description="بازه را گسترده‌تر کنید یا نوع فعالیت را تغییر دهید." />
+            <EmptyState icon={<History size="1.375rem" />} title="سابقه‌ای در این بازه نیست" description="بازه را گسترده‌تر کنید یا نوع فعالیت را تغییر دهید." />
           ) : (
             <ul className="divide-y">
               {activity.map((item) => (

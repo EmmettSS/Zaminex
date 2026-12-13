@@ -1,8 +1,5 @@
 import React from "react";
-import {
-  AIDescription,
-  makeAIDescriptionFetcher,
-} from "../../../shared/components/ui/AIDescription";
+import {AIAnalysis} from "../../../shared/components/ui/AIAnalysis";
 
 function PropertyAISummary({
   property,
@@ -17,11 +14,12 @@ function PropertyAISummary({
     return null;
   }
   return (
-    <AIDescription
+    <AIAnalysis
       key={id}
-      reloadKey={id}
+      entity="property"
+      id={id}
+      csrfToken={csrfToken}
       title={`تحلیل ملک «${title}» توسط هوش مصنوعی`}
-      fetchFn={makeAIDescriptionFetcher("property", id, csrfToken)}
     />
   );
 }

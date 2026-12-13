@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, useRef } from "react";
-import { apiFetch } from "../../lib/apiClient";
-import { ChevronDown, Search, Check, MapPin } from "lucide-react";
+import { usePermissions } from "../../lib/permissions";
+import { apiFetch, apiErrorMessage, readJson } from "../../lib/apiClient";
+import { ChevronDown, Search, Check, MapPin, Plus } from "lucide-react";
 import { cx } from "../../lib/utils";
 import { fuzzyFilter } from "../../lib/fuzzySearch";
 
@@ -8,11 +9,16 @@ export type LocationDistrict = { id: number; name: string; displayName: string }
 export type LocationCity = { id: number; name: string; displayName: string; districts: LocationDistrict[] };
 export type LocationProvince = { id: number; name: string; displayName: string; cities: LocationCity[] };
 
-export function useLocationTree(csrfToken?: string) {
+export function useLocationTree(csrfToken?: string, enabled = true) {
   const [tree, setTree] = useState<LocationProvince[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
+    if (!enabled) { setTree([]); setLoading(false); return; }
+    setLoading(true);
+    setError('');
     let cancelled = false;
     (async () => {
       try {
@@ -21,7 +27,7 @@ export function useLocationTree(csrfToken?: string) {
         const data = await res.json();
         if (!cancelled) setTree(Array.isArray(data) ? data : []);
       } catch {
-        if (!cancelled) setTree([]);
+        if (!cancelled) { setTree([]); setError('دریافت شهرها و محله‌ها انجام نشد.'); }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -29,9 +35,27 @@ export function useLocationTree(csrfToken?: string) {
     return () => {
       cancelled = true;
     };
-  }, [csrfToken]);
+  }, [csrfToken, enabled, revision]);
 
-  return { tree, loading };
+  const resolveDistrict = async (displayName: string, cityId: string, provinceId: string): Promise<LocationDistrict> => {
+    const response = await apiFetch("/basics/api/districts/resolve/", {
+      method: "POST",
+      body: JSON.stringify({ city: Number(cityId), province: Number(provinceId), display_name: displayName }),
+    }, csrfToken);
+    const data = await readJson(response);
+    if (!response.ok) throw new Error(apiErrorMessage(data, "افزودن محله انجام نشد؛ دوباره تلاش کنید."));
+    if (!data?.id || String(data.city) !== cityId || String(data.province) !== provinceId || !data.displayName) {
+      throw new Error("پاسخ محله معتبر نیست؛ دوباره تلاش کنید.");
+    }
+    const district: LocationDistrict = { id: data.id, name: data.name, displayName: data.displayName };
+    setTree(previous => previous.map(province => String(province.id) !== provinceId ? province : {
+      ...province, cities: province.cities.map(city => String(city.id) !== cityId ? city : {
+        ...city, districts: [...city.districts.filter(item => item.id !== district.id), district],
+      }),
+    }));
+    return district;
+  };
+  return { tree, loading, error, retry: () => setRevision(value => value + 1), resolveDistrict };
 }
 
 
@@ -60,22 +84,47 @@ function SearchableLocationCombobox({
   error,
   required,
   disabled,
+  onCreate,
 }: {
   label?: string;
   value: string;
-  onChange: (v: string) => void;
+  onChange: (v: string, created?: LocationDistrict) => void;
   options: LocationOption[];
   placeholder?: string;
   searchPlaceholder?: string;
   error?: string;
   required?: boolean;
   disabled?: boolean;
+  onCreate?: (name: string) => Promise<LocationDistrict>;
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const ref = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [focused, setFocused] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState("");
+  const pending = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const onCreateRef = useRef(onCreate);
+  onCreateRef.current = onCreate;
+  const canCreate = Boolean(onCreate && q.trim());
+  const create = async () => {
+    if (!onCreate || !q.trim() || pending.current) return;
+    pending.current = true;
+    setCreating(true);
+    setCreateError("");
+    try {
+      const district = await onCreate(q.trim());
+      if (mounted.current && onCreateRef.current) { onChange(String(district.id), district); setOpen(false); }
+    } catch (error) {
+      if (mounted.current) setCreateError(error instanceof Error ? error.message : "افزودن محله انجام نشد؛ دوباره تلاش کنید.");
+    } finally {
+      pending.current = false;
+      if (mounted.current) setCreating(false);
+    }
+  };
 
   const filtered = useMemo(
     () => fuzzyFilter(options, q, (o) => o.displayName),
@@ -98,7 +147,7 @@ function SearchableLocationCombobox({
 
   useEffect(() => {
     const h = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      if (!pending.current && ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
@@ -107,12 +156,15 @@ function SearchableLocationCombobox({
   const handleKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setFocused((p) => Math.min(p + 1, filtered.length - 1));
+      setFocused((p) => Math.min(p + 1, filtered.length - 1 + Number(canCreate)));
     }
     if (e.key === "ArrowUp") {
       e.preventDefault();
       setFocused((p) => Math.max(p - 1, 0));
     }
+    if (e.key === "Enter") e.preventDefault();
+    if (creating) return;
+    if (e.key === "Enter" && focused === filtered.length && canCreate) { void create(); return; }
     if (e.key === "Enter" && filtered[focused]) {
       onChange(String(filtered[focused].id));
       setOpen(false);
@@ -146,38 +198,41 @@ function SearchableLocationCombobox({
       <div className="relative">
         <button
           type="button"
-          onClick={() => !disabled && setOpen(!open)}
+          onClick={() => !disabled && !creating && setOpen(!open)}
           disabled={disabled}
           aria-expanded={open}
           className={cx(
-            "w-full flex items-center gap-2 rounded-xl border border-border bg-input-background px-3 py-2.5 text-sm text-right transition-all outline-none focus:ring-2 focus:ring-ring",
+            "w-full flex items-center gap-2 rounded-xl border border-input bg-input-background px-3 py-2.5 text-sm text-right transition-all outline-none focus:ring-2 focus:ring-ring",
             open && "border-primary ring-2 ring-ring",
             disabled ? "opacity-60 cursor-not-allowed" : "hover:border-primary/30",
             error && "border-destructive focus:ring-destructive/20"
           )}
         >
-          <MapPin size={13} className="text-muted-foreground flex-shrink-0" />
+          <MapPin size="1rem" className="text-muted-foreground flex-shrink-0" />
           <span className={cx("flex-1 truncate", value && selectedLabel ? "text-foreground font-medium" : "text-muted-foreground")}>
             {selectedLabel || placeholder || "انتخاب..."}
           </span>
-          <ChevronDown size={13} className={cx("text-muted-foreground transition-transform flex-shrink-0", open && "rotate-180")} />
+          <ChevronDown size="1rem" className={cx("text-muted-foreground transition-transform flex-shrink-0", open && "rotate-180")} />
         </button>
 
         {open && !disabled && (
           <div className="absolute z-50 w-full mt-1 bg-card rounded-xl border border-border shadow-lg overflow-hidden">
             <div className="p-2 border-b border-border">
               <div className="relative">
-                <Search size={12} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Search size="1rem" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <input
                   ref={inputRef}
                   value={q}
+                  disabled={creating}
+                  aria-label={searchPlaceholder || "جستجو"}
                   onChange={(e) => {
                     setQ(e.target.value);
+                    setCreateError("");
                     setFocused(0);
                   }}
                   onKeyDown={handleKey}
                   placeholder={searchPlaceholder || "جستجو..."}
-                  className="w-full pr-7 pl-2 py-1.5 text-xs bg-secondary rounded-lg outline-none placeholder:text-muted-foreground"
+                  className="w-full pr-7 pl-2 py-1.5 text-xs border border-input bg-input-background rounded-lg outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring"
                 />
               </div>
             </div>
@@ -190,6 +245,7 @@ function SearchableLocationCombobox({
                   <button
                     key={String(opt.id)}
                     type="button"
+                    disabled={creating}
                     onMouseEnter={() => setFocused(i)}
                     onClick={() => {
                       onChange(String(opt.id));
@@ -201,13 +257,19 @@ function SearchableLocationCombobox({
                       String(value) === String(opt.id) && "bg-primary/5 text-primary font-medium"
                     )}
                   >
-                    <MapPin size={12} className="text-muted-foreground flex-shrink-0" />
+                    <MapPin size="1rem" className="text-muted-foreground flex-shrink-0" />
                     <span className="flex-1 text-right">{hl(opt.displayName)}</span>
-                    {String(value) === String(opt.id) && <Check size={12} className="text-primary flex-shrink-0" />}
+                    {String(value) === String(opt.id) && <Check size="1rem" className="text-primary flex-shrink-0" />}
                   </button>
                 ))
               )}
+              {canCreate && <div className="border-t border-border p-2"><button type="button" disabled={creating} onMouseEnter={() => setFocused(filtered.length)} onClick={() => void create()}
+                className={cx("inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60", focused === filtered.length && "ring-2 ring-ring")}>
+                <Plus size="1rem" aria-hidden="true" />{creating ? "در حال افزودن…" : `افزودن «${q.trim()}»`}
+              </button></div>}
             </div>
+            {onCreate && creating && <p role="status" className="px-3 py-2 text-xs text-muted-foreground">در حال بررسی و افزودن محله…</p>}
+            {onCreate && createError && <p role="alert" className="px-3 py-2 text-xs text-destructive">{createError}</p>}
           </div>
         )}
       </div>
@@ -224,6 +286,7 @@ function LocationSelect({
   onProvinceChange,
   onCityChange,
   onDistrictChange,
+  onDistrictCreate,
   errors = {},
   required,
 }: {
@@ -233,10 +296,12 @@ function LocationSelect({
   districtId: string;
   onProvinceChange: (v: string) => void;
   onCityChange: (v: string) => void;
-  onDistrictChange: (v: string) => void;
+  onDistrictChange: (v: string, created?: LocationDistrict) => void;
+  onDistrictCreate?: (name: string) => Promise<LocationDistrict>;
   errors?: Record<string, string>;
   required?: boolean;
 }) {
+  const { can } = usePermissions();
   const cities = useMemo(
     () => tree.find((p) => String(p.id) === String(provinceId))?.cities ?? [],
     [tree, provinceId]
@@ -287,6 +352,8 @@ function LocationSelect({
         />
       </div>
       <SearchableLocationCombobox
+        key={`${provinceId}:${cityId}`}
+        onCreate={can("basics.manage") ? onDistrictCreate : undefined}
         label="محله"
         value={districtId}
         onChange={onDistrictChange}

@@ -80,22 +80,22 @@ function DealTypeCombobox({
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           className={cx(
-            "w-full flex items-center gap-2 rounded-xl border border-border bg-input-background px-3 py-2.5 text-sm text-right transition-all outline-none focus:ring-2 focus:ring-ring",
+            "w-full flex items-center gap-2 rounded-xl border border-input bg-input-background px-3 py-2.5 text-sm text-right transition-all outline-none focus:ring-2 focus:ring-ring",
             open && "border-primary ring-2 ring-ring"
           )}
         >
-          <Tag size={13} className="text-muted-foreground flex-shrink-0" />
+          <Tag size="1rem" className="text-muted-foreground flex-shrink-0" />
           <span className={cx("flex-1 truncate", value ? "text-foreground font-medium" : "text-muted-foreground")}>
             {(selected?.displayName ? getDisplayLabel(selected.displayName) : "نوع معامله")}
           </span>
-          <ChevronDown size={13} className={cx("text-muted-foreground transition-transform flex-shrink-0", open && "rotate-180")} />
+          <ChevronDown size="1rem" className={cx("text-muted-foreground transition-transform flex-shrink-0", open && "rotate-180")} />
         </button>
 
         {open && (
           <div className="absolute z-50 w-full mt-1 bg-card rounded-xl border border-border shadow-lg overflow-hidden">
             <div className="p-2 border-b border-border">
               <div className="relative">
-                <Search size={12} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Search size="1rem" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <input
                   ref={inputRef}
                   value={q}
@@ -105,7 +105,7 @@ function DealTypeCombobox({
                   }}
                   onKeyDown={handleKey}
                   placeholder="جستجوی نوع معامله…"
-                  className="w-full pr-7 pl-2 py-1.5 text-xs bg-secondary rounded-lg outline-none placeholder:text-muted-foreground"
+                  className="w-full pr-7 pl-2 py-1.5 text-xs border border-input bg-input-background rounded-lg outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring"
                 />
               </div>
             </div>
@@ -129,9 +129,9 @@ function DealTypeCombobox({
                       String(value) === String(d.id) && "bg-primary/5 text-primary font-medium"
                     )}
                   >
-                    <Tag size={12} className="text-muted-foreground flex-shrink-0" />
+                    <Tag size="1rem" className="text-muted-foreground flex-shrink-0" />
                     <span className="flex-1 text-right">{hl(getDisplayLabel(d.displayName))}</span>
-                    {String(value) === String(d.id) && <Check size={12} className="text-primary flex-shrink-0" />}
+                    {String(value) === String(d.id) && <Check size="1rem" className="text-primary flex-shrink-0" />}
                   </button>
                 ))
               )}

@@ -1,3 +1,7 @@
+from apps.accounts.names import staff_display_name
+from django.db import transaction
+from .numbering import locked_rule
+from apps.notifications.services import create_notification
 from uuid import uuid4
 
 from rest_framework import status, permissions
@@ -5,7 +9,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import has_permission
+from apps.accounts.permissions import has_permission, user_is_general_manager
 
 from .throttles import PasswordResetRateThrottle, ResilientScopedRateThrottle
 
@@ -28,12 +32,14 @@ class DistrictListView(APIView):
 class DistrictManageView(APIView):
     permission_classes = [IsAuthenticated]
 
-    def get(self, request):
+    def get(self, request, pk=None):
         if not has_permission(request.user, "basics.manage"):
             return Response({"detail": "شما اجازه مدیریت مناطق را ندارید."}, status=status.HTTP_403_FORBIDDEN)
         
         from .serializers import DistrictSerializer
         districts = CompanySettings.DistrictModel.objects.all().order_by("name")
+        if pk is not None:
+            districts = districts.filter(pk=pk)
         return Response(DistrictSerializer(districts, many=True).data)
 
     def post(self, request):
@@ -123,13 +129,13 @@ class PasswordResetRequestView(APIView):
         except User.DoesNotExist:
             return Response({"success": True, "message": "درخواست شما ثبت شد"})
         
-        admins = User.objects.filter(groups__name="GENERAL_MANAGER")
+        admins = User.objects.filter(groups__name="SYSTEM_MANAGER")
         for admin in admins:
-            Notification.objects.create(
+            create_notification(
                 user=admin,
                 type=Notification.NotificationType.PASSWORD_RESET_REQUEST,
                 title="درخواست تغییر رمز عبور",
-                message=f"کاربر {user.get_full_name() or user.username} درخواست تغییر رمز عبور خود را ارسال کرده است.",
+                message=f"کاربر {staff_display_name(user)} درخواست تغییر رمز عبور خود را ارسال کرده است.",
                 metadata={"requester_id": user.id, "requester_username": user.username}
             )
         
@@ -168,7 +174,7 @@ class AdminPasswordChangeView(APIView):
         
         User = get_user_model()
         
-        if not has_permission(request.user, "consultant.manage"):
+        if not has_permission(request.user, "consultant.password_reset"):
             return Response(
                 {"error": "شما اجازه تغییر رمز عبور کاربران را ندارید"},
                 status=403,
@@ -183,7 +189,7 @@ class AdminPasswordChangeView(APIView):
         if new_password != confirm_password:
             return Response({"error": "رمز عبور و تکرار آن مطابقت ندارند"}, status=400)
         
-        if len(new_password) < 8:
+        if not isinstance(new_password, str) or not isinstance(confirm_password, str) or len(new_password) < 8:
             return Response({"error": "رمز عبور باید حداقل ۸ کاراکتر باشد"}, status=400)
         
         try:
@@ -191,25 +197,32 @@ class AdminPasswordChangeView(APIView):
         except User.DoesNotExist:
             return Response({"error": "کاربر یافت نشد"}, status=404)
 
-        from apps.accounts.scoping import user_in_scope, user_is_admin
+        from apps.accounts.scoping import can_manage_team_member
 
-        if not user_is_admin(request.user) and not user_in_scope(
-            request.user, target_user.pk
-        ):
+        if not can_manage_team_member(request.user, target_user):
             return Response(
                 {"error": "این کاربر در رنج شما نیست"},
                 status=403,
             )
 
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError
+        try:
+            validate_password(new_password, target_user)
+        except ValidationError as exc:
+            return Response({"error": " ".join(exc.messages)}, status=400)
+
         target_user.set_password(new_password)
-        target_user.save()
+        target_user.save(update_fields=["password"])
+        from apps.common.session_security import flush_user_sessions
+        flush_user_sessions(target_user)
         
-        admins = User.objects.filter(groups__name="GENERAL_MANAGER")
-        admin_name = request.user.get_full_name() or request.user.username
-        target_name = target_user.get_full_name() or target_user.username
+        admins = User.objects.filter(groups__name="SYSTEM_MANAGER")
+        admin_name = staff_display_name(request.user)
+        target_name = staff_display_name(target_user)
         
         for admin in admins:
-            Notification.objects.create(
+            create_notification(
                 user=admin,
                 type=Notification.NotificationType.PASSWORD_CHANGED,
                 title="تغییر رمز عبور",
@@ -217,7 +230,7 @@ class AdminPasswordChangeView(APIView):
                 metadata={"changed_user_id": target_user.id, "changed_by_id": request.user.id}
             )
         
-        Notification.objects.create(
+        create_notification(
             user=target_user,
             type=Notification.NotificationType.PASSWORD_CHANGED,
             title="تغییر رمز عبور",
@@ -259,11 +272,60 @@ class GeocodeView(APIView):
             )
         bounded = request.query_params.get("bounded") in {"1", "true", "yes"}
 
+        raw_limit = request.query_params.get("limit")
+        limit = None
+        if raw_limit is not None:
+            if raw_limit not in {"1", "2", "3", "4", "5"}:
+                return Response({"detail": "تعداد نتیجه باید بین ۱ تا ۵ باشد."}, status=status.HTTP_400_BAD_REQUEST)
+            limit = int(raw_limit)
         try:
-            results = geocode(query, viewbox, bounded)
+            results = geocode(query, viewbox, bounded, limit=limit)
         except GeocodeUnavailable:
             return Response(
                 {"detail": "سرویس جستجوی مکان در دسترس نیست؛ کمی دیگر دوباره تلاش کنید."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         return Response(results)
+
+
+class DocumentSearchView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        query = str(request.query_params.get('q', '')).strip()
+        if not query or len(query) > 60:
+            return Response({'detail': 'شماره سند یا پرونده را وارد کنید؛ حداکثر ۶۰ نویسه.'}, status=status.HTTP_400_BAD_REQUEST)
+        from .document_search import find_documents
+        return Response(find_documents(query, user=request.user))
+
+
+class NumberingSettingsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def _allowed(self, user):
+        return has_permission(user, "numbering.manage")
+
+    @staticmethod
+    def _payload(rule):
+        return {"prefix": rule.prefix, "nextNumber": rule.format_number(rule.last_value + 1)}
+
+    def get(self, request):
+        if not self._allowed(request.user):
+            return Response({"detail": "مجوز مدیریت شماره‌گذاری را ندارید."}, status=403)
+        with transaction.atomic():
+            return Response(self._payload(locked_rule()))
+
+    def patch(self, request):
+        if not self._allowed(request.user):
+            return Response({"detail": "مجوز مدیریت شماره‌گذاری را ندارید."}, status=403)
+        if set(request.data) != {"prefix"}:
+            return Response({"detail": "فقط پیشوند قابل تغییر است."}, status=400)
+        from rest_framework import serializers
+        serializer = serializers.Serializer(data=request.data)
+        serializer.fields["prefix"] = serializers.RegexField(r"\A[A-Z][A-Z0-9]{0,11}\Z", max_length=12, trim_whitespace=False)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            rule = locked_rule()
+            rule.prefix = serializer.validated_data["prefix"]
+            rule.save(update_fields=["prefix"])
+            return Response(self._payload(rule))

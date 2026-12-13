@@ -1,0 +1,223 @@
+# رنگ اقدام‌های معرفی و نشانگر ماوس — ۳ نوامبر ۲۰۲۶
+
+کاربر رنگ‌بندی محدود برای تشخیص دکمه‌ها و pointer روی دکمه فعال خواست. علت نشانگر قبلی، نبود cursor-pointer در Btn مشترک CRM بود؛ فقط disabled نشانگر صریح داشت.
+
+اکنون علاقه‌مند سبز، ثبت دلیل عدم علاقه رز/قرمز ملایم، بازدید آبی و پیگیری کهربایی است؛ تأیید نهایی عدم علاقه قرمز است. رنگ‌ها متناظر حالت تیره و hover دارند، عنوان دکمه حفظ است و تصمیم فقط با رنگ بیان نمی‌شود. همه Btnهای CRM در حالت فعال pointer و در حالت غیرفعال not-allowed دارند؛ focus-visible برای صفحه‌کلید اضافه شد. رنگ/اندازه پیش‌فرض بخش‌های دیگر تغییر نکرده است.
+
+فایل‌های ویرایش‌شده:
+- `ZaminexF/src/features/crm/components/CrmUIKit.tsx`: چهار رنگ معنایی ملایم، نشانگر فعال/غیرفعال، transition و focus-visible.
+- `ZaminexF/src/features/crm/components/IntroductionActions.tsx`: انتخاب رنگ متناسب هر اقدام بدون تغییر شرط، API، ترتیب یا اندازه.
+- `DESIGN.md`، همین گزارش و `docs/DEVELOPER-HANDOFF.fa.md`: ثبت تصمیم و تحویل.
+
+تغییرهای قبلی مخزن به این نوبت نسبت داده نمی‌شوند. مدل، دیتابیس، migration، داده اصلی، تنظیمات، وابستگی و backend تغییر نکردند. انتقال فرانت و build هم‌نسخه یا ساخت در مقصد لازم است. commit، push و استقرار خارجی انجام نشد. مرورگر طبق دستور کاربر اجرا نشد.
+
+بررسی واقعی: lint/build موفق (۹٫۲۴ ثانیه)، check محیط اصلی پس از build بدون ایراد و diff-check موفق. آزمون رفتار تازه نوشته نشد چون تغییر صرفاً سبک و نشانگر است؛ مجموعه تست فرانت/بک‌اند و مرورگر این نوبت اجرا نشدند.
+
+## مسیر دقیق خروجی‌های ساخت
+تغییر hash/import دارایی‌ها ناشی از بازسازی Vite است.
+
+ساخته‌شده:
+- `ZaminexB/static/frontend/assets/AIDescription-DM6DGWYS.js`
+- `ZaminexB/static/frontend/assets/ActionMenu-sMGkVObI.js`
+- `ZaminexB/static/frontend/assets/AddConsultantPage-qmlqxgsy.js`
+- `ZaminexB/static/frontend/assets/AddPropertyWizard-ToqGy9ry.js`
+- `ZaminexB/static/frontend/assets/AdminDashboard-CRzpDzoQ.js`
+- `ZaminexB/static/frontend/assets/App-Kl2XlXbA.js`
+- `ZaminexB/static/frontend/assets/AreaChart-BsM3H3Rz.js`
+- `ZaminexB/static/frontend/assets/AttributesPage-BOZQr2Hp.js`
+- `ZaminexB/static/frontend/assets/Badge-Dfg03qgM.js`
+- `ZaminexB/static/frontend/assets/BulkActionBar-BlLYYPmv.js`
+- `ZaminexB/static/frontend/assets/CityCombobox-DW_MNm8V.js`
+- `ZaminexB/static/frontend/assets/ConsultantAnalyticsSection-DgQKs573.js`
+- `ZaminexB/static/frontend/assets/ConsultantCombobox-DqskRi1b.js`
+- `ZaminexB/static/frontend/assets/ConsultantDashboard-l7kuIZOJ.js`
+- `ZaminexB/static/frontend/assets/ConsultantsPage-BmZ830wU.js`
+- `ZaminexB/static/frontend/assets/CreateFollowUp-CclWa5U6.js`
+- `ZaminexB/static/frontend/assets/CreatePropertyFileWizard-BUEFL7TG.js`
+- `ZaminexB/static/frontend/assets/CrmPages-BaPj6VKP.js`
+- `ZaminexB/static/frontend/assets/DistrictCombobox-CLP6w_x_.js`
+- `ZaminexB/static/frontend/assets/DistrictsPage-ChvaZ8ig.js`
+- `ZaminexB/static/frontend/assets/DynamicAttributeFields-BnpE0LZS.js`
+- `ZaminexB/static/frontend/assets/EditConsultantPage-CCXELvB0.js`
+- `ZaminexB/static/frontend/assets/EditPropertyWizard-DbfWk7U5.js`
+- `ZaminexB/static/frontend/assets/EmptyChart-BDXriCGz.js`
+- `ZaminexB/static/frontend/assets/FollowUpsPage-D_AVFo22.js`
+- `ZaminexB/static/frontend/assets/Input-CTd0aRJL.js`
+- `ZaminexB/static/frontend/assets/JalaliDateInput-DyszOWnv.js`
+- `ZaminexB/static/frontend/assets/KpiCard-Ym_NYqSi.js`
+- `ZaminexB/static/frontend/assets/LocationSelect-Cij-Dzeg.js`
+- `ZaminexB/static/frontend/assets/LoginPage-Bkg4W_w7.js`
+- `ZaminexB/static/frontend/assets/MyProfilePage-Dk4K88ma.js`
+- `ZaminexB/static/frontend/assets/MyPropertiesPage-BoEhnby_.js`
+- `ZaminexB/static/frontend/assets/NotificationsRecordsPage-ChQohGSj.js`
+- `ZaminexB/static/frontend/assets/PageHeader-C-srbIAp.js`
+- `ZaminexB/static/frontend/assets/Pagination-Ic0ZB4_n.js`
+- `ZaminexB/static/frontend/assets/PieChart-BCBeqUFA.js`
+- `ZaminexB/static/frontend/assets/PropertiesPage-DZhSME2s.js`
+- `ZaminexB/static/frontend/assets/PropertyCombobox-CdYGvemh.js`
+- `ZaminexB/static/frontend/assets/PropertyDetail-CqgE4dof.js`
+- `ZaminexB/static/frontend/assets/PropertyDistributionMap-CW-eVDdG.js`
+- `ZaminexB/static/frontend/assets/PropertyFileDetailPage-DoIB4qmn.js`
+- `ZaminexB/static/frontend/assets/PropertyFileExplorer-BWfW9SHQ.js`
+- `ZaminexB/static/frontend/assets/PropertyFilesPage-DzryG9j-.js`
+- `ZaminexB/static/frontend/assets/PropertyMapPicker-CGBHDI-f.js`
+- `ZaminexB/static/frontend/assets/PropertyMarkerPopup-BkzCkKAA.js`
+- `ZaminexB/static/frontend/assets/PropertyReportsPage-DvEWFFej.js`
+- `ZaminexB/static/frontend/assets/PublicPropertyFileDetailPage--RkOkV2-.js`
+- `ZaminexB/static/frontend/assets/PublicPropertyFilesPage-CzYuwFS8.js`
+- `ZaminexB/static/frontend/assets/RadarChart-Bd7sQL6Q.js`
+- `ZaminexB/static/frontend/assets/SelectField-n_oZv45V.js`
+- `ZaminexB/static/frontend/assets/SettingsPage-Do0iTfrY.js`
+- `ZaminexB/static/frontend/assets/StatusBadge-C3iHNISf.js`
+- `ZaminexB/static/frontend/assets/StatusChangeModal-BPAxhJwy.js`
+- `ZaminexB/static/frontend/assets/TaskDetailModal-DV_oK9MT.js`
+- `ZaminexB/static/frontend/assets/TaskRelatedLink-B10e_5yA.js`
+- `ZaminexB/static/frontend/assets/TasksWorkspacePage-DZHEjjvV.js`
+- `ZaminexB/static/frontend/assets/ThemeModeSwitch-BzIFv5cM.js`
+- `ZaminexB/static/frontend/assets/TicketsPage-CmGbuEzK.js`
+- `ZaminexB/static/frontend/assets/YAxis-DU1DwNpv.js`
+- `ZaminexB/static/frontend/assets/archive-Bf1A-zYu.js`
+- `ZaminexB/static/frontend/assets/arrow-left-u1t-6SDy.js`
+- `ZaminexB/static/frontend/assets/arrow-up-right-DZaBXsqc.js`
+- `ZaminexB/static/frontend/assets/building-ChSwEmmZ.js`
+- `ZaminexB/static/frontend/assets/chevron-up-DDcvyZbX.js`
+- `ZaminexB/static/frontend/assets/circle-alert-B5D5L09I.js`
+- `ZaminexB/static/frontend/assets/clock-3-Dx0FAIvy.js`
+- `ZaminexB/static/frontend/assets/clock-CUL94h6P.js`
+- `ZaminexB/static/frontend/assets/download-x73kLeVH.js`
+- `ZaminexB/static/frontend/assets/eye-Bk1KWSl3.js`
+- `ZaminexB/static/frontend/assets/funnel-F3lbLV8F.js`
+- `ZaminexB/static/frontend/assets/grip-vertical-BFQw4xfe.js`
+- `ZaminexB/static/frontend/assets/history-Cilc-D8I.js`
+- `ZaminexB/static/frontend/assets/image-C0AMsHnv.js`
+- `ZaminexB/static/frontend/assets/layers--m1YxiAj.js`
+- `ZaminexB/static/frontend/assets/leaflet-CGh8ErTA.js`
+- `ZaminexB/static/frontend/assets/list-CKXfa5Hv.js`
+- `ZaminexB/static/frontend/assets/loader-circle-hc2ytbHi.js`
+- `ZaminexB/static/frontend/assets/mail-C-GUoNUg.js`
+- `ZaminexB/static/frontend/assets/main-Aphkvp_F.css`
+- `ZaminexB/static/frontend/assets/main-Cdp50Ak_.js`
+- `ZaminexB/static/frontend/assets/message-square-QpopUAIW.js`
+- `ZaminexB/static/frontend/assets/pageQuery-DvsyCA1d.js`
+- `ZaminexB/static/frontend/assets/pen-DQvcmJp7.js`
+- `ZaminexB/static/frontend/assets/phone-BsZCTyIu.js`
+- `ZaminexB/static/frontend/assets/refresh-cw-DVlMKp1c.js`
+- `ZaminexB/static/frontend/assets/ruler-Cp8Rz1Wa.js`
+- `ZaminexB/static/frontend/assets/search-TQRL2GLD.js`
+- `ZaminexB/static/frontend/assets/send-CSDgSfDd.js`
+- `ZaminexB/static/frontend/assets/smartphone-kICWLYlg.js`
+- `ZaminexB/static/frontend/assets/sparkles-DC4J2SxP.js`
+- `ZaminexB/static/frontend/assets/tag-CroWsR-5.js`
+- `ZaminexB/static/frontend/assets/target-D3e4IZMs.js`
+- `ZaminexB/static/frontend/assets/trash-2-CnkHcfRl.js`
+- `ZaminexB/static/frontend/assets/upload-B0sJ2G03.js`
+- `ZaminexB/static/frontend/assets/useAttributeSchema-DNMDB3mE.js`
+- `ZaminexB/static/frontend/assets/useLinkedRecord-DWj66alj.js`
+- `ZaminexB/static/frontend/assets/useRoles-B6HuRRmX.js`
+- `ZaminexB/static/frontend/assets/user-round-CVYy2g-e.js`
+- `ZaminexB/static/frontend/assets/x-CV1YyXsA.js`
+
+حذف‌شده:
+- `ZaminexB/static/frontend/assets/AIDescription-Csw-9MZ8.js`
+- `ZaminexB/static/frontend/assets/ActionMenu-BmhArMZy.js`
+- `ZaminexB/static/frontend/assets/AddConsultantPage-o9SArRv9.js`
+- `ZaminexB/static/frontend/assets/AddPropertyWizard-89pcIB81.js`
+- `ZaminexB/static/frontend/assets/AdminDashboard-CrzmJcbx.js`
+- `ZaminexB/static/frontend/assets/App-CuYqe5XU.js`
+- `ZaminexB/static/frontend/assets/AreaChart-DOCnS0xM.js`
+- `ZaminexB/static/frontend/assets/AttributesPage--SBJg1dp.js`
+- `ZaminexB/static/frontend/assets/Badge-BITAvQLW.js`
+- `ZaminexB/static/frontend/assets/BulkActionBar-BWA6-lYz.js`
+- `ZaminexB/static/frontend/assets/CityCombobox-BaYYPbC5.js`
+- `ZaminexB/static/frontend/assets/ConsultantAnalyticsSection-CSOo-drW.js`
+- `ZaminexB/static/frontend/assets/ConsultantCombobox-DX_oXDbG.js`
+- `ZaminexB/static/frontend/assets/ConsultantDashboard-WHRKL2XO.js`
+- `ZaminexB/static/frontend/assets/ConsultantsPage-m23CbATS.js`
+- `ZaminexB/static/frontend/assets/CreateFollowUp-CTsDLRUU.js`
+- `ZaminexB/static/frontend/assets/CreatePropertyFileWizard-BierhOav.js`
+- `ZaminexB/static/frontend/assets/CrmPages-Dqt6cxCT.js`
+- `ZaminexB/static/frontend/assets/DistrictCombobox-CBiEq4DV.js`
+- `ZaminexB/static/frontend/assets/DistrictsPage-_OqhAuBf.js`
+- `ZaminexB/static/frontend/assets/DynamicAttributeFields-CDdiLbft.js`
+- `ZaminexB/static/frontend/assets/EditConsultantPage-CszAUPVw.js`
+- `ZaminexB/static/frontend/assets/EditPropertyWizard-_s9v-Bw7.js`
+- `ZaminexB/static/frontend/assets/EmptyChart-D8jHD8zC.js`
+- `ZaminexB/static/frontend/assets/FollowUpsPage-C0QX_xBC.js`
+- `ZaminexB/static/frontend/assets/Input-DWouDCDj.js`
+- `ZaminexB/static/frontend/assets/JalaliDateInput-nBfUzdmG.js`
+- `ZaminexB/static/frontend/assets/KpiCard-Nyf8dsow.js`
+- `ZaminexB/static/frontend/assets/LocationSelect-D3lynnJG.js`
+- `ZaminexB/static/frontend/assets/LoginPage-CAr-By9I.js`
+- `ZaminexB/static/frontend/assets/MyProfilePage-C8gXLez5.js`
+- `ZaminexB/static/frontend/assets/MyPropertiesPage-Cq7Q9j_T.js`
+- `ZaminexB/static/frontend/assets/NotificationsRecordsPage-D1oAH_tQ.js`
+- `ZaminexB/static/frontend/assets/PageHeader-BfmOq6S-.js`
+- `ZaminexB/static/frontend/assets/Pagination-MG4NGPG4.js`
+- `ZaminexB/static/frontend/assets/PieChart-C54viWyW.js`
+- `ZaminexB/static/frontend/assets/PropertiesPage-CBVoMGfU.js`
+- `ZaminexB/static/frontend/assets/PropertyCombobox-CSbSjEtl.js`
+- `ZaminexB/static/frontend/assets/PropertyDetail-DdxSAOZT.js`
+- `ZaminexB/static/frontend/assets/PropertyDistributionMap-Dq9tBiXZ.js`
+- `ZaminexB/static/frontend/assets/PropertyFileDetailPage-CaAkld5x.js`
+- `ZaminexB/static/frontend/assets/PropertyFileExplorer-DJ02Wr1M.js`
+- `ZaminexB/static/frontend/assets/PropertyFilesPage-BjeV_Rho.js`
+- `ZaminexB/static/frontend/assets/PropertyMapPicker-DH08LYkS.js`
+- `ZaminexB/static/frontend/assets/PropertyMarkerPopup-D8LxJSbr.js`
+- `ZaminexB/static/frontend/assets/PropertyReportsPage-DpiACcdz.js`
+- `ZaminexB/static/frontend/assets/PublicPropertyFileDetailPage-icZscoU3.js`
+- `ZaminexB/static/frontend/assets/PublicPropertyFilesPage-DAoFWOnq.js`
+- `ZaminexB/static/frontend/assets/RadarChart-C3DTetuO.js`
+- `ZaminexB/static/frontend/assets/SelectField-DQZldzv4.js`
+- `ZaminexB/static/frontend/assets/SettingsPage-BjSg-4Tv.js`
+- `ZaminexB/static/frontend/assets/StatusBadge-BGhO2csl.js`
+- `ZaminexB/static/frontend/assets/StatusChangeModal-C2Bd1PiC.js`
+- `ZaminexB/static/frontend/assets/TaskDetailModal-ChNkVY2Z.js`
+- `ZaminexB/static/frontend/assets/TaskRelatedLink-KF0wiXJb.js`
+- `ZaminexB/static/frontend/assets/TasksWorkspacePage-XvKWHGTt.js`
+- `ZaminexB/static/frontend/assets/ThemeModeSwitch-D3b0zHkL.js`
+- `ZaminexB/static/frontend/assets/TicketsPage-xDEXxMrQ.js`
+- `ZaminexB/static/frontend/assets/YAxis-BrkHjMOG.js`
+- `ZaminexB/static/frontend/assets/archive-DOIK29DX.js`
+- `ZaminexB/static/frontend/assets/arrow-left-CcsUxTYV.js`
+- `ZaminexB/static/frontend/assets/arrow-up-right-Dt7o7R31.js`
+- `ZaminexB/static/frontend/assets/building-B-kizCql.js`
+- `ZaminexB/static/frontend/assets/chevron-up-BNiTmJOd.js`
+- `ZaminexB/static/frontend/assets/circle-alert-DOrQq7Or.js`
+- `ZaminexB/static/frontend/assets/clock-3-DAJJMU46.js`
+- `ZaminexB/static/frontend/assets/clock-6jqctOrQ.js`
+- `ZaminexB/static/frontend/assets/download-D8OJ2M-L.js`
+- `ZaminexB/static/frontend/assets/eye-Dj1wNGN5.js`
+- `ZaminexB/static/frontend/assets/funnel-DjQs9XS-.js`
+- `ZaminexB/static/frontend/assets/grip-vertical-D6VsuhRu.js`
+- `ZaminexB/static/frontend/assets/history-BATLT8GG.js`
+- `ZaminexB/static/frontend/assets/image-B0JpdnMt.js`
+- `ZaminexB/static/frontend/assets/layers-Cx3RNLm5.js`
+- `ZaminexB/static/frontend/assets/leaflet-B2fxsBFD.js`
+- `ZaminexB/static/frontend/assets/list-BZAsop_Z.js`
+- `ZaminexB/static/frontend/assets/loader-circle-v_FMdfhT.js`
+- `ZaminexB/static/frontend/assets/mail-B6-5V47T.js`
+- `ZaminexB/static/frontend/assets/main-Dwai3xui.js`
+- `ZaminexB/static/frontend/assets/main-dVyNxI6k.css`
+- `ZaminexB/static/frontend/assets/message-square-YXiEYK4Z.js`
+- `ZaminexB/static/frontend/assets/pageQuery-9HgVtG_A.js`
+- `ZaminexB/static/frontend/assets/pen-BdWDf-yw.js`
+- `ZaminexB/static/frontend/assets/phone-hBS3Udu5.js`
+- `ZaminexB/static/frontend/assets/refresh-cw-I5bnJ2uo.js`
+- `ZaminexB/static/frontend/assets/ruler-B5ZhzZw_.js`
+- `ZaminexB/static/frontend/assets/search-DcL1cdkZ.js`
+- `ZaminexB/static/frontend/assets/send-Dv-6tgvZ.js`
+- `ZaminexB/static/frontend/assets/smartphone-BC-Jvtxi.js`
+- `ZaminexB/static/frontend/assets/sparkles-zoeu2b7K.js`
+- `ZaminexB/static/frontend/assets/tag-BPo865p2.js`
+- `ZaminexB/static/frontend/assets/target-CyfWuFLQ.js`
+- `ZaminexB/static/frontend/assets/trash-2-qdMQPSZK.js`
+- `ZaminexB/static/frontend/assets/upload-D9H5xzhU.js`
+- `ZaminexB/static/frontend/assets/useAttributeSchema-BwnTCv6L.js`
+- `ZaminexB/static/frontend/assets/useLinkedRecord-DRjqwdUV.js`
+- `ZaminexB/static/frontend/assets/useRoles-CtyRdbf_.js`
+- `ZaminexB/static/frontend/assets/user-round-DBPDsjca.js`
+- `ZaminexB/static/frontend/assets/x-2pCb_Hgj.js`
+
+ویرایش‌شده:
+- `ZaminexB/static/frontend/.vite/build-sources.json`
+- `ZaminexB/static/frontend/.vite/manifest.json`

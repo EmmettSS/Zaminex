@@ -33,10 +33,19 @@ def _parse_date(raw):
         return None
 
 
+class CanReadReports(IsAuthenticatedRole):
+    def has_permission(self, request, view):
+        return (super().has_permission(request, view)
+                and has_permission(request.user, "property.view")
+                and any(has_permission(request.user, code) for code in ("report.view", "analytics.view")))
+
+
 class PropertyReportView(APIView):
-    permission_classes = [IsAuthenticatedRole]
+    permission_classes = [CanReadReports]
 
     def _report(self, request, property_id):
+        if not CanReadReports().has_permission(request, self):
+            raise PermissionDenied("شما مجوز مشاهده گزارش املاک را ندارید.")
         try:
             pid = int(property_id)
         except (TypeError, ValueError):
@@ -48,7 +57,7 @@ class PropertyReportView(APIView):
         }
         filters = {k: v for k, v in filters.items() if v is not None}
 
-        return pid, cached_property_report(prop, filters=filters)
+        return pid, cached_property_report(prop, filters=filters, user=request.user)
 
     def get(self, request, property_id):
         try:
@@ -59,7 +68,7 @@ class PropertyReportView(APIView):
 
 
 class PropertyReportExportView(APIView):
-    permission_classes = [IsAuthenticatedRole]
+    permission_classes = [CanReadReports]
 
     def get(self, request, property_id):
         if not has_permission(request.user, "property.export"):
@@ -130,6 +139,8 @@ def _print_error(request, status_code: int, title: str, message: str):
 
 @login_required
 def property_report_print(request, property_id):
+    if not CanReadReports().has_permission(request, None) or not has_permission(request.user, "property.export"):
+        return _print_error(request, 403, "دسترسی ندارید.", "مجوز مشاهده و خروجی گزارش لازم است.")
     from apps.common.access import can_access_property
     from apps.properties.models import Property as PropertyModel
 
@@ -163,7 +174,7 @@ def property_report_print(request, property_id):
         "date_to": _parse_date(request.GET.get("date_to")),
     }
     filters = {k: v for k, v in filters.items() if v is not None}
-    report = cached_property_report(prop, filters=filters)
+    report = cached_property_report(prop, filters=filters, user=request.user)
 
     from apps.activity.activity import log_activity
     from apps.activity.models import ActivityLog
@@ -191,7 +202,7 @@ def property_report_print(request, property_id):
 
 
 class ConsultantScopeReportView(APIView):
-    permission_classes = [IsAuthenticatedRole]
+    permission_classes = [CanReadReports]
 
     def get(self, request):
         data = cached_consultant_scope_report(request.user)
@@ -199,7 +210,7 @@ class ConsultantScopeReportView(APIView):
 
 
 class PropertyOptionsView(APIView):
-    permission_classes = [IsAuthenticatedRole]
+    permission_classes = [CanReadReports]
 
     def get(self, request):
         qs = accessible_properties(request.user).order_by("-created_at").values_list(

@@ -1,3 +1,5 @@
+from apps.accounts.names import person_name_from_fields
+import logging
 import datetime
 from collections import Counter
 from decimal import Decimal
@@ -8,12 +10,13 @@ from django.db.models import Q
 from django.utils import timezone
 
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import Throttled
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import ConsultantProfile, UserRole
-from apps.accounts.permissions import has_permission
-from apps.accounts.scoping import team_user_ids, user_in_scope, user_is_admin
+from apps.accounts.permissions import has_permission, user_is_general_manager, require_permission
+from apps.accounts.scoping import team_user_ids, user_in_scope, user_is_admin, staff_profiles_at_or_below
 from apps.followups.models import FollowUp, FollowUpStatus
 from apps.listings.models import PropertyFile
 from apps.properties.models import Property
@@ -21,7 +24,7 @@ from apps.tasks.models import Task
 
 from apps.common import cache_utils
 from apps.common.pagination import StandardResultsSetPagination
-from apps.common.throttles import ResilientScopedRateThrottle
+from apps.common.throttles import ResilientScopedRateThrottle, ResilientUserRateThrottle
 
 from .metrics import (
     build_neighborhood_price_stats_map,
@@ -142,7 +145,7 @@ def _to_billion(value: Decimal) -> float:
     return round(billion, 2) if billion < 10 else round(billion, 1)
 
 
-def _get_monthly_revenue():
+def _get_monthly_revenue(user=None):
     buckets = _jalali_month_buckets(6)
     oldest = buckets[0]["start"]
     start_dt = timezone.make_aware(datetime.datetime.combine(oldest, datetime.time.min))
@@ -151,8 +154,10 @@ def _get_monthly_revenue():
     for b in buckets:
         b["by_deal"] = {}
 
+    from apps.crm.services.access import scoped_property_file_queryset
+    source = PropertyFile.objects.all() if user is None else scoped_property_file_queryset(user)
     sold_listings = list(
-        PropertyFile.objects.filter(status=PropertyFile.Status.SOLD, updated_at__gte=start_dt)
+        source.filter(status=PropertyFile.Status.SOLD, updated_at__gte=start_dt)
         .select_related("property", "deal_type")
     )
     sold_property_prices = annotate_effective_prices(
@@ -507,33 +512,50 @@ def _consultant_profiles_for(user):
         is_active=True,
         user__groups__name__in=["AGENT", "RANGE_MANAGER"],
     )
-    if user_is_admin(user):
+    if user_is_general_manager(user):
         return profiles
     ids = team_user_ids(user) or set()
     return profiles.filter(user_id__in=ids)
+
+
+def _staff_analysis_profiles(*, include_general_manager=False):
+    roles = ["AGENT", "RANGE_MANAGER", "INTERNAL_MANAGER", "FINANCE"]
+    if include_general_manager:
+        roles.append("GENERAL_MANAGER")
+    profiles = ConsultantProfile.objects.select_related("user").filter(
+        user__groups__name__in=roles
+    )
+    if not include_general_manager:
+        profiles = profiles.exclude(user__groups__name="GENERAL_MANAGER")
+    return profiles.distinct()
+
+
+def _full_staff_analysis_allowed(user):
+    return all(has_permission(user, code) for code in (
+        "consultant.analytics", "property.view", "listing.view", "task.view", "followup.view", "deal.view"
+    ))
 
 
 class ConsultantDetailAnalyticsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk=None):
-        profile = (
-            ConsultantProfile.objects.select_related("user")
-            .filter(pk=pk, user__groups__name__in=["AGENT", "RANGE_MANAGER"])
-            .first()
-        )
+        if not _full_staff_analysis_allowed(request.user):
+            return Response({"detail": "مشاهده تحلیل کامل کارکنان به مجوز تحلیل و مشاهده بخش‌های زیرمجموعه نیاز دارد."}, status=403)
+        profile = _staff_analysis_profiles(include_general_manager=True).filter(pk=pk).first()
         if profile is None:
             return Response({"error": "کارشناس یافت نشد"}, status=404)
         user = request.user
-        if not user_is_admin(user):
-            if profile.user_id != user.pk:
-                if not has_permission(user, "consultant.analytics") or not user_in_scope(
-                    user, profile.user_id
-                ):
-                    return Response(
-                        {"error": "شما به گزارش این کارشناس دسترسی ندارید."},
-                        status=403,
-                    )
+        if profile.user_id != user.pk:
+            if not has_permission(user, "consultant.analytics") or not user_in_scope(
+                user, profile.user_id
+            ):
+                return Response(
+                    {"error": "شما به گزارش این کارشناس دسترسی ندارید."},
+                    status=403,
+                )
+        if not staff_profiles_at_or_below(user, ConsultantProfile.objects.filter(pk=profile.pk)).exists():
+            return Response({"detail": "کارمند یافت نشد."}, status=404)
         return Response(consultant_detail_report(profile))
 
 
@@ -542,9 +564,9 @@ class ConsultantAnalyticsView(APIView):
 
     def get(self, request):
         user = request.user
+        if not has_permission(user, "consultant.analytics"):
+            return Response({"detail": "مجوز تحلیل کارکنان لازم است."}, status=403)
         profiles = _consultant_profiles_for(user)
-        if not user_is_admin(user) and not has_permission(user, "consultant.analytics"):
-            profiles = profiles.filter(user_id=user.pk)
         rows = []
         for profile in profiles:
             image = profile.profile_image
@@ -555,7 +577,8 @@ class ConsultantAnalyticsView(APIView):
                 "userId": profile.user_id,
                 "profile_image": image.url if image else None,
             }
-            base.update(consultant_performance_metrics(profile))
+            if _full_staff_analysis_allowed(user):
+                base.update(consultant_performance_metrics(profile))
             rows.append(base)
         rows.sort(
             key=lambda r: (
@@ -605,24 +628,81 @@ _CHANNEL_SUMMARY_ONLY = (
 )
 
 
+def _read_work_queryset(view_class, user):
+    from apps.crm.services.read_access import resource_read_queryset
+    return resource_read_queryset(view_class, user)
+
+
+def _authorized_high_prob_leads(user, property_ids):
+    from django.db.models import Count
+    from apps.followups.views import FollowUpViewSet
+    from .metrics import HIGH_PROBABILITY_THRESHOLD
+    rows = _read_work_queryset(FollowUpViewSet, user).filter(
+        property_id__in=property_ids, is_archived=False, probability__gte=HIGH_PROBABILITY_THRESHOLD
+    ).values("property_id").annotate(total=Count("id"))
+    return {row["property_id"]: row["total"] for row in rows}
+
+
+def _authorized_heat(prop, user):
+    if not all(has_permission(user, code) for code in ("task.view", "followup.view")):
+        return None
+    from apps.tasks.views import TaskViewSet
+    from apps.followups.views import FollowUpViewSet
+    from .metrics import engagement_heat_score, ENGAGEMENT_WINDOW_DAYS
+    since = timezone.now() - datetime.timedelta(days=ENGAGEMENT_WINDOW_DAYS)
+    followups = _read_work_queryset(FollowUpViewSet, user).filter(property=prop, is_archived=False, created_at__gte=since).count()
+    tasks = list(_read_work_queryset(TaskViewSet, user).filter(property=prop, created_at__gte=since))
+    return engagement_heat_score(prop, followup_count=followups, task_rows=tasks)
+
+
+def _authorized_property_metrics(prop, user, neighborhood_stats=None):
+    result = property_market_metrics(prop, neighborhood_stats)
+    heat = _authorized_heat(prop, user)
+    if heat is None:
+        result.pop("engagementHeatScore", None)
+    else:
+        result["engagementHeatScore"] = heat
+    if not has_permission(user, "listing.view"):
+        for key in ("daysOnMarket", "pricePerSqm", "priceDeviationIndex"):
+            result.pop(key, None)
+    return result
+
+
+def _authorized_listing_metrics(listing, user, leads):
+    result = property_file_marketing_metrics(listing, leads)
+    if not has_permission(user, "followup.view"):
+        result.pop("generatedHighProbLeads", None)
+    heat = _authorized_heat(listing.property, user) if listing.property else None
+    if heat is None:
+        result.pop("engagementHeatScore", None)
+    else:
+        result["engagementHeatScore"] = heat
+    return result
+
+
+def _authorized_channels(listings, user):
+    property_ids = [item.property_id for item in listings]
+    result = channel_marketing_summary(listings, _authorized_high_prob_leads(user, property_ids), images_count_by_property(property_ids))
+    if not has_permission(user, "followup.view"):
+        for row in result:
+            row.pop("generatedHighProbLeads", None)
+    return result
+
+
 def _channel_summary_for(user) -> list[dict]:
     qs = PropertyFile.objects.select_related("property").order_by("-created_at")
     ids = team_user_ids(user)
     if ids is not None:
         qs = qs.filter(assigned_to_id__in=ids)
     listings = list(qs.only(*_CHANNEL_SUMMARY_ONLY))
-    property_ids = [lst.property_id for lst in listings]
-    return channel_marketing_summary(
-        listings,
-        high_prob_leads_by_property(property_ids),
-        images_count_by_property(property_ids),
-    )
+    return _authorized_channels(listings, user)
 
 
 class PropertyAnalyticsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        require_permission(request.user, "property.view")
         qs = _analytics_property_queryset(request.user)
         paginator = StandardResultsSetPagination()
         page = paginator.paginate_queryset(qs, request)
@@ -631,7 +711,7 @@ class PropertyAnalyticsView(APIView):
         rows = []
         for prop in properties:
             row = {"id": prop.id, "title": prop.title, "neighborhood": prop.neighborhood}
-            row.update(property_market_metrics(prop, neighborhood_stats))
+            row.update(_authorized_property_metrics(prop, request.user, neighborhood_stats))
             rows.append(row)
         if page is not None:
             return paginator.get_paginated_response(rows)
@@ -642,22 +722,21 @@ class PropertyFileAnalyticsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        require_permission(request.user, "listing.view")
         qs = _analytics_property_file_queryset(request.user)
         paginator = StandardResultsSetPagination()
         page = paginator.paginate_queryset(qs, request)
         listings = page if page is not None else list(qs)
-        high_prob_leads = high_prob_leads_by_property(
-            lst.property_id for lst in listings
-        )
+        high_prob_leads = _authorized_high_prob_leads(request.user, [lst.property_id for lst in listings])
         rows = [
-            property_file_marketing_metrics(lst, high_prob_leads) for lst in listings
+            _authorized_listing_metrics(lst, request.user, high_prob_leads) for lst in listings
         ]
         if page is not None:
             response = paginator.get_paginated_response(rows)
             response.data["channels"] = _channel_summary_for(request.user)
             return response
         return Response(
-            {"property_files": rows, "channels": channel_marketing_summary(listings, high_prob_leads)}
+            {"property_files": rows, "channels": _authorized_channels(listings, request.user)}
         )
 
 
@@ -682,6 +761,17 @@ def _dashboard_kpis(user) -> dict:
         tasks = tasks.filter(Q(assigned_to_id__in=ids) | Q(created_by_id__in=ids))
         followups = followups.filter(consultant_id__in=ids)
         consultants = consultants.filter(user_id__in=ids)
+    from apps.crm.services.read_access import resource_read_queryset
+    from apps.tasks.views import TaskViewSet
+    from apps.followups.views import FollowUpViewSet
+    tasks = tasks.filter(pk__in=resource_read_queryset(TaskViewSet, user).values("pk"))
+    followups = followups.filter(pk__in=resource_read_queryset(FollowUpViewSet, user).values("pk"))
+    if not has_permission(user, "property.view"):
+        props = props.none()
+    if not has_permission(user, "listing.view"):
+        listings = listings.none()
+    if not has_permission(user, "staff.manage"):
+        consultants = consultants.none()
     return {
         "totalProperties": props.count(),
         "activePropertyFiles": listings.count(),
@@ -733,6 +823,7 @@ def _located_property_rows(user, is_admin: bool) -> list[dict]:
             "consultant__first_name",
             "consultant__last_name",
             "consultant__username",
+            "consultant__consultant_profile__full_name",
         )
         .order_by("-created_at")
     )
@@ -741,7 +832,7 @@ def _located_property_rows(user, is_admin: bool) -> list[dict]:
         name = None
         if row["consultant_id"]:
             full = f"{row['consultant__first_name'] or ''} {row['consultant__last_name'] or ''}".strip()
-            name = full or row["consultant__username"]
+            name = person_name_from_fields(row["consultant__consultant_profile__full_name"], full, row["consultant__username"])
         out.append(
             {
                 "id": row["id"],
@@ -764,22 +855,17 @@ class AnalyticsDashboardView(APIView):
 
     def get(self, request):
         user = request.user
-        if (
-            getattr(user, "role", "") != UserRole.AGENT
-            and not has_permission(user, "analytics.view")
-        ):
+        if not has_permission(user, "analytics.view"):
             return Response(
                 {"detail": "شما اجازه مشاهده داشبورد و تحلیل‌ها را ندارید."},
                 status=403,
             )
-        key = cache_utils.make_key("dashboard", user.pk)
-        bundle = cache_utils.cache_or_compute(
-            key, lambda: self._bundle(user, request), self.DASHBOARD_TTL
-        )
+        # Composite access changes immediately after role/range revocation.
+        bundle = self._bundle(user, request)
         return Response(bundle)
 
     def _bundle(self, user, request) -> dict:
-        is_admin = user_is_admin(user)
+        is_admin = user_is_general_manager(user)
 
         consultant_view = ConsultantAnalyticsView()
         consultant_view.request = request
@@ -787,7 +873,7 @@ class AnalyticsDashboardView(APIView):
         c_data = consultant_view.get(request).data
         top_consultants = (c_data.get("consultants") or [])[:5]
 
-        properties = list(_analytics_property_queryset(user))
+        properties = list(_analytics_property_queryset(user)) if has_permission(user, "property.view") else []
         neighborhood_stats = build_neighborhood_price_stats_map(properties)
         hot_properties = _hot_property_rows(
             [
@@ -795,13 +881,15 @@ class AnalyticsDashboardView(APIView):
                     "id": prop.id,
                     "title": prop.title,
                     "neighborhood": prop.neighborhood,
-                    **property_market_metrics(prop, neighborhood_stats),
+                    **_authorized_property_metrics(prop, user, neighborhood_stats),
                 }
                 for prop in properties
             ]
         )
 
-        if is_admin:
+        if not has_permission(user, "property.view"):
+            composition_qs = Property.objects.none()
+        elif is_admin:
             composition_qs = Property.active_objects.all()
         else:
             composition_qs = Property.active_objects.filter(
@@ -809,7 +897,7 @@ class AnalyticsDashboardView(APIView):
             )
 
         my_report = None
-        if getattr(user, "role", "") == UserRole.AGENT:
+        if getattr(user, "role", "") == UserRole.AGENT and _full_staff_analysis_allowed(user):
             profile = (
                 ConsultantProfile.objects.select_related("user")
                 .filter(
@@ -831,20 +919,20 @@ class AnalyticsDashboardView(APIView):
                     },
                 }
 
-        revenue_bundle = _get_monthly_revenue()
+        revenue_bundle = _get_monthly_revenue(user) if has_permission(user, "finance.view") and has_permission(user, "listing.view") else {"months": [], "dealTypes": []}
 
         return {
             "kpis": _dashboard_kpis(user),
-            "topConsultants": top_consultants,
+            "topConsultants": top_consultants if _full_staff_analysis_allowed(user) else [],
             "hotProperties": hot_properties,
-            "channelSummary": _channel_summary_for(user),
-            "consultantCount": len(c_data.get("consultants") or []),
+            "channelSummary": _channel_summary_for(user) if has_permission(user, "listing.view") else [],
+            "consultantCount": len(c_data.get("consultants") or []) if has_permission(user, "consultant.analytics") else 0,
             "propertyCount": len(properties),
-            "listingCount": _analytics_property_file_queryset(user).count(),
+            "listingCount": _analytics_property_file_queryset(user).count() if has_permission(user, "listing.view") else 0,
             "revenueMonthly": revenue_bundle["months"],
             "revenueDealTypes": revenue_bundle["dealTypes"],
             "propertyComposition": _get_property_composition(composition_qs),
-            "locatedProperties": _located_property_rows(user, is_admin),
+            "locatedProperties": _located_property_rows(user, is_admin) if has_permission(user, "property.view") else [],
             "myReport": my_report,
         }
 
@@ -855,22 +943,27 @@ def _consultant_ai_data(profile) -> dict:
     kpis = report["kpis"]
     charts = dict(report["charts"])
     charts.pop("propertyLocations", None)
+    # The radar profile substitutes missing rates with zero/100 for display.
+    # AI must reason from the original nullable KPIs, not those display scores.
+    charts.pop("performanceProfile", None)
     return {
         "entity": "consultant",
         "id": profile.pk,
         "fullName": profile.full_name,
+        "role": profile.user.role,
+        "roleLabel": dict(UserRole.choices).get(profile.user.role, "کارمند"),
         "branch": profile.branch,
         "kpis": kpis,
         "charts": charts,
     }
 
 
-def _property_ai_data(prop) -> dict:
+def _property_ai_data(prop, user=None) -> dict:
     from apps.analytics.metrics import property_market_metrics
     from apps.reports.caching import cached_property_report
 
-    market = property_market_metrics(prop)
-    report = cached_property_report(prop)
+    market = property_market_metrics(prop) if user is None else _authorized_property_metrics(prop, user)
+    report = cached_property_report(prop, user=user)
     charts = dict(report["charts"])
     charts.pop("engagementHeatmap", None)
     charts.pop("exposureTimeline", None)
@@ -892,30 +985,49 @@ def _property_ai_data(prop) -> dict:
 class AIInsightView(APIView):
     permission_classes = [IsAuthenticated]
 
-    throttle_classes = [ResilientScopedRateThrottle]
+    throttle_classes = [ResilientUserRateThrottle]
     throttle_scope = "ai"
+
+    def check_generation_quota(self, request):
+        throttle = ResilientScopedRateThrottle()
+        if not throttle.allow_request(request, self):
+            raise Throttled(wait=throttle.wait(), detail="سهمیه تولید تحلیل جدید شما تکمیل شده است.")
 
     def post(self, request, entity, pk):
         from apps.analytics.ai_service import (
             AIError,
+            AIDisabledError,
+            is_ai_enabled,
+            AIResponseError,
+            AIBusyError,
             ai_provider_disclosure,
+            is_ai_configured,
             get_cached_description,
         )
 
-        if entity == "consultant":
-            profile = (
-                ConsultantProfile.objects.select_related("user")
-                .filter(pk=pk, user__groups__name__in=["AGENT", "RANGE_MANAGER"])
-                .first()
-            )
+        if entity not in ("staff", "consultant", "property"):
+            return Response({"detail": "موجودیت نامعتبر است."}, status=400)
+        permission = "property.view" if entity == "property" else "consultant.analytics"
+        if not has_permission(request.user, permission):
+            return Response({"detail": "مجوز مشاهده تحلیل را ندارید."}, status=403)
+        if entity in ("staff", "consultant") and not _full_staff_analysis_allowed(request.user):
+            return Response({"detail": "مجوز تحلیل و مشاهده بخش‌های زیرمجموعه لازم است."}, status=403)
+        if not is_ai_enabled(entity):
+            return Response({"detail": "تحلیل هوش مصنوعی این بخش غیرفعال است.", "code": "ai_disabled"}, status=503)
+
+        if entity in ("staff", "consultant"):
+            entity = "consultant"  # Keep one shared cache identity for both URLs.
+            profile = _staff_analysis_profiles().filter(pk=pk).first()
             if profile is None:
                 return Response({"detail": "کارشناس یافت نشد."}, status=404)
             user = request.user
-            if not user_is_admin(user) and profile.user_id != user.pk:
+            if profile.user_id != user.pk:
                 if not has_permission(user, "consultant.analytics") or not user_in_scope(
                     user, profile.user_id
                 ):
                     return Response({"detail": "دسترسی مجاز نیست."}, status=403)
+            if not staff_profiles_at_or_below(user, ConsultantProfile.objects.filter(pk=profile.pk)).exists():
+                return Response({"detail": "کارمند یافت نشد."}, status=404)
             data = _consultant_ai_data(profile)
             entity_id = profile.pk
         elif entity == "property":
@@ -929,23 +1041,34 @@ class AIInsightView(APIView):
 
             if not can_access_property(user, prop):
                 return Response({"detail": "دسترسی مجاز نیست."}, status=403)
-            data = _property_ai_data(prop)
+            data = _property_ai_data(prop, user=user)
             entity_id = prop.pk
         else:
             return Response({"detail": "موجودیت نامعتبر است."}, status=400)
 
         try:
             description = get_cached_description(
-                data, entity=entity, entity_id=entity_id
+                data, entity=entity, entity_id=entity_id,
+                before_generate=lambda: self.check_generation_quota(request),
             )
+        except Throttled:
+            raise
+        except AIDisabledError as e:
+            return Response({"detail": str(e), "code": "ai_disabled"}, status=503)
+        except AIBusyError as e:
+            return Response({"detail": str(e), "code": "ai_busy"}, status=409)
+        except AIResponseError as e:
+            return Response({"detail": str(e), "code": "ai_response_invalid"}, status=502)
         except AIError as e:
-            return Response({"detail": str(e)}, status=503)
-        except Exception as e:  # noqa: BLE001
+            code = "ai_provider_error" if is_ai_configured() else "ai_unavailable"
+            return Response({"detail": str(e), "code": code}, status=503)
+        except Exception:  # noqa: BLE001
+            logging.getLogger(__name__).warning("AI analysis request failed unexpectedly", exc_info=True)
             return Response(
-                {"detail": "خطا در ارتباط با هوش مصنوعی: " + str(e)}, status=502
+                {"detail": "دریافت تحلیل از سرویس هوش مصنوعی کامل نشد؛ دوباره تلاش کنید.", "code": "ai_provider_error"}, status=502
             )
 
-        return Response({**description, "provider": ai_provider_disclosure()})
+        return Response({"provider": ai_provider_disclosure(), **description})
 
 
 _sale_listing_value = _sale_property_file_value

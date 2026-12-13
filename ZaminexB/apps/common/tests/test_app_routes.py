@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from django.test import RequestFactory, SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.urls import resolve
 
 from config.views import crm_dashboard_alias, crm_settings_alias, dashboard
@@ -30,7 +30,7 @@ class AppShellRouteTests(SimpleTestCase):
                 self.assertEqual(match.kwargs["app_path"], app_path)
 
 
-class CrmAliasRouteTests(SimpleTestCase):
+class CrmAliasRouteTests(TestCase):
     def test_crm_aliases_redirect_to_canonical_app_pages_and_require_login(self):
         routes = (
             ("/crm", crm_dashboard_alias, "/app/crm/"),
@@ -41,6 +41,9 @@ class CrmAliasRouteTests(SimpleTestCase):
             ("/crm/settings/", crm_settings_alias, "/app/crm/settings/"),
         )
         factory = RequestFactory()
+        from apps.common.testing import enter_private_crm
+        self.assertEqual(self.client.get('/crm/').status_code, 404)
+        enter_private_crm(self.client)
 
         for url, expected_view, destination in routes:
             with self.subTest(url=url):

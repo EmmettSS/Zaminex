@@ -1,3 +1,5 @@
+from apps.common.test_deal_schemas import versioned_listing_metadata, dynamic_version_fixture
+from apps.common.testing import CRMClient
 import datetime
 import io
 
@@ -20,6 +22,7 @@ User = get_user_model()
 
 
 class EffectivePriceTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())
@@ -30,6 +33,9 @@ class EffectivePriceTests(TestCase):
         cls.sale = DealType.objects.get(name="sale")
         cls.rent = DealType.objects.get(name="mortgage_rent")
         cls.presale = DealType.objects.get(name="presale")
+        # This comparison scenario authors a sale-price field explicitly, even
+        # though the catalog label is presale; behavior is not inferred by name.
+        dynamic_version_fixture(cls.presale, "SALE")
 
     def _property(self, code, **kwargs):
         defaults = dict(
@@ -46,6 +52,9 @@ class EffectivePriceTests(TestCase):
         return Property.objects.create(**defaults)
 
     def _listing(self, prop, deal, **kwargs):
+        preset = "RENT" if deal.pk == self.rent.pk else "SALE"
+        if preset == "RENT":
+            kwargs.setdefault("monthly_rent", 0)
         return Listing.objects.create(
             property=prop,
             title="آگهی",
@@ -53,7 +62,8 @@ class EffectivePriceTests(TestCase):
             created_by=self.agent,
             deal_type=deal,
             **kwargs,
-        )
+                   **versioned_listing_metadata(deal, preset=preset, **kwargs),
+               )
 
     def test_the_price_comes_from_the_sale_listing(self):
         prop = self._property("EP-1")
@@ -108,6 +118,7 @@ class EffectivePriceTests(TestCase):
 
 
 class MarketMetricTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())
@@ -133,6 +144,7 @@ class MarketMetricTests(TestCase):
             created_by=self.agent,
             deal_type=self.sale,
             sale_price=price,
+            **versioned_listing_metadata(self.sale, sale_price=price),
         )
         return prop
 
@@ -209,6 +221,7 @@ class MarketMetricTests(TestCase):
 
 
 class SerializedPriceTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())
@@ -234,6 +247,7 @@ class SerializedPriceTests(TestCase):
             created_by=cls.agent,
             deal_type=DealType.objects.get(name="sale"),
             sale_price=10_000_000_000,
+            **versioned_listing_metadata(DealType.objects.get(name="sale"), sale_price=10_000_000_000),
         )
 
     def setUp(self):
@@ -276,6 +290,7 @@ class SerializedPriceTests(TestCase):
 
 
 class QueryCountTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())
@@ -301,6 +316,7 @@ class QueryCountTests(TestCase):
                 created_by=agent,
                 deal_type=sale,
                 sale_price=1_000_000_000 * (index + 1),
+                **versioned_listing_metadata(sale, sale_price=1_000_000_000 * (index + 1)),
             )
 
     def test_the_query_count_does_not_grow_with_the_number_of_rows(self):

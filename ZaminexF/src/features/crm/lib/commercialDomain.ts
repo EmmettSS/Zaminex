@@ -1,12 +1,18 @@
+import {financialLimitLabels, type FinancialLimits} from "./financialLimits";
+import type {NextStep} from "../components/NextStepPanel";
+import type {RichDocument} from "../../../shared/components/content/richText";
+import type {ContractDetailSchema,ContractPayment} from "../components/ContractDetailsForm";
 import { daysInJalaliMonth, firstWeekdayOfJalaliMonth } from "../../../shared/lib/jdate";
 import type { Role } from "../../../shared/lib/types";
 
 export type InquiryStage =
+  | "routing"
   | "reception"
   | "assignment"
   | "acceptance"
   | "needs"
   | "matching"
+  | "introductions"
   | "viewings"
   | "negotiation"
   | "contract"
@@ -15,9 +21,12 @@ export type InquiryStage =
 export type InquiryStepKey = "lead" | Exclude<InquiryStage, "closed">;
 
 export type InquiryPreference = {
+  need_number?: number;
   id?: number;
   deal_type: number;
   deal_type_version?: number | null;
+  deal_type_name?: string;
+  budget_policy?: {financial_mapping: Record<string,string>;terms_schema?:Record<string,unknown>} | null;
   min_amount?: string | number | null;
   max_amount?: string | number | null;
   max_deposit?: string | number | null;
@@ -30,6 +39,7 @@ export type InquiryPreference = {
 };
 
 export type InquiryRecord = {
+  next_step?: NextStep | null;
   id: number;
   code: string;
   contact: number;
@@ -39,8 +49,10 @@ export type InquiryRecord = {
   sales_range_name?: string | null;
   description?: string;
   lead_status?: string;
+  lead_auto_accepted?: boolean;
   acceptance_status?: string;
   status: string;
+  status_display?: string;
   stage: InquiryStage;
   stage_label?: string;
   stage_responsible?: string;
@@ -50,6 +62,15 @@ export type InquiryRecord = {
   needs_confirmed_at?: string | null;
   version: number;
   preferences?: InquiryPreference[];
+  has_range_routes?: boolean;
+  routing_ready?: boolean;
+  can_edit_needs?: boolean;
+  can_assign?: boolean;
+  can_create_introduction?: boolean;
+  can_schedule_viewing?: boolean;
+  can_create_deal?: boolean;
+  action_blocked_reasons?: Record<string,string|null>;
+  created_by?: number | null;
   created_at?: string;
   updated_at?: string;
 };
@@ -57,6 +78,8 @@ export type InquiryRecord = {
 export type MatchReason = { label: string; passed: boolean; detail?: string };
 
 export type MatchResult = {
+  preference?: number;
+  preference_label?: string;
   property_file_id: number;
   listing_id?: number;
   title: string;
@@ -73,6 +96,7 @@ export type MatchResult = {
   reasons: MatchReason[];
   blockers: string[];
   already_introduced: boolean;
+  previously_introduced?: boolean;
   buyer_consultant_name?: string;
   seller_consultant_name?: string;
   snapshot?: Record<string, unknown>;
@@ -99,14 +123,27 @@ export type ViewingRecord = {
 export type ContractTermField = {
   key: string;
   label: string;
-  type: "integer" | "decimal" | "text" | "boolean" | "date";
+  type: "integer" | "decimal" | "text" | "boolean" | "date" | "select" | "multiselect";
+  help_text?: string;
+  usage?: "listing" | "final" | "both";
+  options?: Array<{value:string; label:string}>;
   unit?: string;
   required: boolean;
 };
 
-export type ContractTermsSchema = { fields: ContractTermField[] };
+export type ContractTermsSchema = { fields: ContractTermField[]; central_fields?: boolean };
 
 export type ContractRecord = {
+  ownership?: import("../components/OwnershipTransferPanel").OwnershipSummary | null;
+  can_cancel_draft?:boolean;
+  cancellation_reason?:string;
+  cancelled_at?:string;
+  display_name?:string;
+  inquiry?: number;
+  inquiry_code?: string;
+  contact_name?: string;
+  property_title?: string;
+  property_file_card?: {id?:number;imageUrl?:string;title?:string};
   id: number;
   deal: number;
   contract_number: string;
@@ -114,6 +151,24 @@ export type ContractRecord = {
   deal_type?: number | null;
   deal_type_name?: string;
   deal_type_version?: number;
+  subject_property?:Record<string,any>;
+  content_documents?:Record<string,RichDocument>;
+  details_schema?:ContractDetailSchema|null;
+  details_defaults?:Record<string,string>;
+  contract_details?:Record<string,string>;
+  payment_schedule?:ContractPayment[];
+  registration_details?:Record<string,string>;
+  subject_text?:string;
+  financial_defaults?:Record<string,unknown>;
+  terms_schema?: ContractTermsSchema;
+  signatures_complete?: boolean | null;
+  representations?: {id:number;principal_id:number;representative_id:number;authority:string;signature_policy:string}[];
+  behavior?: import("./dealBehavior").DealBehaviorPolicy;
+  general_terms_template?: {id:number;title:string;body:string;body_document?:RichDocument}|null;
+  specific_terms?:string;
+  payment_terms?:string;
+  content_history?:Array<Record<string,unknown>>;
+  general_terms_snapshot?: {title?:string;body?:string;body_document?:RichDocument;template_id?:number;template_updated_at?:string};
   terms_snapshot?: Record<string, unknown>;
   terms_history?: Array<Record<string, unknown>>;
   sale_price?: string | number | null;
@@ -136,23 +191,23 @@ export type StepDefinition = {
 };
 
 export const INQUIRY_STEPS: readonly StepDefinition[] = [
-  { key: "lead", label: "ثبت درخواست", owner: "ثبت‌کننده", description: "ثبت شخص متقاضی، رنج و شرح اولیهٔ درخواست" },
-  { key: "reception", label: "پذیرش مدیر", owner: "مدیر رنج", description: "بررسی درخواست و پذیرش آن در رنج مسئول" },
-  { key: "assignment", label: "ارجاع", owner: "مدیر رنج", description: "تعیین مشاور مسئول و مهلت پیگیری" },
-  { key: "acceptance", label: "پذیرش مشاور", owner: "مشاور مسئول", description: "قبول یا رد ارجاع توسط مشاور" },
-  { key: "needs", label: "تکمیل نیاز", owner: "مشاور مسئول", description: "ثبت نیاز و بودجه برای هر نوع معامله" },
-  { key: "matching", label: "معرفی فایل", owner: "مشاور مسئول", description: "بررسی تطبیق و معرفی صریح فایل" },
-  { key: "viewings", label: "بازدید", owner: "مشاور مسئول", description: "زمان‌بندی بازدید و ثبت نتیجه" },
-  { key: "negotiation", label: "مذاکره", owner: "مشاور مسئول", description: "ثبت نتیجهٔ توافق یا عدم توافق" },
-  { key: "contract", label: "قرارداد", owner: "مدیر کل", description: "تنظیم، امضا و قطعی‌سازی قرارداد" },
+  {key:"lead",label:"ثبت درخواست",owner:"ثبت‌کننده و مدیر رنج",description:"اطلاعات درخواست و تعیین کارشناس"},
+  {key:"reception",label:"تأیید و ارجاع مدیر رنج",owner:"مدیر رنج",description:"تأیید درخواست و تعیین کارشناس و مهلت"},
+  {key:"routing",label:"تکمیل ارجاع نیازها",owner:"مسئول مجاز ارجاع",description:"انتخاب رنج و تعیین کارشناس هر نیاز"},
+  {key:"matching",label:"فایل‌های پیشنهادی",owner:"کارشناس مسئول",description:"بررسی پیشنهادها و جست‌وجوی فایل‌های عرضه"},
+  {key:"introductions",label:"معرفی‌شده‌ها",owner:"کارشناس مسئول",description:"پیگیری معرفی، ثبت علاقه‌مندی و هماهنگی بازدید"},
+  {key:"viewings",label:"بازدید",owner:"کارشناس مسئول",description:"زمان‌بندی و نتیجه بازدید"},
+  {key:"negotiation",label:"مذاکره",owner:"کارشناس مسئول",description:"توافق یا عدم توافق"},
 ];
 
 export const INQUIRY_STAGE_LABELS: Record<InquiryStage, string> = {
-  reception: "پذیرش مدیر",
-  assignment: "ارجاع",
-  acceptance: "پذیرش مشاور",
-  needs: "تکمیل نیاز",
-  matching: "معرفی فایل",
+  routing: "تکمیل ارجاع نیازها",
+  reception: "تأیید و ارجاع مدیر رنج",
+  assignment: "تأیید و ارجاع مدیر رنج",
+  acceptance: "تکمیل نیاز",
+  needs: "تکمیل اطلاعات درخواست",
+  matching: "فایل‌های پیشنهادی",
+  introductions: "معرفی‌شده‌ها",
   viewings: "بازدید",
   negotiation: "مذاکره",
   contract: "قرارداد",
@@ -174,16 +229,17 @@ export const CLOSED_STATUSES = ["CLOSED", "CANCELLED", "DUPLICATE", "LOST"];
 
 export function deriveInquiryStep(record: InquiryRecord | null | undefined): InquiryStepKey {
   if (!record) return "lead";
+  if (record.status === "ACTIVE" && record.has_range_routes && record.needs_confirmed_at && record.routing_ready === false && (!record.stage || ["routing", "matching", "introductions", "viewings", "negotiation", "contract"].includes(record.stage))) return "routing";
+  if (record.stage === "reception" || record.stage === "assignment") return "reception";
+  if (record.stage === "acceptance" || record.stage === "needs") return "lead";
+  // Closed/completed is a status, never a fictitious contract step.
+  if (record.stage === "contract") return "negotiation"; // legacy saved links / API responses
   if (record.stage && record.stage !== "closed") return record.stage as InquiryStepKey;
-  if (record.stage === "closed") return "contract";
-  if (CLOSED_STATUSES.includes(String(record.status))) return "contract";
-  if (record.status === "COMPLETED") return "contract";
+  if (record.stage === "closed" || CLOSED_STATUSES.includes(String(record.status)) || record.status === "COMPLETED") return "lead";
   const leadStatus = record.lead_status || "NEW";
   if (leadStatus === "NEW" || leadStatus === "PENDING") return "reception";
-  if (!record.assigned_to) return "assignment";
-  if (record.acceptance_status === "REJECTED") return "assignment";
-  if (record.acceptance_status === "PENDING") return "acceptance";
-  if (!record.needs_confirmed_at) return "needs";
+  if (!record.has_range_routes || record.routing_ready !== true) return "routing";
+  if (!record.needs_confirmed_at) return "lead";
   return "matching";
 }
 
@@ -223,52 +279,62 @@ export function matchSummary(match: MatchResult): string {
   return failed.length ? `ناسازگاری در ${failed.join("، ")}` : "شرط‌های کافی برای تطبیق ثبت نشده است";
 }
 
-export function budgetLabel(preference: InquiryPreference | null | undefined, family?: string | null): string {
+export function rangeLabel(min: string | number | null | undefined, max: string | number | null | undefined, format = formatFaNumber, emptyLabel = "بدون محدودیت"): string {
+  const hasMin = min !== null && min !== undefined && String(min).trim() !== "";
+  const hasMax = max !== null && max !== undefined && String(max).trim() !== "";
+  if (hasMin && hasMax) return `از ${format(min)} تا ${format(max)}`;
+  if (hasMin) return `از ${format(min)}`;
+  if (hasMax) return `تا ${format(max)}`;
+  return emptyLabel;
+}
+
+export function budgetLabel(preference: InquiryPreference | null | undefined, mapping?: unknown, termsSchema?: Record<string,unknown>): string {
   if (!preference) return "بودجه ثبت نشده است";
-  if (family === "RENT" || family === "FULL_MORTGAGE") {
-    return `ودیعه تا ${formatFaMoney(preference.max_deposit)} · اجاره تا ${formatFaMoney(preference.max_monthly_rent)}`;
-  }
-  return `از ${formatFaMoney(preference.min_amount)} تا ${formatFaMoney(preference.max_amount)}`;
+  const fields = mapping && typeof mapping === 'object' ? mapping as Record<string, string> : undefined;
+  const has = (value: unknown) => value !== undefined && value !== null && String(value).trim() !== "";
+  const parts: string[] = [];
+  if ((!fields || fields.sale_price || has(preference.min_amount) || has(preference.max_amount)) && (has(preference.min_amount) || has(preference.max_amount))) parts.push(rangeLabel(preference.min_amount, preference.max_amount, formatFaMoney));
+  if ((!fields || fields.deposit || has(preference.max_deposit)) && has(preference.max_deposit)) parts.push(`ودیعه تا ${formatFaMoney(preference.max_deposit)}`);
+  if ((!fields || fields.monthly_rent || has(preference.max_monthly_rent)) && has(preference.max_monthly_rent)) parts.push(`اجاره تا ${formatFaMoney(preference.max_monthly_rent)}`);
+  parts.push(...financialLimitLabels(preference.criteria?.financial_limits as FinancialLimits|undefined, preference.budget_policy?.financial_mapping || fields || {}, preference.budget_policy?.terms_schema || termsSchema));
+  return parts.join(' · ') || (fields && !Object.keys(fields).length ? 'این نوع معامله بودجهٔ مبلغی ندارد' : 'بودجه ثبت نشده است');
 }
 
 export function stepGuidance(record: InquiryRecord | null | undefined, role: Role, currentUserId?: string | null): { headline: string; body: string; canAct: boolean } {
+  if (record?.next_step) return record.next_step;
   const step = deriveInquiryStep(record);
   if (!record) {
-    return { headline: "درخواست تازهٔ متقاضی", body: "متقاضی، رنج و شرح اولیه را ثبت کنید؛ پذیرش و ارجاع روی همین پرونده ادامه می‌یابد.", canAct: true };
+    return { headline: "درخواست تازهٔ متقاضی", body: ["admin", "general_manager", "internal_manager", "range_manager"].includes(role || "") ? "متقاضی، نوع معامله، بودجه و محدوده را ثبت کنید؛ کارشناس و مهلت را تعیین کنید تا تأیید و ارجاع هم‌زمان انجام شود." : "متقاضی، نوع معامله، بودجه و محدوده را ثبت کنید؛ سپس درخواست برای تأیید و تعیین کارشناس به مدیر رنج می‌رود.", canAct: true };
   }
-  const isLeadManager = role === "admin" || role === "range_manager";
+  if (record.status === "COMPLETED") return { headline: "پرونده با موفقیت تکمیل شده است", body: "اطلاعات و سوابق برای مشاهده باقی است.", canAct: false };
+  if (record.status !== "ACTIVE") {
+    return { headline: "این درخواست بسته شده است", body: "اطلاعات و سوابق پرونده برای مشاهده باقی است؛ برای ادامه، وضعیت و دلیل بسته‌شدن را با مدیر رنج بررسی کنید.", canAct: false };
+  }
+  const isLeadManager = ["admin", "general_manager", "internal_manager", "range_manager"].includes(role || "");
+  if (step === "routing") {
+    return { headline:"ارجاع نیازها را کامل کنید", body:"برای هر نیاز، رنج و کارشناس مسئول را در مراحل ارجاع مشخص کنید.", canAct:false };
+  }
   if (step === "reception") {
-    return isLeadManager
-      ? { headline: "درخواست در انتظار پذیرش مدیر رنج است", body: "پس از بررسی، درخواست را بپذیرید تا ارجاع به مشاور ممکن شود.", canAct: true }
+    return (record.can_assign ?? isLeadManager)
+      ? { headline: "درخواست در انتظار پذیرش مدیر رنج است", body: "پس از بررسی، کارشناس و مهلت را انتخاب کنید؛ پذیرش و ارجاع هم‌زمان ثبت می‌شوند.", canAct: true }
       : { headline: "درخواست برای پذیرش به مدیر رنج سپرده شده است", body: "تا پذیرش مدیر، اقدام بعدی روی این پرونده انجام نمی‌شود.", canAct: false };
   }
-  if (step === "assignment") {
-    return isLeadManager
-      ? { headline: "ارجاع به مشاور مسئول انجام نشده است", body: "مشاور مسئول و مهلت پیگیری را تعیین کنید.", canAct: true }
-      : { headline: "در انتظار ارجاع توسط مدیر رنج", body: "پس از ارجاع، پذیرش یا رد آن در اختیار مشاور است.", canAct: false };
-  }
-  if (step === "acceptance") {
-    const isAssignee = currentUserId && String(record.assigned_to) === String(currentUserId);
-    return isAssignee
-      ? { headline: "ارجاع را بپذیرید یا با دلیل رد کنید", body: "پس از پذیرش، ثبت نیاز و بودجه فعال می‌شود.", canAct: true }
-      : { headline: "در انتظار پذیرش مشاور مسئول", body: "تا پذیرش، تکمیل نیاز و تطبیق انجام نمی‌شود.", canAct: false };
-  }
-  if (step === "needs") {
-    return { headline: "نیاز و بودجه را برای هر نوع معامله ثبت کنید", body: "برای هر نوع معامله، بازهٔ مبلغ، ودیعه و اجاره، مناطق و انواع ملک جداگانه ثبت می‌شود.", canAct: role !== "admin" || true };
+  if (step === "lead") {
+    return { headline: "نیاز و بودجه را برای هر نوع معامله ثبت کنید", body: "برای هر نوع معامله، بازهٔ مبلغ، ودیعه و اجاره، مناطق و انواع ملک جداگانه ثبت می‌شود.", canAct: record.can_edit_needs === true };
   }
   if (step === "matching") {
-    return { headline: "فایل‌های منطبق را بررسی و صریحاً معرفی کنید", body: "تطبیق فقط پیشنهاد است؛ معرفی با ثبت صریح و درج وضعیت شرایط فایل انجام می‌شود.", canAct: true };
+    return { headline: "فایل‌های منطبق را بررسی و صریحاً معرفی کنید", body: "تطبیق فقط پیشنهاد است؛ معرفی با ثبت صریح و درج وضعیت شرایط فایل انجام می‌شود.", canAct: record.can_create_introduction !== false };
+  }
+  if (step === "introductions") {
+    return { headline: "معرفی‌ها را پیگیری و بازخورد متقاضی را ثبت کنید", body: "پیگیری برای گرفتن پاسخ در دسترس است؛ پس از ثبت علاقه‌مندی، بازدید را زمان‌بندی کنید.", canAct: record.can_schedule_viewing !== false || record.can_create_deal !== false };
   }
   if (step === "viewings") {
-    return { headline: "بازدید را زمان‌بندی و نتیجهٔ آن را ثبت کنید", body: "ثبت بازدید یک وظیفهٔ هم‌زمان می‌سازد و ثبت نتیجه آن وظیفه را می‌بندد.", canAct: true };
+    return { headline: "بازدید را زمان‌بندی و نتیجهٔ آن را ثبت کنید", body: "ثبت بازدید یک وظیفهٔ هم‌زمان می‌سازد و ثبت نتیجه آن وظیفه را می‌بندد.", canAct: record.can_schedule_viewing !== false };
   }
   if (step === "negotiation") {
-    return { headline: "نتیجهٔ مذاکره را ثبت کنید", body: "توافق موفق مذاکره را برای قرارداد آماده می‌کند و عدم توافق دلیل الزامی دارد.", canAct: true };
+    return { headline: "نتیجهٔ مذاکره را ثبت کنید", body: "برای حالت «فقط ثبت نتیجه»، موفق یا ناموفق بودن و توضیحات را ثبت کنید؛ در حالت عادی، توافق موفق به تنظیم قرارداد می‌رسد و عدم توافق دلیل الزامی دارد.", canAct: record.can_create_deal !== false };
   }
-  if (record.status === "COMPLETED") {
-    return { headline: "قرارداد قطعی شده و پرونده تکمیل است", body: "تغییر مرحله پس از قطعی‌سازی قرارداد ممکن نیست.", canAct: false };
-  }
-  return { headline: "قرارداد در جریان است", body: "تنظیم شرایط، ثبت امضا و قطعی‌سازی توسط مدیر کل انجام می‌شود.", canAct: role === "admin" };
+  return { headline: "قرارداد در جریان است", body: "تنظیم شرایط، ثبت امضا و قطعی‌سازی توسط مسئول دارای دسترسی انجام می‌شود.", canAct: role === "admin" || role === "general_manager" };
 }
 
 export type TermsValidation = {
@@ -283,7 +349,7 @@ export function validateContractTerms(schema: ContractTermsSchema | null | undef
   const values = terms || {};
   const errors: Record<string, string> = {};
   const missing: string[] = [];
-  if (!fields.length) {
+  if (!schema) {
     return { errors: { terms: "تعریف شرایط برای این نوع معامله ثبت نشده است." }, missing, values, valid: false };
   }
   const allowed = new Set(fields.map((field) => field.key));
@@ -312,11 +378,35 @@ export function validateContractTerms(schema: ContractTermsSchema | null | undef
       errors[field.key] = "مقدار بله یا خیر معتبر نیست.";
     } else if (field.type === "text" && typeof value !== "string") {
       errors[field.key] = "مقدار متنی معتبر نیست.";
-    } else if (field.type === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
-      errors[field.key] = "تاریخ معتبر نیست.";
+    } else if (field.type === "date") {
+      const date = new Date(String(value));
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value)) || Number.isNaN(date.valueOf()) || date.toISOString().slice(0,10) !== value) errors[field.key] = "تاریخ معتبر نیست.";
+    } else if (field.type === "select" && (typeof value !== "string" || !(field.options || []).some(option=>option.value === value))) {
+      errors[field.key] = "گزینه انتخاب‌شده معتبر نیست.";
+    } else if (field.type === "multiselect" && (!Array.isArray(value) || new Set(value).size !== value.length || value.some(item=>typeof item !== "string" || !(field.options || []).some(option=>option.value === item)))) {
+      errors[field.key] = "گزینه‌های انتخاب‌شده معتبر نیستند.";
     }
   });
   return { errors, missing, values, valid: Object.keys(errors).length === 0 };
+}
+
+export function contractPartyName(party: NonNullable<ContractRecord["parties"]>[number]): string {
+  const name = party.identity_snapshot?.full_name;
+  return typeof name === "string" && name.trim() ? name.trim() : party.contact_name;
+}
+
+export function contractSignatureRequirement(contract: ContractRecord, party: NonNullable<ContractRecord['parties']>[number]) {
+  const needsOwnSignature = (id: number) => {
+    const record = contract.parties?.find(item => item.id === id);
+    if (!record) return false;
+    const definition = contract.behavior?.roles.find(role => role.code === record.party_role);
+    return definition ? definition.signature : (contract.details_schema?.signature_roles || [record.party_role]).includes(record.party_role);
+  };
+  const links = (contract.representations || []).filter(link => link.authority.trim());
+  const substitutes = links.filter(link => link.principal_id === party.id && ['representative', 'both'].includes(link.signature_policy));
+  const asRepresentative = links.some(link => link.representative_id === party.id && ['representative', 'both'].includes(link.signature_policy) && needsOwnSignature(link.principal_id));
+  const ownRequired = needsOwnSignature(party.id) && (!substitutes.length || substitutes.some(link => link.signature_policy === 'both'));
+  return {required: ownRequired || asRepresentative, message: substitutes.length && needsOwnSignature(party.id) ? 'امضا با نماینده ثبت می‌شود' : 'نیاز به امضا ندارد'};
 }
 
 export function contractMissingItems(contract: ContractRecord | null | undefined, schema?: ContractTermsSchema | null): string[] {
@@ -325,29 +415,33 @@ export function contractMissingItems(contract: ContractRecord | null | undefined
   const validation = validateContractTerms(schema || null, contract.terms_snapshot || {});
   items.push(...validation.missing);
   if (!contract.parties || !contract.parties.length) items.push("طرفین قرارداد ثبت نشده‌اند.");
-  const unsigned = (contract.parties || []).filter((party) => party.signature_status !== "SIGNED");
-  if (unsigned.length) items.push(`امضای ${unsigned.map((party) => party.contact_name).join("، ")} ثبت نشده است.`);
+  for(const role of contract.behavior?.roles||[])if(new Set((contract.parties||[]).filter(p=>p.party_role===role.code).map(p=>p.contact)).size<role.minimum)items.push(`تعداد مخاطبان نقش ${role.label} کافی نیست.`);
+  for(const section of contract.details_schema?.layout?.sections||[])for(const field of section.fields)if(field.required&&!(contract.contract_details||{})[field.key])items.push(`اطلاعات الزامی تکمیل نشده: ${field.label}`);
+  const unsigned = contract.signatures_complete ? [] : (contract.parties || []).filter((party) => party.signature_status !== "SIGNED" && contractSignatureRequirement(contract, party).required);
+  if (unsigned.length) items.push(`امضای ${unsigned.map(contractPartyName).join("، ")} ثبت نشده است.`);
   return items;
 }
+
+export const FINANCIAL_TERM_LABELS: Record<string, string> = {
+  sale_price: "ثمن معامله",
+  deposit: "ودیعه",
+  monthly_rent: "اجاره ماهانه",
+  down_payment: "پیش‌پرداخت",
+  installments: "شرح اقساط",
+  owner_share: "سهم مالک",
+  contribution: "آورده",
+  exchange_asset: "عوض معامله",
+  cash_difference: "مابه‌التفاوت",
+};
 
 export function contractFinancialSummary(contract: ContractRecord | null | undefined): { label: string; value: string }[] {
   if (!contract) return [];
   const terms = contract.terms_snapshot || {};
   const rows: Array<{ label: string; value: string }> = [];
-  const labels: Record<string, string> = {
-    sale_price: "ثمن معامله",
-    deposit: "ودیعه",
-    monthly_rent: "اجاره ماهانه",
-    down_payment: "پیش‌پرداخت",
-    installments: "شرح اقساط",
-    owner_share: "سهم مالک",
-    contribution: "آورده",
-    exchange_asset: "عوض معامله",
-    cash_difference: "مابه‌التفاوت",
-  };
+
   Object.entries(terms).forEach(([key, value]) => {
     if (value === null || value === undefined || String(value).trim() === "") return;
-    const label = labels[key] || key;
+    const label = contract.terms_schema?.fields?.find(field=>field.key===key)?.label || FINANCIAL_TERM_LABELS[key] || "شرط مالی";
     const numeric = ["sale_price", "deposit", "monthly_rent", "down_payment", "cash_difference"].includes(key);
     rows.push({ label, value: numeric ? formatFaMoney(value as string | number) : String(value) });
   });

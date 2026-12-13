@@ -1,3 +1,5 @@
+from apps.common.testing import enter_private_crm
+from apps.common.testing import CRMClient
 import io
 from unittest import mock
 
@@ -23,6 +25,7 @@ FORM_PAYLOAD = {
 
 
 class AISettingsAdminTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())
@@ -200,6 +203,7 @@ class AISettingsAdminTests(TestCase):
 
 
 class AISettingsPermissionTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         cls.staff = User.objects.create_user(
@@ -217,6 +221,7 @@ class AISettingsPermissionTests(TestCase):
         )
 
     def test_anonymous_visitors_are_sent_to_the_admin_login(self):
+        enter_private_crm(self.client)
         response = self.client.get(CHANGE_URL)
         self.assertEqual(response.status_code, 302)
         self.assertIn("/admin/login/", response["Location"])

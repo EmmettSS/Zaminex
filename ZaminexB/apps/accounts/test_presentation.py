@@ -6,17 +6,17 @@ from apps.accounts.presentation import default_page_for, frontend_role_for, role
 
 
 class GeneralManagerPresentationTests(TestCase):
-    def test_general_manager_group_receives_admin_frontend_access(self):
+    def test_system_manager_group_receives_admin_frontend_access(self):
         user = User.objects.create_user(
             username="group-general-manager",
             password="test-password",
             role=UserRole.AGENT,
         )
-        group, _ = Group.objects.get_or_create(name="GENERAL_MANAGER")
+        group, _ = Group.objects.get_or_create(name="SYSTEM_MANAGER")
         user.groups.add(group)
 
         self.assertEqual(frontend_role_for(user), "admin")
-        self.assertEqual(role_label_for(user), "مدیر")
+        self.assertEqual(role_label_for(user), "مدیر سیستم")
         self.assertEqual(default_page_for(user), "admin-dashboard")
 
     def test_agent_without_general_manager_group_keeps_consultant_access(self):

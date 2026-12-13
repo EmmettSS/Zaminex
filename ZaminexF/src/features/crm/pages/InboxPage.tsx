@@ -1,23 +1,30 @@
-import { useMemo, useState } from "react";
+import { useWorkflowPolicy, manualReception, showReception } from "../lib/workflowPolicy";
+import { useEffect, useMemo, useState } from "react";
 import { useLoad } from "../lib/useCrmLoad";
 import { post } from "../lib/crmApi";
 import { emitSupplyCountersRefresh } from "../lib/supplyDomain";
 import { Shell, Card, Btn, Field, inputCls, SearchBar } from "../components/CrmUIKit";
 import type { Row, CrmNavigate } from "../types";
 
+import { AcceptPropertyLeadDialog } from "../components/AcceptPropertyLeadDialog";
+
 const INBOX_KIND_LABELS: Record<string, string> = {
   LEAD_ACCEPTANCE: "در انتظار پذیرش سرنخ",
-  ASSIGNMENT_ACCEPTANCE: "در انتظار پذیرش مسئول",
-  WITHDRAWAL_REVIEW: "بررسی درخواست انصراف",
-  EXTENSION_REVIEW: "بررسی درخواست تمدید",
+  WITHDRAWAL_REVIEW: "درخواست انصراف قدیمی",
+  EXTENSION_REVIEW: "درخواست تمدید قدیمی",
 };
 
 export function Inbox({ csrfToken, navigate }: { csrfToken: string; navigate: CrmNavigate }) {
+  const policy = useWorkflowPolicy();
+  const [acceptingInquiry, setAcceptingInquiry] = useState<Row | null>(null);
+  const [acceptingProperty, setAcceptingProperty] = useState<Row | null>(null);
+  useEffect(() => { if (policy?.auto_accept_property_leads) setAcceptingProperty(null); }, [policy?.auto_accept_property_leads]);
+  useEffect(() => { if (policy?.auto_accept_inquiries) setAcceptingInquiry(null); }, [policy?.auto_accept_inquiries]);
   const [search, setSearch] = useState("");
   const query = encodeURIComponent(search.trim());
   const urls = useMemo(
-    () => [`/crm/api/property-cases/inbox/?search=${query}`, `/crm/api/inquiries/inbox/?search=${query}`],
-    [query],
+    () => [manualReception(policy, "property") ? `/crm/api/property-cases/inbox/?search=${query}` : "", manualReception(policy, "inquiry") ? `/crm/api/inquiries/inbox/?search=${query}` : ""],
+    [query, policy?.auto_accept_property_leads, policy?.auto_accept_inquiries],
   );
   const { data, error, loading, reload } = useLoad(urls, csrfToken);
   const [msg, setMsg] = useState("");
@@ -47,6 +54,12 @@ export function Inbox({ csrfToken, navigate }: { csrfToken: string; navigate: Cr
       loading={loading && !Object.keys(data).length}
       onReload={reload}
     >
+      {acceptingInquiry && manualReception(policy, "inquiry") ? <AcceptPropertyLeadDialog key={`inquiry-${acceptingInquiry.id}`} subjectType="inquiry" record={acceptingInquiry} csrfToken={csrfToken} onClose={()=>setAcceptingInquiry(null)} onAccepted={()=>{setAcceptingInquiry(null);setMsg("درخواست پذیرفته و به کارشناس ارجاع شد.");reload();emitSupplyCountersRefresh();}}/> : null}
+      {acceptingProperty && manualReception(policy, "property") ? <AcceptPropertyLeadDialog key={acceptingProperty.id} record={acceptingProperty} csrfToken={csrfToken} onClose={() => setAcceptingProperty(null)} onAccepted={() => {
+        setAcceptingProperty(null);
+        setMsg("سرنخ پذیرفته و به کارشناس ارجاع شد.");
+        reload(); emitSupplyCountersRefresh();
+      }} /> : null}
       {msg ? (
         <div role="status" className="mb-4 rounded-xl bg-surface-muted px-4 py-3 text-sm">
           {msg}
@@ -54,7 +67,8 @@ export function Inbox({ csrfToken, navigate }: { csrfToken: string; navigate: Cr
       ) : null}
       <SearchBar value={search} onChange={setSearch} placeholder="جست‌وجو در کارتابل بر اساس کد، شخص یا مسئول…" />
       <div className="space-y-6">
-        {groups.map(([title, rows, base]) => (
+        {!showReception(policy) ? <Card>پذیرش هر دو نوع پرونده خودکار است. برای ادامهٔ کار به پرونده‌های ملک، تقاضاها یا کارهای من بروید.</Card> : null}
+        {groups.filter(([, , base]) => manualReception(policy, base.includes("inquiries") ? "inquiry" : "property")).map(([title, rows, base]) => (
           <section key={title}>
             <h2 className="mb-3 font-bold">{title}</h2>
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -78,21 +92,6 @@ export function Inbox({ csrfToken, navigate }: { csrfToken: string; navigate: Cr
                       {r.due_at ? new Date(r.due_at).toLocaleString("fa-IR") : "نامشخص"}
                     </div>
 
-                    {r.inbox_kind === "ASSIGNMENT_ACCEPTANCE" ? (
-                      <div className="mt-3">
-                        <Field label="علت رد ارجاع (در صورت نپذیرفتن)">
-                          <input
-                            value={reasonVal}
-                            onChange={(event) =>
-                              setDecisionReasons((current) => ({ ...current, [reasonKey]: event.target.value }))
-                            }
-                            placeholder="در صورت رد ارجاع دلیل را بنویسید"
-                            className={inputCls}
-                          />
-                        </Field>
-                      </div>
-                    ) : null}
-
                     {r.inbox_kind === "WITHDRAWAL_REVIEW" || r.inbox_kind === "EXTENSION_REVIEW" ? (
                       <div className="mt-3 space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-500/30 dark:bg-amber-500/5">
                         <p className="text-xs text-muted-foreground">
@@ -115,26 +114,7 @@ export function Inbox({ csrfToken, navigate }: { csrfToken: string; navigate: Cr
 
                     <div className="mt-4 flex flex-wrap gap-2">
                       {r.inbox_kind === "LEAD_ACCEPTANCE" ? (
-                        <Btn onClick={() => act(`${base}${r.id}/accept_lead/`)}>پذیرش سرنخ</Btn>
-                      ) : null}
-                      {r.inbox_kind === "ASSIGNMENT_ACCEPTANCE" ? (
-                        <>
-                          <Btn onClick={() => act(`${base}${r.id}/accept_assignment/`)}>پذیرش ارجاع</Btn>
-                          {!base.includes("inquiries") ? (
-                            <Btn
-                              color="light"
-                              onClick={() => {
-                                if (!reasonVal.trim()) {
-                                  setMsg("برای رد ارجاع، ثبت علت الزامی است.");
-                                  return;
-                                }
-                                void act(`${base}${r.id}/reject_assignment/`, { reason: reasonVal.trim() });
-                              }}
-                            >
-                              رد ارجاع
-                            </Btn>
-                          ) : null}
-                        </>
+                        <Btn onClick={() => base.includes("inquiries") ? setAcceptingInquiry(r) : setAcceptingProperty(r)}>پذیرش سرنخ</Btn>
                       ) : null}
                       {r.inbox_kind === "WITHDRAWAL_REVIEW" ? (
                         <>

@@ -2,6 +2,7 @@ import type { Page } from "./types";
 
 export type AppRoute = {
   page: Page;
+  notFound?: boolean;
   propertyId?: string;
   propertyReportId?: string;
   preselectedPropertyId?: string;
@@ -14,6 +15,7 @@ export type AppRoute = {
 
 const PAGE_TITLES: Record<Page, string> = {
   login: "ورود",
+  "document-search": "جستجوی اسناد",
   forgot: "بازیابی رمز عبور",
   "admin-dashboard": "داشبورد مدیریت",
   properties: "همه املاک",
@@ -21,16 +23,16 @@ const PAGE_TITLES: Record<Page, string> = {
   "add-property": "ثبت پرونده",
   "edit-property": "ویرایش ملک",
   "property-files": "فایل‌ها",
-  "property-files-explore": "اکسپلور فایل‌های عرضه",
+  "property-files-explore": "جست‌وجوی فایل‌های عرضه",
   "create-property-file": "ثبت فایل",
   "property-file-detail": "جزئیات فایل",
   "edit-property-file": "ویرایش فایل",
   "tasks-kanban": "تخته وظایف",
   "tasks-calendar": "تقویم وظایف",
   "create-task": "افزودن وظیفه",
-  consultants: "کارشناسان",
-  "add-consultant": "افزودن کارشناس",
-  "edit-consultant": "ویرایش کارشناس",
+  consultants: "فضای کارمندان",
+  "add-consultant": "افزودن کارمند",
+  "edit-consultant": "ویرایش کارمند",
   "follow-ups": "پیگیری‌ها",
   "create-followup": "ایجاد پیگیری",
   "edit-followup": "ویرایش پیگیری",
@@ -40,11 +42,17 @@ const PAGE_TITLES: Record<Page, string> = {
   "create-ticket": "ثبت تیکت",
   "property-reports": "گزارش ملک",
   activity: "اعلان‌ها و سوابق",
+  "settings-contract-templates": "تنظیمات قراردادها",
+  "settings-ai": "هوش مصنوعی",
+  "settings-numbering": "شماره‌گذاری پرونده‌ها و اسناد",
   "settings-workspace": "تنظیمات فضای کاری",
   "settings-permissions": "دسترسی‌ها",
   "settings-ranges": "رنج‌ها",
-  "settings-login-options": "گزینه‌های ورود",
+  "settings-notifications": "اعلانات",
+  "settings-login-options": "ورود و پیامک",
+  "manage-property-types": "مدیریت کاربری و نوع ملک",
   "manage-districts": "مدیریت مناطق",
+  "manage-channels": "کانال‌های انتشار و ورودی",
   districts: "مناطق",
   "manage-attributes": "مدیریت ویژگی‌ها",
   "consultant-dashboard": "داشبورد کارشناس",
@@ -63,13 +71,13 @@ const PAGE_TITLES: Record<Page, string> = {
   "crm-inquiry-register": "ثبت درخواست متقاضی",
   "crm-introductions": "معرفی‌ها",
   "crm-viewings": "بازدیدها و تقویم",
-  "crm-contacts": "اشخاص",
-  "crm-pipelines": "کاریز عملیات",
-  "crm-explore": "اکسپلور فایل‌های عرضه",
+  "crm-contacts": "دفتر مخاطبان",
+  "crm-pipelines": "نمای مراحل کار",
+  "crm-explore": "جست‌وجوی فایل‌های عرضه",
   "crm-deals": "معرفی، بازدید و مذاکره",
   "crm-contracts": "قراردادها",
   "crm-finance": "کمیسیون و وجوه",
-  "crm-deal-types": "انواع معامله",
+  "crm-deal-types": "تنظیمات معاملات",
   "crm-reports": "گزارش‌های عملیات",
   "crm-settings": "تنظیمات CRM",
   guide: "راهنمای ساختار",
@@ -120,17 +128,14 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
   if (first === "property-files" || first === "listings" || first === "files") {
     if (parts.length === 1) return route("property-files");
     if (second === "explore" && parts.length === 2) return route("property-files-explore");
-    if (second === "new" && parts.length === 2) {
-      const propertyId = decodeId(query.get("property") || undefined);
-      return route("create-property-file", propertyId ? { preselectedPropertyId: propertyId } : {});
-    }
+    if (second === "new" && parts.length === 2) return route("crm-property-cases");
     const propertyFileId = decodeId(second);
     if (!propertyFileId) return route("property-files");
     if (parts.length === 2) return route("property-file-detail", { propertyFileId });
     if (third === "edit" && parts.length === 3) return route("edit-property-file", { propertyFileId });
     return route("property-files");
   }
-  if (first === "consultants") {
+  if (first === "staff" || first === "consultants") {
     if (parts.length === 1) return route("consultants");
     if (second === "new" && parts.length === 2) return route("add-consultant");
     const consultantId = decodeId(second);
@@ -189,6 +194,7 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
   }
 
   const staticRoutes: Record<string, Page> = {
+    "documents/search": "document-search",
     "my-properties": "my-properties",
     "all-properties": "all-properties",
     "my-property-files": "my-property-files",
@@ -202,12 +208,20 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
     "tasks/new": "create-task",
     "follow-ups/mine": "my-followups",
     activity: "activity",
+    "base-data/contract-templates": "settings-contract-templates",
+    "base-data/deal-types": "crm-deal-types",
+    "settings/contract-templates": "settings-contract-templates",
+    "settings/ai": "settings-ai",
+    "settings/numbering": "settings-numbering",
     "settings/workspace": "settings-workspace",
     "settings/permissions": "settings-permissions",
     "settings/ranges": "settings-ranges",
+    "settings/notifications": "settings-notifications",
     "settings/login-options": "settings-login-options",
     "settings/workflow": "crm-settings",
     "settings/deal-types": "crm-deal-types",
+    "base-data/property-types": "manage-property-types",
+    "base-data/channels": "manage-channels",
     districts: "manage-districts",
     "districts/list": "manage-districts",
     attributes: "manage-attributes",
@@ -237,8 +251,9 @@ export function parseAppLocation(pathname: string, search: string, fallbackPage:
     guide: "guide",
     forgot: "forgot",
   };
-  const staticPage = staticRoutes[parts.join("/")];
-  return staticPage ? route(staticPage) : route(fallbackPage);
+  const staticKey = parts.join("/");
+  const staticPage = Object.prototype.hasOwnProperty.call(staticRoutes, staticKey) ? staticRoutes[staticKey] : undefined;
+  return staticPage ? route(staticPage) : parts.length === 0 ? route(fallbackPage) : route(fallbackPage, { notFound: true });
 }
 
 export function buildAppPath(page: Page, paramId?: string | number): string {
@@ -269,7 +284,7 @@ export function buildAppPath(page: Page, paramId?: string | number): string {
     case "my-property-files":
       return "/app/my-property-files/";
     case "create-property-file":
-      return `/app/property-files/new/${id ? `?property=${encodeURIComponent(id)}` : ""}`;
+      return "/app/crm/property-cases/";
     case "property-file-detail":
       return id ? `/app/property-files/${id}/` : "/app/property-files/";
     case "edit-property-file":
@@ -283,11 +298,11 @@ export function buildAppPath(page: Page, paramId?: string | number): string {
     case "my-tasks":
       return "/app/my-tasks/";
     case "consultants":
-      return id ? `/app/consultants/${id}/` : "/app/consultants/";
+      return id ? `/app/staff/${id}/` : "/app/staff/";
     case "add-consultant":
-      return "/app/consultants/new/";
+      return "/app/staff/new/";
     case "edit-consultant":
-      return id ? `/app/consultants/${id}/edit/` : "/app/consultants/";
+      return id ? `/app/staff/${id}/edit/` : "/app/staff/";
     case "follow-ups":
       return "/app/follow-ups/";
     case "my-followups":
@@ -304,16 +319,30 @@ export function buildAppPath(page: Page, paramId?: string | number): string {
       return id ? `/app/tickets/all/${id}/` : "/app/tickets/all/";
     case "create-ticket":
       return "/app/tickets/new/";
+    case "document-search":
+      return "/app/documents/search/";
     case "activity":
       return "/app/activity/";
+    case "settings-contract-templates":
+      return "/app/base-data/contract-templates/";
+    case "settings-ai":
+      return "/app/settings/ai/";
+    case "settings-numbering":
+      return "/app/settings/numbering/";
     case "settings-workspace":
       return "/app/settings/workspace/";
     case "settings-permissions":
       return "/app/settings/permissions/";
     case "settings-ranges":
       return "/app/settings/ranges/";
+    case "settings-notifications":
+      return "/app/settings/notifications/";
     case "settings-login-options":
       return "/app/settings/login-options/";
+    case "manage-property-types":
+      return "/app/base-data/property-types/";
+    case "manage-channels":
+      return "/app/base-data/channels/";
     case "manage-districts":
       return "/app/districts/";
     case "districts":
@@ -343,7 +372,7 @@ export function buildAppPath(page: Page, paramId?: string | number): string {
     case "crm-introductions":
       return id ? `/app/crm/introductions/?inquiry=${encodeURIComponent(id)}` : "/app/crm/introductions/";
     case "crm-viewings":
-      return "/app/crm/viewings/";
+      return id ? `/app/crm/viewings/?viewing=${encodeURIComponent(id)}` : "/app/crm/viewings/";
     case "crm-contacts":
       return id ? `/app/crm/contacts/${id}/` : "/app/crm/contacts/";
     case "crm-pipelines":
@@ -357,7 +386,7 @@ export function buildAppPath(page: Page, paramId?: string | number): string {
     case "crm-finance":
       return "/app/crm/finance/";
     case "crm-deal-types":
-      return "/app/crm/deal-types/";
+      return "/app/base-data/deal-types/";
     case "crm-reports":
       return "/app/crm/reports/";
     case "crm-settings":

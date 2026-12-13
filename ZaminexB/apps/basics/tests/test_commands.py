@@ -22,7 +22,33 @@ class SeedBasicsTests(TestCase):
         )
         self.assertTrue(PropertyType.objects.filter(name="apartment").exists())
         self.assertTrue(DealType.objects.filter(name="mortgage_rent").exists())
-        self.assertTrue(Attribute.objects.filter(name="rooms", is_core=True).exists())
+        self.assertEqual(
+            dict(DealType.objects.values_list("name", "display_name")),
+            {
+                "sale": "فروش",
+                "mortgage_rent": "رهن و اجاره",
+                "presale": "پیش‌فروش",
+                "partnership": "مشارکت در ساخت",
+            },
+        )
+        self.assertEqual(
+            set(Attribute.objects.filter(is_core=True).values_list("name", flat=True)),
+            {"area"},
+        )
+        self.assertTrue(Attribute.objects.filter(name="rooms", is_core=False, core_field="").exists())
+
+    def test_seed_rerun_repairs_legacy_core_flags_without_force(self):
+        call_command("seed_basics", stdout=io.StringIO())
+        rooms = Attribute.objects.get(name="rooms")
+        rooms.is_core = True
+        rooms.core_field = "rooms"
+        rooms.save(update_fields=["is_core", "core_field"])
+
+        call_command("seed_basics", stdout=io.StringIO())
+
+        rooms.refresh_from_db()
+        self.assertFalse(rooms.is_core)
+        self.assertEqual(rooms.core_field, "")
 
     def test_rooms_reaches_apartment_but_not_land(self):
         call_command("seed_basics", stdout=io.StringIO())
@@ -79,6 +105,31 @@ class SeedBasicsTests(TestCase):
 
         apartment.refresh_from_db()
         self.assertEqual(apartment.display_name, "آپارتمان")
+
+    def test_local_option_and_attribute_link_edits_survive_without_force(self):
+        from apps.basics.models import AttributeOption, PropertyTypeAttribute
+
+        call_command("seed_basics", stdout=io.StringIO())
+        document_type = Attribute.objects.get(name="document_type")
+        option = AttributeOption.objects.get(attribute=document_type, value="single_deed")
+        option.display_name = "عنوان محلی"
+        option.save()
+        apartment = PropertyType.objects.get(name="apartment")
+        link = PropertyTypeAttribute.objects.get(property_type=apartment, attribute=document_type)
+        link.is_active = False
+        link.save()
+
+        call_command("seed_basics", stdout=io.StringIO())
+        option.refresh_from_db()
+        link.refresh_from_db()
+        self.assertEqual(option.display_name, "عنوان محلی")
+        self.assertFalse(link.is_active)
+
+        call_command("seed_basics", "--force", stdout=io.StringIO())
+        option.refresh_from_db()
+        link.refresh_from_db()
+        self.assertEqual(option.display_name, "تک برگ")
+        self.assertTrue(link.is_active)
 
 
 class LinkPropertiesTests(TestCase):

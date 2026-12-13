@@ -13,17 +13,17 @@ import { PageHeader } from "./ui/PageHeader";
 import { EmptyState } from "./ui/EmptyState";
 import { toast } from "../lib/utils";
 import { createPortal } from "react-dom";
-function BulkActionBar({ count, onArchive, onDelete, onClear }: { count: number; onArchive: () => void; onDelete: () => void; onClear: () => void }) {
+function BulkActionBar({ count, onArchive, onDelete, onClear, canArchive=true, canDelete=true, showExport=true }: { count: number; onArchive: () => void; onDelete: () => void; onClear: () => void; canArchive?: boolean; canDelete?: boolean; showExport?: boolean }) {
   if (count === 0) return null;
   return (
     <div className="flex items-center gap-3 px-4 py-2.5 bg-primary text-primary-foreground rounded-xl shadow-lg text-sm">
       <span className="font-semibold">{count} مورد انتخاب شد</span>
       <div className="flex items-center gap-2 mr-2">
-        <Btn variant="secondary" size="xs" onClick={onArchive} className="!bg-white/15 !text-white !border-white/20 hover:!bg-white/25"><Archive size={12} />بایگانی</Btn>
-        <Btn variant="secondary" size="xs" onClick={onDelete} className="!bg-white/15 !text-white !border-white/20 hover:!bg-white/25"><Trash2 size={12} />حذف</Btn>
-        <Btn variant="secondary" size="xs" onClick={() => toast({ type: "success", message: "خروجی گرفته شد." })} className="!bg-white/15 !text-white !border-white/20 hover:!bg-white/25"><Download size={12} />خروجی</Btn>
+        {canArchive && <Btn variant="secondary" size="xs" onClick={onArchive} className="!bg-white/15 !text-white !border-white/20 hover:!bg-white/25"><Archive size="1rem" />بایگانی</Btn>}
+        {canDelete && <Btn variant="secondary" size="xs" onClick={onDelete} className="!bg-white/15 !text-white !border-white/20 hover:!bg-white/25"><Trash2 size="1rem" />حذف</Btn>}
+        {showExport && <Btn variant="secondary" size="xs" onClick={() => toast({ type: "success", message: "خروجی گرفته شد." })} className="!bg-white/15 !text-white !border-white/20 hover:!bg-white/25"><Download size="1rem" />خروجی</Btn>}
       </div>
-      <button onClick={onClear} className="mr-auto text-white/60 hover:text-white"><X size={14} /></button>
+      <button onClick={onClear} className="mr-auto text-white/60 hover:text-white"><X size="1rem" /></button>
     </div>
   );
 }

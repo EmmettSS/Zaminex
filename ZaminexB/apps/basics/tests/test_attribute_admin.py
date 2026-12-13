@@ -1,3 +1,4 @@
+from apps.common.testing import enter_private_crm
 import io
 
 from django.contrib.auth import get_user_model
@@ -32,7 +33,9 @@ class AttributeCreationTests(TestCase):
         )
 
     def setUp(self):
+        enter_private_crm(self.client)
         self.client.force_login(self.admin)
+        enter_private_crm(self.client)
 
     def test_the_system_key_is_derived_from_the_label(self):
         response = self.client.post(
@@ -84,6 +87,7 @@ class AttributeCreationTests(TestCase):
 
     def test_a_consultant_cannot_create_an_attribute(self):
         self.client.force_login(self.agent)
+        enter_private_crm(self.client)
         response = self.client.post(
             "/basics/api/attributes/",
             {"displayName": "نفوذ", "dataType": "text"},
@@ -154,7 +158,9 @@ class AttributeOptionTests(TestCase):
         )
 
     def setUp(self):
+        enter_private_crm(self.client)
         self.client.force_login(self.admin)
+        enter_private_crm(self.client)
 
     def _add(self, label):
         return self.client.post(
@@ -211,6 +217,7 @@ class AttributeOptionTests(TestCase):
     def test_a_consultant_cannot_change_options(self):
         option_id = self._add("سنگ").json()["id"]
         self.client.force_login(self.agent)
+        enter_private_crm(self.client)
 
         self.assertEqual(self._add("آجر").status_code, 403)
         self.assertEqual(
@@ -238,7 +245,9 @@ class BindingPanelTests(CacheClearingMixin, TestCase):
         )
 
     def setUp(self):
+        enter_private_crm(self.client)
         self.client.force_login(self.admin)
+        enter_private_crm(self.client)
 
     def test_binding_then_reading_it_back(self):
         response = self.client.post(
@@ -487,10 +496,12 @@ class AttributeListingTests(TestCase):
         )
 
     def setUp(self):
+        enter_private_crm(self.client)
         self.client.force_login(self.admin)
+        enter_private_crm(self.client)
 
     def test_all_shows_deactivated_attributes_too(self):
-        attribute = Attribute.objects.filter(is_core=False).first()
+        attribute = Attribute.objects.filter(is_core=False, entity=Attribute.Entity.PROPERTY).first()
         attribute.is_active = False
         attribute.save()
 
@@ -526,7 +537,9 @@ class AttributeDeleteTests(CacheClearingMixin, TestCase):
         cls.sale = DealType.objects.get(name="sale")
 
     def setUp(self):
+        enter_private_crm(self.client)
         self.client.force_login(self.admin)
+        enter_private_crm(self.client)
 
     def test_core_attribute_delete_is_refused(self):
         core = Attribute.objects.filter(is_core=True).first()
@@ -615,7 +628,9 @@ class AttributeAddThenListTests(CacheClearingMixin, TestCase):
         )
 
     def setUp(self):
+        enter_private_crm(self.client)
         self.client.force_login(self.admin)
+        enter_private_crm(self.client)
 
     def test_created_attribute_id_is_present_in_the_all_list(self):
         created = self.client.post(

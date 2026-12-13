@@ -20,7 +20,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import has_permission
+from apps.accounts.permissions import has_permission, user_is_general_manager
 from apps.accounts.scoping import team_user_ids, user_is_admin
 from apps.activity.activity import log_activity
 from apps.listings.models import PropertyFile
@@ -73,16 +73,27 @@ logger = logging.getLogger(__name__)
 TICKET_UNREAD_POLL_TTL = 10
 
 
-def cached_ticket_unread_count(user) -> int:
+def cached_ticket_unread_count(user, *, fresh=False) -> int:
     from apps.common import cache_utils
 
     key = cache_utils.make_key("poll", "ticket-unread", user.pk)
     cached = cache_utils.cache_get(key)
-    if isinstance(cached, int):
+    if not fresh and isinstance(cached, int):
         return cached
     count = user.ticket_participations.filter(is_read=False).count()
     cache_utils.cache_set(key, count, TICKET_UNREAD_POLL_TTL)
     return count
+
+
+class TicketPermission(permissions.IsAuthenticated):
+    def has_permission(self, request, view):
+        if not super().has_permission(request, view):
+            return False
+        if getattr(view, "action", None) == "create":
+            return has_permission(request.user, "ticket.create")
+        if isinstance(view, (TicketMetaView, TicketSubjectOptionsView, TicketRecipientOptionsView)):
+            return any(has_permission(request.user, code) for code in ("ticket.view", "ticket.create"))
+        return has_permission(request.user, "ticket.view")
 
 
 class PublicPropertyFileInquiryView(APIView):
@@ -120,7 +131,7 @@ class PublicPropertyFileInquiryView(APIView):
             recipient = active_recipient_queryset().filter(pk=recipient.pk).first()
         if recipient is None:
             recipient = active_recipient_queryset(request.user).filter(
-                groups__name="GENERAL_MANAGER"
+                groups__name__in=["SYSTEM_MANAGER", "GENERAL_MANAGER", "INTERNAL_MANAGER"]
             ).first()
         if recipient is None:
             return Response(
@@ -175,7 +186,7 @@ class PublicPropertyFileInquiryView(APIView):
 
 
 class TicketViewSet(viewsets.ModelViewSet):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [TicketPermission]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
     pagination_class = StandardResultsSetPagination
     filter_backends = [filters.OrderingFilter]
@@ -409,7 +420,7 @@ class TicketViewSet(viewsets.ModelViewSet):
 
     @staticmethod
     def _visible_reply_count_q(user, *, positive: bool):
-        if user_is_admin(user):
+        if user_is_general_manager(user):
             return Q(reply_count__gt=0) if positive else Q(reply_count=0)
 
         if has_permission(user, "ticket.view_all"):
@@ -539,7 +550,7 @@ class TicketViewSet(viewsets.ModelViewSet):
         return self._update_metadata(request, *args, **kwargs)
 
     def _update_metadata(self, request, *args, **kwargs):
-        if getattr(request.user, "role", "") != "ADMIN":
+        if not user_is_general_manager(request.user):
             raise PermissionDenied(
                 "فقط مدیران می‌توانند اطلاعات مدیریتی تیکت را ویرایش کنند."
             )
@@ -660,7 +671,7 @@ class TicketViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"], url_path="unread-count")
     def unread_count(self, request):
-        return Response({"count": cached_ticket_unread_count(request.user)})
+        return Response({"count": cached_ticket_unread_count(request.user, fresh=request.query_params.get("fresh") == "1")})
 
     @action(detail=False, methods=["get"])
     def export(self, request):
@@ -744,7 +755,7 @@ class TicketViewSet(viewsets.ModelViewSet):
 
 
 class TicketMetaView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [TicketPermission]
 
     def get(self, request):
         return Response(
@@ -775,7 +786,7 @@ class TicketMetaView(APIView):
 
 
 class TicketSubjectOptionsView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [TicketPermission]
 
     def get(self, request):
         subject_type = (
@@ -790,7 +801,7 @@ class TicketSubjectOptionsView(APIView):
         if (
             subject_type == TicketSubject.PROPERTY
             and getattr(request.user, "role", "")
-            not in {"ADMIN", "RANGE_MANAGER"}
+            not in {"ADMIN", "GENERAL_MANAGER", "INTERNAL_MANAGER", "RANGE_MANAGER"}
         ):
             return Response(
                 {"detail": "تیکت مرتبط با ملک فقط برای مدیران در دسترس است."},
@@ -886,10 +897,10 @@ class TicketSubjectOptionsView(APIView):
 
 
 class TicketRecipientOptionsView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [TicketPermission]
 
     def get(self, request):
-        is_admin = user_is_admin(request.user)
+        is_admin = user_is_general_manager(request.user)
         include_self = (
             request.query_params.get("includeSelf") in {"true", "1", "yes"} and is_admin
         )
@@ -898,7 +909,7 @@ class TicketRecipientOptionsView(APIView):
             and is_admin
         )
         if include_inactive:
-            queryset = User.objects.filter(groups__name__in=["GENERAL_MANAGER", "AGENT", "RANGE_MANAGER"])
+            queryset = User.objects.filter(groups__name__in=["SYSTEM_MANAGER", "GENERAL_MANAGER", "INTERNAL_MANAGER", "AGENT", "RANGE_MANAGER"])
             if not include_self:
                 queryset = queryset.exclude(pk=request.user.pk)
             queryset = queryset.select_related(
@@ -910,7 +921,7 @@ class TicketRecipientOptionsView(APIView):
             from apps.accounts.scoping import team_user_ids
 
             ids = team_user_ids(request.user) or set()
-            queryset = queryset.filter(Q(pk__in=ids) | Q(groups__name="GENERAL_MANAGER"))
+            queryset = queryset.filter(Q(pk__in=ids) | Q(groups__name__in=["SYSTEM_MANAGER", "GENERAL_MANAGER", "INTERNAL_MANAGER"]))
         q = (request.query_params.get("q") or "").strip()
         if q:
             queryset = queryset.filter(
@@ -927,14 +938,14 @@ class TicketRecipientOptionsView(APIView):
 
 
 class TicketUnreadCountView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [TicketPermission]
 
     def get(self, request):
-        return Response({"count": cached_ticket_unread_count(request.user)})
+        return Response({"count": cached_ticket_unread_count(request.user, fresh=request.query_params.get("fresh") == "1")})
 
 
 class TicketAttachmentDownloadView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [TicketPermission]
 
     def get(self, request, pk):
         from .models import TicketAttachment

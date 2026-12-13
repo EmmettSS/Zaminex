@@ -1,3 +1,4 @@
+import { userRoleLabel } from "../../../shared/lib/permissions";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
 import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV } from "../../../shared/lib/types";
@@ -17,7 +18,6 @@ import { Pagination } from "../../../shared/components/Pagination";
 import { BulkActionBar } from "../../../shared/components/BulkActionBar";
 import { PropertyCombobox } from "../../../shared/components/ui/PropertyCombobox";
 import { ConsultantCombobox } from "../../../shared/components/ui/ConsultantCombobox";
-import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox";
 import { MultiPropertyCombobox } from "../../../shared/components/ui/MultiPropertyCombobox";
 import { MultiConsultantCombobox } from "../../../shared/components/ui/MultiConsultantCombobox";
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
@@ -48,14 +48,40 @@ function EditConsultantPage({
     fullName: consultant?.full_name || "",
     email: consultant?.user?.email || "",
     phone: consultant?.mobile || "",
-    branch: consultant?.branch || "",
+    branch: "شعبه اصلی",
     notes: (consultant as any)?.notes || "",
   });
+
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const canSetPassword = Boolean(consultant?.can_set_password);
+  useEffect(() => {
+    setNewPassword(""); setConfirmPassword("");
+  }, [consultant?.id]);
+  const handleSetPassword = async () => {
+    if (!consultant || !canSetPassword || passwordBusy) return;
+    if (newPassword.length < 8 || newPassword !== confirmPassword) {
+      toast({ type: "error", message: "رمز باید حداقل ۸ کاراکتر و با تکرار آن یکسان باشد." });
+      return;
+    }
+    setPasswordBusy(true);
+    try {
+      const response = await apiFetch(`/accounts/staff/${consultant.id}/set-password/`, {
+        method: "POST", body: JSON.stringify({new_password: newPassword, confirm_password: confirmPassword}),
+      });
+      const data = await readJson(response);
+      if (!response.ok) { toast({ type: "error", message: apiErrorMessage(data, "تغییر رمز انجام نشد.") }); return; }
+      setNewPassword(""); setConfirmPassword("");
+      toast({ type: "success", message: "رمز تغییر کرد. کارمند باید با رمز جدید دوباره وارد شود." });
+    } catch { toast({ type: "error", message: "ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید." }); }
+    finally { setPasswordBusy(false); }
+  };
 
   const [profileImage, setProfileImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(consultant?.profile_image || null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { roles } = useAssignableRoles(getCsrfToken());
+  const { roles } = useAssignableRoles(getCsrfToken(), role === "admin");
   const roleOf = (item: ConsultantItem | undefined) =>
     item?.extra_roles?.[0] || item?.user?.role || "AGENT";
   const [roleCode, setRoleCode] = useState(roleOf(consultant));
@@ -68,7 +94,7 @@ function EditConsultantPage({
         fullName: consultant.full_name || "",
         email: consultant.user?.email || "",
         phone: consultant.mobile || "",
-        branch: consultant.branch || "",
+        branch: "شعبه اصلی",
         notes: (consultant as any)?.notes || "",
       });
       setImagePreview(consultant.profile_image || null);
@@ -116,6 +142,9 @@ function EditConsultantPage({
 
     const result = await onSubmit(String(consultant.id), payload);
     if (result?.ok) {
+      const savedRole = result.data?.extra_roles?.[0] || result.data?.user?.role || roleCode;
+      const roleName = roleSelectOptions(roles, true).find((option) => option.value === savedRole)?.label || userRoleLabel(savedRole);
+      toast({ type: "success", message: `${roleName} با موفقیت ویرایش شد.` });
       navigate("consultants");
     }
   };
@@ -128,15 +157,15 @@ function EditConsultantPage({
     <div className="mx-auto max-w-2xl p-6">
       <div className="mb-6 flex items-center gap-1.5 text-xs text-muted-foreground">
         <button onClick={() => navigate("consultants")} className="hover:text-foreground">
-          کارشناسان
+          کارمندان
         </button>
-        <ChevronRight size={12} />
-        <span className="font-medium text-foreground">ویرایش کارشناس</span>
+        <ChevronRight size="1rem" />
+        <span className="font-medium text-foreground">ویرایش کارمند</span>
       </div>
 
       <Card className="space-y-5 p-6">
         <div>
-          <h2 className="text-base font-semibold">ویرایش حساب کارشناس</h2>
+          <h2 className="text-base font-semibold">ویرایش حساب کارمند</h2>
           <p className="mt-1 text-xs text-muted-foreground">
             اطلاعات پروفایل و حساب کاربری {consultant.full_name} را ویرایش کنید.
           </p>
@@ -148,24 +177,24 @@ function EditConsultantPage({
           </div>
         ) : null}
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-5">
           <Input label="نام" value={form.firstName} onChange={(v) => set("firstName", v)} required />
           <Input label="نام خانوادگی" value={form.lastName} onChange={(v) => set("lastName", v)} required />
           <Input label="نام کامل" value={form.fullName} onChange={(v) => set("fullName", v)} />
           <Input label="آدرس ایمیل" type="email" value={form.email} onChange={(v) => set("email", v)} />
           <Input label="تلفن" value={form.phone} onChange={(v) => set("phone", v)} />
-          <SelectField
+          {role === "admin" && <SelectField
             label="نقش"
             value={roleCode}
             onChange={setRoleCode}
             options={roleSelectOptions(roles, role === "admin")}
             required
-          />
-          <DistrictCombobox
+          />}
+          <SelectField
             label="شعبه"
             value={form.branch}
             onChange={(v) => set("branch", v)}
-            districtsList={districtsList}
+            options={[{ label: "شعبه اصلی", value: "شعبه اصلی" }]}
             required
           />
           <Input label="یادداشت" value={form.notes} onChange={(v) => set("notes", v)} />
@@ -191,12 +220,12 @@ function EditConsultantPage({
                     }}
                     className="absolute -top-1 -right-1 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600 transition-colors"
                   >
-                    <X size={12} />
+                    <X size="1rem" />
                   </button>
                 </div>
               ) : (
                 <div className="w-24 h-24 rounded-full bg-secondary border-2 border-dashed border-border flex items-center justify-center">
-                  <User size={32} className="text-muted-foreground" />
+                  <User size="2rem" className="text-muted-foreground" />
                 </div>
               )}
             </div>
@@ -219,7 +248,7 @@ function EditConsultantPage({
                     }
                   }}
                 />
-                <Upload size={20} className="text-muted-foreground mx-auto mb-2" />
+                <Upload size="1.25rem" className="text-muted-foreground mx-auto mb-2" />
                 <p className="text-sm font-medium text-foreground mb-1">
                   {imagePreview ? "تغییر تصویر" : "انتخاب تصویر"}
                 </p>
@@ -231,12 +260,24 @@ function EditConsultantPage({
           </div>
         </div>
 
+        {canSetPassword && <section className="space-y-3 border-t border-border pt-5" aria-label="تنظیم رمز کارمند">
+          <h3 className="text-sm font-semibold">تنظیم رمز جدید</h3>
+          <p className="text-xs text-muted-foreground">به رمز فعلی نیاز نیست. این کار جدا از ذخیره اطلاعات است و کارمند باید دوباره وارد شود.</p>
+          <div className="grid grid-cols-2 gap-4">
+            <Input label="رمز جدید" type="password" value={newPassword} onChange={setNewPassword} />
+            <Input label="تکرار رمز جدید" type="password" value={confirmPassword} onChange={setConfirmPassword} />
+          </div>
+          <Btn variant="secondary" onClick={handleSetPassword} disabled={passwordBusy}>
+            {passwordBusy ? "در حال تغییر رمز…" : "تنظیم رمز جدید"}
+          </Btn>
+        </section>}
+
         <div className="flex justify-end gap-2 pt-2">
           <Btn variant="secondary" onClick={() => navigate("consultants")}>
             انصراف
           </Btn>
           <Btn variant="primary" onClick={handleSubmit} disabled={isSubmitting}>
-            <Check size={13} />
+            <Check size="1rem" />
             {isSubmitting ? "در حال ذخیره…" : "ذخیره تغییرات"}
           </Btn>
         </div>

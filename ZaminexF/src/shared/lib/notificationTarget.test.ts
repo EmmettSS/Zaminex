@@ -1,9 +1,19 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { resolveNotificationTarget } from "./notificationTarget";
+import { resolveNotificationTarget, notificationTargetLabel } from "./notificationTarget";
 
 describe("notification targets", () => {
+  it('uses the explicit supply subject before unrelated task/property aliases', () => {
+    const target = resolveNotificationTarget({type:'task_assigned',metadata:{subject_type:'PROPERTY_FILE',subject_id:47,propertyFileId:99,taskId:3}});
+    expect(target).toEqual({kind:'propertyFile',id:'47'});
+    expect(notificationTargetLabel(target)).toBe('مشاهده فایل عرضه');
+    expect(resolveNotificationTarget({metadata:{subject_type:'PROPERTY_FILE',subject_id:'bad',propertyFileId:99}})).toEqual({kind:'none'});
+    expect(resolveNotificationTarget({metadata:{subject_type:'PROPERTY',subject_id:12,propertyId:99}})).toEqual({kind:'property',id:'12'});
+  });
+  it('labels followup and appraisal destinations separately', () => {
+    expect(notificationTargetLabel(resolveNotificationTarget({metadata:{subject_type:'FOLLOWUP',subject_id:7}}))).toBe('مشاهده پیگیری');
+    expect(notificationTargetLabel(resolveNotificationTarget({metadata:{subject_type:'PROPERTY_CASE',subject_id:7}}))).toBe('مشاهده پرونده ثبت ملک');
+    expect(notificationTargetLabel({kind:'none'})).toBeNull();
+  });
   it.each(["property_file_pending_review", "property_file_approved", "property_file_rejected"])(
     "opens the propertyFile for %s even when property and ticket IDs exist",
     (type) => {
@@ -74,14 +84,12 @@ describe("notification targets", () => {
     expect(resolveNotificationTarget(notification)).toEqual({ kind: "propertyFile", id: "12" });
   });
 
-  it("wires drawer clicks through the resolver without changing read markers", () => {
-    const drawer = readFileSync(path.resolve(process.cwd(), "src/shared/components/NotifDrawer.tsx"), "utf8");
-    expect(drawer).toContain("const target = resolveNotificationTarget(n)");
-    expect(drawer).toContain("onOpenPropertyFile(target.id)");
-    expect(drawer).toContain("onOpenProperty(target.id)");
-    expect(drawer).toContain("onOpenTicket(target.id, target.folder)");
-    expect(drawer).toContain("void handleMarkRead(n.id)");
-    expect(drawer).toContain("!n.isRead");
-    expect(drawer).not.toContain("const propertyId = n.metadata");
-  });
+  // Drawer navigation and read-state behavior are exercised in NotifDrawer.runtime.test.tsx.
+});
+
+it('opens supply work in the exact property supply tab before the generic case target', async () => {
+ const {resolveTaskTarget,workTargetPath}=await import('./notificationTarget');
+ const target=resolveTaskTarget({propertyId:9,propertyCaseId:27,supplyFileId:43});
+ expect(target).toEqual({page:'property-detail',id:'9',search:'tab=supplies&listing=43'});
+ expect(workTargetPath(target!)).toBe('/app/properties/9/?tab=supplies&listing=43');
 });

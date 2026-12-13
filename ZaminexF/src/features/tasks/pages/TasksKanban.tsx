@@ -1,3 +1,11 @@
+import {resolveTaskTarget, workTargetPath, openWorkPath} from "../../../shared/lib/notificationTarget";
+import { TaskCreator } from "../../../shared/components/TaskCreator";
+import { taskTiming } from "../../../shared/lib/taskDeadline";
+import { TaskDeadline } from "../../../shared/components/TaskDeadline";
+import { JalaliDateTimeInput } from "../../../shared/components/ui/JalaliDateTimeInput";
+import { UnifiedSelect } from "../../../shared/components/ui/UnifiedSelect";
+import { WorkspaceDialog } from "../../../shared/components/WorkspaceDialog";
+import { TaskRelatedLink } from "../../../shared/components/TaskRelatedLink";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
 import { fuzzyFilter, fuzzyMatch } from "../../../shared/lib/fuzzySearch";
@@ -32,6 +40,7 @@ import { usePermissions } from "../../../shared/lib/permissions";
 import { formatJalali } from "../../../shared/lib/jdate";
 function TasksKanban({
   tasks,
+  scope = "mine",
   loading,
   consultants,
   properties,
@@ -46,6 +55,7 @@ function TasksKanban({
   onCreateDismiss,
 }: {
   tasks: any[];
+  scope?: "mine" | "team";
   loading: boolean;
   consultants: any[];
   properties: Property[];
@@ -61,7 +71,7 @@ function TasksKanban({
 }) {
   const { can } = usePermissions();
   const canManageTasks = can("task.manage");
-  const isStaff = role !== "consultant";
+  const isStaff = scope === "team";
   const [createOpen, setCreateOpen] = useState(initialCreateOpen && canManageTasks);
   const closeCreate = () => {
     setCreateOpen(false);
@@ -125,7 +135,7 @@ function TasksKanban({
       if (taskFilters.properties.length > 0 && !taskFilters.properties.includes(String(t.propertyId || ""))) return false;
       if (taskFilters.taskTypes.length > 0 && !taskFilters.taskTypes.includes(t.task_type)) return false;
       if (taskFilters.completionStatus === "completed" && t.status !== "COMPLETED") return false;
-      if (taskFilters.completionStatus === "open" && t.status === "COMPLETED") return false;
+      if (taskFilters.completionStatus === "open" && !["PENDING", "IN_PROGRESS"].includes(t.status)) return false;
       if (taskFilters.dueDateFrom && t.due && t.due < taskFilters.dueDateFrom) return false;
       if (taskFilters.dueDateTo && t.due && t.due > taskFilters.dueDateTo) return false;
       return true;
@@ -141,16 +151,16 @@ function TasksKanban({
   const move = async (tid: string, status: string) => { 
     try {
       await onStatusChange(tid, status);
-      toast({ type: "success", message: `وظیفه به ${status} منتقل شد.` });
+      toast({ type: "success", message: `وظیفه به ${toPersianTaskStatus(status)} منتقل شد.` });
     } catch (err: any) {
       toast({ type: "error", message: err?.message || "خطا در تغییر وضعیت" });
     }
   };
   const taskActions = (t: any) => [
-    { label: "مشاهده و ویرایش", icon: <Edit2 size={12} />, onClick: () => setSelectedTask(t) },
-    { label: "تکمیل سریع", icon: <Check size={12} />, onClick: () => move(String(t.id), "COMPLETED") },
+    { label: "مشاهده و ویرایش", icon: <Edit2 size="1rem" />, onClick: () => setSelectedTask(t) },
+    ...(!t.followupId ? [{ label: "تکمیل سریع", icon: <Check size="1rem" />, onClick: () => move(String(t.id), "COMPLETED") }] : []),
     ...(canManageTasks
-      ? [{ label: "حذف", icon: <Trash2 size={12} />, onClick: () => setConfirmDeleteTask(String(t.id)), danger: true }]
+      ? [{ label: "حذف", icon: <Trash2 size="1rem" />, onClick: () => setConfirmDeleteTask(String(t.id)), danger: true }]
       : []),
   ];
 
@@ -166,12 +176,7 @@ function TasksKanban({
     }
   };
 
-  const assigneeProperties = useMemo(() => {
-    if (!newTask.assignee) return properties;
-    return properties.filter(
-      (p) => String(p.consultantId ?? p.consultant ?? "") === String(newTask.assignee)
-    );
-  }, [properties, newTask.assignee]);
+  const assigneeProperties = properties;
 
   const handleCreate = async () => {
     if (!newTask.title.trim()) {
@@ -179,7 +184,7 @@ function TasksKanban({
       return;
     }
     if (!newTask.due) {
-      toast({ type: "error", message: "تاریخ سررسید الزامی است." });
+      toast({ type: "error", message: "تاریخ و ساعت سررسید الزامی است." });
       return;
     }
     if (!newTask.assignee) {
@@ -194,7 +199,7 @@ function TasksKanban({
         taskType: newTask.taskType,
         assignee: newTask.assignee,
         propertyId: newTask.propertyId || null,
-        due: newTask.due,
+        dueAt: newTask.due,
         status: newTask.status,
       });
       setCreateOpen(false);
@@ -210,7 +215,7 @@ function TasksKanban({
     <div className="p-6 h-full flex flex-col">
       <div className="flex items-center gap-2 mb-5">
         <div className="flex-1">
-          <h1 className="text-xl font-bold">{isStaff ? "مدیریت وظایف" : "تخته وظایف من"}</h1>
+          <h1 className="text-page-title font-bold">{isStaff ? "مدیریت وظایف" : "تخته وظایف من"}</h1>
           <p className="text-sm text-muted-foreground">
             {filtered.length.toLocaleString("fa-IR")} {isStaff ? "وظیفه در تیم" : "وظیفه واگذارشده به شما"}
           </p>
@@ -218,14 +223,14 @@ function TasksKanban({
 
         <div className="relative flex-1 max-w-sm">
           <Search
-            size={14}
+            size="1rem"
             className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
           />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="جستجوی وظایف…"
-            className="w-full pl-10 pr-3 py-2 text-sm rounded-xl border border-border bg-card outline-none focus:ring-2 focus:ring-ring"
+            className="w-full pl-10 pr-3 py-2 text-sm rounded-xl border border-input bg-input-background outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
 
@@ -235,7 +240,7 @@ function TasksKanban({
           onClick={() => setShowFilter(!showFilter)}
           className={hasActiveFilter || search ? "!border-primary !text-primary !bg-primary/5" : ""}
         >
-          <SlidersHorizontal size={13} />
+          <SlidersHorizontal size="1rem" />
           فیلتر
           {hasActiveFilter && (
             <span className="w-4 h-4 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">
@@ -254,7 +259,7 @@ function TasksKanban({
           <button
             type="button"
             onClick={clearFilters}
-            className="px-2.5 py-1 text-[10px] rounded-lg border text-red-500 dark:text-red-300 border-red-200 dark:border-red-500/35 bg-red-200 dark:bg-red-500/26 hover:bg-secondary hover:text-foreground transition-colors"
+            className="px-2.5 py-1 text-[0.875rem] rounded-lg border text-red-500 dark:text-red-300 border-red-200 dark:border-red-500/35 bg-red-200 dark:bg-red-500/26 hover:bg-secondary hover:text-foreground transition-colors"
           >
             پاک کردن فیلترها
           </button>
@@ -262,7 +267,7 @@ function TasksKanban({
 
         {canManageTasks && (
           <Btn variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus size={13} />
+            <Plus size="1rem" />
             وظیفه جدید
           </Btn>
         )}
@@ -276,38 +281,38 @@ function TasksKanban({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
             <div>
-              <label className="block text-[10px] font-medium text-muted-foreground mb-1">وضعیت</label>
-              <select 
+              <label className="block text-[0.875rem] font-medium text-muted-foreground mb-1">وضعیت</label>
+              <UnifiedSelect 
                 value={taskFilters.statuses[0] || ""} 
                 onChange={(e) => setTaskFilters(p => ({ ...p, statuses: e.target.value ? [e.target.value] : [] }))}
-                className="w-full px-3 py-1.5 rounded-xl border border-border bg-card text-xs outline-none focus:ring-1 focus:ring-primary"
+                className="w-full px-3 py-1.5 rounded-xl border border-input bg-input-background text-xs outline-none focus:ring-1 focus:ring-primary"
               >
                 <option value="">همه وضعیت‌ها</option>
                 <option value="PENDING">در انتظار انجام</option>
                 <option value="IN_PROGRESS">در حال انجام</option>
                 <option value="COMPLETED">تکمیل‌شده</option>
                 <option value="CANCELLED">لغوشده</option>
-              </select>
+              </UnifiedSelect>
             </div>
 
             <div>
-              <label className="block text-[10px] font-medium text-muted-foreground mb-1">اولویت</label>
-              <select 
+              <label className="block text-[0.875rem] font-medium text-muted-foreground mb-1">اولویت</label>
+              <UnifiedSelect 
                 value={taskFilters.priorities[0] || ""} 
                 onChange={(e) => setTaskFilters(p => ({ ...p, priorities: e.target.value ? [e.target.value] : [] }))}
-                className="w-full px-3 py-1.5 rounded-xl border border-border bg-card text-xs outline-none focus:ring-1 focus:ring-primary"
+                className="w-full px-3 py-1.5 rounded-xl border border-input bg-input-background text-xs outline-none focus:ring-1 focus:ring-primary"
               >
                 <option value="">همه اولویت‌ها</option>
                 <option value="LOW">اولویت کم</option>
                 <option value="MEDIUM">اولویت عادی</option>
                 <option value="HIGH">اولویت بالا</option>
                 <option value="URGENT">اولویت فوری</option>
-              </select>
+              </UnifiedSelect>
             </div>
 
             {isStaff && (
               <div>
-                <label className="block text-[10px] font-medium text-muted-foreground mb-1">مسئول</label>
+                <label className="block text-[0.875rem] font-medium text-muted-foreground mb-1">مسئول</label>
                 <MultiConsultantCombobox
                   values={taskFilters.assignees || []}
                   onChange={(selectedIds) => setTaskFilters((p) => ({ ...p, assignees: selectedIds }))}
@@ -317,7 +322,7 @@ function TasksKanban({
             )}
 
             <div>
-              <label className="block text-[10px] font-medium text-muted-foreground mb-1">ملک مرتبط</label>
+              <label className="block text-[0.875rem] font-medium text-muted-foreground mb-1">ملک مرتبط</label>
               <MultiPropertyCombobox
                 values={taskFilters.properties}
                 onChange={(selectedIds) => setTaskFilters((p) => ({ ...p, properties: selectedIds }))}
@@ -326,37 +331,37 @@ function TasksKanban({
             </div>
 
             <div>
-              <label className="block text-[10px] font-medium text-muted-foreground mb-1">نوع وظیفه</label>
-              <select 
+              <label className="block text-[0.875rem] font-medium text-muted-foreground mb-1">نوع وظیفه</label>
+              <UnifiedSelect 
                 value={taskFilters.taskTypes[0] || ""} 
                 onChange={(e) => setTaskFilters(p => ({ ...p, taskTypes: e.target.value ? [e.target.value] : [] }))}
-                className="w-full px-3 py-1.5 rounded-xl border border-border bg-card text-xs outline-none focus:ring-1 focus:ring-primary"
+                className="w-full px-3 py-1.5 rounded-xl border border-input bg-input-background text-xs outline-none focus:ring-1 focus:ring-primary"
               >
                 <option value="">همه انواع</option>
                 {taskTypesList.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
-              </select>
+              </UnifiedSelect>
             </div>
 
             <div>
-              <label className="block text-[10px] font-medium text-muted-foreground mb-1">وضعیت تکمیل</label>
-              <select 
+              <label className="block text-[0.875rem] font-medium text-muted-foreground mb-1">وضعیت تکمیل</label>
+              <UnifiedSelect 
                 value={taskFilters.completionStatus} 
                 onChange={(e) => setTaskFilters(p => ({ ...p, completionStatus: e.target.value }))}
-                className="w-full px-3 py-1.5 rounded-xl border border-border bg-card text-xs outline-none focus:ring-1 focus:ring-primary"
+                className="w-full px-3 py-1.5 rounded-xl border border-input bg-input-background text-xs outline-none focus:ring-1 focus:ring-primary"
               >
                 <option value="">همه وظایف</option>
                 <option value="open">وظایف باز</option>
                 <option value="completed">وظایف تکمیل‌شده</option>
-              </select>
+              </UnifiedSelect>
             </div>
 
             <div>
-              <label className="block text-[10px] font-medium text-muted-foreground mb-1">از تاریخ</label>
+              <label className="block text-[0.875rem] font-medium text-muted-foreground mb-1">از تاریخ</label>
               <JalaliDateInput value={taskFilters.dueDateFrom} onChange={(v) => setTaskFilters(p => ({ ...p, dueDateFrom: v }))} />
             </div>
 
             <div>
-              <label className="block text-[10px] font-medium text-muted-foreground mb-1">تا تاریخ</label>
+              <label className="block text-[0.875rem] font-medium text-muted-foreground mb-1">تا تاریخ</label>
               <JalaliDateInput value={taskFilters.dueDateTo} onChange={(v) => setTaskFilters(p => ({ ...p, dueDateTo: v }))} />
             </div>
           </div>
@@ -364,8 +369,10 @@ function TasksKanban({
       )}
 
       <div className="flex gap-1 mb-5 flex-wrap">
-        {cols.map((c) => { const count = filtered.filter((t) => t.status === c.id).length; return (<span key={c.id} className="flex items-center gap-1 px-2.5 py-1 bg-card border border-border rounded-full text-xs"><TaskStatusIcon status={c.id} size={14} />{c.label}: <strong>{count.toLocaleString("fa-IR")}</strong></span>); })}
-        {hasActiveFilter && <span className="flex items-center gap-1 px-2.5 py-1 bg-primary/10 border border-primary/20 rounded-full text-xs text-primary font-medium"><SlidersHorizontal size={10} />فیلتر فعال — {filtered.length.toLocaleString("fa-IR")} نتیجه</span>}
+        {cols.map((c) => { const count = filtered.filter((t) => t.status === c.id).length; return (<span key={c.id} className="flex items-center gap-1 px-2.5 py-1 bg-card border border-border rounded-full text-xs"><TaskStatusIcon status={c.id} size="1rem" />{c.label}: <strong>{count.toLocaleString("fa-IR")}</strong></span>); })}
+        <Badge label={`عقب‌افتاده: ${filtered.filter(task => taskTiming(task).overdue).length.toLocaleString("fa-IR")}`} variant="danger" />
+        <Badge label={`نزدیک سررسید: ${filtered.filter(task => taskTiming(task).soon).length.toLocaleString("fa-IR")}`} variant="warning" />
+        {hasActiveFilter && <span className="flex items-center gap-1 px-2.5 py-1 bg-primary/10 border border-primary/20 rounded-full text-xs text-primary font-medium"><SlidersHorizontal size="1rem" />فیلتر فعال — {filtered.length.toLocaleString("fa-IR")} نتیجه</span>}
       </div>
       <div className="flex gap-4 flex-1 overflow-x-auto pb-2">
         {loading ? (
@@ -375,22 +382,32 @@ function TasksKanban({
             const colTasks = filtered.filter((t) => t.status === col.id);
             return (
               <div key={col.id} className="flex-shrink-0 w-72 flex flex-col">
-                <div className="flex items-center gap-2 mb-3 px-1"><TaskStatusIcon status={col.id} size={15} /><span className="text-sm font-semibold">{col.label}</span><span className="ml-auto text-xs text-muted-foreground bg-card border border-border px-2 py-0.5 rounded-full font-semibold">{colTasks.length.toLocaleString("fa-IR")}</span></div>
+                <div className="flex items-center gap-2 mb-3 px-1"><TaskStatusIcon status={col.id} size="1rem" /><span className="text-sm font-semibold">{col.label}</span><span className="ml-auto text-xs text-muted-foreground bg-card border border-border px-2 py-0.5 rounded-full font-semibold">{colTasks.length.toLocaleString("fa-IR")}</span></div>
                 <div className="flex flex-col gap-2.5 flex-1">
                   {colTasks.map((task) => (
-                    <Card key={task.id} className="p-3.5 cursor-pointer" onClick={() => setSelectedTask(task)}>
-                      <div className="flex items-start justify-between gap-2 mb-2"><p className="text-xs font-semibold leading-snug flex-1">{task.title}</p><div onClick={(e) => e.stopPropagation()}><ActionMenu actions={taskActions(task)} /></div></div>
-                      <div className="flex items-center gap-1.5 mb-2 flex-wrap">{statusBadge(task.status)}{statusBadge(task.priority)}{task.taskType && <Badge label={task.taskType} variant="muted" />}{isTaskOverdue(task) && <Badge label="از تاریخ گذشته" variant="danger" />}</div>
-                      {task.description && <p className="text-xs text-muted-foreground mb-2.5 line-clamp-2">{task.description}</p>}
-                      <div className="flex items-center justify-between text-xs text-muted-foreground"><div className="flex items-center gap-1"><Clock size={10} />{formatJalali(task.due)}</div><ProfileAvatar imageUrl={task.assigned_to_detail?.profile_image} initials={(task.assignee || "?").split(" ").map((w: string) => w[0]).join("").slice(0, 2)} size="xs" /></div>
-                      {col.id !== "COMPLETED" && col.id !== "CANCELLED" && (
-                        <div className="mt-2.5 pt-2.5 border-t border-border flex gap-2 flex-wrap">
-                          {cols.filter((c) => c.id !== col.id && c.id !== "CANCELLED").map((c) => (<button key={c.id} onClick={(e) => { e.stopPropagation(); move(String(task.id), c.id); }} className="text-xs text-primary hover:underline">→ {c.label}</button>))}
+                    <Card key={task.id} className="p-3.5 flex flex-col gap-2 cursor-pointer" onClick={() => setSelectedTask(task)}>
+                      <div className="flex items-start justify-between gap-2 min-w-0 min-h-12"><p className="min-w-0 flex-1"><button type="button" title={task.title} className="line-clamp-2 w-full break-words text-right text-[0.8125rem] font-medium leading-6 hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring" onClick={event => { event.stopPropagation(); const target=task.supplyFileId && can("property.view") && can("listing.view") ? resolveTaskTarget(task) : null; if(target) openWorkPath(workTargetPath(target)); else setSelectedTask(task); }}>{task.title}</button></p><div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>{canManageTasks && !task.followupId && task.canReschedule === true && !["COMPLETED", "CANCELLED"].includes(task.status) ? <Btn size="sm" variant="secondary" onClick={() => setSelectedTask({...task, __initialAction: "reschedule"})}>تعویق</Btn> : null}<ActionMenu actions={taskActions(task)} /></div></div>
+                      <TaskCreator task={task} />
+                      <div className="flex content-start items-center gap-1.5 flex-wrap min-h-14">{statusBadge(task.status)}{statusBadge(task.priority)}{task.taskType && <Badge label={task.taskType} variant="muted" />}</div>
+                      <div className="min-w-0 overflow-hidden">
+                        <TaskRelatedLink task={task} />
+                        {task.description && <p className="text-xs text-muted-foreground line-clamp-2">{task.description}</p>}
+                      </div>
+                      <div className="mt-1 flex items-end justify-between gap-2 text-xs text-muted-foreground"><TaskDeadline task={task}/><ProfileAvatar imageUrl={task.assigned_to_detail?.profile_image} initials={(task.assignee || "?").split(" ").map((w: string) => w[0]).join("").slice(0, 2)} size="xs" /></div>
+                      {task.followupId && can("followup.manage") && !["COMPLETED", "CANCELLED"].includes(task.status) ? (
+                        <div className={cx("pt-2 border-t border-border grid gap-2", task.followupCanReschedule === true ? "grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-1")}>
+                          <button type="button" onClick={event => { event.stopPropagation(); setSelectedTask({...task, __initialAction: "complete"}); }} className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-1.5 text-[0.75rem] leading-5 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"><CheckCircle2 size="0.875rem" aria-hidden="true" />ثبت نتیجه پیگیری</button>
+                          {task.followupCanReschedule === true ? <button type="button" onClick={event => { event.stopPropagation(); setSelectedTask({...task, __initialAction: "reschedule"}); }} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1.5 text-[0.75rem] leading-5 text-amber-800 dark:text-amber-400 hover:bg-amber-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"><Clock size="0.875rem" aria-hidden="true" />تعویق</button> : null}
+                        </div>
+                      ) : null}
+                      {!task.followupId && col.id !== "COMPLETED" && col.id !== "CANCELLED" && (
+                        <div className="w-full pt-2 border-t border-border grid grid-cols-2 gap-2">
+                          {cols.filter((c) => c.id !== col.id && c.id !== "CANCELLED").map((c) => (<button key={c.id} onClick={(e) => { e.stopPropagation(); move(String(task.id), c.id); }} className={cx("min-w-0 inline-flex items-center justify-center gap-1.5 rounded-lg border px-1.5 py-1.5 text-[0.75rem] leading-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring", c.id === "COMPLETED" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20" : c.id === "IN_PROGRESS" ? "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-400 hover:bg-amber-500/20" : "border-border bg-secondary/50 text-muted-foreground hover:bg-secondary")}><TaskStatusIcon status={c.id} size="0.875rem" /><span>{c.label}</span></button>))}
                         </div>
                       )}
                     </Card>
                   ))}
-                  {canManageTasks && <button onClick={() => setCreateOpen(true)} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground px-2 py-2 rounded-xl hover:bg-secondary transition-colors border border-dashed border-border"><Plus size={12} />افزودن وظیفه</button>}
+                  {canManageTasks && <button onClick={() => setCreateOpen(true)} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground px-2 py-2 rounded-xl hover:bg-secondary transition-colors border border-dashed border-border"><Plus size="1rem" />افزودن وظیفه</button>}
                 </div>
               </div>
             );
@@ -399,11 +416,11 @@ function TasksKanban({
       </div>
 
       {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm p-4">
+        <WorkspaceDialog title="ایجاد وظیفه" onClose={closeCreate} className="max-w-xl">
           <Card className="w-full max-w-xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between p-5 border-b border-border flex-shrink-0">
               <h3 className="text-base font-semibold">ایجاد وظیفه</h3>
-              <button onClick={closeCreate} className="p-1.5 hover:bg-secondary rounded-lg transition-colors"><X size={15} /></button>
+              <button aria-label="بستن ایجاد وظیفه" onClick={closeCreate} className="p-1.5 hover:bg-secondary rounded-lg transition-colors"><X size="1rem" /></button>
             </div>
             <div className="flex-1 overflow-y-auto p-5 space-y-4">
               <div className="space-y-3">
@@ -413,7 +430,7 @@ function TasksKanban({
               </div>
               <div className="space-y-3">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">دسته‌بندی</p>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-x-4 gap-y-5">
                   <SelectField label="نوع وظیفه" value={newTask.taskType} onChange={(v) => setNewTask((p) => ({ ...p, taskType: v }))} options={taskTypesList.map((t) => ({ label: t.label, value: t.value }))} />
                   <SelectField label="اولویت" value={newTask.priority} onChange={(v) => setNewTask((p) => ({ ...p, priority: v }))} options={["URGENT", "HIGH", "MEDIUM", "LOW"].map((p) => ({ label: toPersianPriority(p), value: p }))} />
                 </div>
@@ -421,28 +438,24 @@ function TasksKanban({
               </div>
               <div className="space-y-3">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">واگذاری</p>
-                <ConsultantCombobox label="واگذار به کارشناس" value={newTask.assignee} onChange={(v) => setNewTask((p) => {
-                  if (v === p.assignee) return p;
-                  const keepProperty = !p.propertyId || !v || properties.some((x) => String(x.id) === String(p.propertyId) && String(x.consultantId ?? "") === String(v));
-                  return { ...p, assignee: v, propertyId: keepProperty ? p.propertyId : "" };
-                })} consultants={consultants}/>
+                <ConsultantCombobox label="واگذار به کارشناس" value={newTask.assignee} onChange={(v) => setNewTask((p) => ({ ...p, assignee: v }))} consultants={consultants}/>
                 <PropertyCombobox label="ملک مرتبط" value={newTask.propertyId} onChange={(v) => setNewTask((p) => ({ ...p, propertyId: v }))} properties={assigneeProperties} />
               </div>
               <div className="space-y-3">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">زمان‌بندی</p>
-                <JalaliDateInput label="تاریخ سررسید" value={newTask.due} onChange={(v) => setNewTask((p) => ({ ...p, due: v }))} required />
+                <JalaliDateTimeInput name="task-due-at" label="تاریخ سررسید" value={newTask.due} onChange={(v) => setNewTask((p) => ({ ...p, due: v }))} required />
               </div>
             </div>
             <div className="flex gap-2 justify-end p-5 border-t border-border flex-shrink-0">
               <Btn variant="secondary" size="sm" onClick={closeCreate}>انصراف</Btn>
               <Btn variant="primary" size="sm" onClick={handleCreate} disabled={!newTask.title.trim() || !newTask.due || !newTask.assignee}>
-                <Check size={13} />ایجاد وظیفه
+                <Check size="1rem" />ایجاد وظیفه
               </Btn>
             </div>
           </Card>
-        </div>
+        </WorkspaceDialog>
       )}
-      {selectedTask && <TaskDetailModal task={selectedTask} canDelete={canManageTasks} onClose={() => setSelectedTask(null)} onSave={async (patch) => { await onSave(String(selectedTask.id), patch); }} onDelete={async () => { await onDelete(String(selectedTask.id)); }} />}
+      {selectedTask && <TaskDetailModal task={selectedTask} initialAction={selectedTask.__initialAction === "reschedule" ? "reschedule" : selectedTask.__initialAction === "complete" ? "complete" : "view"} canDelete={canManageTasks} onClose={() => setSelectedTask(null)} onSave={async (patch) => { await onSave(String(selectedTask.id), patch); }} onDelete={async () => { await onDelete(String(selectedTask.id)); }} />}
       <ConfirmModal open={!!confirmDeleteTask} title="حذف وظیفه؟" danger message="این وظیفه برای همیشه حذف خواهد شد. این عملیات قابل بازگشت نیست." onConfirm={handleDeleteConfirm} onCancel={() => setConfirmDeleteTask(null)} />
     </div>
   );

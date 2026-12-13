@@ -39,12 +39,12 @@ function CategoryCombobox({
   const [focused, setFocused] = useState(0);
 
   const gradientClasses = [
-    "from-sky-400 to-blue-500",
-    "from-emerald-400 to-teal-500",
-    "from-violet-400 to-purple-500",
-    "from-amber-400 to-orange-500",
-    "from-rose-400 to-pink-500",
-    "from-cyan-400 to-indigo-500",
+    "from-primary/70 to-primary",
+    "from-primary/70 to-primary",
+    "from-primary/80 to-primary/80",
+    "from-primary/70 to-primary",
+    "from-primary/70 to-primary",
+    "from-primary/70 to-primary",
   ];
 
   const items = useMemo(
@@ -128,7 +128,7 @@ function CategoryCombobox({
           aria-expanded={open}
           aria-haspopup="listbox"
           className={cx(
-            "w-full flex items-center gap-2.5 rounded-xl border border-border bg-input-background px-3.5 py-2.5 text-sm text-right transition-all outline-none focus:ring-2 focus:ring-ring",
+            "w-full flex items-center gap-2.5 rounded-xl border border-input bg-input-background px-3.5 py-2.5 text-sm text-right transition-all outline-none focus:ring-2 focus:ring-ring",
             open && "border-primary ring-2 ring-ring"
           )}
         >
@@ -140,7 +140,7 @@ function CategoryCombobox({
                   selected.gradient
                 )}
               >
-                <Layers size={12} className="text-white" />
+                <Layers size="1rem" className="text-white" />
               </div>
               <span className="flex-1 font-medium truncate">{selected.displayName}</span>
               {selected.isSystem && <Badge label="پایه" variant="info" />}
@@ -151,7 +151,7 @@ function CategoryCombobox({
             </span>
           )}
           <ChevronDown
-            size={14}
+            size="1rem"
             className={cx(
               "text-muted-foreground transition-transform flex-shrink-0",
               open && "rotate-180"
@@ -163,7 +163,7 @@ function CategoryCombobox({
             <div className="p-2 border-b border-border">
               <div className="relative">
                 <Search
-                  size={13}
+                  size="1rem"
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
                 />
                 <input
@@ -175,7 +175,7 @@ function CategoryCombobox({
                   }}
                   onKeyDown={handleKey}
                   placeholder="جستجوی دسته‌بندی…"
-                  className="w-full pr-8 pl-3 py-2 text-sm bg-secondary rounded-lg outline-none placeholder:text-muted-foreground"
+                  className="w-full pr-8 pl-3 py-2 text-sm border border-input bg-input-background rounded-lg outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring"
                 />
               </div>
             </div>
@@ -205,7 +205,7 @@ function CategoryCombobox({
                         c.gradient
                       )}
                     >
-                      <Layers size={14} className="text-white" />
+                      <Layers size="1rem" className="text-white" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
@@ -214,11 +214,11 @@ function CategoryCombobox({
                         {!c.isActive && <Badge label="غیرفعال" variant="muted" />}
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {[c.name, `${c.count.toLocaleString("fa-IR")} ویژگی`].filter(Boolean).join(" · ")}
+                        {`${c.count.toLocaleString("fa-IR")} ویژگی`}
                       </p>
                     </div>
                     {value === c.name && (
-                      <Check size={13} className="text-primary flex-shrink-0" />
+                      <Check size="1rem" className="text-primary flex-shrink-0" />
                     )}
                   </button>
                 ))

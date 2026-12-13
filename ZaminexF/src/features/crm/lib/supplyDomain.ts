@@ -1,3 +1,4 @@
+import type {NextStep} from "../components/NextStepPanel";
 import type { BadgeV, Role } from "../../../shared/lib/types";
 
 export type SupplyStage =
@@ -6,6 +7,7 @@ export type SupplyStage =
   | "acceptance"
   | "appraisal"
   | "review"
+  | "completed"
   | "listing"
   | "closed";
 
@@ -16,12 +18,17 @@ export type WizardStepKey =
   | "acceptance"
   | "appraisal"
   | "review"
+  | "completed"
   | "listing";
 
 export type DealTermField = {
   key: string;
   label: string;
-  type: "integer" | "decimal" | "text" | "boolean" | "date";
+  type: "integer" | "decimal" | "text" | "boolean" | "date" | "select" | "multiselect";
+  help_text?: string;
+  usage?: "listing" | "final" | "both";
+  semantic?: string;
+  options?: Array<{value:string; label:string}>;
   unit?: string;
   required: boolean;
 };
@@ -34,15 +41,33 @@ export type DealTypeCatalogItem = {
   id: number;
   name: string;
   display_name: string;
-  family: string;
+  behavior_snapshot?: import("./dealBehavior").DealBehaviorPolicy;
   is_active: boolean;
+  published_versions?: DealTypePublishedVersion[];
   published_version?: {
     id: number;
     version_number: number;
-    family: string;
+    behavior_snapshot?: import("./dealBehavior").DealBehaviorPolicy;
     terms_schema: DealTermsSchema;
+    financial_fields?: string[];
   } | null;
 };
+
+export type DealTypePublishedVersion = NonNullable<DealTypeCatalogItem["published_version"]>;
+
+/** Explicit version wins. A missing requested version never falls back to latest. */
+export function listingTermsSchema(
+  dealType: DealTypeCatalogItem | null,
+  versionId?: number | string | null,
+  ownSnapshot?: DealTermsSchema | null,
+): DealTermsSchema | null {
+  const selected = versionId == null || versionId === ""
+    ? dealType?.published_version
+    : [...(dealType?.published_versions || []), ...(dealType?.published_version ? [dealType.published_version] : [])]
+      .find(version => String(version.id) === String(versionId));
+  const schema = ownSnapshot ?? selected?.terms_schema;
+  return schema?.fields ? {...schema, fields:schema.fields.filter(field => field.usage !== "final")} : null;
+}
 
 export type PropertyPartyRow = {
   id?: number;
@@ -70,10 +95,17 @@ export type PropertyAppraisalSummary = {
 };
 
 export type PropertyCaseRecord = {
+  unranged_appraisal?: {owner_id:number;owner_name:string;submitted_at:string|null;submitted_by?:number|null;requirements:import("./unrangedAppraisal").AppraisalRequirement[]} | null;
+  can_close?: boolean;
+  next_step?: NextStep | null;
+  personal_name?: string;
   id: number;
   code: string;
   contact: number;
   contact_name: string;
+  created_by?: number | null;
+  created_by_name?: string;
+  contact_phone?: string;
   contact_phones?: string[];
   scope: number;
   scope_name: string;
@@ -82,9 +114,24 @@ export type PropertyCaseRecord = {
   lead_source?: string;
   lead_source_display?: string;
   lead_status: string;
+  lead_auto_accepted?: boolean;
   acceptance_status: string;
   status: string;
   stage: SupplyStage;
+  case_owner?: number | null;
+  case_owner_name?: string;
+  completed_at?: string | null;
+  completed_by?: number | null;
+  appraisal_cycle?: number;
+  can_finalize?: boolean;
+  can_edit_appraisal?: boolean;
+  can_edit_title?: boolean;
+  can_reopen?: boolean;
+  can_change_owner?: boolean;
+  can_change_appraiser?: boolean;
+  can_manage_listings?: boolean;
+  can_view_property?: boolean;
+  cycles?: Array<{id:number;number:number;started_at:string;completed_at?:string|null;reason?:string}>;
   assigned_to: number | null;
   assigned_to_name?: string;
   assigned_at?: string | null;
@@ -92,10 +139,11 @@ export type PropertyCaseRecord = {
   accepted_at?: string | null;
   property_title: string;
   description: string;
-  desired_deal_type_ids?: number[];
   resulting_property?: number | null;
+  property_id?: number;
   resulting_property_code?: string;
   property_review_status?: string;
+  property_review_reason?: string;
   appraisal?: PropertyAppraisalSummary | null;
   duplicate_of?: number | null;
   closure_reason?: string;
@@ -130,6 +178,30 @@ export type PropertyReviewQueueItem = {
   reviewed_by_name?: string;
   reviewed_at?: string | null;
   reason: string;
+  snapshot?: {
+    title?: string | null;
+    property_title?: string | null;
+    address?: string | null;
+    neighborhood?: string | null;
+    district_id?: number | null;
+    area?: number | null;
+    rooms?: number | null;
+    floor?: number | null;
+    built_year?: number | null;
+    property_type?: string | null;
+    province_name?: string | null;
+    city_name?: string | null;
+    location_path?: string | null;
+    latitude?: string | null;
+    longitude?: string | null;
+    property_type_ref_id?: number | null;
+    property_type_display?: string | null;
+    property_type_ref_name?: string | null;
+    property_usage_id?: number | null;
+    property_usage_name?: string | null;
+    attributes?: Array<{ id: number; name: string; display_name: string; value: unknown; display_value: string }>;
+    images?: Array<{ id: number; sort_order: number; url: string }>;
+  };
 };
 
 export type WizardStepDefinition = {
@@ -141,12 +213,9 @@ export type WizardStepDefinition = {
 
 export const WIZARD_STEPS: readonly WizardStepDefinition[] = [
   { key: "lead", index: 0, label: "ثبت سرنخ", shortDesc: "ثبت شخص، شماره تماس و شرح اولیه" },
-  { key: "reception", index: 1, label: "پذیرش مدیر", shortDesc: "بررسی و پذیرش سرنخ در رنج" },
-  { key: "assignment", index: 2, label: "ارجاع", shortDesc: "تعیین مشاور مسئول و مهلت الزامی" },
-  { key: "acceptance", index: 3, label: "پذیرش مشاور", shortDesc: "قبول یا رد ارجاع توسط مشاور" },
-  { key: "appraisal", index: 4, label: "کارشناسی ملک", shortDesc: "ثبت مشخصات ملک، مالکان و گزارش کارشناسی" },
-  { key: "review", index: 5, label: "تأیید ملک", shortDesc: "تعیین عنوان مدیریتی و تصمیم نهایی مدیر" },
-  { key: "listing", index: 6, label: "فایل عرضه", shortDesc: "تعریف شرایط معامله و انتشار فایل عرضه" },
+  { key: "reception", index: 1, label: "تأیید و تعیین مسئول", shortDesc: "بررسی سرنخ، تعیین مسئول پرونده و مهلت" },
+  { key: "appraisal", index: 2, label: "کارشناسی ملک", shortDesc: "ثبت مشخصات ملک، مالکان و گزارش کارشناسی" },
+  { key: "completed", index: 3, label: "پایان تأمین", shortDesc: "پرونده تکمیل و بسته شد؛ ادامه عرضه در املاک" },
 ];
 
 export const STAGE_LABELS_FA: Record<SupplyStage, string> = {
@@ -155,19 +224,42 @@ export const STAGE_LABELS_FA: Record<SupplyStage, string> = {
   acceptance: "پذیرش مشاور",
   appraisal: "کارشناسی ملک",
   review: "تأیید ملک",
-  listing: "فایل عرضه",
+  completed: "تکمیل و بسته‌شده",
+  listing: "پایان تأمین (قدیمی)",
   closed: "بسته‌شده",
 };
 
+/**
+ * Legacy seed choices retained for compatibility tests. Active CRM options now come from
+ * /basics/api/marketing-channels/; custom channel codes are not limited to this list.
+ */
 export const LEAD_SOURCE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "DIRECT_CALL", label: "تماس مستقیم" },
-  { value: "IN_PERSON", label: "مراجعه حضوری" },
-  { value: "OWNER_REFERRAL", label: "معرفی مالک" },
-  { value: "REFERRAL", label: "معرفی همکار/مشتری" },
-  { value: "WEBSITE", label: "وب‌سایت" },
-  { value: "CAMPAIGN", label: "کمپین تبلیغاتی" },
+  { value: "OWNER_REFERRAL", label: "مراجعه یا تماس مالک" },
+  { value: "ADVISOR_NETWORK", label: "شبکه ارتباطی مشاور" },
+  { value: "PORTAL", label: "پرتال و آگهی" },
+  { value: "DIVAR", label: "دیوار" },
+  { value: "SHEYPOOR", label: "شیپور" },
+  { value: "REFERRAL", label: "معرفی" },
+  { value: "WALK_IN", label: "حضوری" },
   { value: "OTHER", label: "سایر" },
 ];
+
+/** Default of the server field, used whenever a stored value is no longer part of the enum. */
+export const DEFAULT_LEAD_SOURCE = "OWNER_REFERRAL";
+
+/** True when `value` is one of the codes the server accepts. */
+export function isLeadSource(value: unknown): boolean {
+  return LEAD_SOURCE_OPTIONS.some((option) => option.value === value);
+}
+
+/**
+ * Keeps a previously stored draft usable: older drafts saved codes the server never accepted
+ * (`DIRECT_CALL`, `WEBSITE`, …), so they are replaced by the default instead of failing the submit.
+ */
+export function normalizeLeadSource(value: unknown): string {
+  const candidate = typeof value === "string" ? value.trim().toUpperCase() : "";
+  return isLeadSource(candidate) ? candidate : DEFAULT_LEAD_SOURCE;
+}
 
 const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
 const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
@@ -203,19 +295,21 @@ export function formatFaAmount(value: string | number | null | undefined, unit =
 
 export function deriveWizardStage(record: PropertyCaseRecord | null | undefined): WizardStepKey {
   if (!record) return "lead";
+  if (record.status === "COMPLETED") return "completed";
   switch (record.stage) {
     case "reception":
       return "reception";
     case "assignment":
-      return "assignment";
+      return "reception";
     case "acceptance":
-      return "acceptance";
+      return "appraisal";
     case "appraisal":
       return "appraisal";
     case "review":
       return "review";
+    case "completed":
     case "listing":
-      return "listing";
+      return "completed";
     case "closed":
       return record.resulting_property ? "review" : "reception";
     default:
@@ -240,6 +334,7 @@ export function stageGuidanceForRole(
   role: Role,
   currentUserId?: string | null,
 ): RoleGuidance {
+  if (record?.next_step) return {headline:record.next_step.headline,body:record.next_step.body,canActNow:record.next_step.canAct,futureLockReason:"اقدام‌های هر مرحله به وضعیت پرونده و دسترسی شما وابسته‌اند؛ از مرحله جاری ادامه دهید."};
   if (!record) {
     return {
       headline: "ثبت اطلاعات اولیه و مالک",
@@ -248,9 +343,12 @@ export function stageGuidanceForRole(
       futureLockReason: "ابتدا باید پروندهٔ ثبت ملک ایجاد شود تا مراحل بعدی فعال شوند.",
     };
   }
-  const isManager = role === "admin" || role === "range_manager";
+  const isManager = ["admin", "general_manager", "internal_manager", "range_manager"].includes(role || "");
   const isAssignee = Boolean(record.assigned_to && currentUserId && String(record.assigned_to) === String(currentUserId));
 
+  if (record.status === "COMPLETED" || record.stage === "completed" || record.stage === "listing") {
+    return {headline:"کارشناسی تکمیل و پرونده بسته شد", body:"ملک در بخش املاک در دسترس است. ساخت و مدیریت فایل عرضه از جزئیات ملک انجام می‌شود.", canActNow:false, futureLockReason:"این پرونده پایان یافته است؛ اصلاح فقط پس از بازگشایی مدیر مجاز انجام می‌شود."};
+  }
   if (record.stage === "closed") {
     return {
       headline: "این پرونده بسته یا متوقف شده است",
@@ -265,7 +363,7 @@ export function stageGuidanceForRole(
     return isManager
       ? {
           headline: "سرنخ منتظر پذیرش شماست",
-          body: "اطلاعات تماس و شرح اولیه را بررسی کنید و سرنخ را بپذیرید تا وارد مرحلهٔ ارجاع شود.",
+          body: "اطلاعات تماس و شرح اولیه را بررسی کنید؛ مسئول پرونده و مهلت را مشخص کنید و سرنخ را تأیید کنید.",
           canActNow: true,
           futureLockReason: "تا پیش از پذیرش سرنخ توسط مدیر رنج، ارجاع و کارشناسی فعال نمی‌شود.",
         }
@@ -282,7 +380,7 @@ export function stageGuidanceForRole(
           headline: "مشاور مسئول و مهلت کارشناسی را تعیین کنید",
           body: "یک مشاور فعال در رنج انتخاب کنید و مهلت انجام کارشناسی را ثبت کنید.",
           canActNow: true,
-          futureLockReason: "پیش از تعیین مشاور مسئول و مهلت الزامی، مرحلهٔ پذیرش و کارشناسی آغاز نمی‌شود.",
+          futureLockReason: "پیش از تعیین مشاور مسئول و مهلت الزامی، مرحلهٔ کارشناسی آغاز نمی‌شود.",
         }
       : {
           headline: "در انتظار ارجاع توسط مدیر رنج",
@@ -291,53 +389,29 @@ export function stageGuidanceForRole(
           futureLockReason: "پس از ارجاع پرونده به مشاور مسئول، مرحلهٔ بعد فعال می‌شود.",
         };
   }
-  if (record.stage === "acceptance") {
-    return isAssignee || role === "admin"
-      ? {
-          headline: "ارجاع پرونده منتظر پاسخ شماست",
-          body: "پرونده را بپذیرید تا کارشناسی ملک باز شود، یا با ثبت دلیل مشخص آن را به مدیر بازگردانید.",
-          canActNow: true,
-          futureLockReason: "تا پیش از پذیرش ارجاع توسط مشاور مسئول، فرم کارشناسی قفل است.",
-        }
-      : {
-          headline: "منتظر پاسخ مشاور به ارجاع",
-          body: isManager
-            ? "مشاور فعلی باید ارجاع را بپذیرد یا رد کند. در صورت گذشت ۴۸ ساعت بدون پاسخ، امکان تغییر مشاور فعال می‌شود."
-            : "این پرونده به مشاور دیگری ارجاع شده است.",
-          canActNow: isManager,
-          futureLockReason: "تا زمان پذیرش ارجاع توسط مشاور مسئول، مراحل کارشناسی و تأیید باز نمی‌شوند.",
-        };
-  }
-  if (record.stage === "appraisal") {
+  if (record.stage === "appraisal" || record.stage === "acceptance") {
     const needsFixes = record.property_review_status === "CHANGES_REQUIRED";
-    return isAssignee || isManager
+    return isAssignee
       ? {
           headline: needsFixes ? "اصلاحات مورد نظر مدیر را اعمال و دوباره ارسال کنید" : "مشخصات ملک، مالکان و گزارش کارشناسی را تکمیل کنید",
-          body: "آدرس، منطقه، متراژ، نوع ملک، اشخاص مرتبط با ملک و متن کامل گزارش کارشناسی را ذخیره کنید و برای تأیید مدیر بفرستید.",
+          body: "آدرس، منطقه، متراژ، نوع ملک، اشخاص مرتبط با ملک و متن کامل گزارش کارشناسی را تکمیل کنید؛ ملک پس از ثبت نهایی کارشناسی خودکار تأیید می‌شود.",
           canActNow: true,
-          futureLockReason: "ارسال کارشناسی کامل به صف بررسی مدیر پیش‌نیاز ورود به مرحلهٔ تأیید ملک است.",
+          futureLockReason: "تکمیل معتبر کارشناسی پیش‌نیاز تأیید خودکار ملک است.",
         }
       : {
           headline: "کارشناسی توسط مشاور مسئول در جریان است",
           body: "تکمیل مشخصات ملک و گزارش بازدید در اختیار مشاور مسئول پرونده است.",
           canActNow: false,
-          futureLockReason: "پس از تکمیل و ارسال کارشناسی، مرحلهٔ تأیید ملک فعال می‌شود.",
+          futureLockReason: "پس از تکمیل کارشناسی، پرونده بسته و ملک در املاک در دسترس می‌شود.",
         };
   }
   if (record.stage === "review") {
-    return isManager
-      ? {
-          headline: "گزارش کارشناسی آمادهٔ بررسی و تأیید شماست",
-          body: "عنوان مدیریتی ملک را مشخص کنید و پس از بررسی گزارش کارشناسی، ملک را تأیید کنید یا برای اصلاح برگردانید.",
-          canActNow: true,
-          futureLockReason: "تا پیش از تأیید نهایی ملک توسط مدیر، امکان تعریف و انتشار فایل عرضه وجود ندارد.",
-        }
-      : {
-          headline: "گزارش کارشناسی برای تأیید مدیر ارسال شده است",
-          body: "پس از ثبت عنوان مدیریتی و تأیید نهایی ملک توسط مدیر رنج، مرحلهٔ ساخت فایل عرضه فعال می‌شود.",
-          canActNow: false,
-          futureLockReason: "تعریف فایل عرضه فقط پس از تأیید نهایی ملک مجاز است.",
-        };
+    return {
+      headline: "تأیید خودکار پرونده قبلی",
+      body: "این پرونده از صف بررسی قبلی باقی مانده است؛ با تکمیل معتبر کارشناسی خودکار تأیید می‌شود. مدیر می‌تواند فقط عنوان ملک را ویرایش کند.",
+      canActNow: isAssignee,
+      futureLockReason: "تکمیل معتبر کارشناسی برای پایان پرونده الزامی است.",
+    };
   }
   return isAssignee || isManager
     ? {
@@ -370,13 +444,9 @@ export function computeStallInfo(record: PropertyCaseRecord, nowMs = Date.now())
   const elapsedMs = Math.max(0, nowMs - (Number.isFinite(anchorMs) ? anchorMs : nowMs));
   const waitingDays = Math.floor(elapsedMs / 86_400_000);
   const dueMs = record.due_at ? new Date(record.due_at).getTime() : NaN;
-  const isOverdue = record.stage !== "closed" && record.stage !== "listing" && Number.isFinite(dueMs) && nowMs > dueMs;
-  const assignedMs = record.assigned_at ? new Date(record.assigned_at).getTime() : NaN;
-  const canReassignUnanswered =
-    record.acceptance_status === "PENDING" &&
-    Number.isFinite(assignedMs) &&
-    nowMs - assignedMs >= 48 * 3_600_000;
-  const isStalled = record.stage !== "closed" && record.stage !== "listing" && (isOverdue || waitingDays >= 3);
+  const isOverdue = record.status !== "COMPLETED" && record.stage !== "completed" && record.stage !== "closed" && record.stage !== "listing" && Number.isFinite(dueMs) && nowMs > dueMs;
+  const canReassignUnanswered = false; // Property assignments do not wait for a consultant response.
+  const isStalled = record.stage === "appraisal" ? isOverdue : record.status !== "COMPLETED" && record.stage !== "completed" && record.stage !== "closed" && record.stage !== "listing" && (isOverdue || waitingDays >= 3);
   return { waitingDays, isStalled, isOverdue, canReassignUnanswered };
 }
 
@@ -493,7 +563,7 @@ export function clearLastVisitedCase(userKey: string): void {
 }
 
 export type DealTypeChangePreview = {
-  preservedTerms: Record<string, string | number | boolean>;
+  preservedTerms: Record<string, string | number | boolean | string[]>;
   incompatibleFields: Array<{ key: string; label: string }>;
   addedRequiredFields: DealTermField[];
 };
@@ -501,14 +571,14 @@ export type DealTypeChangePreview = {
 export function previewDealTypeChange(
   previousSchema: DealTermsSchema | null | undefined,
   nextSchema: DealTermsSchema | null | undefined,
-  currentTerms: Record<string, string | number | boolean | null | undefined>,
+  currentTerms: Record<string, string | number | boolean | string[] | null | undefined>,
 ): DealTypeChangePreview {
   const prevLabels = new Map<string, string>(
     (previousSchema?.fields || []).map((f) => [f.key, f.label]),
   );
   const nextFields = nextSchema?.fields || [];
   const nextKeys = new Set(nextFields.map((f) => f.key));
-  const preservedTerms: Record<string, string | number | boolean> = {};
+  const preservedTerms: Record<string, string | number | boolean | string[]> = {};
   const incompatibleFields: Array<{ key: string; label: string }> = [];
 
   for (const [key, val] of Object.entries(currentTerms || {})) {
@@ -536,7 +606,8 @@ export function supplyStatusBadgeMeta(
     if (norm === "APPROVED") return { label: "تأییدشده", variant: "success" };
     if (norm === "PENDING") return { label: "در انتظار بررسی", variant: "warning" };
     if (norm === "CHANGES_REQUIRED") return { label: "نیازمند اصلاح", variant: "danger" };
-    return { label: "تکمیل‌نشده", variant: "muted" };
+    if (norm === "NOT_SUBMITTED") return { label: "کارشناسی نهایی نشده", variant: "muted" };
+    return { label: "وضعیت نامشخص", variant: "muted" };
   }
   if (domain === "listing") {
     if (norm === "ACTIVE") return { label: "فعال", variant: "info" };

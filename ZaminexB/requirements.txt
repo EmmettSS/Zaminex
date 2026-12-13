@@ -12,3 +12,6 @@ jdatetime==6.1.0
 
 django-redis==7.0.0
 redis==8.1.0
+
+# ASGI server for live SSE connections
+uvicorn==0.54.0

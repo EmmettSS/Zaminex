@@ -1,6 +1,8 @@
+from apps.common.testing import enter_private_crm
+from apps.common.testing import CRMClient
 from django.contrib.auth import get_user_model
 from django.test import TestCase
-from rest_framework.test import APIClient
+from apps.common.testing import CRMAPIClient as APIClient
 
 from apps.activity.models import ActivityLog
 
@@ -21,6 +23,7 @@ def make_log(user=None, action="create", target_type="system"):
 
 
 class ActivityLogUserFilterTestCase(TestCase):
+    client_class = CRMClient
     def setUp(self):
         self.admin = User.objects.create_user(
             username="boss", password="pwd", role="ADMIN"
@@ -35,6 +38,10 @@ class ActivityLogUserFilterTestCase(TestCase):
             username="agent2", password="pwd", role="AGENT"
         )
         self.client = APIClient()
+
+        # Scope/filter tests run with the independently grantable read capability.
+        from django.contrib.auth.models import Group, Permission
+        Group.objects.get(name="AGENT").permissions.add(Permission.objects.get(codename="activity.view"))
 
     def test_admin_filters_logs_by_user(self):
         self.client.force_authenticate(self.admin)
@@ -130,7 +137,7 @@ class ActivityLogUserFilterTestCase(TestCase):
         self.assertEqual(by_id[self.agent.pk]["logCount"], 2)
         self.assertEqual(by_id[self.agent.pk]["role"], "AGENT")
         self.assertEqual(by_id[self.agent.pk]["roleLabel"], "کارشناس")
-        self.assertEqual(by_id[self.other_admin.pk]["roleLabel"], "مدیر")
+        self.assertEqual(by_id[self.other_admin.pk]["roleLabel"], "مدیر سیستم")
         self.assertNotIn(self.agent2.pk, by_id)
 
     def test_user_list_is_sorted_by_activity(self):
@@ -152,14 +159,22 @@ class ActivityLogUserFilterTestCase(TestCase):
         self.assertEqual(data["users"], [])
         self.assertEqual(data["systemCount"], 0)
 
-    def test_user_list_is_admin_only(self):
+    def test_user_list_requires_grant_and_keeps_employee_scope(self):
+        from django.contrib.auth.models import Group, Permission
         self.client.force_authenticate(self.agent)
-
-        resp = self.client.get(USERS_URL)
-
-        self.assertEqual(resp.status_code, 403)
+        make_log(self.agent)
+        make_log(self.agent2)
+        make_log(user=None)
+        response = self.client.get(USERS_URL)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([row["id"] for row in response.data["users"]], [self.agent.pk])
+        self.assertEqual(response.data["systemCount"], 0)
+        Group.objects.get(name="AGENT").permissions.remove(Permission.objects.get(codename="activity.view"))
+        self.assertEqual(self.client.get(USERS_URL).status_code, 403)
 
     def test_user_list_requires_authentication(self):
-        resp = APIClient().get(USERS_URL)
+        guest = APIClient()
+        enter_private_crm(guest)
+        resp = guest.get(USERS_URL)
 
         self.assertIn(resp.status_code, (401, 403))

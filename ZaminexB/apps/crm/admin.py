@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.core.exceptions import ValidationError
+from django.forms.models import BaseInlineFormSet
 
 from . import models
 
@@ -38,10 +39,29 @@ class PublishedImmutableAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
 
 
+class ContactPhoneFormSet(BaseInlineFormSet):
+    def clean(self):
+        from .phones import normalize_phone
+        super().clean()
+        if any(self.errors):
+            return
+        seen = set()
+        for form in self.forms:
+            data = form.cleaned_data
+            if not data or data.get("DELETE"):
+                continue
+            number = normalize_phone(data.get("phone"))
+            if number in seen:
+                raise ValidationError("یک شماره تماس بیش از یک بار برای این شخص وارد شده است.")
+            seen.add(number)
+
+
 class ContactPhoneInline(admin.TabularInline):
     model = models.ContactPhone
+    formset = ContactPhoneFormSet
     extra = 0
     fields = ("phone", "normalized_phone", "label", "is_primary")
+    readonly_fields = ("normalized_phone",)
 
 
 class PropertyContactInline(admin.TabularInline):
@@ -50,8 +70,20 @@ class PropertyContactInline(admin.TabularInline):
     autocomplete_fields = ("contact", "property")
 
 
+class ContactPhoneValidationAdmin(admin.ModelAdmin):
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        from django.contrib import messages
+        from django.http import HttpResponseRedirect
+        try:
+            return super().changeform_view(request, object_id, form_url, extra_context)
+        except ValidationError as exc:
+            # Forms validate normally; a concurrent insert may still win at save.
+            self.message_user(request, "؛ ".join(exc.messages), level=messages.ERROR)
+            return HttpResponseRedirect(request.path)
+
+
 @admin.register(models.Contact)
-class ContactAdmin(admin.ModelAdmin):
+class ContactAdmin(ContactPhoneValidationAdmin):
     list_display = ("full_name", "national_code", "email", "created_by", "created_at")
     search_fields = ("full_name", "national_code", "email", "phones__normalized_phone")
     list_filter = ("created_at",)
@@ -61,11 +93,12 @@ class ContactAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.ContactPhone)
-class ContactPhoneAdmin(admin.ModelAdmin):
+class ContactPhoneAdmin(ContactPhoneValidationAdmin):
     list_display = ("phone", "contact", "label", "is_primary")
     search_fields = ("phone", "normalized_phone", "contact__full_name")
     list_filter = ("is_primary",)
     autocomplete_fields = ("contact",)
+    readonly_fields = ("normalized_phone",)
 
 
 @admin.register(models.PropertyContact)
@@ -77,10 +110,6 @@ class PropertyContactAdmin(admin.ModelAdmin):
     readonly_fields = ("created_at",)
 
 
-class RegistrationRequestDealTypeInline(admin.TabularInline):
-    model = models.RegistrationRequestDealType
-    extra = 0
-    autocomplete_fields = ("deal_type",)
 
 
 class PropertyAppraisalInline(admin.StackedInline):
@@ -125,15 +154,9 @@ class CaseAdminBase(admin.ModelAdmin):
 class PropertyRegistrationRequestAdmin(CaseAdminBase):
     list_display = ("code", "contact", "sales_range", "lead_status", "acceptance_status", "assigned_to", "due_at", "status", "resulting_property")
     autocomplete_fields = CaseAdminBase.autocomplete_fields + ("resulting_property",)
-    inlines = [RegistrationRequestDealTypeInline, PropertyAppraisalInline, AssignmentHistoryInline, RescheduleInline, WithdrawalInline]
+    inlines = [PropertyAppraisalInline, AssignmentHistoryInline, RescheduleInline, WithdrawalInline]
 
 
-@admin.register(models.RegistrationRequestDealType)
-class RegistrationRequestDealTypeAdmin(admin.ModelAdmin):
-    list_display = ("registration_request", "deal_type")
-    list_filter = ("deal_type",)
-    search_fields = ("registration_request__code",)
-    autocomplete_fields = ("registration_request", "deal_type")
 
 
 @admin.register(models.PropertyAppraisal)
@@ -189,7 +212,11 @@ class InquiryPreferenceInline(admin.TabularInline):
 
 @admin.register(models.Inquiry)
 class InquiryAdmin(CaseAdminBase):
-    list_display = ("code", "contact", "sales_range", "lead_status", "acceptance_status", "assigned_to", "due_at", "status")
+    list_display = ("code", "contact", "lead_status", "status")
+    autocomplete_fields = tuple(field for field in CaseAdminBase.autocomplete_fields if field not in ("assigned_to", "sales_range"))
+    readonly_fields = CaseAdminBase.readonly_fields
+    exclude = ("assigned_to", "sales_range", "due_at", "assigned_at", "accepted_at", "acceptance_status")
+    list_filter = ("lead_status", "status", "created_at")
     inlines = [InquiryPreferenceInline, AssignmentHistoryInline, RescheduleInline, WithdrawalInline]
 
 
@@ -268,7 +295,7 @@ class ContractAdmin(admin.ModelAdmin):
     list_filter = ("status", "created_at")
     search_fields = ("contract_number", "deal__property_file__title")
     autocomplete_fields = ("deal", "deal_type_version", "created_by", "finalized_by")
-    readonly_fields = ("version", "created_at", "updated_at")
+    readonly_fields = ("contract_number", "display_name", "details_schema_snapshot", "contract_details", "payment_schedule", "registration_details", "subject_text", "general_terms_snapshot", "specific_terms", "payment_terms", "content_history", "terms_schema_snapshot", "version", "created_at", "updated_at")
     inlines = [ContractPartyInline, ContractAttachmentInline, ContractAmendmentInline]
 
 
@@ -377,16 +404,83 @@ class CommandReceiptAdmin(ReadOnlyHistoryAdmin):
 
 @admin.register(models.WorkflowSettings)
 class WorkflowSettingsAdmin(admin.ModelAdmin):
-    list_display = ("assignment_waiting_hours", "default_assignment_due_days", "updated_by", "updated_at")
+    exclude = ("assignment_waiting_hours", "extension_decision_note_required", "withdrawal_decision_note_required")
+    list_display = ("auto_accept_property_leads", "auto_accept_inquiries", "default_assignment_due_days", "updated_by", "updated_at")
     readonly_fields = ("updated_at",)
     autocomplete_fields = ("updated_by",)
 
+    def has_view_permission(self, request, obj=None):
+        from apps.accounts.permissions import user_is_general_manager
+        return user_is_general_manager(request.user)
+
+    def has_module_permission(self, request):
+        return self.has_view_permission(request)
+
+    def has_change_permission(self, request, obj=None):
+        return self.has_view_permission(request)
+
     def has_add_permission(self, request):
-        return not models.WorkflowSettings.objects.exists()
+        return self.has_view_permission(request) and not models.WorkflowSettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
         return False
 
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        from django.core.exceptions import ValidationError
+        from django.http import HttpResponseRedirect
+        from django.contrib import messages
+        try:
+            return super().changeform_view(request, object_id, form_url, extra_context)
+        except ValidationError as exc:
+            # A case may arrive after form.clean(); save() rechecks under the policy lock.
+            self.message_user(request, "؛ ".join(exc.messages), level=messages.ERROR)
+            return HttpResponseRedirect(request.path)
+
     def save_model(self, request, obj, form, change):
         obj.updated_by = request.user
         super().save_model(request, obj, form, change)
+
+
+@admin.register(models.ContractTermsTemplate)
+class ContractTermsTemplateAdmin(admin.ModelAdmin):
+    list_display = ("title", "deal_type", "is_active", "updated_at")
+    list_filter = ("is_active", "deal_type")
+    search_fields = ("title", "body", "deal_type__name")
+    readonly_fields = ("updated_at",)
+
+    def _allowed(self, request):
+        from apps.accounts.permissions import user_is_general_manager
+        return user_is_general_manager(request.user)
+
+    def has_module_permission(self, request):
+        return self._allowed(request)
+
+    def has_view_permission(self, request, obj=None):
+        return self._allowed(request)
+
+    def has_add_permission(self, request):
+        return self._allowed(request)
+
+    def has_change_permission(self, request, obj=None):
+        return self._allowed(request)
+
+    def has_delete_permission(self, request, obj=None):
+        return self._allowed(request)
+
+
+@admin.register(models.SmsNotification)
+class SmsNotificationAdmin(ReadOnlyHistoryAdmin):
+    list_display = ("created_at", "kind", "recipient", "status", "provider", "error_code")
+    list_filter = ("status", "kind", "provider")
+    search_fields = ("recipient", "event_key")
+    exclude = ("payload_encrypted",)
+
+    def get_readonly_fields(self, request, obj=None):
+        return [field.name for field in self.model._meta.fields if field.name != "payload_encrypted"]
+
+    def has_view_permission(self, request, obj=None):
+        from apps.accounts.permissions import user_is_general_manager
+        return user_is_general_manager(request.user)
+
+    def has_module_permission(self, request):
+        return self.has_view_permission(request)

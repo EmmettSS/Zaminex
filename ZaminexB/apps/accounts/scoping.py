@@ -1,7 +1,7 @@
 from django.db.models import Q
 
 from .models import SalesRange, User, UserRole
-from .permissions import user_group_names, user_is_general_manager
+from .permissions import user_group_names, user_is_general_manager, user_is_system_manager
 
 _UNSET = object()
 
@@ -10,7 +10,7 @@ def user_is_admin(user) -> bool:
     return bool(
         user
         and getattr(user, "is_authenticated", False)
-        and user_is_general_manager(user)
+        and user_is_system_manager(user)
     )
 
 
@@ -27,7 +27,7 @@ def user_is_range_manager(user) -> bool:
 
 
 def team_user_ids(user):
-    if user_is_admin(user):
+    if user_is_general_manager(user):
         return None
 
     from .scope_memberships import active_memberships
@@ -41,7 +41,7 @@ def team_user_ids(user):
 
 
 def user_in_scope(user, other_user_id) -> bool:
-    if user_is_admin(user):
+    if user_is_general_manager(user):
         return True
     if other_user_id is None:
         return False
@@ -59,7 +59,7 @@ def scope_filter(user, field: str) -> Q:
 
 
 def range_names_for_user(user) -> list[str]:
-    if user_is_admin(user):
+    if user_is_general_manager(user):
         return list(
             SalesRange.objects.filter(is_active=True)
             .order_by("name")
@@ -76,6 +76,10 @@ def range_names_for_user(user) -> list[str]:
 def can_manage_team_member(actor, target_user) -> bool:
     if user_is_admin(actor):
         return True
+    if target_user is not None and user_is_general_manager(target_user):
+        return target_user.pk == actor.pk
+    if user_is_general_manager(actor):
+        return True
     if not user_is_range_manager(actor):
         return target_user is not None and target_user.pk == actor.pk
     if target_user is None:
@@ -83,3 +87,29 @@ def can_manage_team_member(actor, target_user) -> bool:
     if target_user.pk == actor.pk:
         return True
     return target_user.pk in (team_user_ids(actor) or set())
+
+
+# Use the same precedence as User.role; a secondary low role never hides a higher role.
+STAFF_ROLE_LEVELS = {"ADMIN": 5, "GENERAL_MANAGER": 4, "INTERNAL_MANAGER": 3,
+                     "RANGE_MANAGER": 2, "AGENT": 1, "FINANCE": 1}
+
+
+def staff_profiles_at_or_below(actor, queryset):
+    if user_is_admin(actor):
+        return queryset.distinct()
+    from .models import ROLE_GROUP_MAP
+    level = STAFF_ROLE_LEVELS.get(actor.role, 0)
+    higher_groups = [ROLE_GROUP_MAP[code] for code, rank in STAFF_ROLE_LEVELS.items() if rank > level]
+    return queryset.exclude(user__is_superuser=True).exclude(user__groups__name__in=higher_groups).distinct()
+
+
+def assignable_users_at_or_below(actor, queryset):
+    """Hierarchy narrows assignment scope; it never grants an operation permission."""
+    if actor is None or not getattr(actor, "is_active", False):
+        return queryset.none()
+    if user_is_system_manager(actor):
+        return queryset.distinct()
+    from .models import ROLE_GROUP_MAP
+    level = STAFF_ROLE_LEVELS.get(actor.role, 0)
+    higher = [ROLE_GROUP_MAP[code] for code, rank in STAFF_ROLE_LEVELS.items() if rank > level]
+    return queryset.exclude(is_superuser=True).exclude(groups__name__in=higher).distinct()

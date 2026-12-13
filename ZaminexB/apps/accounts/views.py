@@ -1,6 +1,9 @@
-from django.contrib.auth import login, update_session_auth_hash
+from django.contrib.auth import get_user_model, login, update_session_auth_hash
 from django.contrib.auth.views import LoginView
-from django.db import transaction
+import re
+
+from django.db import IntegrityError, transaction
+from django.db.models.deletion import ProtectedError
 from django.http import HttpResponseRedirect
 from django.middleware.csrf import get_token
 from django.utils import timezone
@@ -28,8 +31,9 @@ from .models import (
     UserRole,
 )
 from .permission_catalog import PERMISSION_CODES, PERMISSION_DEFINITIONS
-from .permissions import has_permission, permission_codes_for_user
-from .scoping import can_manage_team_member, team_user_ids, user_is_admin
+from .permissions import staff_operation_permission, require_permission, has_permission, permission_codes_for_user, user_is_general_manager, user_is_system_manager, user_group_names
+from .range_users import range_manager_candidates
+from .scoping import can_manage_team_member, team_user_ids, user_is_admin, staff_profiles_at_or_below
 from .serializers import (
     AdminProfileSerializer,
     ConsultantProfileSerializer,
@@ -131,7 +135,7 @@ class LoginOptionsView(APIView):
         )
 
     def get(self, request):
-        if not has_permission(request.user, "login.settings"):
+        if not (has_permission(request.user, "login.settings") or has_permission(request.user, "system.status")):
             return self._forbidden()
         return Response(
             {"method": active_login_method(), "smsConfigured": is_sms_configured()}
@@ -233,11 +237,6 @@ class SmsLoginVerifyView(APIView):
 
 def change_password_for_user(request) -> Response:
     user = request.user
-    if not has_permission(user, "profile.edit"):
-        return Response(
-            {"detail": "شما اجازه تغییر رمز عبور را ندارید."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
     current_password = request.data.get("current_password") or request.data.get("currentPassword")
     new_password = request.data.get("new_password") or request.data.get("newPassword")
 
@@ -269,16 +268,46 @@ def change_password_for_user(request) -> Response:
     return Response({"detail": "رمز عبور با موفقیت تغییر کرد."}, status=status.HTTP_200_OK)
 
 
+def personal_profile_write_denial(request):
+    """Personal editing never grants staff administration or role changes."""
+    if getattr(request.user, "role", "") in {UserRole.AGENT, UserRole.RANGE_MANAGER}:
+        return Response({"detail": "پروفایل شما فقط قابل مشاهده است؛ برای اصلاح اطلاعات با مدیر تماس بگیرید."}, status=403)
+    allowed = {"notes"}
+    if has_permission(request.user, "profile.edit"):
+        allowed |= {"first_name", "last_name", "full_name", "email", "mobile", "branch"}
+    if set(request.data) - allowed:
+        return Response(
+            {"detail": "ویرایش اطلاعات اصلی پروفایل به مجوز مربوط نیاز دارد؛ فقط بیوگرافی را می‌توانید تغییر دهید."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    return None
+
+
 class ConsultantProfileViewSet(viewsets.ModelViewSet):
     serializer_class = ConsultantProfileSerializer
     permission_classes = [IsAuthenticated]
 
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if self.action in {"list", "retrieve"}:
+            require_permission(request.user, "staff.manage")
+        elif self.action in {"create", "destroy", "update", "partial_update"}:
+            # Personal profile edits keep their independent profile policy.
+            own_profile = (
+                self.action in {"update", "partial_update"}
+                and kwargs.get("pk") is not None
+                and ConsultantProfile.objects.filter(pk=kwargs["pk"], user=request.user).exists()
+            )
+            if not own_profile:
+                require_permission(request.user, staff_operation_permission(self.action, request.data))
+
     def get_queryset(self):
         user = self.request.user
         queryset = ConsultantProfile.objects.select_related("user").filter(
-            user__groups__name__in=["AGENT", "RANGE_MANAGER"]
+            user__groups__name__in=["AGENT", "RANGE_MANAGER", "GENERAL_MANAGER", "INTERNAL_MANAGER", "FINANCE"]
         )
-        if user_is_admin(user):
+        queryset = staff_profiles_at_or_below(user, queryset)
+        if user_is_general_manager(user):
             return queryset
         if getattr(user, "role", "") == UserRole.RANGE_MANAGER:
             return queryset.filter(user_id__in=team_user_ids(user) or set())
@@ -287,10 +316,11 @@ class ConsultantProfileViewSet(viewsets.ModelViewSet):
     def get_serializer_context(self):
         context = super().get_serializer_context()
         context["is_admin_request"] = user_is_admin(self.request.user)
+        context["can_change_staff_status"] = has_permission(self.request.user, "staff.status")
         return context
 
     def create(self, request, *args, **kwargs):
-        if not has_permission(request.user, "consultant.manage"):
+        if not has_permission(request.user, "staff.create"):
             return Response(
                 {"detail": "شما اجازه افزودن کارشناس را ندارید."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -304,27 +334,26 @@ class ConsultantProfileViewSet(viewsets.ModelViewSet):
         return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
-        profile = serializer.save()
-        user = self.request.user
-        if getattr(user, "role", "") == UserRole.RANGE_MANAGER:
-            managed_range = (
-                SalesRange.objects.filter(managers=user, is_active=True)
-                .order_by("pk")
-                .first()
-            )
-            if managed_range is not None:
-                managed_range.members.add(profile.user)
+        # Staff creation has its own permission. Range enrollment is an explicit,
+        # separately authorized operation on SalesRangeViewSet.
+        serializer.save()
 
     def update(self, request, *args, **kwargs):
+        if "username" in request.data and (not user_is_admin(request.user) or not has_permission(request.user, "staff.username")):
+            return Response({"detail": "شما اجازه تغییر نام کاربری کارمند را ندارید."}, status=403)
+        if not user_is_admin(request.user) and ("role" in request.data or "extra_roles" in request.data):
+            return Response({"detail": "فقط مدیر سیستم می‌تواند نقش تعیین کند."}, status=403)
         instance = self.get_object()
         is_self = instance.user_id == request.user.pk
+        if "is_active" in request.data and request.data["is_active"] != instance.is_active:
+            require_permission(request.user, "staff.status")
+            if is_self:
+                return Response({"detail": "تغییر وضعیت حساب جاری از این مسیر مجاز نیست."}, status=400)
         if is_self:
-            if not has_permission(request.user, "profile.edit"):
-                return Response(
-                    {"detail": "شما اجازه ویرایش این پروفایل را ندارید."},
-                    status=status.HTTP_403_FORBIDDEN,
-                )
-        elif not has_permission(request.user, "consultant.manage"):
+            denial = personal_profile_write_denial(request)
+            if denial is not None:
+                return denial
+        elif not has_permission(request.user, staff_operation_permission(self.action, request.data)):
             return Response(
                 {"detail": "شما اجازه ویرایش این پروفایل را ندارید."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -343,7 +372,7 @@ class ConsultantProfileViewSet(viewsets.ModelViewSet):
                 {"detail": "حذف حساب کاربری خودتان مجاز نیست."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        if not has_permission(request.user, "consultant.manage"):
+        if not has_permission(request.user, "staff.delete"):
             return Response(
                 {"detail": "شما اجازه حذف کارشناس را ندارید."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -366,6 +395,58 @@ class ConsultantProfileViewSet(viewsets.ModelViewSet):
 
             from apps.common.session_security import flush_user_sessions
             flush_user_sessions(user)
+
+    @action(detail=True, methods=["get"], url_path="activity")
+    def activity(self, request, pk=None):
+        require_permission(request.user, "staff.manage")
+        require_permission(request.user, "activity.view")
+        profile = self.get_object()
+        from .staff_activity import employee_activity
+        return employee_activity(request, profile)
+
+    @action(detail=True, methods=["post"], url_path="set-username")
+    def set_username(self, request, pk=None):
+        if not user_is_admin(request.user) or not has_permission(request.user, "staff.username"):
+            return Response({"detail": "شما اجازه تغییر نام کاربری کارمند را ندارید."}, status=403)
+        profile = self.get_object()
+        if not can_manage_team_member(request.user, profile.user):
+            return Response({"detail": "شما اجازه مدیریت این کارمند را ندارید."}, status=403)
+        from .serializers import StaffUsernameSerializer
+        from .profile_history import snapshot, record_changes
+        serializer = StaffUsernameSerializer(data=request.data, context={"user_id": profile.user_id})
+        serializer.is_valid(raise_exception=True)
+        try:
+            with transaction.atomic():
+                profile.user = get_user_model().objects.select_for_update().get(pk=profile.user_id)
+                before = snapshot(profile)
+                profile.user.username = serializer.validated_data["username"]
+                profile.user.save(update_fields=["username"])
+                record_changes(profile, before, request)
+        except IntegrityError:
+            return Response({"username": ["این نام کاربری قبلاً ثبت شده است."]}, status=400)
+        return Response({"id": profile.pk, "username": profile.user.username})
+
+    @action(detail=True, methods=["post"], url_path="set-password")
+    def set_password(self, request, pk=None):
+        if not has_permission(request.user, "consultant.password_reset"):
+            return Response({"detail": "شما اجازه تغییر رمز کارمندان را ندارید."}, status=403)
+        profile = self.get_object()
+        if not can_manage_team_member(request.user, profile.user):
+            return Response({"detail": "شما اجازه مدیریت این کارمند را ندارید."}, status=403)
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError
+        from apps.common.session_security import flush_user_sessions
+        password = request.data.get("new_password")
+        if not isinstance(password, str) or len(password) < 8 or password != request.data.get("confirm_password"):
+            return Response({"detail": "رمز باید حداقل ۸ کاراکتر و با تکرار آن یکسان باشد."}, status=400)
+        try:
+            validate_password(password, profile.user)
+        except ValidationError as exc:
+            return Response({"detail": exc.messages}, status=400)
+        profile.user.set_password(password)
+        profile.user.save(update_fields=["password"])
+        flush_user_sessions(profile.user)
+        return Response({"detail": "رمز کارمند تغییر کرد. ورود دوباره با رمز جدید لازم است."})
 
     @action(detail=False, methods=["get", "patch"], url_path="me")
     def me(self, request):
@@ -392,11 +473,9 @@ class ConsultantProfileViewSet(viewsets.ModelViewSet):
             return Response(serializer.data)
 
         elif request.method == "PATCH":
-            if not has_permission(request.user, "profile.edit"):
-                return Response(
-                    {"detail": "شما اجازه ویرایش پروفایل را ندارید."},
-                    status=status.HTTP_403_FORBIDDEN,
-                )
+            denial = personal_profile_write_denial(request)
+            if denial is not None:
+                return denial
             serializer = self.get_serializer(profile, data=request.data, partial=True)
             serializer.is_valid(raise_exception=True)
             serializer.save()
@@ -417,7 +496,7 @@ class AdminProfileViewSet(viewsets.GenericViewSet):
 
     def get_queryset(self):
         return AdminProfile.objects.select_related("user").filter(
-            user__groups__name="GENERAL_MANAGER"
+            user__groups__name="SYSTEM_MANAGER"
         )
 
     def _get_or_create_profile(self, user):
@@ -438,6 +517,9 @@ class AdminProfileViewSet(viewsets.GenericViewSet):
             serializer = self.get_serializer(profile)
             return Response(serializer.data)
 
+        denial = personal_profile_write_denial(request)
+        if denial is not None:
+            return denial
         serializer = self.get_serializer(profile, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
@@ -486,10 +568,13 @@ class RolePermissionMatrixView(APIView):
                     "permissions": codes,
                 }
             )
+        from .permission_catalog import PERMISSION_POLICY_NOTES
+        descriptions = dict(RolePermission.objects.filter(code__in=PERMISSION_CODES).values_list("code", "description"))
         permissions = [
             {
                 "code": code,
                 "label": label,
+                "description": "\n".join(filter(None, (descriptions.get(code, ""), PERMISSION_POLICY_NOTES.get(code, "")))),
                 "group": group,
                 "groupOrder": group_order,
                 "order": sort_order,
@@ -499,14 +584,16 @@ class RolePermissionMatrixView(APIView):
         return {
             "permissions": permissions,
             "roles": role_rows,
-            "canEdit": user_is_admin(user),
+            "canEdit": has_permission(user, "role.manage"),
         }
 
     def get(self, request):
+        if not has_permission(request.user, "role.manage"):
+            return Response({"detail": "شما به مدیریت نقش‌ها دسترسی ندارید."}, status=403)
         return Response(self._payload(request.user))
 
     def post(self, request):
-        if not user_is_admin(request.user):
+        if not has_permission(request.user, "role.manage"):
             return Response(
                 {"detail": "فقط مدیر می‌تواند نقش تازه بسازد."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -524,21 +611,39 @@ class RolePermissionMatrixView(APIView):
                 {"detail": "نقشی با این نام قبلاً ثبت شده است."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        with transaction.atomic():
-            sequence = 1
-            while Role.objects.filter(code=f"CUSTOM_{sequence}").exists():
-                sequence += 1
-            role = Role.objects.create(
-                code=f"CUSTOM_{sequence}",
-                name=name,
-                sort_order=(Role.objects.order_by("-sort_order").values_list("sort_order", flat=True).first() or 0) + 10,
-                permissions_provisioned=True,
+        raw_code = request.data.get("code")
+        code = raw_code.strip().upper() if isinstance(raw_code, str) else ""
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,39}", raw_code.strip() if isinstance(raw_code, str) else ""):
+            return Response(
+                {"detail": "کد انگلیسی باید با حرف انگلیسی شروع شود و فقط شامل حروف انگلیسی، عدد و زیرخط، حداکثر ۴۰ نویسه باشد."},
+                status=status.HTTP_400_BAD_REQUEST,
             )
-            Group.objects.get_or_create(name=group_name_for_role(role.code))
+        if code in set(ROLE_GROUP_MAP) | set(ROLE_GROUP_MAP.values()):
+            return Response({"detail": "این کد برای نقش‌های سیستمی رزرو شده است."}, status=status.HTTP_400_BAD_REQUEST)
+        if Role.objects.filter(code=code).exists():
+            return Response({"detail": "نقشی با این کد قبلاً ثبت شده است."}, status=status.HTTP_400_BAD_REQUEST)
+        if Group.objects.filter(name=code).exists():
+            return Response({"detail": "گروهی با این نام قبلاً ثبت شده است؛ کد دیگری انتخاب کنید."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            with transaction.atomic():
+                # Both unique constraints arbitrate concurrent requests. Never adopt a group.
+                Group.objects.create(name=code)
+                Role.objects.create(
+                    code=code,
+                    name=name,
+                    sort_order=(Role.objects.order_by("-sort_order").values_list("sort_order", flat=True).first() or 0) + 10,
+                    permissions_provisioned=True,
+                )
+        except IntegrityError:
+            # Catch outside atomic so no partial role/group survives the conflict.
+            return Response(
+                {"detail": "کد نقش یا نام گروه قبلاً ثبت شده است؛ کد دیگری انتخاب کنید."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         return Response(self._payload(request.user), status=status.HTTP_201_CREATED)
 
     def patch(self, request):
-        if not user_is_admin(request.user):
+        if not has_permission(request.user, "role.manage"):
             return Response(
                 {"detail": "فقط مدیر می‌تواند دسترسی نقش‌ها را تغییر دهد."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -568,19 +673,32 @@ class RolePermissionMatrixView(APIView):
                 {"detail": "برخی از دسترسی‌های انتخاب‌شده معتبر نیستند."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        role.permissions.set(RolePermission.objects.filter(code__in=normalized))
+        selected_permissions = list(RolePermission.objects.filter(code__in=normalized))
+        if len(selected_permissions) != len(normalized):
+            return Response({"detail": "مجوز انتخاب‌شده هنوز در دیتابیس ثبت نشده است؛ مهاجرت‌های پروژه را اجرا کنید."}, status=400)
+        role.permissions.set(selected_permissions)
         return Response(self._payload(request.user))
+
+
+class SalesRangeAccess(BasePermission):
+    def has_permission(self, request, view):
+        code = {
+            "list": "scope.view", "retrieve": "scope.view",
+            "create": "scope.create", "update": "scope.edit",
+            "partial_update": "scope.edit", "destroy": "scope.delete",
+        }.get(view.action)
+        return bool(code and has_permission(request.user, code))
 
 
 class SalesRangeViewSet(viewsets.ModelViewSet):
     serializer_class = SalesRangeSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, SalesRangeAccess]
     pagination_class = None
 
     def get_queryset(self):
         queryset = SalesRange.objects.prefetch_related("managers", "members").all()
         user = self.request.user
-        if user_is_admin(user):
+        if user_is_general_manager(user):
             return queryset
         if getattr(user, "role", "") == UserRole.RANGE_MANAGER:
             return queryset.filter(managers=user)
@@ -620,54 +738,71 @@ class SalesRangeViewSet(viewsets.ModelViewSet):
                 )
 
     def create(self, request, *args, **kwargs):
-        if not user_is_admin(request.user):
+        if not has_permission(request.user, "scope.create"):
             return self._forbidden()
         return super().create(request, *args, **kwargs)
 
     @transaction.atomic
     def perform_create(self, serializer):
+        from apps.basics.identifiers import lock_identifier_graph
+        lock_identifier_graph()
         sales_range = serializer.save()
+        if self.request.user.role == UserRole.RANGE_MANAGER and range_manager_candidates().filter(pk=self.request.user.pk).exists():
+            sales_range.managers.add(self.request.user)
         self._sync_membership_history(sales_range, set(), set())
+        from apps.crm.services.range_routing import revalidate_existing_routes
+        revalidate_existing_routes(self.request.user)
 
     def update(self, request, *args, **kwargs):
-        if not user_is_admin(request.user):
+        if not has_permission(request.user, "scope.edit"):
             return self._forbidden()
         return super().update(request, *args, **kwargs)
 
     def partial_update(self, request, *args, **kwargs):
-        if not user_is_admin(request.user):
+        if not has_permission(request.user, "scope.edit"):
             return self._forbidden()
         return super().partial_update(request, *args, **kwargs)
 
     @transaction.atomic
     def perform_update(self, serializer):
+        from apps.basics.identifiers import lock_identifier_graph
+        lock_identifier_graph()
         instance = serializer.instance
         old_managers = set(instance.managers.values_list("pk", flat=True))
         old_members = set(instance.members.values_list("pk", flat=True))
         sales_range = serializer.save()
         self._sync_membership_history(sales_range, old_managers, old_members)
+        from apps.crm.services.range_routing import revalidate_existing_routes
+        revalidate_existing_routes(self.request.user)
 
     def destroy(self, request, *args, **kwargs):
-        if not user_is_admin(request.user):
+        if not has_permission(request.user, "scope.delete"):
             return self._forbidden()
-        return super().destroy(request, *args, **kwargs)
+        try:
+            with transaction.atomic():
+                return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response(
+                {"detail": "این رنج به اطلاعات ثبت‌شده در سامانه مرتبط است و قابل حذف نیست."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
 
 class RangeUserOptionsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        if not user_is_admin(request.user):
+        if not any(has_permission(request.user, code) for code in ("scope.create", "scope.edit")):
             return Response(
-                {"detail": "فقط مدیر به فهرست کاربران دسترسی دارد."},
+                {"detail": "شما به فهرست کاربران دسترسی ندارید."},
                 status=status.HTTP_403_FORBIDDEN,
             )
         from django.contrib.auth import get_user_model
 
+        from apps.basics.models import City, DealType, District
+
         User = get_user_model()
-        managers = User.objects.filter(
-            groups__name="RANGE_MANAGER", is_active=True
-        ).order_by("first_name", "last_name", "username")
+        managers = range_manager_candidates().order_by("first_name", "last_name", "username")
         members = User.objects.filter(
             groups__name="AGENT", is_active=True
         ).order_by("first_name", "last_name", "username")
@@ -675,5 +810,11 @@ class RangeUserOptionsView(APIView):
             {
                 "managers": RangeUserSerializer(managers, many=True).data,
                 "members": RangeUserSerializer(members, many=True).data,
+                "deal_types": [{"id": item.pk, "name": str(item)} for item in DealType.objects.filter(is_active=True)],
+                "cities": [{"id": item.pk, "name": str(item)} for item in City.objects.filter(is_active=True)],
+                "districts": [
+                    {"id": item.pk, "name": str(item), "city_id": item.city_id}
+                    for item in District.objects.filter(is_active=True)
+                ],
             }
         )

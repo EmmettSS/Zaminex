@@ -1,3 +1,4 @@
+from apps.common.testing import CRMClient
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from apps.activity.activity import log_activity
@@ -8,6 +9,7 @@ User = get_user_model()
 
 
 class ActivityLogUserTestCase(TestCase):
+    client_class = CRMClient
     def setUp(self):
         self.admin_user = User.objects.create_user(
             username="admin_test",
@@ -68,7 +70,7 @@ class ActivityLogUserTestCase(TestCase):
         self.assertIn("ویرایش شد", logs.first().description)
 
     def test_delete_all_activity_logs_api(self):
-        from rest_framework.test import APIClient
+        from apps.common.testing import CRMAPIClient as APIClient
         client = APIClient()
         client.force_authenticate(user=self.admin_user)
 

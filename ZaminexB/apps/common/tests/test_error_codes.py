@@ -1,8 +1,11 @@
+from apps.common.testing import enter_private_crm
+from apps.common.testing import CRMClient
 import io
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import Client, TestCase
+from django.test import TestCase
+from apps.common.testing import CRMClient as Client
 
 from apps.accounts.models import ConsultantProfile
 
@@ -12,6 +15,7 @@ PASSWORD = "pw-secret-1"
 
 
 class ErrorCodeEnvelopeTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         call_command("seed_basics", stdout=io.StringIO())
@@ -26,6 +30,7 @@ class ErrorCodeEnvelopeTests(TestCase):
         )
 
     def test_anonymous_write_reports_not_authenticated(self):
+        enter_private_crm(self.client)
         resp = self.client.post(
             "/basics/api/provinces/",
             data='{"displayName": "الف"}',
@@ -34,7 +39,7 @@ class ErrorCodeEnvelopeTests(TestCase):
         self.assertEqual(resp.status_code, 403)
         self.assertEqual(resp.json()["code"], "not_authenticated")
 
-    def test_expired_session_reports_not_authenticated(self):
+    def test_logout_closes_gate_before_api_authentication(self):
         self.client.force_login(self.admin)
         self.client.logout()
 
@@ -43,8 +48,9 @@ class ErrorCodeEnvelopeTests(TestCase):
             data='{"displayName": "ب"}',
             content_type="application/json",
         )
-        self.assertEqual(resp.status_code, 403)
-        self.assertEqual(resp.json()["code"], "not_authenticated")
+        self.assertEqual(resp.status_code, 404)
+        self.assertNotIn("_crm_entry_grant", self.client.session)
+        self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_permission_denial_reports_permission_denied(self):
         self.client.force_login(self.agent)
@@ -89,6 +95,7 @@ class ErrorCodeEnvelopeTests(TestCase):
 
 
 class FieldErrorPayloadTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         cls.admin = User.objects.create_user(
@@ -119,6 +126,7 @@ class FieldErrorPayloadTests(TestCase):
 
 
 class UploadCsrfTests(TestCase):
+    client_class = CRMClient
     @classmethod
     def setUpTestData(cls):
         cls.admin = User.objects.create_user(

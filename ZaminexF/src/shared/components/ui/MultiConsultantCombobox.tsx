@@ -134,7 +134,7 @@ function MultiConsultantCombobox({
           type="button"
           onClick={() => setOpen(!open)}
           className={cx(
-            "w-full flex items-center gap-2 rounded-xl border border-border bg-input-background px-3 py-1.5 text-xs text-right transition-all outline-none focus:ring-1 focus:ring-primary min-h-[32px]",
+            "w-full flex items-center gap-2 rounded-xl border border-input bg-input-background px-3 py-1.5 text-xs text-right transition-all outline-none focus:ring-1 focus:ring-primary min-h-[2rem]",
             open && "border-primary ring-1 ring-primary"
           )}
         >
@@ -153,13 +153,13 @@ function MultiConsultantCombobox({
               </span>
             )}
           </div>
-          <ChevronDown size={12} className="text-muted-foreground mr-1" />
+          <ChevronDown size="1rem" className="text-muted-foreground mr-1" />
         </button>
 
         {open && (
           <div className="absolute z-50 mt-1 w-full rounded-xl border border-border bg-popover shadow-lg py-1 flex flex-col max-h-60 overflow-hidden">
             <div className="px-2 py-1.5 border-b border-border flex items-center gap-2">
-              <Search size={12} className="text-muted-foreground" />
+              <Search size="1rem" className="text-muted-foreground" />
               <input
                 ref={inputRef}
                 type="text"
@@ -181,7 +181,7 @@ function MultiConsultantCombobox({
                 className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-xs font-medium text-right hover:bg-secondary transition-colors"
               >
                 <span>{isAllSelected ? "لغو انتخاب همه" : "انتخاب همه"}</span>
-                <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded">
+                <span className="text-[0.875rem] bg-primary/10 text-primary px-1.5 py-0.5 rounded">
                   {consultantItems.length} مورد
                 </span>
               </button>

@@ -1,3 +1,4 @@
+import { userRoleLabel } from "../../../shared/lib/permissions";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
 import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV, AddConsultantFormState } from "../../../shared/lib/types";
@@ -17,7 +18,6 @@ import { Pagination } from "../../../shared/components/Pagination";
 import { BulkActionBar } from "../../../shared/components/BulkActionBar";
 import { PropertyCombobox } from "../../../shared/components/ui/PropertyCombobox";
 import { ConsultantCombobox } from "../../../shared/components/ui/ConsultantCombobox";
-import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox";
 import { MultiPropertyCombobox } from "../../../shared/components/ui/MultiPropertyCombobox";
 import { MultiConsultantCombobox } from "../../../shared/components/ui/MultiConsultantCombobox";
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
@@ -47,14 +47,14 @@ function AddConsultantPage({
     email: "",
     phone: "",
     role: "AGENT",
-    branch: "",
+    branch: "شعبه اصلی",
     password: "",
     profile_image: null,
   });
 
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { roles } = useAssignableRoles(getCsrfToken());
+  const { roles } = useAssignableRoles(getCsrfToken(), role === "admin");
 
   const setField = <K extends keyof AddConsultantFormState>(
     key: K,
@@ -96,9 +96,10 @@ function AddConsultantPage({
       mobile: form.phone.trim(),
       branch: form.branch,
       password,
-      role: isBaseAssignableRole(form.role) ? form.role : "AGENT",
+
     };
     if (isAdmin) {
+      payload.role = isBaseAssignableRole(form.role) ? form.role : "AGENT";
       payload.extra_roles = isBaseAssignableRole(form.role) ? [] : [form.role];
     }
 
@@ -109,7 +110,9 @@ function AddConsultantPage({
     const result = await onSubmit(payload);
 
     if (result?.ok) {
-      toast({ type: "success", message: "کاربر با موفقیت ایجاد شد." });
+      const savedRole = result.data?.extra_roles?.[0] || result.data?.user?.role || (role === "admin" ? form.role : "AGENT");
+      const roleName = roleSelectOptions(roles, true).find((option) => option.value === savedRole)?.label || userRoleLabel(savedRole);
+      toast({ type: "success", message: `${roleName} با موفقیت ثبت شد.` });
       navigate("consultants");
     }
   };
@@ -123,15 +126,15 @@ function AddConsultantPage({
           onClick={() => navigate("consultants")}
           className="hover:text-foreground"
         >
-          کارشناسان
+          کارمندان
         </button>
-        <ChevronRight size={12} />
+        <ChevronRight size="1rem" />
         <span className="font-medium text-foreground">افزودن کاربر</span>
       </div>
 
       <Card className="space-y-5 p-6">
         <div>
-          <h1 className="text-base font-semibold">ساخت حساب کاربری جدید</h1>
+          <h1 className="text-page-title font-semibold">ساخت حساب کاربری جدید</h1>
           <p className="mt-1 text-xs text-muted-foreground">
             یک حساب کاربری جدید برای همکار خود ایجاد کرده و نقش، شعبه و دسترسی‌ها را تعیین کنید.
           </p>
@@ -143,7 +146,7 @@ function AddConsultantPage({
           </div>
         ) : null}
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-5">
           <Input
             label="نام"
             value={form.firstName}
@@ -180,18 +183,18 @@ function AddConsultantPage({
             value={form.phone}
             onChange={(v) => setField("phone", v)}
           />
-          <SelectField
+          {role === "admin" && <SelectField
             label="نقش"
             value={form.role}
             onChange={(v) => setField("role", v)}
             options={roleOptions}
             required
-          />
-          <DistrictCombobox
+          />}
+          <SelectField
             label="شعبه"
             value={form.branch}
             onChange={(v) => setField("branch", v)}
-            districtsList={districtsList}
+            options={[{ label: "شعبه اصلی", value: "شعبه اصلی" }]}
             required
           />
         </div>
@@ -216,12 +219,12 @@ function AddConsultantPage({
                     }}
                     className="absolute -top-1 -right-1 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600 transition-colors"
                   >
-                    <X size={12} />
+                    <X size="1rem" />
                   </button>
                 </div>
               ) : (
                 <div className="w-24 h-24 rounded-full bg-secondary border-2 border-dashed border-border flex items-center justify-center">
-                  <User size={32} className="text-muted-foreground" />
+                  <User size="2rem" className="text-muted-foreground" />
                 </div>
               )}
             </div>
@@ -244,7 +247,7 @@ function AddConsultantPage({
                     }
                   }}
                 />
-                <Upload size={20} className="text-muted-foreground mx-auto mb-2" />
+                <Upload size="1.25rem" className="text-muted-foreground mx-auto mb-2" />
                 <p className="text-sm font-medium text-foreground mb-1">
                   {imagePreview ? "تغییر تصویر" : "انتخاب تصویر"}
                 </p>
@@ -266,7 +269,7 @@ function AddConsultantPage({
             onClick={handleSubmit}
             disabled={isSubmitting}
           >
-            <Check size={13} />
+            <Check size="1rem" />
             ایجاد حساب
           </Btn>
         </div>

@@ -1,0 +1,387 @@
+# تبدیل اندازه‌های CRM به rem و افزایش خوانایی — ۶ نوامبر ۲۰۲۶
+
+## رفتار و تصمیم‌ها
+
+اندازه پایه از 15px به 100% تنظیم قلم مرورگر تغییر کرد؛ این استثنای عمدی در ریشه برای احترام به تنظیم کاربر است (rem روی خود ریشه به مقدار اولیه ارجاع می‌دهد). متن عادی 1rem و متن کمکی حداقل 0.875rem است. text-xs و text-sm در توکن مشترک تنظیم شدند. آیکون‌ها حداقل 1rem هستند. دکمه مشترک حداقل 2.5/2.75/3rem و ورودی مشترک حداقل 2.75rem ارتفاع دارد. ایران‌یکان X حفظ شد. درصد، vh، fr و نسبت‌ها برای چیدمان سیال حفظ‌اند؛ این‌ها اندازه ثابت پیکسلی نیستند. px-4 و مشابه آن نام utility فاصله افقی Tailwind هستند، نه واحد px.
+
+## مرز فنی
+
+هیچ literal اندازه عددی px در سورس تولیدی ZaminexF/src باقی نمانده است. PostCSS اندازه‌های تولیدی Tailwind (حاشیه، حلقه، سایه و شعاع، از جمله نمایش علمی اعداد) را به rem تبدیل می‌کند. CSS داخلی Leaflet عمداً مستثناست: موتور نقشه و مختصات SVG/نمودار/تصویر با مختصات عددی خود کار می‌کنند. کتابخانه‌ها ممکن است هنگام اجرا style پیکسلی بسازند؛ ادعای حذف px از تمام DOM و وابستگی‌ها نمی‌شود. نشانه نقشه با درصد از ظرف هندسی موتور پیروی می‌کند تا از لنگر جدا نشود. پرس‌وجوی قابلیت CSS در خروجی ممکن است واحد px داشته باشد؛ اندازه نمایشی نیست. چاپ مستقل قالب‌های بک‌اند و وابستگی‌ها در این نوبت تغییر نکردند؛ رشته CSS چاپ فرانت به rem تبدیل شد، ابعاد کاغذ mm حفظ است.
+
+## فایل‌های دقیق همین نوبت
+
+- `DESIGN.md` — ثبت قرارداد اندازه‌گذاری و خوانایی جدید.
+- `ZaminexF/postcss.config.mjs` — تبدیل اندازه CSS تولیدی، با حفظ مختصات داخلی Leaflet.
+- `ZaminexF/src/app/components/ui/accordion.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/badge.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/button.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/chart.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/checkbox.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/command.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/context-menu.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/drawer.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/dropdown-menu.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/input-otp.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/input.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/menubar.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/navigation-menu.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/radio-group.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/resizable.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/scroll-area.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/select.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/separator.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/sidebar.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/switch.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/table.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/tabs.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/textarea.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/toggle.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/tooltip.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/app/components/ui/use-mobile.ts` — یکسان‌کردن پرس‌وجوی rem و وضعیت mql.matches؛ آزمون موبایل انجام نشد.
+- `ZaminexF/src/features/activity/pages/NotificationsRecordsPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/attributes/pages/AttributesPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/auth/LoginPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/auth/Sidebar.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/auth/TopBar.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/consultants/components/AddConsultantPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/consultants/components/ConsultantAnalyticsSection.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/consultants/components/EditConsultantPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/consultants/components/PropertyLocationsMap.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/consultants/pages/ConsultantsPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/components/ActionError.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/components/ContractContactPicker.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/components/ContractDetailsForm.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/components/ContractStructureEditor.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/components/CrmUIKit.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/components/IntroductionActions.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/components/IntroductionAdvisors.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/components/IntroductionListRow.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/components/IntroductionTimeline.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/components/IntroductionsComparison.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/components/PersonalCaseNameButton.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/components/PropertyFileActivityCard.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/components/ViewingSummary.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/lib/printCrmContent.ts` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/pages/ContractsPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/pages/DealsPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/pages/FinancePage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/pages/InquiriesPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/pages/InquiryRegisterPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/pages/IntroductionsPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/pages/PipelinesPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/pages/PropertyCasesPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/pages/PropertyRegisterPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/pages/ReportsPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/pages/ReviewsQueuePage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/crm/pages/ViewingsPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/dashboard/AdminDashboard.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/dashboard/CrmOperationsSummary.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/dashboard/pages/ConsultantDashboard.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/districts/pages/DistrictsPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/followups/components/CreateFollowUp.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/followups/pages/FollowUpsPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/guide/GuidePage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/profile/pages/MyProfilePage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/properties/PropertiesPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/properties/components/AddPropertyWizard.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/properties/components/AppraisalReportTab.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/properties/components/EditPropertyWizard.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/properties/components/GalleryTab.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/properties/components/PropertyDetailModal.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/properties/components/PropertyLocationMap.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/properties/pages/MyPropertiesPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/properties/pages/PropertyDetail.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/properties/pages/PropertyReportsPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/propertyFiles/components/CreatePropertyFileWizard.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/propertyFiles/components/MatchAssistantDrawer.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/propertyFiles/components/PropertyFileDetailModal.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/propertyFiles/components/PropertyFileExplorer.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/propertyFiles/components/StatusChangeModal.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/propertyFiles/pages/PropertyFileDetailPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/propertyFiles/pages/PropertyFilesPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/propertyFiles/pages/PublicPropertyFileDetailPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/propertyFiles/pages/PublicPropertyFilesPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/settings/pages/SettingsPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/tasks/pages/MyTasksPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/tasks/pages/TasksCalendar.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/tasks/pages/TasksKanban.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/tasks/pages/TasksWorkspacePage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/tickets/components/PropertyTicketModal.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/features/tickets/pages/TicketsPage.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ActionMenu.tsx` — اندازه‌گیری واقعی منو و تبدیل مختصات DOM به rem متناسب با اندازه ریشه.
+- `ZaminexF/src/shared/components/AdminPasswordChangeModal.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/BulkActionBar.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/CommandPalette.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ConfirmModal.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/NotifDrawer.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/Pagination.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/PasswordResetModal.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ReviewReasonModal.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/TaskDetailModal.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ThemeModeSwitch.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/content/RichTextContent.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/content/TiptapEditor.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/AIDescription.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/AccessibleModal.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/ActivityUserCombobox.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/AttributeCombobox.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/Btn.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/CategoryCombobox.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/CityCombobox.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/ConsultantCombobox.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/ContactCombobox.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/DealTypeCombobox.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/DealTypeListCombobox.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/DistrictCombobox.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/Foundation.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/Input.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/JalaliDateInput.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/KpiCard.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/LocationSelect.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/MultiConsultantCombobox.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/MultiPropertyCombobox.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/PriceRangeFilter.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/PropertyCombobox.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/PropertyDistributionMap.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/PropertyMapPicker.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/PropertyMarkerPopup.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/StatusBadge.test.ts` — تطبیق انتظار اندازه به rem؛ سناریو و assertion حذف یا غیرفعال نشده است.
+- `ZaminexF/src/shared/components/ui/StatusBadge.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/Time24Input.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/components/ui/ToastContainer.tsx` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/lib/constants.ts` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/lib/navPages.test.ts` — تطبیق انتظار اندازه به rem؛ سناریو و assertion حذف یا غیرفعال نشده است.
+- `ZaminexF/src/shared/lib/navigation.ts` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/shared/lib/roleNavigation.test.ts` — تطبیق انتظار اندازه به rem؛ سناریو و assertion حذف یا غیرفعال نشده است.
+- `ZaminexF/src/shared/lib/themePalette.test.ts` — تطبیق انتظار اندازه به rem؛ سناریو و assertion حذف یا غیرفعال نشده است.
+- `ZaminexF/src/styles/index.css` — تبدیل اندازه‌های ثابت/آیکون‌ها به rem و خواناترکردن متن‌های ریز؛ منطق کسب‌وکار تغییر نکرد.
+- `ZaminexF/src/styles/theme.css` — مقیاس خواناتر متن، ریشه مطابق تنظیم مرورگر، rem برای سایه/حاشیه و کنترل پوسته بزرگ‌تر.
+- `docs/DEVELOPER-HANDOFF.fa.md` — ثبت دقیق تحویل، محدودیت‌ها و شواهد واقعی.
+- `docs/rem-readability-2026-11-06.fa.md` — ثبت دقیق تحویل، محدودیت‌ها و شواهد واقعی.
+
+## تغییرات دقیق خروجی ساخت
+
+ساخت از کل سورس فعلی مخزن انجام شد؛ تغییرات پیشین به این درخواست نسبت داده نمی‌شوند. همه خروجی‌ها همراه manifest و fingerprint باید هم‌نسخه منتقل شوند.
+
+- ویرایش: `ZaminexB/static/frontend/.vite/build-sources.json`
+- ویرایش: `ZaminexB/static/frontend/.vite/manifest.json`
+- حذف: `ZaminexB/static/frontend/assets/AIDescription-UOyHrlhU.js`
+- ساخته: `ZaminexB/static/frontend/assets/AIDescription-apu60s1U.js`
+- حذف: `ZaminexB/static/frontend/assets/AccessibleModal-BHs94__X.js`
+- ساخته: `ZaminexB/static/frontend/assets/AccessibleModal-Bc-S_Uw9.js`
+- حذف: `ZaminexB/static/frontend/assets/ActionMenu-B7gfEWeP.js`
+- ساخته: `ZaminexB/static/frontend/assets/ActionMenu-BnAvMpd6.js`
+- حذف: `ZaminexB/static/frontend/assets/AddConsultantPage-D6DQb0aO.js`
+- ساخته: `ZaminexB/static/frontend/assets/AddConsultantPage-DmKaLj0k.js`
+- ساخته: `ZaminexB/static/frontend/assets/AddPropertyWizard-BK0cQkPZ.js`
+- حذف: `ZaminexB/static/frontend/assets/AddPropertyWizard-Crh-jEF9.js`
+- حذف: `ZaminexB/static/frontend/assets/AdminDashboard-BQ7r9GIo.js`
+- ساخته: `ZaminexB/static/frontend/assets/AdminDashboard-DhWyaqK8.js`
+- حذف: `ZaminexB/static/frontend/assets/App-Bq-vr1YV.js`
+- ساخته: `ZaminexB/static/frontend/assets/App-DPWhH9Pl.js`
+- ساخته: `ZaminexB/static/frontend/assets/AreaChart-BwJvNmu0.js`
+- حذف: `ZaminexB/static/frontend/assets/AreaChart-Y6nL-bwG.js`
+- ساخته: `ZaminexB/static/frontend/assets/AttributesPage-BMNC7GR2.js`
+- حذف: `ZaminexB/static/frontend/assets/AttributesPage-Qh72MOrW.js`
+- ساخته: `ZaminexB/static/frontend/assets/Badge-BNx8s8eP.js`
+- حذف: `ZaminexB/static/frontend/assets/Badge-paPAUkel.js`
+- ساخته: `ZaminexB/static/frontend/assets/BulkActionBar-BsRqMbmh.js`
+- حذف: `ZaminexB/static/frontend/assets/BulkActionBar-DvQnr5NM.js`
+- حذف: `ZaminexB/static/frontend/assets/CityCombobox-Ctii61_A.js`
+- ساخته: `ZaminexB/static/frontend/assets/CityCombobox-vOPHO9Gr.js`
+- ساخته: `ZaminexB/static/frontend/assets/ConsultantAnalyticsSection-BeL7nkeW.js`
+- حذف: `ZaminexB/static/frontend/assets/ConsultantAnalyticsSection-DAdueGwg.js`
+- حذف: `ZaminexB/static/frontend/assets/ConsultantCombobox-BDLLIAcc.js`
+- ساخته: `ZaminexB/static/frontend/assets/ConsultantCombobox-DUo9BoaR.js`
+- حذف: `ZaminexB/static/frontend/assets/ConsultantDashboard-CHLKApYd.js`
+- ساخته: `ZaminexB/static/frontend/assets/ConsultantDashboard-Zz22MQdS.js`
+- حذف: `ZaminexB/static/frontend/assets/ConsultantsPage-lpFdiAIc.js`
+- ساخته: `ZaminexB/static/frontend/assets/ConsultantsPage-wojq7uWU.js`
+- ساخته: `ZaminexB/static/frontend/assets/ContractContactPicker-6RE0vB1U.js`
+- حذف: `ZaminexB/static/frontend/assets/ContractContactPicker-BKMrDopZ.js`
+- ساخته: `ZaminexB/static/frontend/assets/CreateFollowUp-Do2F7cnr.js`
+- حذف: `ZaminexB/static/frontend/assets/CreateFollowUp-DrE8XAJI.js`
+- حذف: `ZaminexB/static/frontend/assets/CreatePropertyFileWizard-CQxGF1EU.js`
+- ساخته: `ZaminexB/static/frontend/assets/CreatePropertyFileWizard-Cm7rBDmm.js`
+- ساخته: `ZaminexB/static/frontend/assets/CrmPages-BNV219VW.js`
+- حذف: `ZaminexB/static/frontend/assets/CrmPages-D3h9DCvn.js`
+- ساخته: `ZaminexB/static/frontend/assets/DistrictCombobox-Alb110sN.js`
+- حذف: `ZaminexB/static/frontend/assets/DistrictCombobox-CmWofxvD.js`
+- حذف: `ZaminexB/static/frontend/assets/DistrictsPage-CawbCJ4G.js`
+- ساخته: `ZaminexB/static/frontend/assets/DistrictsPage-HClj8rUy.js`
+- ساخته: `ZaminexB/static/frontend/assets/DynamicAttributeFields-IIzdLs89.js`
+- حذف: `ZaminexB/static/frontend/assets/DynamicAttributeFields-cjUvTGAl.js`
+- حذف: `ZaminexB/static/frontend/assets/EditConsultantPage-DiHUQQpD.js`
+- ساخته: `ZaminexB/static/frontend/assets/EditConsultantPage-Q72tLxaT.js`
+- حذف: `ZaminexB/static/frontend/assets/EditPropertyWizard-B6Ch0FjN.js`
+- ساخته: `ZaminexB/static/frontend/assets/EditPropertyWizard-BTblENWV.js`
+- حذف: `ZaminexB/static/frontend/assets/EmptyChart-BdJe-NST.js`
+- ساخته: `ZaminexB/static/frontend/assets/EmptyChart-C4T80VYK.js`
+- حذف: `ZaminexB/static/frontend/assets/FollowUpsPage-BY0YQ8-a.js`
+- ساخته: `ZaminexB/static/frontend/assets/FollowUpsPage-Ds935Im2.js`
+- حذف: `ZaminexB/static/frontend/assets/Input-C6s31HzH.js`
+- ساخته: `ZaminexB/static/frontend/assets/Input-CAe7lUfz.js`
+- ساخته: `ZaminexB/static/frontend/assets/JalaliDateInput-D2ZvInGa.js`
+- حذف: `ZaminexB/static/frontend/assets/JalaliDateInput-SJwkpzJE.js`
+- حذف: `ZaminexB/static/frontend/assets/KpiCard-B7R1FzNm.js`
+- ساخته: `ZaminexB/static/frontend/assets/KpiCard-D1gtxeak.js`
+- ساخته: `ZaminexB/static/frontend/assets/LocationSelect-CBDUljjb.js`
+- حذف: `ZaminexB/static/frontend/assets/LocationSelect-CiuvFFS0.js`
+- ساخته: `ZaminexB/static/frontend/assets/LoginPage-BEGahzSy.js`
+- حذف: `ZaminexB/static/frontend/assets/LoginPage-C0v3c46C.js`
+- حذف: `ZaminexB/static/frontend/assets/MyProfilePage-BvakQkSb.js`
+- ساخته: `ZaminexB/static/frontend/assets/MyProfilePage-DkYkh8o6.js`
+- حذف: `ZaminexB/static/frontend/assets/MyPropertiesPage-Cv2e6_p1.js`
+- ساخته: `ZaminexB/static/frontend/assets/MyPropertiesPage-D7piKNsv.js`
+- ساخته: `ZaminexB/static/frontend/assets/NotificationsRecordsPage-Cxo1JQ6w.js`
+- حذف: `ZaminexB/static/frontend/assets/NotificationsRecordsPage-L7uRgwtr.js`
+- حذف: `ZaminexB/static/frontend/assets/PageHeader-EqLuyiEh.js`
+- ساخته: `ZaminexB/static/frontend/assets/PageHeader-i6kfC1GU.js`
+- حذف: `ZaminexB/static/frontend/assets/Pagination-B20Y6Gjx.js`
+- ساخته: `ZaminexB/static/frontend/assets/Pagination-C3B66OEa.js`
+- ساخته: `ZaminexB/static/frontend/assets/PieChart-B1r6c9t6.js`
+- حذف: `ZaminexB/static/frontend/assets/PieChart-CrfPYgdr.js`
+- حذف: `ZaminexB/static/frontend/assets/PropertiesPage-o3R665N4.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertiesPage-tJSdFlu8.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertyCombobox-DSv4JluX.js`
+- حذف: `ZaminexB/static/frontend/assets/PropertyCombobox-acYsKT9T.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertyDetail-BBj3J0VM.js`
+- حذف: `ZaminexB/static/frontend/assets/PropertyDetail-ByZy-tx_.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertyDistributionMap-BcUsGT11.js`
+- حذف: `ZaminexB/static/frontend/assets/PropertyDistributionMap-w-hzTQ_D.js`
+- حذف: `ZaminexB/static/frontend/assets/PropertyFileDetailPage-DCWqp6G7.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertyFileDetailPage-ZS6kL9hV.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertyFileExplorer-BLbcPgzM.js`
+- حذف: `ZaminexB/static/frontend/assets/PropertyFileExplorer-DdsSf4c0.js`
+- حذف: `ZaminexB/static/frontend/assets/PropertyFilesPage-CGfaYo0N.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertyFilesPage-CPg7XxOW.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertyMapPicker-Chca2BCa.js`
+- حذف: `ZaminexB/static/frontend/assets/PropertyMapPicker-De802k5X.js`
+- حذف: `ZaminexB/static/frontend/assets/PropertyMarkerPopup-Ch6v_DsP.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertyMarkerPopup-DVYvrXt-.js`
+- ساخته: `ZaminexB/static/frontend/assets/PropertyReportsPage-C5a3KuGP.js`
+- حذف: `ZaminexB/static/frontend/assets/PropertyReportsPage-CMCt69Ft.js`
+- حذف: `ZaminexB/static/frontend/assets/PublicPropertyFileDetailPage-C7Ix3J7Y.js`
+- ساخته: `ZaminexB/static/frontend/assets/PublicPropertyFileDetailPage-CH_ilJq0.js`
+- ساخته: `ZaminexB/static/frontend/assets/PublicPropertyFilesPage-DstlfK5E.js`
+- حذف: `ZaminexB/static/frontend/assets/PublicPropertyFilesPage-L8FbY6w1.js`
+- ساخته: `ZaminexB/static/frontend/assets/RadarChart-B-6lXu2p.js`
+- حذف: `ZaminexB/static/frontend/assets/RadarChart-JfJwJtVp.js`
+- ساخته: `ZaminexB/static/frontend/assets/SelectField-91e_hla4.js`
+- حذف: `ZaminexB/static/frontend/assets/SelectField-yR0PQUZB.js`
+- ساخته: `ZaminexB/static/frontend/assets/SettingsPage-DMw_7_L4.js`
+- حذف: `ZaminexB/static/frontend/assets/SettingsPage-TIfFSZTu.js`
+- ساخته: `ZaminexB/static/frontend/assets/StatusBadge-AaCocxV-.js`
+- حذف: `ZaminexB/static/frontend/assets/StatusBadge-Y0v-MNh3.js`
+- حذف: `ZaminexB/static/frontend/assets/StatusChangeModal-6hgMq1UB.js`
+- ساخته: `ZaminexB/static/frontend/assets/StatusChangeModal-Dc8oAuA8.js`
+- ساخته: `ZaminexB/static/frontend/assets/TaskDetailModal-CmBBl8cI.js`
+- حذف: `ZaminexB/static/frontend/assets/TaskDetailModal-MTVGGIoc.js`
+- حذف: `ZaminexB/static/frontend/assets/TaskRelatedLink-KAq24hFR.js`
+- ساخته: `ZaminexB/static/frontend/assets/TaskRelatedLink-lmQq_Vpf.js`
+- حذف: `ZaminexB/static/frontend/assets/TasksWorkspacePage-BU5TV8lT.js`
+- ساخته: `ZaminexB/static/frontend/assets/TasksWorkspacePage-DRO9SP3u.js`
+- ساخته: `ZaminexB/static/frontend/assets/ThemeModeSwitch-DQ07gkbA.js`
+- حذف: `ZaminexB/static/frontend/assets/ThemeModeSwitch-DgpTEvdL.js`
+- حذف: `ZaminexB/static/frontend/assets/TicketsPage-CbqT0eJH.js`
+- ساخته: `ZaminexB/static/frontend/assets/TicketsPage-CxbAkbxU.js`
+- حذف: `ZaminexB/static/frontend/assets/Time24Input-D8HWyO2e.js`
+- ساخته: `ZaminexB/static/frontend/assets/Time24Input-DsROvcED.js`
+- ساخته: `ZaminexB/static/frontend/assets/TiptapEditor-C7AbqSVg.js`
+- حذف: `ZaminexB/static/frontend/assets/TiptapEditor-v_etrwRg.js`
+- حذف: `ZaminexB/static/frontend/assets/YAxis-BO_OOiVX.js`
+- ساخته: `ZaminexB/static/frontend/assets/YAxis-BV3OY1up.js`
+- ساخته: `ZaminexB/static/frontend/assets/archive-BMfX-7U3.js`
+- حذف: `ZaminexB/static/frontend/assets/archive-DFcY5gSP.js`
+- ساخته: `ZaminexB/static/frontend/assets/arrow-left-BMfAPCCl.js`
+- حذف: `ZaminexB/static/frontend/assets/arrow-left-bfq3Opcn.js`
+- حذف: `ZaminexB/static/frontend/assets/arrow-up-right-DPdByS99.js`
+- ساخته: `ZaminexB/static/frontend/assets/arrow-up-right-dQ-v9zja.js`
+- ساخته: `ZaminexB/static/frontend/assets/building-Bzgr22SV.js`
+- حذف: `ZaminexB/static/frontend/assets/building-DuvxyLhe.js`
+- ساخته: `ZaminexB/static/frontend/assets/chevron-up-DdqH6-KK.js`
+- حذف: `ZaminexB/static/frontend/assets/chevron-up-DhlgKJ9Q.js`
+- ساخته: `ZaminexB/static/frontend/assets/circle-2DmuUSzY.js`
+- حذف: `ZaminexB/static/frontend/assets/circle-Duv4yJe3.js`
+- ساخته: `ZaminexB/static/frontend/assets/circle-alert--rznZS0m.js`
+- حذف: `ZaminexB/static/frontend/assets/circle-alert-CTg2cZAn.js`
+- حذف: `ZaminexB/static/frontend/assets/clock-3-BHB48KR4.js`
+- ساخته: `ZaminexB/static/frontend/assets/clock-3-CdWL1Txy.js`
+- حذف: `ZaminexB/static/frontend/assets/clock-DT2g5j_A.js`
+- ساخته: `ZaminexB/static/frontend/assets/clock-VgWExaag.js`
+- ساخته: `ZaminexB/static/frontend/assets/constants-CtiJlcKc.js`
+- حذف: `ZaminexB/static/frontend/assets/constants-DzYkPT1g.js`
+- ساخته: `ZaminexB/static/frontend/assets/download-BKZ_FMF3.js`
+- حذف: `ZaminexB/static/frontend/assets/download-tG4Jfjap.js`
+- حذف: `ZaminexB/static/frontend/assets/eye-CsLLC_KV.js`
+- ساخته: `ZaminexB/static/frontend/assets/eye-DpAMYmbm.js`
+- ساخته: `ZaminexB/static/frontend/assets/funnel-DxDguPZT.js`
+- حذف: `ZaminexB/static/frontend/assets/funnel-fwvNr6J7.js`
+- ساخته: `ZaminexB/static/frontend/assets/grip-vertical-3FmdrjJT.js`
+- حذف: `ZaminexB/static/frontend/assets/grip-vertical-DyDYoR1F.js`
+- حذف: `ZaminexB/static/frontend/assets/history-BKHZXL3b.js`
+- ساخته: `ZaminexB/static/frontend/assets/history-Dr9f4ksb.js`
+- ساخته: `ZaminexB/static/frontend/assets/image-B5FdyDgt.js`
+- حذف: `ZaminexB/static/frontend/assets/image-CnYFS-2g.js`
+- حذف: `ZaminexB/static/frontend/assets/layers-BTtI3BBw.js`
+- ساخته: `ZaminexB/static/frontend/assets/layers-BwbNPwCP.js`
+- ساخته: `ZaminexB/static/frontend/assets/leaflet-B2OE6eRF.js`
+- حذف: `ZaminexB/static/frontend/assets/leaflet-kldoSaqf.js`
+- ساخته: `ZaminexB/static/frontend/assets/list-BUg6FsdP.js`
+- حذف: `ZaminexB/static/frontend/assets/list-D-LLFq1q.js`
+- حذف: `ZaminexB/static/frontend/assets/loader-circle-XQXbI1RT.js`
+- ساخته: `ZaminexB/static/frontend/assets/loader-circle-b5ivQ_NS.js`
+- ساخته: `ZaminexB/static/frontend/assets/mail-BbcjAK6S.js`
+- حذف: `ZaminexB/static/frontend/assets/mail-DMLkUmvo.js`
+- حذف: `ZaminexB/static/frontend/assets/main-CMSGy85X.js`
+- حذف: `ZaminexB/static/frontend/assets/main-Di_cVX1N.css`
+- ساخته: `ZaminexB/static/frontend/assets/main-Dutn9-s5.css`
+- ساخته: `ZaminexB/static/frontend/assets/main-DxXBOg1f.js`
+- حذف: `ZaminexB/static/frontend/assets/message-square-CKYu7PkS.js`
+- ساخته: `ZaminexB/static/frontend/assets/message-square-IGarz2xL.js`
+- ساخته: `ZaminexB/static/frontend/assets/pageQuery-n-moN-Es.js`
+- حذف: `ZaminexB/static/frontend/assets/pageQuery-nl8_cVgT.js`
+- حذف: `ZaminexB/static/frontend/assets/pen-D_uCt46f.js`
+- ساخته: `ZaminexB/static/frontend/assets/pen-X9L_dUGx.js`
+- حذف: `ZaminexB/static/frontend/assets/phone-BeQ67iUx.js`
+- ساخته: `ZaminexB/static/frontend/assets/phone-Zwc1VlEk.js`
+- حذف: `ZaminexB/static/frontend/assets/refresh-cw-BJish41r.js`
+- ساخته: `ZaminexB/static/frontend/assets/refresh-cw-ttvw4PFr.js`
+- حذف: `ZaminexB/static/frontend/assets/ruler-B3Y9Y-zx.js`
+- ساخته: `ZaminexB/static/frontend/assets/ruler-Cy15m4J3.js`
+- حذف: `ZaminexB/static/frontend/assets/search-DSFUKEDC.js`
+- ساخته: `ZaminexB/static/frontend/assets/search-DyF1QUy8.js`
+- ساخته: `ZaminexB/static/frontend/assets/send-CgTF4GNk.js`
+- حذف: `ZaminexB/static/frontend/assets/send-DiAiomtq.js`
+- ساخته: `ZaminexB/static/frontend/assets/smartphone-Cw3a7Rn8.js`
+- حذف: `ZaminexB/static/frontend/assets/smartphone-mCVYW3H9.js`
+- حذف: `ZaminexB/static/frontend/assets/sparkles-Dl_ZbwfM.js`
+- ساخته: `ZaminexB/static/frontend/assets/sparkles-fLT6u5xu.js`
+- حذف: `ZaminexB/static/frontend/assets/tag-DEvd8FPP.js`
+- ساخته: `ZaminexB/static/frontend/assets/tag-xsyTDj2j.js`
+- حذف: `ZaminexB/static/frontend/assets/target-B1fw8Qi4.js`
+- ساخته: `ZaminexB/static/frontend/assets/target-Baa-WtJE.js`
+- ساخته: `ZaminexB/static/frontend/assets/trash-2-CpFjVVUi.js`
+- حذف: `ZaminexB/static/frontend/assets/trash-2-Ptzr7UXQ.js`
+- ساخته: `ZaminexB/static/frontend/assets/upload-BII-oaFJ.js`
+- حذف: `ZaminexB/static/frontend/assets/upload-C7awFSk9.js`
+- حذف: `ZaminexB/static/frontend/assets/useAttributeSchema-Blr6LHV_.js`
+- ساخته: `ZaminexB/static/frontend/assets/useAttributeSchema-VTJFgDWj.js`
+- ساخته: `ZaminexB/static/frontend/assets/useLinkedRecord-BLQGxcNX.js`
+- حذف: `ZaminexB/static/frontend/assets/useLinkedRecord-CSdcVhuv.js`
+- ساخته: `ZaminexB/static/frontend/assets/useRoles-C2182n--.js`
+- حذف: `ZaminexB/static/frontend/assets/useRoles-CARgc141.js`
+- ساخته: `ZaminexB/static/frontend/assets/user-round-BbMYWSgd.js`
+- حذف: `ZaminexB/static/frontend/assets/user-round-DbuHwR4S.js`
+- حذف: `ZaminexB/static/frontend/assets/x-B9MwUVJM.js`
+- ساخته: `ZaminexB/static/frontend/assets/x-BFdMt3zh.js`
+
+## بررسی واقعی و انتقال
+
+- ۶۶ آزمون در ۶ فایل مرتبط با منو، نوار بالا، کنترل پوسته، نشان وضعیت و تاریخ/زمان موفق شدند. دو انتظار قدیمی اندازه ابتدا شکست خوردند و با حفظ assertion به rem تطبیق یافتند.
+- lint و build نهایی موفق؛ زمان build نهایی 8.74 ثانیه. بررسی مکانیکی طراحی روی theme، دکمه، ورودی و سایدبار خروجی [] داشت.
+- بررسی مستقل تبدیل CSS: حاشیه، مقدار منفی، سایه، نمایش علمی عدد، حفظ درصد/vh و استثنای Leaflet موفق بود.
+- بازبینی مستقل کد تأیید شد؛ این تأیید بصری/مرورگری نیست.
+- مرورگر، تست موبایل، تست بک‌اند و کل suite اجرا نشدند. کاربر باید تراکم جدول، نمودار، متن بلند و پنجره‌ها را دستی ببیند؛ عرض ثابت محور نمودار ممکن است با برچسب بلند نیازمند تنظیم بعدی باشد.
+- دیتابیس، migration، وابستگی و تنظیم محیط تغییر نکرد. تنظیم build در postcss.config.mjs تغییر کرده است. restart، commit، push و استقرار خارجی انجام نشد.
+- انتقال: همه سورس‌های فهرست‌شده، تنظیم PostCSS و کل static/frontend هم‌نسخه منتقل شوند؛ سپس تازه‌سازی صفحه توسط کاربر.

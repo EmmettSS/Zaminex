@@ -1,3 +1,4 @@
+import { toast } from '../../../shared/lib/utils';
 import React, { useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, FileSearch, ShieldAlert } from "lucide-react";
 import { Badge } from "../../../shared/components/ui/Badge";
@@ -15,12 +16,12 @@ import {
 import type { CrmPageProps } from "../types";
 
 export function ReviewsQueuePage({ csrfToken, role, navigate, embedded }: CrmPageProps) {
-  const isManager = role === "admin" || role === "range_manager";
+  const isManager = ["admin", "general_manager", "internal_manager", "range_manager"].includes(role || "");
   const [decisionFilter, setDecisionFilter] = useState<"PENDING" | "CHANGES_REQUIRED" | "APPROVED" | "ALL">("PENDING");
   const [search, setSearch] = useState("");
   const [titles, setTitles] = useState<Record<number, string>>({});
   const [reasons, setReasons] = useState<Record<number, string>>({});
-  const [feedback, setFeedback] = useState("");
+  
   const [fieldErrorByReview, setFieldErrorByReview] = useState<Record<number, string>>({});
   const [busyId, setBusyId] = useState<number | null>(null);
 
@@ -43,7 +44,7 @@ export function ReviewsQueuePage({ csrfToken, role, navigate, embedded }: CrmPag
       <Shell title="تأیید ملک" subtitle="صف بررسی و تأیید گزارش‌های کارشناسی ملک" embedded={embedded}>
         <Card className="py-10 text-center">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
-            <ShieldAlert size={22} />
+            <ShieldAlert size="1.375rem" />
           </div>
           <h2 className="text-base font-bold text-foreground">عدم دسترسی به صف تأیید ملک</h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -81,11 +82,9 @@ export function ReviewsQueuePage({ csrfToken, role, navigate, embedded }: CrmPag
         version: item.version,
         ...(typeof item.case_version === "number" ? { case_version: item.case_version } : {}),
       });
-      setFeedback(
-        decision === "APPROVED"
+      toast({type: 'success', message: decision === "APPROVED"
           ? `ملک «${chosenTitle}» تأیید شد و امکان تعریف فایل عرضه فعال گردید.`
-          : `پرونده ${item.case_code} با ذکر علت برای اصلاح کارشناسی بازگردانده شد.`,
-      );
+          : `پرونده ${item.case_code} با ذکر علت برای اصلاح کارشناسی بازگردانده شد.`});
       emitSupplyCountersRefresh();
       reload();
     } catch (err) {
@@ -107,12 +106,7 @@ export function ReviewsQueuePage({ csrfToken, role, navigate, embedded }: CrmPag
       onReload={reload}
       embedded={embedded}
     >
-      {feedback ? (
-        <div role="status" className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-3 text-sm text-foreground">
-          <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400" />
-          <span>{feedback}</span>
-        </div>
-      ) : null}
+      
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="فیلتر وضعیت بررسی">
@@ -152,7 +146,7 @@ export function ReviewsQueuePage({ csrfToken, role, navigate, embedded }: CrmPag
       {!filteredItems.length ? (
         <Card>
           <EmptyState
-            icon={<FileSearch size={28} />}
+            icon={<FileSearch size="1.75rem" />}
             title="موردی در این صف وجود ندارد"
             description="هنگامی که مشاور گزارش کارشناسی کامل را برای تأیید ارسال کند، در این صف نمایش داده می‌شود."
           />
@@ -165,6 +159,9 @@ export function ReviewsQueuePage({ csrfToken, role, navigate, embedded }: CrmPag
             const badgeMeta = supplyStatusBadgeMeta("property_review", item.decision);
             const rowErr = fieldErrorByReview[item.id];
             const isPending = item.decision === "PENDING";
+            const snapshot = item.snapshot || {};
+            const snapshotAttributes = snapshot.attributes || [];
+            const snapshotImages = snapshot.images || [];
 
             return (
               <Card key={item.id} className="space-y-4">
@@ -180,14 +177,15 @@ export function ReviewsQueuePage({ csrfToken, role, navigate, embedded }: CrmPag
                       </span>
                     </div>
                     <h3 className="text-base font-bold text-foreground">
-                      {item.property_title || "بدون عنوان مدیریتی"}
+                      {snapshot.property_title || snapshot.title || item.property_title || "بدون عنوان مدیریتی"}
                     </h3>
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                       <span>رنج: {item.scope_name || "نامشخص"}</span>
                       <span>مشاور مسئول: {item.assignee_name || item.submitted_by_name || "نامشخص"}</span>
-                      <span>منطقه: {item.property_district || "نامشخص"}</span>
-                      <span>متراژ: {formatFaInt(item.property_area)} متر مربع</span>
-                      <span>نوع ملک: {item.property_type_display || "نامشخص"}</span>
+                      <span>منطقه: {snapshot.location_path || item.property_district || "نامشخص"}</span>
+                      <span>متراژ: {formatFaInt(snapshot.area ?? item.property_area)} متر مربع</span>
+                      <span>نوع ملک: {snapshot.property_type_display || item.property_type_display || "نامشخص"}</span>
+                      {snapshot.property_usage_name ? <span>کاربری: {snapshot.property_usage_name}</span> : null}
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -206,12 +204,49 @@ export function ReviewsQueuePage({ csrfToken, role, navigate, embedded }: CrmPag
                   </div>
                 </div>
 
+                <div className="grid gap-3 rounded-xl border border-border p-3.5 text-xs md:grid-cols-2 bg-card">
+                  <div className="space-y-1.5">
+                    <strong className="text-foreground">موقعیت ثبت‌شده در نسخهٔ ارسالی</strong>
+                    <div className="text-muted-foreground">
+                      {snapshot.location_path || [snapshot.province_name, snapshot.city_name, item.property_district].filter(Boolean).join(" / ") || "موقعیت ثبت نشده"}
+                    </div>
+                    {snapshot.latitude != null && snapshot.longitude != null ? (
+                      <div className="font-mono text-muted-foreground" dir="ltr">{snapshot.latitude}, {snapshot.longitude}</div>
+                    ) : <div className="text-muted-foreground">مختصات نقشه ثبت نشده است.</div>}
+                  </div>
+                  <div>
+                    <strong className="text-foreground">ویژگی‌های ثبت‌شده در نسخهٔ ارسالی</strong>
+                    {snapshotAttributes.length ? (
+                      <dl className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1">
+                        {snapshotAttributes.map((attribute) => (
+                          <React.Fragment key={`${attribute.id}:${attribute.name}`}>
+                            <dt className="text-muted-foreground">{attribute.display_name}</dt>
+                            <dd className="break-words text-foreground">{attribute.display_value || "—"}</dd>
+                          </React.Fragment>
+                        ))}
+                      </dl>
+                    ) : <p className="mt-1 text-muted-foreground">ویژگی پویایی ثبت نشده است.</p>}
+                  </div>
+                  <div className="md:col-span-2">
+                    <strong className="text-foreground">تصاویر همراه درخواست ({snapshotImages.length})</strong>
+                    {snapshotImages.length ? (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {snapshotImages.map((image) => image.url ? (
+                          <a key={image.id} href={image.url} target="_blank" rel="noreferrer" className="block h-20 w-20 overflow-hidden rounded-lg border border-border">
+                            <img src={image.url} alt={`تصویر ملک ${image.id}`} className="h-full w-full object-contain" />
+                          </a>
+                        ) : null)}
+                      </div>
+                    ) : <p className="mt-1 text-muted-foreground">تصویری در نسخهٔ ارسالی نبوده است.</p>}
+                  </div>
+                </div>
+
                 {item.version_drift ? (
                   <div
                     role="alert"
                     className="flex items-start gap-2 rounded-xl border border-amber-500/45 bg-amber-500/12 px-3.5 py-2.5 text-xs text-foreground"
                   >
-                    <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <AlertTriangle size="1rem" className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
                     <div>
                       <strong className="font-bold">هشدار تغییر نسخه پس از ارسال:</strong> اطلاعات کارشناسی پس از ثبت این درخواست تغییر کرده است (نسخهٔ فعلی ملک: {formatFaInt(item.current_review_version)}). پیش از تصمیم‌گیری، آخرین وضعیت پرونده را بررسی کنید.
                     </div>
@@ -228,7 +263,7 @@ export function ReviewsQueuePage({ csrfToken, role, navigate, embedded }: CrmPag
                   <div className="space-y-1.5">
                     <div>
                       <span className="font-semibold text-foreground">نشانی ملک: </span>
-                      <span className="text-muted-foreground">{item.property_address || "نامشخص"}</span>
+                      <span className="text-muted-foreground">{snapshot.address || item.property_address || "نامشخص"}</span>
                     </div>
                     {item.appraisal_summary?.visit_notes ? (
                       <div>
@@ -246,7 +281,7 @@ export function ReviewsQueuePage({ csrfToken, role, navigate, embedded }: CrmPag
                 ) : null}
 
                 {isPending ? (
-                  <div className="grid gap-3 pt-1 md:grid-cols-2">
+                  <div className="grid gap-x-4 gap-y-5 pt-1 md:grid-cols-2">
                     <Field label="عنوان مدیریتی ملک (الزامی برای تأیید نهایی)">
                       <input
                         value={titleVal}

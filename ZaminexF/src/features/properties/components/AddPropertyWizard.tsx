@@ -1,3 +1,5 @@
+import {usePropertyRegistrationLocations} from "./usePropertyRegistrationLocations";
+import { useErrorState } from "../../../shared/lib/useErrorState";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
 import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV } from "../../../shared/lib/types";
@@ -19,6 +21,7 @@ import { PropertyCombobox } from "../../../shared/components/ui/PropertyCombobox
 import { ConsultantCombobox } from "../../../shared/components/ui/ConsultantCombobox";
 import { DistrictCombobox } from "../../../shared/components/ui/DistrictCombobox";
 import { usePermissions } from "../../../shared/lib/permissions";
+import { canOverrideTitle } from "../../../shared/lib/titlePolicy";
 import { apiFetch, readJson, apiErrorMessage, getCsrfToken } from "../../../shared/lib/apiClient";
 import { toast, requiredFieldMsg, validateCoordinatePair, ownerPhoneError, normalizePhone } from "../../../shared/lib/utils";
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, ReferenceLine, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis } from "recharts";
@@ -59,13 +62,15 @@ function AddPropertyWizard({
   csrfToken?: string;
 }) {
   const [step, setStep] = useState(1);
-  const [form, setForm] = useState({ title: "", internalCode: "", propertyTypeRef: "", beds: "", area: "", floor: "", constructionYear: "", provinceId: "", cityId: "", districtId: "", latitude: "", longitude: "", fullAddress: "", description: "", consultant: "", ownerFirstName: "", ownerLastName: "", ownerPhone: "" });
+  const [form, setForm] = useState({ title: "", internalCode: "", propertyTypeRef: "", area: "", provinceId: "", cityId: "", districtId: "", latitude: "", longitude: "", fullAddress: "", description: "", consultant: "", ownerFirstName: "", ownerLastName: "", ownerPhone: "" });
   const [gallery, setGallery] = useState<File[]>([]);
   const [galleryPreviews, setGalleryPreviews] = useState<{ file: File; url: string }[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const { catalog } = useBasicsCatalog(csrfToken);
-  const { tree: locationTree } = useLocationTree(csrfToken);
+  const { tree: allLocations } = useLocationTree(csrfToken);
+  const locationPolicy=usePropertyRegistrationLocations(allLocations,"property.create",csrfToken);
+  const locationTree=locationPolicy.tree;
   const { schema, loading: schemaLoading } = useAttributeSchema("property", form.propertyTypeRef, csrfToken);
   const [attributes, setAttributes] = useState<Record<string, any>>({});
   const setAttribute = (name: string, value: any) => {
@@ -103,6 +108,7 @@ function AddPropertyWizard({
 
   const { can } = usePermissions();
   const canAssignProperty = can("property.assign");
+  const canEditTitle = canOverrideTitle(role);
   const isStaff = role !== "consultant";
   const total = 4;
   const labels = ["اطلاعات پایه", "جزئیات", "موقعیت", "رسانه و بررسی نهایی"];
@@ -126,8 +132,8 @@ function AddPropertyWizard({
   const requiredForStep = (s: number): string[] => {
     if (s === 1) {
       return canAssignProperty
-        ? ["title", "propertyTypeRef", "consultant", ...OWNER_REQUIRED]
-        : ["title", "propertyTypeRef", ...OWNER_REQUIRED];
+        ? ["propertyTypeRef", "consultant", ...OWNER_REQUIRED]
+        : ["propertyTypeRef", ...OWNER_REQUIRED];
     }
     if (s === 2) return ["area"];
     if (s === 3) return ["provinceId", "cityId", "districtId", "fullAddress"];
@@ -192,6 +198,9 @@ function AddPropertyWizard({
       const phoneErr = ownerPhoneError(form.ownerPhone);
       if (phoneErr) errs["ownerPhone"] = phoneErr;
     }
+    if (s === 3 && !locationPolicy.allowsDistrict(form.districtId)) {
+      errs.districtId = locationPolicy.error || "محله ملک باید در پوشش رنج فعال شما باشد.";
+    }
     setFieldErrors((prev) => {
       const next = { ...prev };
       requiredForStep(s).forEach((k) => { delete next[k]; });
@@ -225,7 +234,7 @@ function AddPropertyWizard({
     return true;
   };
 
-  const [coordError, setCoordError] = useState<string | null>(null);
+  const [coordError, setCoordError] = useErrorState<string | null>(null);
   const handleConfirmCoordinates = () => {
     const result = validateCoordinatePair(form.latitude, form.longitude);
     if (result.state === "empty") {
@@ -241,13 +250,10 @@ function AddPropertyWizard({
   };
 
   const mapFormToPayload = () => ({
-    title: form.title,
+    ...(canEditTitle && form.title.trim() ? { title: form.title.trim() } : {}),
     internalCode: form.internalCode,
     propertyTypeRef: form.propertyTypeRef ? Number(form.propertyTypeRef) : null,
-    beds: form.beds ? Number(form.beds) : null,
     area: form.area ? Number(form.area) : null,
-    floor: form.floor ? Number(form.floor) : null,
-    constructionYear: form.constructionYear ? Number(form.constructionYear) : null,
     districtId: form.districtId ? Number(form.districtId) : null,
     latitude: form.latitude ? Number(form.latitude) : null,
     longitude: form.longitude ? Number(form.longitude) : null,
@@ -290,22 +296,23 @@ function AddPropertyWizard({
 
   const handleSaveDraft = async () => {
     if (!canAssignProperty) return;
+    if (!locationPolicy.allowsDistrict(form.districtId)) {
+      setFieldErrors(previous=>({...previous,districtId:locationPolicy.error || "محله ملک باید در پوشش رنج فعال شما باشد."}));
+      setStep(3);
+      return;
+    }
     const errors: Record<string, string> = {};
-    if (!form.title.trim()) errors.title = requiredFieldMsg("عنوان ملک");
     if (!form.consultant) errors.consultant = requiredFieldMsg("واگذار به کارشناس");
     setFieldErrors((previous) => ({ ...previous, ...errors }));
     if (Object.keys(errors).length) return;
 
     const payload: Record<string, any> = {
-      title: form.title.trim(),
+      ...(canEditTitle && form.title.trim() ? { title: form.title.trim() } : {}),
       consultant: Number(form.consultant),
       status: "DRAFT",
     };
     if (form.propertyTypeRef) payload.propertyTypeRef = Number(form.propertyTypeRef);
-    if (form.beds.trim()) payload.beds = Number(form.beds);
     if (form.area.trim()) payload.area = Number(form.area);
-    if (form.floor.trim()) payload.floor = Number(form.floor);
-    if (form.constructionYear.trim()) payload.constructionYear = Number(form.constructionYear);
     if (form.districtId) payload.districtId = Number(form.districtId);
     if (form.fullAddress.trim()) payload.fullAddress = form.fullAddress.trim();
     if (form.description.trim()) payload.description = form.description.trim();
@@ -402,15 +409,15 @@ function AddPropertyWizard({
 
   return (
     <div className="p-6 max-w-2xl mx-auto">
-      <div className="flex items-center gap-1.5 mb-6 text-xs text-muted-foreground"><button onClick={() => navigate(propertiesPage)} className="hover:text-foreground">املاک</button><ChevronRight size={12} /><span className="text-foreground font-medium">افزودن ملک</span></div>
-      <h1 className="mb-6 text-xl font-bold text-foreground">افزودن ملک</h1>
+      <div className="flex items-center gap-1.5 mb-6 text-xs text-muted-foreground"><button onClick={() => navigate(propertiesPage)} className="hover:text-foreground">املاک</button><ChevronRight size="1rem" /><span className="text-foreground font-medium">افزودن ملک</span></div>
+      <h1 className="mb-6 text-page-title font-bold text-foreground">افزودن ملک</h1>
       <div className="flex items-center gap-0 mb-8">
         {labels.map((label, i) => {
           const n = i + 1; const done = n < step; const active = n === step;
           return (
             <div key={label} className="flex items-center flex-1 last:flex-none">
               <div className="flex flex-col items-center">
-                <div className={cx("w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all", done ? "bg-emerald-500 text-white" : active ? "bg-primary text-primary-foreground shadow-md shadow-primary/30" : "bg-secondary text-muted-foreground border border-border")}>{done ? <Check size={14} /> : n}</div>
+                <div className={cx("w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all", done ? "bg-emerald-500 text-white" : active ? "bg-primary text-primary-foreground shadow-md shadow-primary/30" : "bg-secondary text-muted-foreground border border-border")}>{done ? <Check size="1rem" /> : n}</div>
                 <span className={cx("text-xs mt-1 whitespace-nowrap font-medium", active ? "text-primary" : done ? "text-emerald-600 dark:text-emerald-300" : "text-muted-foreground")}>{label}</span>
               </div>
               {i < labels.length - 1 && <div className={cx("flex-1 h-0.5 mx-2 mb-4 rounded-full", done ? "bg-emerald-400" : "bg-border")} />}
@@ -423,8 +430,8 @@ function AddPropertyWizard({
         {step === 1 && (
           <div className="space-y-4">
             <h2 className="text-base font-semibold mb-1">اطلاعات پایه</h2>
-            <Input label="عنوان ملک" placeholder="مثال: برج مسکونی نیاوران - واحد ۱۲۰۴" value={form.title} onChange={(v) => set("title", v)} error={fieldErrors.title} required />
-            <div className="grid grid-cols-2 gap-4">
+            {canEditTitle ? <Input label="عنوان ملک (اختیاری)" placeholder="خالی بماند، عنوان خودکار ساخته می‌شود" value={form.title} onChange={(v) => set("title", v)} error={fieldErrors.title} /> : <p className="text-sm text-muted-foreground">عنوان ملک خودکار از نوع ملک، متراژ و محله ساخته می‌شود.</p>}
+            <div className="grid grid-cols-2 gap-x-4 gap-y-5">
               <Input label="کد داخلی" placeholder="در حال تخصیص توسط سیستم…" value={form.internalCode} onChange={() => {}} readOnly error={fieldErrors.internalCode} required />
               <SelectField
                 label="نوع ملک"
@@ -436,12 +443,9 @@ function AddPropertyWizard({
                 required
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              <Input label="کاربری" value={selectedUsageLabel} onChange={() => {}} readOnly />
-              <Input label="تعداد خواب" type="number" placeholder="۳ (در صورت عدم نیاز خالی بگذارید)" value={form.beds} onChange={(v) => set("beds", v)} />
-            </div>
+            <Input label="کاربری" value={selectedUsageLabel} onChange={() => {}} readOnly />
             <div className="p-3 bg-blue-50 dark:bg-blue-500/12 border border-blue-200 dark:border-blue-500/35 rounded-xl flex items-start gap-2.5">
-              <Info size={14} className="text-blue-600 dark:text-blue-300 flex-shrink-0 mt-0.5" />
+              <Info size="1rem" className="text-blue-600 dark:text-blue-300 flex-shrink-0 mt-0.5" />
               <p className="text-xs text-blue-700 dark:text-blue-300">قیمت و نوع معامله هنگام ثبت فایل مشخص می‌شوند؛ یک ملک می‌تواند همزمان چند فایل با شرایط متفاوت داشته باشد.</p>
             </div>
             {canAssignProperty && 
@@ -454,14 +458,14 @@ function AddPropertyWizard({
                 consultants={consultants}
               />
             }
-            {!canAssignProperty && <div className="p-3 bg-primary/5 border border-primary/20 rounded-xl flex items-center gap-2 text-xs text-primary"><User size={13} />این ملک به‌طور خودکار به شما واگذار می‌شود.</div>}
+            {!canAssignProperty && <div className="p-3 bg-primary/5 border border-primary/20 rounded-xl flex items-center gap-2 text-xs text-primary"><User size="1rem" />این ملک به‌طور خودکار به شما واگذار می‌شود.</div>}
 
             <div className="pt-2 border-t border-border">
               <h3 className="text-sm font-semibold mb-3 flex items-center gap-1.5">
-                <UserRound size={14} />
+                <UserRound size="1rem" />
                 اطلاعات مالک
               </h3>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-5">
                 <Input label="نام مالک" placeholder="مثال: علی" value={form.ownerFirstName} onChange={(v) => set("ownerFirstName", v)} error={fieldErrors.ownerFirstName} required />
                 <Input label="نام خانوادگی مالک" placeholder="مثال: رضایی" value={form.ownerLastName} onChange={(v) => set("ownerLastName", v)} error={fieldErrors.ownerLastName} required />
               </div>
@@ -474,11 +478,7 @@ function AddPropertyWizard({
         {step === 2 && (
           <div className="space-y-4">
             <h2 className="text-base font-semibold mb-1">جزئیات ملک</h2>
-            <div className="grid grid-cols-2 gap-4">
-              <Input label="مساحت (متر مربع)" type="number" placeholder="۱۵۰۰" value={form.area} onChange={(v) => set("area", v)} error={fieldErrors.area} required />
-              <Input label="شماره طبقه" type="number" placeholder="مثال: ۲۲" value={form.floor} onChange={(v) => set("floor", v)} />
-            </div>
-            <Input label="سال ساخت" type="number" placeholder="مثال: ۲۰۱۹" value={form.constructionYear} onChange={(v) => set("constructionYear", v)} />
+            <Input label="مساحت (متر مربع)" type="number" placeholder="۱۵۰۰" value={form.area} onChange={(v) => set("area", v)} error={fieldErrors.area} required />
             <DynamicAttributeFields
               schema={schema}
               values={attributes}
@@ -492,6 +492,7 @@ function AddPropertyWizard({
         {step === 3 && (
           <div className="space-y-4">
             <h2 className="text-base font-semibold mb-1">موقعیت و نقشه</h2>
+            {locationPolicy.error ? <p role="status" className="text-sm text-muted-foreground">{locationPolicy.error}<button type="button" onClick={()=>void locationPolicy.reload()} className="ms-2 underline">تلاش دوباره</button></p> : null}
             <LocationSelect
               tree={locationTree}
               provinceId={form.provinceId}
@@ -506,10 +507,10 @@ function AddPropertyWizard({
             <Input label="آدرس کامل" placeholder="مثال: مازندران، ساری، بلوار پاسداران، خیابان گلستان، پلاک ۱۴" value={form.fullAddress} onChange={(v) => set("fullAddress", v)} error={fieldErrors.fullAddress} required />
             <div className="pt-2 border-t border-border">
               <h3 className="text-sm font-semibold mb-1 flex items-center gap-1.5">
-                <MapPin size={14} />
+                <MapPin size="1rem" />
                 موقعیت جغرافیایی
               </h3>
-              <p className="text-[11px] text-muted-foreground mb-3">برای ثبت موقعیت ملک، طول و عرض جغرافیایی را وارد کنید یا از روی نقشه انتخاب کنید.</p>
+              <p className="text-[0.875rem] text-muted-foreground mb-3">برای ثبت موقعیت ملک، طول و عرض جغرافیایی را وارد کنید یا از روی نقشه انتخاب کنید.</p>
               <div className="flex items-end gap-2">
                 <div className="flex-1">
                   <Input label="عرض جغرافیایی" placeholder="مثال: 36.563421" value={form.latitude} onChange={(v) => { set("latitude", v); setCoordError(null); }} />
@@ -517,7 +518,7 @@ function AddPropertyWizard({
                 <div className="flex-1">
                   <Input label="طول جغرافیایی" placeholder="مثال: 53.060112" value={form.longitude} onChange={(v) => { set("longitude", v); setCoordError(null); }} />
                 </div>
-                <Btn variant="secondary" onClick={handleConfirmCoordinates}><Check size={14} />تایید</Btn>
+                <Btn variant="secondary" onClick={handleConfirmCoordinates}><Check size="1rem" />تایید</Btn>
               </div>
               {coordError && <p className="text-xs text-destructive mt-2">{coordError}</p>}
             </div>
@@ -550,7 +551,7 @@ function AddPropertyWizard({
               className="border-2 border-dashed border-border rounded-2xl p-10 text-center hover:border-primary hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
             >
               <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={handleFilesSelected}/>
-              <div className="w-14 h-14 rounded-2xl bg-secondary flex items-center justify-center mx-auto mb-4"><Upload size={22} className="text-muted-foreground" /></div>
+              <div className="w-14 h-14 rounded-2xl bg-secondary flex items-center justify-center mx-auto mb-4"><Upload size="1.375rem" className="text-muted-foreground" /></div>
               <p className="text-sm font-semibold mb-1">تصاویر را اینجا بکشید یا برای انتخاب کلیک کنید</p>
               <p className="text-xs text-muted-foreground">JPEG، PNG و WebP · حداکثر ۵ مگابایت برای هر تصویر · حداکثر ۳۰ تصویر</p>
             </div>
@@ -560,13 +561,13 @@ function AddPropertyWizard({
                 <div className="grid grid-cols-5 gap-2">
                   {galleryPreviews.map(({ file, url }, i) => (
                     <div key={`${file.name}-${file.size}-${file.lastModified}`} className="aspect-square rounded-lg overflow-hidden bg-secondary relative group">
-                      <img src={url} alt={`پیش‌نمایش ${file.name}`} className="w-full h-full object-cover" />
+                      <img src={url} alt={`پیش‌نمایش ${file.name}`} className="w-full h-full object-contain" />
                       <button
                         type="button"
                         onClick={() => setGallery((g) => g.filter((_, index) => index !== i))}
                         className="absolute top-1 right-1 w-5 h-5 bg-card/90 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100"
                       >
-                        <X size={10} />
+                        <X size="1rem" />
                       </button>
                     </div>
                   ))}
@@ -584,10 +585,7 @@ function AddPropertyWizard({
                 ["کد داخلی", form.internalCode || "—"],
                 ["نوع", selectedType?.displayName || "—"],
                 ["کاربری", selectedUsageLabel],
-                ["خواب", form.beds || "—"],
                 ["مساحت", form.area ? `${form.area} متر مربع` : "—"],
-                ["طبقه", form.floor || "—"],
-                ["سال ساخت", form.constructionYear || "—"],
                 ["محله", selectedDistrictLabel],
                 ["آدرس کامل", form.fullAddress || "—"],
                 ["نام مالک", form.ownerFirstName || "—"],
@@ -599,7 +597,7 @@ function AddPropertyWizard({
                 <div key={k} className="flex justify-between py-1.5 border-b border-border/50 last:border-0"><span className="text-sm text-muted-foreground">{k}</span><span className="text-sm font-semibold max-w-xs truncate">{v}</span></div>
               ))}
             </div>
-            <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-500/12 border border-blue-200 dark:border-blue-500/35 flex items-start gap-2.5"><Info size={14} className="text-blue-600 dark:text-blue-300 flex-shrink-0 mt-0.5" /><p className="text-xs text-blue-700 dark:text-blue-300">پس از ثبت می‌توانید فایل‌ها، اسناد و وظایف مرتبط را از صفحه جزئیات ملک مدیریت کنید.</p></div>
+            <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-500/12 border border-blue-200 dark:border-blue-500/35 flex items-start gap-2.5"><Info size="1rem" className="text-blue-600 dark:text-blue-300 flex-shrink-0 mt-0.5" /><p className="text-xs text-blue-700 dark:text-blue-300">پس از ثبت می‌توانید فایل‌ها، اسناد و وظایف مرتبط را از صفحه جزئیات ملک مدیریت کنید.</p></div>
           </div>
         )}
       </Card>
@@ -609,10 +607,10 @@ function AddPropertyWizard({
       ) : null}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <Btn variant="secondary" onClick={() => step > 1 ? setStep(step - 1) : navigate(propertiesPage)}><ChevronRight size={14} />{step > 1 ? "قبلی" : "انصراف"}</Btn>
+        <Btn variant="secondary" onClick={() => step > 1 ? setStep(step - 1) : navigate(propertiesPage)}><ChevronRight size="1rem" />{step > 1 ? "قبلی" : "انصراف"}</Btn>
         <div className="flex flex-wrap items-center gap-2">
-          {canAssignProperty && <Btn variant="outline" onClick={handleSaveDraft} disabled={isSubmitting}><Check size={14} />واگذاری پیش‌نویس به کارشناس</Btn>}
-          {step < total ? <Btn variant="primary" onClick={goNextStep}>ادامه <ChevronLeft size={14} /></Btn> : <Btn variant="primary" onClick={handleCreateSubmit} disabled={isSubmitting}><Check size={14} />{isSubmitting ? "در حال ذخیره…" : "ثبت ملک"}</Btn>}
+          {canAssignProperty && <Btn variant="outline" onClick={handleSaveDraft} disabled={isSubmitting}><Check size="1rem" />واگذاری پیش‌نویس به کارشناس</Btn>}
+          {step < total ? <Btn variant="primary" onClick={goNextStep}>ادامه <ChevronLeft size="1rem" /></Btn> : <Btn variant="primary" onClick={handleCreateSubmit} disabled={isSubmitting}><Check size="1rem" />{isSubmitting ? "در حال ذخیره…" : "ثبت ملک"}</Btn>}
         </div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 from django.urls import path, include
-from django.contrib.auth import views as auth_views
+from .logout_view import CRMLogoutView
 from rest_framework.routers import DefaultRouter
 
 from .views import (
@@ -18,13 +18,17 @@ from .views import (
 app_name = "accounts"
 
 router = DefaultRouter()
+router.register(r"staff", ConsultantProfileViewSet, basename="staff")
 router.register(r"consultants", ConsultantProfileViewSet, basename="consultant")
 router.register(r"admins", AdminProfileViewSet, basename="admin-profile")
 router.register(r"ranges", SalesRangeViewSet, basename="sales-range")
 
+from .crm_entry_views import CRMEntrySettingsView
+
 urlpatterns = [
+    path("crm-entry-settings/", CRMEntrySettingsView.as_view(), name="crm-entry-settings"),
     path("login/", CustomLoginView.as_view(), name="login"),
-    path("logout/", auth_views.LogoutView.as_view(), name="logout"),
+    path("logout/", CRMLogoutView.as_view(), name="logout"),
     path("login-options/", LoginOptionsView.as_view(), name="login-options"),
     path(
         "me/permissions/",

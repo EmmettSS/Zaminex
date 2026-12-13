@@ -16,7 +16,7 @@ describe("shared propertyFile detail modal", () => {
     }));
     expect(html).toContain('role="dialog"');
     expect(html).toContain('aria-modal="true"');
-    expect(html).toContain('aria-label="جزئیات فایل و معرفی به مشتری"');
+    expect(html).toContain('aria-label="جزئیات فایل و استعلام برای مشتری"');
     expect(html).toContain('aria-label="بستن جزئیات فایل"');
     expect(html).toContain("فقط‌خواندنی");
     expect(html).toContain("در حال دریافت جزئیات");
@@ -25,7 +25,7 @@ describe("shared propertyFile detail modal", () => {
   it("loads details through the read-only explore endpoint", () => {
     expect(source).toContain("/property-files/api/property-files/explore/${propertyFileId}/");
     expect(source).not.toContain("/property-files/api/property-files/${propertyFileId}/");
-    expect(source).toContain("[propertyFileId, detailRevision]");
+    expect(source).toContain("[propertyFileId, inquiryId, detailRevision]");
     expect(source).toContain("signal: controller.signal");
     expect(source).toContain("return () => controller.abort()");
   });

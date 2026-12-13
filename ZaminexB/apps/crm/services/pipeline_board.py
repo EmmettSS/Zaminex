@@ -1,12 +1,14 @@
+from apps.accounts.names import staff_display_name
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Exists, OuterRef, Q, Sum
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 
-from apps.accounts.permissions import has_permission, user_is_general_manager
+from apps.activity.date_ranges import TEHRAN
+from apps.accounts.permissions import has_permission, user_is_general_manager, user_is_internal_manager
 from apps.followups.models import FollowUp
 from apps.listings.models import PropertyFile
 from apps.properties.models import Property
@@ -56,7 +58,6 @@ STAGE_LABELS = {
     "DEAL_LINKED": "متصل به مذاکره",
     "LEAD": "سرنخ",
     "ASSIGNMENT": "در صف ارجاع",
-    "ACCEPTANCE": "انتظار پذیرش مسئول",
 }
 
 PIPELINE_LABELS = {
@@ -65,7 +66,6 @@ PIPELINE_LABELS = {
     "inquiries": "درخواست متقاضی",
     "deals": "مذاکره",
     "contracts": "قرارداد",
-    "tasks": "وظایف",
 }
 
 CASE_TERMINAL = (
@@ -140,16 +140,30 @@ def _user_ids_for_ranges(range_ids):
 
 
 def dashboard_summary(user, params):
+    from apps.accounts.permissions import require_permission
+    require_permission(user, "analytics.view")
     start, end = parse_range(params)
     start_dt, end_dt = _range_bounds(start, end)
     now = timezone.now()
     cases = scoped_case_queryset(user, models.PropertyRegistrationRequest.objects.all())
-    inquiries = scoped_case_queryset(user, models.Inquiry.objects.all())
+    if not has_permission(user, "case.view"):
+        cases = cases.none()
+    inquiries = scoped_case_queryset(user, models.Inquiry.objects.all(), permission_code="inquiry.view")
+    if not has_permission(user, "inquiry.view"):
+        inquiries = inquiries.none()
     listings = scoped_property_file_queryset(user)
+    if not has_permission(user, "listing.view"):
+        listings = listings.none()
     deals = scoped_deal_queryset(user)
+    if not has_permission(user, "deal.view"):
+        deals = deals.none()
     contracts = scoped_contract_queryset(user)
+    if not has_permission(user, "contract.view"):
+        contracts = contracts.none()
     tasks = scoped_task_queryset(user)
-    finance_visible = user_has_company_finance(user) or has_permission(user, "finance.view")
+    if not has_permission(user, "task.view"):
+        tasks = tasks.none()
+    finance_visible = has_permission(user, "finance.view")
     is_manager = user_is_general_manager(user) or bool(_managed_ranges(user))
     is_consultant = not user_is_general_manager(user) and not _managed_ranges(user) and getattr(user, "role", "") not in (
         "FINANCE",
@@ -164,8 +178,8 @@ def dashboard_summary(user, params):
         if getattr(user, "role", "") == "FINANCE"
         else "consultant"
     )
-    pending_reviews = Property.objects.filter(review_status=Property.ReviewStatus.PENDING)
-    if not (user_is_general_manager(user) or has_permission(user, "property.review_decide")):
+    pending_reviews = Property.objects.filter(review_status=Property.ReviewStatus.PENDING).exclude(registration_case__status__in=(models.CaseStatus.CLOSED, models.CaseStatus.CANCELLED, models.CaseStatus.DUPLICATE))
+    if not has_permission(user, "property.review_decide"):
         pending_reviews = pending_reviews.none()
     elif not user_is_general_manager(user):
         ranges = _managed_ranges(user)
@@ -178,14 +192,15 @@ def dashboard_summary(user, params):
     )
     metrics = []
     metrics.append(_metric("active_listings", "فایل‌های فعال", listings.filter(status=PropertyFile.Status.ACTIVE, property__review_status=Property.ReviewStatus.APPROVED).count(), page="property-files"))
-    metrics.append(_metric("new_leads", "سرنخ‌های جدید بازه", cases.filter(created_at__range=(start_dt, end_dt), lead_status=models.LeadStatus.PENDING).count() + inquiries.filter(created_at__range=(start_dt, end_dt), lead_status=models.LeadStatus.PENDING).count(), page="crm-inbox"))
+    metrics.append(_metric("new_leads", "سرنخ‌های جدید بازه", cases.filter(status=models.CaseStatus.ACTIVE, created_at__range=(start_dt, end_dt), lead_status=models.LeadStatus.PENDING).count() + inquiries.filter(created_at__range=(start_dt, end_dt), lead_status=models.LeadStatus.PENDING).count(), page="crm-inbox"))
     metrics.append(_metric("open_inquiries", "درخواست‌های باز", inquiries.filter(status=models.CaseStatus.ACTIVE).count(), page="crm-inquiries"))
-    metrics.append(_metric("today_activity", "فعالیت روز", history_service.activity_count(user, now.date()), page="activity"))
-    metrics.append(_metric("overdue_followups", "پیگیری‌های عقب‌افتاده", overdue_tasks.count(), severity="warning" if overdue_tasks.exists() else "normal", page="my-tasks"))
+    metrics.append(_metric("today_activity", "فعالیت روز", history_service.activity_count(user, timezone.localtime(now, TEHRAN).date()) if has_permission(user, "activity.view") else 0, page="activity"))
+    metrics.append(_metric("overdue_followups", "کارهای عقب‌افتاده", overdue_tasks.count(), severity="warning" if overdue_tasks.exists() else "normal", page="my-tasks"))
     metrics.append(_metric("pending_reviews", "فایل‌های منتظر تأیید", pending_reviews.count(), severity="warning" if pending_reviews.exists() else "normal", page="crm-reviews"))
     metrics.append(_metric("open_deals", "مذاکرات فعال", deals.filter(stage__in=(models.Deal.Stage.NEGOTIATION, models.Deal.Stage.AGREED)).count(), page="crm-deals"))
     metrics.append(_metric("new_contracts", "قراردادهای جدید بازه", contracts.filter(created_at__range=(start_dt, end_dt)).count(), page="crm-contracts"))
-    metrics.append(_metric("unassigned_leads", "سرنخ‌های بدون مسئول", cases.filter(acceptance_status=models.AcceptanceStatus.UNASSIGNED).count() + inquiries.filter(acceptance_status=models.AcceptanceStatus.UNASSIGNED).count(), severity="warning", page="crm-pipelines"))
+    metrics.append(_metric("unassigned_leads", "پرونده‌های ملک بدون مسئول", _filtered_queryset("leads", user, {"unassigned": "1"}).count(), severity="warning", page="crm-pipelines"))
+    metrics.append(_metric("unassigned_inquiries", "درخواست‌های متقاضی بدون مسئول", _filtered_queryset("inquiries", user, {"unassigned": "1"}).count(), severity="warning", page="crm-pipelines"))
     response = {
         "role": role,
         "range": {"from": start.isoformat(), "to": end.isoformat()},
@@ -193,7 +208,7 @@ def dashboard_summary(user, params):
         "finance": {},
         "team": [],
     }
-    if is_manager:
+    if is_manager and has_permission(user, "staff.manage") and has_permission(user, "consultant.analytics"):
         response["team"] = _team_status(user, start_dt, end_dt)
     if finance_visible:
         commissions = scoped_commission_queryset(user)
@@ -225,8 +240,8 @@ def dashboard_summary(user, params):
             response["contract_queue"] = _contract_queue(user)
     response["counters"] = {
         "property_cases": cases.filter(is_legacy=False).count(),
-        "pending_leads": cases.filter(lead_status=models.LeadStatus.PENDING).count() + inquiries.filter(lead_status=models.LeadStatus.PENDING).count(),
-        "pending_assignments": cases.filter(acceptance_status=models.AcceptanceStatus.PENDING, assigned_to=user).count() + inquiries.filter(acceptance_status=models.AcceptanceStatus.PENDING, assigned_to=user).count(),
+        "pending_leads": cases.filter(status=models.CaseStatus.ACTIVE, lead_status=models.LeadStatus.PENDING).count() + inquiries.filter(lead_status=models.LeadStatus.PENDING).count(),
+        "pending_assignments": 0,
         "pending_reviews": pending_reviews.count(),
         "active_listings": metrics[0]["value"],
         "open_deals": metrics[6]["value"],
@@ -240,33 +255,49 @@ def dashboard_summary(user, params):
         "finance": finance_visible,
         "general_manager": user_is_general_manager(user),
     }
+    if not has_permission(user, "contract.view"):
+        response["metrics"] = [m for m in response["metrics"] if m["key"] != "new_contracts"]
+        response.pop("contract_queue", None)
+    metric_grants = {"active_listings": "listing.view", "open_inquiries": "inquiry.view",
+        "today_activity": "activity.view", "overdue_followups": "task.view", "pending_reviews": "property.review_decide",
+        "open_deals": "deal.view", "new_contracts": "contract.view", "unassigned_leads": "case.view",
+        "unassigned_inquiries": "inquiry.view", "today_tasks": "task.view", "overdue_tasks": "task.view",
+        "today_viewings": "viewing.view", "upcoming_viewings": "viewing.view",
+        "returned_files": "listing.view", "inquiry_followups": "inquiry.view", "my_open_deals": "deal.view"}
+    response["metrics"] = [row for row in response["metrics"]
+        if row["key"] not in metric_grants or has_permission(user, metric_grants[row["key"]])]
     return response
 
 
 def _consultant_priority_metrics(user, tasks, cases, inquiries, deals, now):
+    from .dashboard_action_stages import inquiry_responsibility
+    inquiries = inquiries.filter(inquiry_responsibility(user, mine_only=True)).distinct()
+    tasks = tasks.filter(assigned_to=user)
     today_start = timezone.make_aware(datetime.combine(now.date(), time.min))
     my_viewings = models.Viewing.objects.filter(
         assigned_to=user,
         scheduled_at__gte=now,
         scheduled_at__lt=now + timedelta(days=7),
-    ).count()
+    ).exclude(result=models.Viewing.Result.CANCELLED).count()
     return [
         _metric("today_tasks", "وظایف امروز", tasks.filter(status=Task.Status.PENDING, due_date__lte=now.date()).count(), page="my-tasks"),
-        _metric("overdue_tasks", "پیگیری‌های عقب‌افتاده", tasks.filter(status__in=(Task.Status.PENDING, Task.Status.IN_PROGRESS), due_date__lt=now.date()).count(), severity="warning", page="my-tasks"),
-        _metric("assigned_leads", "سرنخ‌های واگذارشده", cases.filter(assigned_to=user).count() + inquiries.filter(assigned_to=user).count(), page="crm-inbox"),
+        _metric("overdue_tasks", "کارهای عقب‌افتاده", tasks.filter(status__in=(Task.Status.PENDING, Task.Status.IN_PROGRESS), due_date__lt=now.date()).count(), severity="warning", page="my-tasks"),
+        _metric("assigned_leads", "سرنخ‌های واگذارشده", cases.filter(assigned_to=user).count() + inquiries.count(), page="crm-inbox"),
         _metric("returned_files", "فایل‌های برگشتی", scoped_property_file_queryset(user).filter(rejection_reason__gt="").count(), severity="warning", page="crm-property-cases"),
         _metric("upcoming_viewings", "بازدیدهای نزدیک", my_viewings, page="crm-viewings"),
-        _metric("inquiry_followups", "درخواست‌های نیازمند پیگیری", inquiries.filter(assigned_to=user, status=models.CaseStatus.ACTIVE).exclude(needs_confirmed_at__isnull=False).count(), page="crm-inquiries"),
+        _metric("inquiry_followups", "درخواست‌های نیازمند پیگیری", inquiries.filter(status=models.CaseStatus.ACTIVE).exclude(needs_confirmed_at__isnull=False).count(), page="crm-inquiries"),
         _metric("my_open_deals", "مذاکرات فعال من", deals.filter(assigned_to=user, stage__in=(models.Deal.Stage.NEGOTIATION, models.Deal.Stage.AGREED)).count(), page="crm-deals"),
     ]
 
 
 def _contract_queue(user):
     contracts = scoped_contract_queryset(user)
+    if not has_permission(user, "contract.view"):
+        contracts = contracts.none()
     pending = contracts.filter(status__in=(models.Contract.Status.DRAFT, models.Contract.Status.SIGNING))
     rows = []
     for contract in pending.select_related("deal__property_file")[:50]:
-        missing_signatures = contract.parties.filter(signature__isnull=True).count() if hasattr(contract, "parties") else 0
+        missing_signatures = contract.parties.exclude(signature__status=models.ContractSignature.Status.SIGNED).count() if hasattr(contract, "parties") else 0
         rows.append(
             {
                 "id": contract.pk,
@@ -274,6 +305,7 @@ def _contract_queue(user):
                 "status": contract.status,
                 "status_label": STAGE_LABELS.get(contract.status, contract.status),
                 "missing_signatures": missing_signatures,
+                "party_count": contract.parties.count(),
                 "title": contract.deal.property_file.title,
                 "commissions": contract.commissions.count(),
             }
@@ -292,17 +324,28 @@ def _team_status(user, start_dt, end_dt):
     users = User.objects.filter(is_active=True)
     if range_ids is not None:
         users = users.filter(pk__in=_user_ids_for_ranges(range_ids))
+    from ..views import PropertyCaseViewSet, InquiryViewSet, PropertyFileCrmViewSet, ViewingViewSet, DealViewSet
+    from apps.tasks.views import TaskViewSet
+    from apps.followups.views import FollowUpViewSet
+    from .read_access import resource_read_queryset
+    cases_source = resource_read_queryset(PropertyCaseViewSet, user)
+    inquiry_source = resource_read_queryset(InquiryViewSet, user)
+    listings_source = resource_read_queryset(PropertyFileCrmViewSet, user)
+    tasks_source = resource_read_queryset(TaskViewSet, user)
+    followups_source = resource_read_queryset(FollowUpViewSet, user)
+    viewings_source = resource_read_queryset(ViewingViewSet, user)
+    deals_source = resource_read_queryset(DealViewSet, user)
     rows = []
     for member in users.select_related("consultant_profile").order_by("first_name", "last_name", "username")[:100]:
-        cases = models.PropertyRegistrationRequest.objects.filter(created_by=member)
-        inquiries = models.Inquiry.objects.filter(created_by=member)
-        tasks = Task.objects.filter(assigned_to=member)
+        cases = cases_source.filter(created_by=member)
+        inquiries = inquiry_source.filter(created_by=member)
+        tasks = tasks_source.filter(assigned_to=member)
         columns = member.commission_shares.values("commission").distinct().count()
         rows.append(
             {
                 "user_id": member.pk,
-                "name": member.get_full_name().strip() or member.username,
-                "active_listings": PropertyFile.objects.filter(
+                "name": staff_display_name(member),
+                "active_listings": listings_source.filter(
                     assigned_to=member,
                     status=PropertyFile.Status.ACTIVE,
                     property__review_status=Property.ReviewStatus.APPROVED,
@@ -312,46 +355,64 @@ def _team_status(user, start_dt, end_dt):
                     status__in=(Task.Status.PENDING, Task.Status.IN_PROGRESS),
                     due_date__lt=timezone.now().date(),
                 ).count(),
-                "calls": FollowUp.objects.filter(
+                "calls": followups_source.filter(
                     consultant=member,
                     follow_up_type="Call",
                     scheduled_at__range=(start_dt, end_dt),
                 ).count(),
-                "viewings": models.Viewing.objects.filter(
+                "viewings": viewings_source.filter(
                     assigned_to=member, scheduled_at__range=(start_dt, end_dt)
                 ).count(),
-                "open_deals": models.Deal.objects.filter(
+                "open_deals": deals_source.filter(
                     assigned_to=member,
                     stage__in=(models.Deal.Stage.NEGOTIATION, models.Deal.Stage.AGREED),
                 ).count(),
-                "won_deals": models.Deal.objects.filter(
+                "won_deals": deals_source.filter(
                     assigned_to=member, stage=models.Deal.Stage.FINALIZED
                 ).count(),
                 "commission_participations": columns,
             }
         )
+    if not has_permission(user, "finance.view"):
+        for row in rows:
+            row.pop("commission_participations", None)
+    hidden = {"active_listings": "listing.view", "overdue_followups": "task.view", "calls": "followup.view",
+              "viewings": "viewing.view", "open_deals": "deal.view", "won_deals": "deal.view"}
+    for row in rows:
+        for key, code in hidden.items():
+            if not has_permission(user, code):
+                row.pop(key, None)
+        if not (has_permission(user, "case.view") and has_permission(user, "inquiry.view")):
+            row.pop("new_leads", None)
     return rows
 
 
 def reports_bundle(user, params):
     start, end = parse_range(params)
     start_dt, end_dt = _range_bounds(start, end)
-    allowed = (
-        user_is_general_manager(user)
-        or has_permission(user, "analytics.view")
-        or has_permission(user, "finance.view")
-        or bool(_managed_ranges(user))
-    )
+    allowed = any(has_permission(user, code) for code in ("report.view", "analytics.view", "finance.view"))
     if not allowed:
         from django.core.exceptions import PermissionDenied
 
         raise PermissionDenied("شما به گزارش‌ها دسترسی ندارید.")
     cases = scoped_case_queryset(user, models.PropertyRegistrationRequest.objects.all())
-    inquiries = scoped_case_queryset(user, models.Inquiry.objects.all())
+    if not has_permission(user, "case.view"):
+        cases = cases.none()
+    inquiries = scoped_case_queryset(user, models.Inquiry.objects.all(), permission_code="inquiry.view")
+    if not has_permission(user, "inquiry.view"):
+        inquiries = inquiries.none()
     deals = scoped_deal_queryset(user).filter(started_at__range=(start_dt, end_dt))
+    if not has_permission(user, "deal.view"):
+        deals = deals.none()
     contracts = scoped_contract_queryset(user).filter(created_at__range=(start_dt, end_dt))
+    if not has_permission(user, "contract.view"):
+        contracts = contracts.none()
     commissions = scoped_commission_queryset(user)
+    if not has_permission(user, "finance.view"):
+        commissions = commissions.none()
     payments = scoped_payment_queryset(user)
+    if not has_permission(user, "finance.view"):
+        payments = payments.none()
     deal_type_rows = []
     for row in (
         deals.values("property_file__deal_type_id", "property_file__deal_type__display_name")
@@ -388,9 +449,13 @@ def reports_bundle(user, params):
         payment__status__in=(models.Payment.Status.CONFIRMED, models.Payment.Status.REVERSED),
         payment__direction=models.Payment.Direction.OUT,
     ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    from ..views import IntroductionViewSet, ViewingViewSet
+    from .read_access import resource_read_queryset
+    visible_introductions = resource_read_queryset(IntroductionViewSet, user)
+    visible_viewings = resource_read_queryset(ViewingViewSet, user)
     stalled = []
     threshold = models.WorkflowSettings.load().stall_threshold_days
-    for property_file in scoped_property_file_queryset(user).filter(status=PropertyFile.Status.ACTIVE).select_related("property", "deal_type")[:200]:
+    for property_file in (scoped_property_file_queryset(user) if has_permission(user, "listing.view") else PropertyFile.objects.none()).filter(status=PropertyFile.Status.ACTIVE).select_related("property", "deal_type")[:200]:
         entered = history_service.latest_stage_at("listing", property_file.pk) or property_file.created_at
         days = (timezone.now() - entered).days
         if days >= threshold:
@@ -402,7 +467,7 @@ def reports_bundle(user, params):
                     "days_in_stage": days,
                 }
             )
-    return {
+    result = {
         "range": {"from": start.isoformat(), "to": end.isoformat()},
         "deals": {
             "count": deals.count(),
@@ -415,10 +480,10 @@ def reports_bundle(user, params):
         "funnel": {
             "cases": cases.filter(created_at__range=(start_dt, end_dt)).count(),
             "inquiries": inquiries.filter(created_at__range=(start_dt, end_dt)).count(),
-            "introductions": models.Introduction.objects.filter(
+            "introductions": visible_introductions.filter(
                 inquiry__in=inquiries, created_at__range=(start_dt, end_dt)
             ).count(),
-            "viewings": models.Viewing.objects.filter(
+            "viewings": visible_viewings.filter(
                 introduction__inquiry__in=inquiries, scheduled_at__range=(start_dt, end_dt)
             ).count(),
             "deals": deals.count(),
@@ -431,7 +496,7 @@ def reports_bundle(user, params):
             "shares_paid": str(shares_paid),
             "outstanding": str(Decimal(claimed) - Decimal(received)),
         },
-        "advisors": _team_status(user, start_dt, end_dt),
+        "advisors": _team_status(user, start_dt, end_dt) if has_permission(user, "staff.manage") and has_permission(user, "consultant.analytics") else [],
         "stalled_listings": stalled,
         "contracts": {
             "by_status": list(contracts.values("status").annotate(count=Count("id")).order_by("status")),
@@ -442,8 +507,30 @@ def reports_bundle(user, params):
         "commissions": {"final": claimed},
     }
 
+    for key, code in (("introductions", "introduction.view"), ("viewings", "viewing.view")):
+        if not has_permission(user, code):
+            result["funnel"].pop(key, None)
+    if not has_permission(user, "finance.view"):
+        for key in ("finance", "commissions"):
+            result.pop(key, None)
+    if not has_permission(user, "contract.view"):
+        result.pop("contracts", None)
+        for key in ("contracts", "finalized"):
+            result["funnel"].pop(key, None)
+        for row in result["deals"]["by_deal_type"]:
+            for key in ("contracts", "sale_value", "deposit_value", "monthly_rent_value"):
+                row.pop(key, None)
+    return result
+
+
+def ensure_pipeline_manager(user):
+    from django.core.exceptions import PermissionDenied
+    if not (user_is_general_manager(user) or _managed_ranges(user) or getattr(user, "role", "") == "RANGE_MANAGER"):
+        raise PermissionDenied("کاریز برای پایش مدیریتی پرونده‌هاست؛ برای وظایف روزانه از کارهای من استفاده کنید.")
+
 
 def pipeline_definitions(user):
+    ensure_pipeline_manager(user)
     return [
         {"kind": kind, "label": label}
         for kind, label in PIPELINE_LABELS.items()
@@ -452,31 +539,126 @@ def pipeline_definitions(user):
 
 
 def _pipeline_allowed(user, kind):
-    if kind in ("leads", "inquiries"):
-        return has_permission(user, "case.view") or user_is_general_manager(user)
-    if kind == "listings":
-        return (
-            user_is_general_manager(user)
-            or has_permission(user, "pipeline.view")
-            or has_permission(user, "property_file.view")
-            or has_permission(user, "property_file.create")
-            or has_permission(user, "listing.view")
-        )
-    if kind == "deals":
-        return (
-            user_is_general_manager(user)
-            or has_permission(user, "pipeline.view")
-            or has_permission(user, "deal.view")
-            or has_permission(user, "deal.manage")
-        )
-    if kind == "contracts":
-        return (
-            user_is_general_manager(user)
-            or user_has_company_finance(user)
-            or has_permission(user, "contract.view")
-            or has_permission(user, "contract.manage")
-        )
-    return True
+    required = {"leads": "case.view", "inquiries": "inquiry.view", "listings": "listing.view",
+                "deals": "deal.view", "contracts": "contract.view"}.get(kind)
+    return bool(required and has_permission(user, required))
+
+
+def _subject_range_query(subject, route_field, legacy, scope_id, deal_type=None):
+    """Independent active routes supersede the subject's legacy single range."""
+    active = models.RangeRoute.objects.filter(criteria_active=True)
+    routed = active.filter(**{route_field + "__isnull": False}).values(route_field)
+    matching = active.filter(sales_range_id=scope_id)
+    if deal_type is not None:
+        matching = matching.filter(deal_type_id=deal_type)
+    matching = matching.values(route_field)
+    key = subject + "_id" if subject else "pk"
+    if route_field == "inquiry_id":
+        return Q(**{key + "__in": matching})
+    return Q(**{key + "__in": matching}) | (~Q(**{key + "__in": routed}) & Q(**{legacy: scope_id}))
+
+
+def _pipeline_range_query(kind, scope_id, deal_type=None):
+    if kind == "leads":
+        return Q(sales_range_id=scope_id)
+    if kind == "inquiries":
+        return _subject_range_query("", "inquiry_id", "sales_range_id", scope_id, deal_type)
+    prefix = "deal__" if kind == "contracts" else ""
+    listing = "" if kind == "listings" else prefix + "property_file"
+    legacy = "property__registration_case__sales_range_id" if kind == "listings" else prefix + "property_file__property__registration_case__sales_range_id"
+    route_deal_type = OuterRef(prefix + "property_file__deal_type_id") if kind in ("deals", "contracts") else None
+    result = _subject_range_query(listing, "listing_id", legacy, scope_id, route_deal_type)
+    if kind in ("deals", "contracts"):
+        result |= _subject_range_query(prefix + "inquiry", "inquiry_id", prefix + "inquiry__sales_range_id", scope_id, route_deal_type)
+    return result
+
+
+def _route_responsibility_query(kind, filters, *, assigned_to=None, unassigned=False):
+    """Keep responsible/range/type predicates on the same independent route."""
+    route_field = "inquiry_id" if kind == "inquiries" else "listing_id"
+    active = models.RangeRoute.objects.filter(criteria_active=True, **{route_field + "__isnull": False})
+    from .range_routing import eligible_assigned_routes
+    matching = eligible_assigned_routes(active) if kind == "inquiries" and not unassigned else active
+    if filters.get("scope"):
+        matching = matching.filter(sales_range_id=filters["scope"])
+    if filters.get("deal_type"):
+        matching = matching.filter(deal_type_id=filters["deal_type"])
+    if unassigned:
+        matching = matching.filter(assigned_to__isnull=True)
+        legacy = Q(assigned_to__isnull=True)
+    else:
+        matching = matching.filter(assigned_to_id=assigned_to)
+        legacy = Q(assigned_to_id=assigned_to)
+    if kind == "inquiries":
+        return Q(pk__in=matching.values(route_field))
+    return Q(pk__in=matching.values(route_field)) | (~Q(pk__in=active.values(route_field)) & legacy)
+
+
+def pipeline_filter_options(kind, user, filters):
+    from apps.accounts.models import SalesRange, User
+    from apps.basics.models import DealType
+    if not _pipeline_allowed(user, kind):
+        return {"ranges": [], "staff": [], "deal_types": []}
+    base = _filtered_queryset(kind, user, {})
+    narrowed = _filtered_queryset(kind, user, {"scope": filters.get("scope", "")})
+    # Collect only ranges attached to this authorized base; do not scan a global directory.
+    def subject_ranges(subject, route_field, legacy):
+        key = subject + "_id" if subject else "pk"
+        active = models.RangeRoute.objects.filter(criteria_active=True)
+        attached = active.filter(**{route_field + "__in": base.values(key)})
+        if kind in ("deals", "contracts"):
+            deal_field = "deal__property_file__deal_type_id" if kind == "contracts" else "property_file__deal_type_id"
+            attached = active.annotate(_on_board=Exists(base.filter(**{
+                key: OuterRef(route_field), deal_field: OuterRef("deal_type_id"),
+            }))).filter(_on_board=True)
+        result = set(attached.values_list("sales_range_id", flat=True))
+        if route_field == "inquiry_id":
+            return result
+        result.update(base.exclude(**{key + "__in": active.filter(**{route_field + "__isnull": False}).values(route_field)})
+                      .values_list(legacy, flat=True))
+        return result
+
+    if kind == "leads":
+        range_ids = set(base.values_list("sales_range_id", flat=True))
+    elif kind == "inquiries":
+        range_ids = subject_ranges("", "inquiry_id", "sales_range_id")
+    else:
+        prefix = "deal__" if kind == "contracts" else ""
+        listing = "" if kind == "listings" else prefix + "property_file"
+        legacy = "property__registration_case__sales_range_id" if kind == "listings" else prefix + "property_file__property__registration_case__sales_range_id"
+        range_ids = subject_ranges(listing, "listing_id", legacy)
+        if kind in ("deals", "contracts"):
+            range_ids.update(subject_ranges(prefix + "inquiry", "inquiry_id", prefix + "inquiry__sales_range_id"))
+    ranges = list(SalesRange.objects.filter(is_active=True, pk__in=range_ids).order_by("name", "pk").values("id", "name"))
+    staff_field = "deal__assigned_to_id" if kind == "contracts" else "assigned_to_id"
+    staff_base = _filtered_queryset(kind, user, {"scope": filters.get("scope", ""), "deal_type": filters.get("deal_type", "")})
+    staff_ids = staff_base.values_list(staff_field, flat=True)
+    if kind in ("inquiries", "listings"):
+        route_field = "inquiry_id" if kind == "inquiries" else "listing_id"
+        active = models.RangeRoute.objects.filter(criteria_active=True, **{route_field + "__isnull": False})
+        from .range_routing import eligible_assigned_routes
+        attached = (eligible_assigned_routes(active) if kind == "inquiries" else active).filter(**{route_field + "__in": staff_base.values("pk")})
+        if filters.get("scope"):
+            attached = attached.filter(sales_range_id=filters["scope"])
+        if filters.get("deal_type"):
+            attached = attached.filter(deal_type_id=filters["deal_type"])
+        staff_ids = set(attached.values_list("assigned_to_id", flat=True))
+        if kind != "inquiries":
+            staff_ids.update(staff_base.exclude(pk__in=active.values(route_field)).values_list("assigned_to_id", flat=True))
+    staff = [{"id": user.pk, "name": staff_display_name(user)}
+             for user in User.objects.filter(is_active=True, pk__in=staff_ids).order_by("first_name", "last_name", "pk")]
+    deal_field = {"inquiries": "preferences__deal_type_id", "listings": "deal_type_id",
+                  "deals": "property_file__deal_type_id", "contracts": "deal__property_file__deal_type_id"}.get(kind)
+    deal_ids = narrowed.values_list(deal_field, flat=True) if deal_field else []
+    if kind == "inquiries":
+        active = models.RangeRoute.objects.filter(criteria_active=True, inquiry__isnull=False)
+        attached = active.filter(inquiry_id__in=narrowed.values("pk"))
+        if filters.get("scope"):
+            attached = attached.filter(sales_range_id=filters["scope"])
+        deal_ids = set(attached.values_list("deal_type_id", flat=True))
+
+    deal_types = list(DealType.objects.filter(pk__in=deal_ids).values("id", "display_name"))
+    return {"ranges": ranges, "staff": staff, "deal_types": deal_types}
 
 
 def _filtered_queryset(kind, user, filters):
@@ -490,19 +672,22 @@ def _filtered_queryset(kind, user, filters):
     overdue = filters.get("overdue") == "1"
     if kind in ("leads", "inquiries"):
         model = models.PropertyRegistrationRequest if kind == "leads" else models.Inquiry
-        qs = scoped_case_queryset(user, model.objects.all()).select_related("contact", "assigned_to", "sales_range")
+        qs = scoped_case_queryset(user, model.objects.all(), permission_code="inquiry.view" if kind == "inquiries" else "case.view").select_related("contact", "assigned_to", "sales_range")
         if kind == "leads":
-            qs = qs.filter(is_legacy=False)
+            qs = qs.filter(is_legacy=False).exclude(status__in=(models.CaseStatus.CLOSED, models.CaseStatus.CANCELLED, models.CaseStatus.DUPLICATE))
         if assignee:
-            qs = qs.filter(assigned_to_id=assignee)
+            qs = qs.filter(_route_responsibility_query(kind, filters, assigned_to=assignee)).distinct() if kind in ("inquiries", "listings") else qs.filter(assigned_to_id=assignee)
         if mine:
-            qs = qs.filter(assigned_to=user)
+            qs = qs.filter(_route_responsibility_query(kind, filters, assigned_to=user.pk)).distinct() if kind in ("inquiries", "listings") else qs.filter(assigned_to=user)
         if unassigned:
-            qs = qs.filter(assigned_to__isnull=True)
+            qs = qs.filter(_route_responsibility_query(kind, filters, unassigned=True)).distinct() if kind in ("inquiries", "listings") else qs.filter(assigned_to__isnull=True)
         if scope_id:
-            qs = qs.filter(sales_range_id=scope_id)
+            qs = qs.filter(_pipeline_range_query(kind, scope_id, deal_type or None)).distinct()
         if overdue:
-            qs = qs.filter(due_at__lt=timezone.now())
+            if kind == "inquiries":
+                qs = qs.filter(range_routes__criteria_active=True, range_routes__task__due_date__lt=timezone.localdate()).distinct()
+            else:
+                qs = qs.filter(due_at__lt=timezone.now())
         if kind == "inquiries" and deal_type:
             qs = qs.filter(preferences__deal_type_id=deal_type)
         if search:
@@ -514,12 +699,14 @@ def _filtered_queryset(kind, user, filters):
         return qs
     if kind == "listings":
         qs = scoped_property_file_queryset(user).select_related("property", "deal_type", "assigned_to")
+        if scope_id:
+            qs = qs.filter(_pipeline_range_query(kind, scope_id, deal_type or None)).distinct()
         if assignee:
-            qs = qs.filter(assigned_to_id=assignee)
+            qs = qs.filter(_route_responsibility_query(kind, filters, assigned_to=assignee)).distinct() if kind in ("inquiries", "listings") else qs.filter(assigned_to_id=assignee)
         if mine:
-            qs = qs.filter(assigned_to=user)
+            qs = qs.filter(_route_responsibility_query(kind, filters, assigned_to=user.pk)).distinct() if kind in ("inquiries", "listings") else qs.filter(assigned_to=user)
         if unassigned:
-            qs = qs.filter(assigned_to__isnull=True)
+            qs = qs.filter(_route_responsibility_query(kind, filters, unassigned=True)).distinct() if kind in ("inquiries", "listings") else qs.filter(assigned_to__isnull=True)
         if deal_type:
             qs = qs.filter(deal_type_id=deal_type)
         if priority:
@@ -531,6 +718,8 @@ def _filtered_queryset(kind, user, filters):
         qs = scoped_deal_queryset(user).select_related(
             "property_file", "inquiry", "assigned_to", "introduction"
         )
+        if scope_id:
+            qs = qs.filter(_pipeline_range_query(kind, scope_id, deal_type or None)).distinct()
         if assignee:
             qs = qs.filter(assigned_to_id=assignee)
         if mine:
@@ -548,6 +737,14 @@ def _filtered_queryset(kind, user, filters):
         return qs
     if kind == "contracts":
         qs = scoped_contract_queryset(user).select_related("deal__property_file", "deal__inquiry")
+        if scope_id:
+            qs = qs.filter(_pipeline_range_query(kind, scope_id, deal_type or None)).distinct()
+        if assignee:
+            qs = qs.filter(deal__assigned_to_id=assignee)
+        if mine:
+            qs = qs.filter(deal__assigned_to=user)
+        if unassigned:
+            qs = qs.filter(deal__assigned_to__isnull=True)
         if deal_type:
             qs = qs.filter(deal__property_file__deal_type_id=deal_type)
         if search:
@@ -580,10 +777,7 @@ def _stage_of(kind, obj):
             return "NEW"
         if obj.acceptance_status == models.AcceptanceStatus.UNASSIGNED:
             return "ACCEPTED"
-        if obj.acceptance_status in (
-            models.AcceptanceStatus.PENDING,
-            models.AcceptanceStatus.WITHDRAWAL_PENDING,
-        ):
+        if obj.acceptance_status == models.AcceptanceStatus.WITHDRAWAL_PENDING:
             return "ASSIGNED"
         return "IN_PROGRESS"
     if kind == "inquiries":
@@ -605,7 +799,6 @@ def pipeline_stages(kind):
         "inquiries": [
             "LEAD",
             "ASSIGNMENT",
-            "ACCEPTANCE",
             "NEEDS",
             "INTRODUCTION",
             "VIEWING",
@@ -625,6 +818,12 @@ def _card(kind, obj, threshold):
         stage = _stage_of(kind, obj)
         subject_type = "registration_request" if kind == "leads" else "inquiry"
         entered = history_service.latest_stage_at(subject_type, obj.pk) or obj.created_at
+        if kind == "inquiries":
+            from .range_routing import assigned_inquiry_routes
+            owners = assigned_inquiry_routes(obj).select_related("assigned_to")
+            owner = "، ".join(dict.fromkeys(staff_display_name(route.assigned_to) for route in owners))
+        else:
+            owner = staff_display_name(obj.assigned_to) if obj.assigned_to_id else ""
         return {
             "id": obj.pk,
             "code": obj.code,
@@ -634,8 +833,8 @@ def _card(kind, obj, threshold):
             ),
             "stage": stage,
             "stage_label": STAGE_LABELS.get(stage, stage),
-            "owner": obj.assigned_to.get_full_name().strip() or obj.assigned_to.username if obj.assigned_to_id else "",
-            "due_at": obj.due_at.isoformat() if obj.due_at else None,
+            "owner": owner,
+            "due_at": obj.due_at.isoformat() if kind == "leads" and obj.due_at else None,
             "stage_entered_at": entered.isoformat() if entered else None,
             "days_in_stage": (timezone.now() - entered).days if entered else 0,
             "stalled": (timezone.now() - entered).days >= threshold,
@@ -655,7 +854,7 @@ def _card(kind, obj, threshold):
             "subtitle": obj.deal_type.display_name if obj.deal_type_id else "نوع معامله نامشخص",
             "stage": stage,
             "stage_label": STAGE_LABELS.get(stage, stage),
-            "owner": obj.assigned_to.get_full_name().strip() or obj.assigned_to.username if obj.assigned_to_id else "",
+            "owner": staff_display_name(obj.assigned_to) if obj.assigned_to_id else "",
             "due_at": None,
             "stage_entered_at": entered.isoformat() if entered else None,
             "days_in_stage": (timezone.now() - entered).days if entered else 0,
@@ -675,7 +874,7 @@ def _card(kind, obj, threshold):
             "subtitle": obj.inquiry.code if obj.inquiry_id else "",
             "stage": obj.stage,
             "stage_label": STAGE_LABELS.get(obj.stage, obj.stage),
-            "owner": obj.assigned_to.get_full_name().strip() or obj.assigned_to.username if obj.assigned_to_id else "",
+            "owner": staff_display_name(obj.assigned_to) if obj.assigned_to_id else "",
             "due_at": None,
             "stage_entered_at": entered.isoformat() if entered else None,
             "days_in_stage": (timezone.now() - entered).days if entered else 0,
@@ -708,7 +907,7 @@ def _card(kind, obj, threshold):
         "subtitle": obj.get_task_type_display(),
         "stage": obj.status,
         "stage_label": STAGE_LABELS.get(obj.status, obj.status),
-        "owner": obj.assigned_to.get_full_name().strip() or obj.assigned_to.username if obj.assigned_to_id else "",
+        "owner": staff_display_name(obj.assigned_to) if obj.assigned_to_id else "",
         "due_at": obj.due_date.isoformat() if obj.due_date else None,
         "stage_entered_at": entered.isoformat() if entered else None,
         "days_in_stage": (timezone.now() - entered).days if entered else 0,
@@ -719,6 +918,9 @@ def _card(kind, obj, threshold):
 
 
 def _case_warnings(obj):
+    if isinstance(obj, models.Inquiry):
+        from .range_routing import inquiry_routing_ready
+        return [] if inquiry_routing_ready(obj) else ["ارجاع نیازها کامل نشده است"]
     warnings = []
     if not obj.assigned_to_id:
         warnings.append("در صف ارجاع؛ مسئول تعیین نشده")
@@ -749,17 +951,6 @@ def transitions_for(kind, card, user):
                     "endpoint": f"/crm/api/property-cases/{card['id']}/assign/",
                     "method": "POST",
                     "requires": ["assigned_to", "due_at"],
-                    "reason_required": False,
-                }
-            ]
-        if card["stage"] == "ASSIGNED":
-            return [
-                {
-                    "to": "IN_PROGRESS",
-                    "label": "پذیرش مسئول",
-                    "action": "accept-assignment",
-                    "endpoint": f"/crm/api/property-cases/{card['id']}/accept_assignment/",
-                    "method": "POST",
                     "reason_required": False,
                 }
             ]
@@ -894,6 +1085,9 @@ def transitions_for(kind, card, user):
 
 
 def pipeline_board(user, kind, filters):
+    ensure_pipeline_manager(user)
+    if kind == "tasks":
+        raise ValidationError({"kind": "برای وظایف روزانه از کارهای من استفاده کنید."})
     if kind not in PIPELINE_LABELS:
         raise ValidationError({"kind": "نوع کاریز معتبر نیست."})
     requested_kind = kind
@@ -904,8 +1098,14 @@ def pipeline_board(user, kind, filters):
 
             raise PermissionDenied("شما به این کاریز دسترسی ندارید.")
         kind = fallback
-    threshold = models.WorkflowSettings.load().stall_threshold_days
+    from ..workflow_policy import cached_settings
+    policy = cached_settings()
+    threshold = policy.stall_threshold_days
     stage_codes = pipeline_stages(kind)
+    if kind == "leads" and policy.auto_accept_property_leads:
+        stage_codes = [code for code in stage_codes if code not in ("NEW", "ACCEPTED")]
+    if kind == "inquiries" and policy.auto_accept_inquiries:
+        stage_codes = [code for code in stage_codes if code not in ("LEAD", "ASSIGNMENT", "ACCEPTANCE")]
     queryset = _filtered_queryset(kind, user, filters)
     if kind == "inquiries":
         queryset = queryset.prefetch_related("preferences__deal_type")
@@ -914,6 +1114,11 @@ def pipeline_board(user, kind, filters):
     for obj in queryset[:500]:
         card = _card(kind, obj, threshold)
         stage = card["stage"]
+        # Previously accepted manual cases may still need their initial assignee.
+        # Keep their actual column so a policy change cannot hide their work.
+        if kind in ("leads", "inquiries") and not obj.lead_auto_accepted and stage not in stage_codes:
+            visible = set(stage_codes) | {stage}
+            stage_codes = [code for code in pipeline_stages(kind) if code in visible]
         counts[stage] = counts.get(stage, 0) + 1
         if stage in counts and len(cards) < 500:
             card["transitions"] = transitions_for(kind, card, user)
@@ -937,4 +1142,5 @@ def pipeline_board(user, kind, filters):
         "stall_threshold_days": threshold,
         "available": pipeline_definitions(user),
         "filters": filters,
+        "filter_options": pipeline_filter_options(kind, user, filters),
     }

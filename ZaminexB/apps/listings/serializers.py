@@ -1,3 +1,5 @@
+from apps.accounts.names import staff_display_name
+from apps.accounts.permissions import user_is_general_manager
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
@@ -21,19 +23,13 @@ class PropertyMiniSerializer(serializers.ModelSerializer):
     price = serializers.SerializerMethodField()
 
     def get_price(self, obj):
-        price_map = self.context.get("effective_price_map")
-        if price_map is not None:
-            price = price_map.get(obj.pk)
-        else:
-            from apps.analytics.metrics import effective_sale_price
-
-            price = effective_sale_price(obj)
-        return str(price) if price is not None else None
+        from apps.properties.serializers import PropertySerializer
+        return PropertySerializer(context=self.context).get_price(obj)
 
 
     class Meta:
         model = Property
-        fields = ['id', 'title', 'district', 'price', 'area', 'floor', 'internal_code', 'image_url']
+        fields = ['id', 'title', 'district', 'district_id', 'price', 'area', 'floor', 'internal_code', 'image_url']
 
     def get_image_url(self, obj):
         if hasattr(obj, 'images') and obj.images.exists():
@@ -54,13 +50,44 @@ class UserMiniSerializer(serializers.ModelSerializer):
         fields = ['id', 'username', 'name', 'email', 'mobile', 'role']
 
     def get_name(self, obj):
-        return obj.get_full_name().strip() or obj.username
+        return staff_display_name(obj)
 
     def get_mobile(self, obj):
         profile = getattr(obj, 'consultant_profile', None)
         return profile.mobile if profile else None
 
+def financial_values_for_listing(obj):
+    version = obj.deal_type_version
+    if version is None:
+        return []
+    from apps.basics.terms import scope_terms_schema
+    fields = scope_terms_schema(version.terms_schema, 'listing').get('fields', [])
+    return [{'key': field['key'], 'label': field['label'], 'value': str(obj.terms[field['key']]), 'unit': field.get('unit', '')}
+            for field in fields if field.get('type') in ('integer', 'decimal') and field.get('unit') == 'تومان'
+            and obj.terms.get(field['key']) is not None and obj.terms.get(field['key']) != '']
+
+
 class PropertyFileSerializer(AttributeValuesMixin, serializers.ModelSerializer):
+    title = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    financialValues = serializers.SerializerMethodField()
+
+    def get_financialValues(self, obj):
+        return financial_values_for_listing(obj)
+
+    def to_representation(self, instance):
+        from .supply import supply_hold_reason, supply_period_ended
+        data = super().to_representation(instance)
+        data['supply_hold_reason'] = supply_hold_reason(instance)
+        data['supply_period_ended'] = supply_period_ended(instance)
+        from apps.crm.services.supply_access import can_operate_supply
+        user = getattr(self.context.get('request'), 'user', None)
+        data['can_edit_supply'] = can_operate_supply(user, instance, 'listing.edit')
+        from apps.crm.services.range_routing import assigned_inquiry_routes
+        routing_ready = bool(instance.pk and assigned_inquiry_routes(instance).filter(deal_type_id=instance.deal_type_id, district_id=instance.property.district_id, assigned_to_id=instance.assigned_to_id).exists())
+        data['can_change_supply_status'] = can_operate_supply(user, instance, 'listing.status') and routing_ready
+        data['can_delete_supply'] = can_operate_supply(user, instance, 'listing.edit')
+        return data
+
     attribute_value_model = PropertyFileAttributeValue
     attribute_owner_field = "property_file"
     attribute_entity = Attribute.Entity.PROPERTY_FILE
@@ -106,8 +133,8 @@ class PropertyFileSerializer(AttributeValuesMixin, serializers.ModelSerializer):
     score = serializers.SerializerMethodField()
     views = serializers.SerializerMethodField()
 
-    publishChannel = serializers.ChoiceField(
-        choices=PropertyFile.PublishChannel.choices,
+    publishChannel = serializers.CharField(
+        max_length=30,
         source="publish_channel",
     )
     effectiveExposureDays = serializers.SerializerMethodField()
@@ -129,7 +156,7 @@ class PropertyFileSerializer(AttributeValuesMixin, serializers.ModelSerializer):
             'effectiveExposureDays', 'delegationIndicator', 'isBurnedPropertyFile',
             'generatedHighProbLeads', 'contentRichnessScore', 'engagementHeatScore', 'isBurnedListing',
             'dealType', 'dealTypeName', 'dealTypeDisplay',
-            'salePrice', 'deposit', 'monthlyRent', 'priceDetails', 'terms', 'version', 'dealTypeVersion', 'termsSchema',
+            'salePrice', 'deposit', 'monthlyRent', 'financialValues', 'priceDetails', 'terms', 'version', 'dealTypeVersion', 'termsSchema',
             'attributes', 'attributeDetails',
         ]
         read_only_fields = ['created_by', 'created_at', 'updated_at', 'status', 'rejectionReason']
@@ -140,7 +167,16 @@ class PropertyFileSerializer(AttributeValuesMixin, serializers.ModelSerializer):
 
     def get_termsSchema(self, obj):
         version = obj.deal_type_version
-        return version.terms_schema if version is not None else {"fields": []}
+        if version is None:
+            return {"fields": []}
+        from apps.basics.terms import scope_terms_schema
+        from apps.basics.definition_cache import get_version_schema
+        memo = self.context.setdefault("_deal_schemas", {})
+        key = (version.pk, version.updated_at)
+        if key not in memo:
+            schema = version.terms_schema if version._state.adding else get_version_schema(version)
+            memo[key] = scope_terms_schema(schema, "listing")
+        return memo[key]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -184,6 +220,10 @@ class PropertyFileSerializer(AttributeValuesMixin, serializers.ModelSerializer):
     def get_engagementHeatScore(self, obj):
         return self._property_file_metrics(obj).get("engagementHeatScore")
 
+    def validate_publishChannel(self, value):
+        from apps.basics.channels import validate_channel
+        return validate_channel("publish", value, getattr(self.instance, "publish_channel", None))
+
     def validate_salePrice(self, value):
         if value is not None and value <= 0:
             raise serializers.ValidationError("قیمت فروش باید بیشتر از صفر باشد.")
@@ -200,7 +240,7 @@ class PropertyFileSerializer(AttributeValuesMixin, serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        from apps.common.access import can_access_property
+        from apps.common.access import property_in_scope
 
         request = self.context.get("request")
         user = getattr(request, "user", None) if request else None
@@ -211,7 +251,7 @@ class PropertyFileSerializer(AttributeValuesMixin, serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"property": "پیش‌نویس باید پیش از ایجاد فایل توسط کارشناس تکمیل شود."}
             )
-        if user and prop is not None and not can_access_property(user, prop):
+        if user and prop is not None and not property_in_scope(user, prop):
             raise serializers.ValidationError({"property": "شما به این ملک دسترسی ندارید."})
         deal_type = (
             attrs["deal_type"]
@@ -221,7 +261,7 @@ class PropertyFileSerializer(AttributeValuesMixin, serializers.ModelSerializer):
         status_value = (
             self.instance.status
             if self.instance is not None
-            else PropertyFile.Status.ACTIVE
+            else PropertyFile.Status.DRAFT
         )
         if (
             prop is not None
@@ -239,7 +279,7 @@ class PropertyFileSerializer(AttributeValuesMixin, serializers.ModelSerializer):
                         "dealType": "برای این ملک با این نوع معامله فایل دیگری ثبت شده است؛ همان فایل را ویرایش کنید."
                     }
                 )
-        if user and getattr(user, "role", "") != "ADMIN":
+        if user and not user_is_general_manager(user):
             assigned_to = attrs.get("assigned_to")
             if assigned_to is not None and assigned_to.pk != user.pk:
                 from apps.accounts.permissions import has_permission
@@ -251,20 +291,53 @@ class PropertyFileSerializer(AttributeValuesMixin, serializers.ModelSerializer):
                     raise serializers.ValidationError(
                         {"assigned_to": "واگذاری فایل به این کارشناس مجاز نیست."}
                     )
+        target = attrs.get("deal_type_version", getattr(self.instance, "deal_type_version", None))
+        terms = attrs.get("terms", getattr(self.instance, "terms", {}))
+        from .terms_policy import validate_version_change
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        try:
+            validate_version_change(self.instance, getattr(deal_type, "pk", None), getattr(target, "pk", None))
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.message_dict)
+
+        if target is not None:
+            if target.deal_type_id != getattr(deal_type, "pk", None) or target.status != "PUBLISHED":
+                raise serializers.ValidationError({"dealTypeVersion": "نسخه باید منتشرشده و متعلق به همین نوع معامله باشد."})
+            from apps.basics.terms import scope_terms_schema, validate_terms
+            from django.core.exceptions import ValidationError as DjangoValidationError
+            from .terms_policy import validate_legacy_schema_write
+            try:
+                validate_legacy_schema_write(target, self.instance, attrs)
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError(exc.message_dict)
+            schema = scope_terms_schema(target.terms_schema, "listing")
+            if (target.terms_schema or {}).get("fields"):
+                from .terms_policy import normalize_supply_financials, FINANCIAL_KEYS
+                scalar_values = {key: attrs.get(key, getattr(self.instance, key, None)) for key in FINANCIAL_KEYS}
+                explicit_scalar_keys = set(attrs) & set(FINANCIAL_KEYS)
+                try:
+                    terms, scalars = normalize_supply_financials(schema, terms, scalar_values, explicit_scalar_keys, "terms" in attrs)
+                except DjangoValidationError as exc:
+                    raise serializers.ValidationError(exc.message_dict)
+                attrs["terms"] = terms
+                attrs.update(scalars)
+            if status_value == PropertyFile.Status.DRAFT:
+                schema = {**schema, "fields": [{**field, "required": False} for field in schema["fields"]]}
+            try:
+                validate_terms(schema, terms)
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError({"terms": exc.message_dict})
+        elif self.instance is None or terms or deal_type is not None:
+            raise serializers.ValidationError({"dealTypeVersion": "انتخاب نسخه منتشرشده معامله الزامی است."})
         return attrs
 
-    @transaction.atomic
     def validate_terms(self, value):
-        version = self.initial_data.get("dealTypeVersion") if hasattr(self, "initial_data") else None
-        if value and version:
-            from apps.basics.models import DealTypeVersion
-            from apps.basics.terms import validate_terms
-
-            target = DealTypeVersion.objects.filter(pk=version).first()
-            if target is not None:
-                validate_terms(target.terms_schema, value)
+        # Validation needs the version resolved by DRF, including omitted PATCH fields.
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("شرایط معامله باید یک شیء باشد.")
         return value
 
+    @transaction.atomic
     def create(self, validated_data):
         payload = self._pop_attribute_payload()
         instance = super().create(validated_data)
@@ -320,6 +393,11 @@ class PropertyFileListSerializer(PropertyFileSerializer):
 
 
 class PublicPropertyFileSerializer(serializers.ModelSerializer):
+    financialValues = serializers.SerializerMethodField()
+
+    def get_financialValues(self, obj):
+        return financial_values_for_listing(obj)
+
     dealTypeId = serializers.IntegerField(
         source="deal_type_id", read_only=True, allow_null=True
     )
@@ -352,6 +430,7 @@ class PublicPropertyFileSerializer(serializers.ModelSerializer):
             "dealTypeName",
             "dealTypeDisplay",
             "salePrice",
+            "financialValues",
             "deposit",
             "monthlyRent",
             "propertyTitle",
@@ -590,10 +669,11 @@ class StaffPropertyFileOwnerMixin(serializers.Serializer):
     consultantName = serializers.SerializerMethodField()
     consultantAvatar = serializers.SerializerMethodField()
     isMine = serializers.SerializerMethodField()
+    isCreator = serializers.SerializerMethodField()
 
     def _property_file_owner(self, obj):
         property_obj = obj.property
-        return obj.assigned_to or (property_obj.consultant if property_obj else None)
+        return obj.assigned_to
 
     def _profile_image_url(self, owner):
         if owner is None:
@@ -610,7 +690,7 @@ class StaffPropertyFileOwnerMixin(serializers.Serializer):
         owner = self._property_file_owner(obj)
         if owner is None:
             return ""
-        return owner.get_full_name().strip() or owner.username
+        return staff_display_name(owner)
 
     def get_consultantAvatar(self, obj):
         return self._profile_image_url(self._property_file_owner(obj))
@@ -623,7 +703,14 @@ class StaffPropertyFileOwnerMixin(serializers.Serializer):
         return obj.assigned_to_id == user.pk
 
 
+    def get_isCreator(self, obj):
+        user = getattr(self.context.get("request"), "user", None)
+        return bool(user and user.is_authenticated and obj.created_by_id == user.pk)
+
+
 class StaffPropertyFileCardSerializer(StaffPropertyFileOwnerMixin, PublicPropertyFileSerializer):
+    already_introduced = serializers.BooleanField(read_only=True, default=False)
+    previously_introduced = serializers.BooleanField(read_only=True, default=False)
     channel = serializers.CharField(source="publish_channel", read_only=True)
     channelDisplay = serializers.CharField(
         source="get_publish_channel_display", read_only=True
@@ -638,11 +725,16 @@ class StaffPropertyFileCardSerializer(StaffPropertyFileOwnerMixin, PublicPropert
             "channel",
             "channelDisplay",
             "propertyId",
-            "isMine",
+            "isMine", "isCreator", "already_introduced", "previously_introduced",
         ]
 
 
 class StaffPropertyFileDetailSerializer(StaffPropertyFileOwnerMixin, PropertyFileSerializer):
+    propertyAttributeDetails = serializers.SerializerMethodField()
+
+    def get_propertyAttributeDetails(self, obj):
+        return PublicPropertyFileDetailSerializer(context=self.context).get_propertyAttributeDetails(obj)
+
     channelDisplay = serializers.CharField(
         source="get_publish_channel_display", read_only=True
     )
@@ -662,6 +754,7 @@ class StaffPropertyFileDetailSerializer(StaffPropertyFileOwnerMixin, PropertyFil
 
     class Meta(PropertyFileSerializer.Meta):
         fields = PropertyFileSerializer.Meta.fields + [
+            "propertyAttributeDetails",
             "area",
             "propertyType",
             "district",
@@ -670,5 +763,5 @@ class StaffPropertyFileDetailSerializer(StaffPropertyFileOwnerMixin, PropertyFil
             "consultantName",
             "consultantAvatar",
             "channelDisplay",
-            "isMine",
+            "isMine", "isCreator",
         ]

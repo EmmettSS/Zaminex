@@ -1,3 +1,5 @@
+import {FrequentLinks} from "../FrequentLinks";
+import { DashboardActions } from "../DashboardActions";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { cx } from "../../../shared/lib/utils";
 import { Page, Role, Property, PropertyFile, FollowUp, ConsultantItem, BadgeV, FollowUpCreatePayload } from "../../../shared/lib/types";
@@ -20,7 +22,6 @@ import { Building2, LayoutDashboard, FileText, CheckSquare, Users, BarChart3, Se
 import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, CartesianGrid, XAxis, YAxis, Tooltip, Legend, RadarChart, Radar, PolarGrid, PolarAngleAxis, ReferenceLine, ScatterChart, Scatter, ZAxis, RadialBarChart, RadialBar } from "recharts";
 import { statusBadge } from "../../../shared/components/ui/StatusBadge";
 import { formatJalali, formatJalaliDT, formatJalaliDateTime } from "../../../shared/lib/jdate";
-import { TaskDetailModal } from "../../../shared/components/TaskDetailModal";
 import {
   CHART_AXIS_COLOR,
   CHART_GRID_COLOR,
@@ -76,7 +77,7 @@ function PerformanceRadarTick({
       x={tx}
       y={ty}
       textAnchor={textAnchor}
-      fontSize={11}
+      fontSize="0.875rem"
       fontWeight={500}
       fill={CHART_AXIS_COLOR}
       style={{ direction: "ltr", unicodeBidi: "isolate" }}
@@ -88,7 +89,9 @@ function PerformanceRadarTick({
   );
 }
 
-function ConsultantDashboard({ navigate, tasks, followups, userName, consultantId, kpis, recentActivities = [], onSaveTask, onDeleteTask, myReport = null, propertyComposition = [], located = [] }: { 
+function ConsultantDashboard({ role = "consultant", csrfToken, navigate, tasks, followups, userName, consultantId, kpis, recentActivities = [], onSaveTask, onDeleteTask, myReport = null, propertyComposition = [], located = [] }: {
+  role?: Role;
+  csrfToken?: string;
   navigate: (p: Page) => void; 
   tasks: any[]; 
   followups: FollowUp[]; 
@@ -103,7 +106,6 @@ function ConsultantDashboard({ navigate, tasks, followups, userName, consultantI
   
   located?: Property[];
 }) {
-  const [selectedTask, setSelectedTask] = useState<any | null>(null);
   const myTasks = tasks
     .filter((t) => String(t.assigneeId) === String(consultantId))
     .slice()
@@ -112,9 +114,10 @@ function ConsultantDashboard({ navigate, tasks, followups, userName, consultantI
     .filter((f) => String(f.consultantId) === String(consultantId))
     .slice()
     .sort((a, b) => Number(isFollowUpOverdue(b)) - Number(isFollowUpOverdue(a)));
+  const actionableFollowups = myFUs.filter(f => f.status === "scheduled" && !f.is_archived);
   const overdueTasksCount = myTasks.filter((t) => isTaskOverdue(t)).length;
-  const overdueFollowupsCount = myFUs.filter((f) => isFollowUpOverdue(f)).length;
-  const upcomingFollowupsCount = myFUs.filter((f) => f.status === "scheduled" && !isFollowUpOverdue(f)).length;
+  const overdueFollowupsCount = actionableFollowups.filter((f) => isFollowUpOverdue(f)).length;
+  const upcomingFollowupsCount = actionableFollowups.filter((f) => !isFollowUpOverdue(f)).length;
   const mix = (propertyComposition || []).map((item) => ({
     name: item.name,
     value: item.count ?? item.value ?? 0,
@@ -155,16 +158,18 @@ function ConsultantDashboard({ navigate, tasks, followups, userName, consultantI
 
   const hasMonthly = monthly.some((m: any) => (m.tasksCompleted || 0) + (m.followups || 0) + (m.propertyFiles || 0) > 0);
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <div><h1 className="text-2xl font-bold tracking-tight">سلام، {userName} 👋</h1><p className="text-sm text-muted-foreground mt-0.5">نمای کلی فضای کاری شما در امروز</p></div>
-        <div className="flex gap-2"><Btn variant="secondary" size="sm" onClick={() => navigate("add-property")}><Plus size={13} />افزودن ملک</Btn><Btn variant="primary" size="sm" onClick={() => navigate("create-followup")}><Plus size={13} />ثبت پیگیری</Btn></div>
+    <div className="p-6 max-w-7xl mx-auto space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div><h1 className="text-page-title font-bold tracking-tight">سلام، {userName} 👋</h1><p className="text-sm text-muted-foreground mt-0.5">نمای کلی فضای کاری شما در امروز</p></div>
+        <div className="flex flex-wrap items-center gap-2"><Btn variant="secondary" size="sm" onClick={() => navigate("add-property")}><Plus size="1rem" />افزودن ملک</Btn><Btn variant="primary" size="sm" onClick={() => navigate("create-followup")}><Plus size="1rem" />ثبت پیگیری</Btn></div>
       </div>
+      <DashboardActions />
+      <FrequentLinks role={role} userId={consultantId} navigate={navigate} csrfToken={csrfToken} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard label="املاک من" value={kpis.properties.toLocaleString("fa-IR")} icon={<Building2 size={16} />} color="bg-primary/10 text-primary" />
-        <KpiCard label="فایل‌های فعال" value={kpis.propertyFiles.toLocaleString("fa-IR")} icon={<FileText size={16} />} color="bg-blue-50 dark:bg-blue-500/12 text-blue-600 dark:text-blue-300" />
-        <KpiCard label="وظایف باز" value={kpis.openTasks.toLocaleString("fa-IR")} icon={<CheckSquare size={16} />} color="bg-amber-50 dark:bg-amber-500/12 text-amber-600 dark:text-amber-300" />
-        <KpiCard label="پیگیری‌های پیش‌رو" value={upcomingFollowupsCount.toLocaleString("fa-IR")} icon={<BellRing size={16} />} color="bg-emerald-50 dark:bg-emerald-500/12 text-emerald-600 dark:text-emerald-300" />
+        <KpiCard label="املاک من" value={kpis.properties.toLocaleString("fa-IR")} icon={<Building2 size="1rem" />} color="bg-primary/10 text-primary" />
+        <KpiCard label="فایل‌های فعال" value={kpis.propertyFiles.toLocaleString("fa-IR")} icon={<FileText size="1rem" />} color="bg-primary/10 text-primary" />
+        <KpiCard label="وظایف باز" value={kpis.openTasks.toLocaleString("fa-IR")} icon={<CheckSquare size="1rem" />} color="bg-primary/10 text-primary" />
+        <KpiCard label="پیگیری‌های پیش‌رو" value={upcomingFollowupsCount.toLocaleString("fa-IR")} icon={<BellRing size="1rem" />} color="bg-primary/10 text-primary" />
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Card className="p-5">
@@ -212,7 +217,7 @@ function ConsultantDashboard({ navigate, tasks, followups, userName, consultantI
             </ResponsiveContainer>
           )}
           {hasMonthly && (
-            <p className="text-[11px] text-muted-foreground mt-2">
+            <p className="text-[0.875rem] text-muted-foreground mt-2">
               ۶ ماه اخیر: {monthly.reduce((s: number, m: any) => s + (m.tasksCompleted || 0), 0).toLocaleString("fa-IR")} وظیفه تکمیل‌شده
               {" · "}
               {monthly.reduce((s: number, m: any) => s + (m.followups || 0), 0).toLocaleString("fa-IR")} پیگیری
@@ -234,7 +239,7 @@ function ConsultantDashboard({ navigate, tasks, followups, userName, consultantI
               {statusLegend.map(({ status, count }) => {
                 const st = STATUS_STYLE[status];
                 return (
-                  <span key={status} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <span key={status} className="flex items-center gap-1.5 text-[0.875rem] text-muted-foreground">
                     <span className={`w-2.5 h-2.5 rounded-full ${st ? st.dot : "bg-muted-foreground/60"}`} />
                     {STATUS_FA[status] || "—"}
                     <span className="font-semibold text-foreground/70">{count.toLocaleString("fa-IR")}</span>
@@ -246,34 +251,9 @@ function ConsultantDashboard({ navigate, tasks, followups, userName, consultantI
         )}
       </Card>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 space-y-4">
-          <Card className="p-5">
-            <div className="flex items-center justify-between mb-3"><h2 className="text-sm font-semibold">وظایف من</h2><button onClick={() => navigate("my-tasks")} className="text-xs text-primary hover:underline">مشاهده همه</button></div>
-            <div className="space-y-2.5">
-              {myTasks.length === 0 ? <p className="text-xs text-muted-foreground">وظیفه‌ای ندارید.</p> : myTasks.slice(0, 4).map((t) => (
-                <div key={t.id} className="flex items-center gap-3 py-2 border-b border-border last:border-0 cursor-pointer rounded-xl hover:bg-secondary/50 -mx-1 px-1 transition-colors" onClick={() => setSelectedTask(t)}>
-                  <div className="flex-1 min-w-0"><p className="text-xs font-semibold truncate">{t.title}</p><p className="text-xs text-muted-foreground">{t.taskType} · سررسید {formatJalali(t.due)}</p></div>
-                  {statusBadge(t.status)}{statusBadge(t.priority)}{isTaskOverdue(t) && <Badge label="از تاریخ گذشته" variant="danger" />}
-                </div>
-              ))}
-            </div>
-          </Card>
-          <Card className="p-5">
-            <div className="flex items-center justify-between mb-3"><h2 className="text-sm font-semibold">پیگیری‌های پیش‌رو</h2><button onClick={() => navigate("my-followups")} className="text-xs text-primary hover:underline">مشاهده همه</button></div>
-            <div className="space-y-2.5">
-              {myFUs.length === 0 ? <p className="text-xs text-muted-foreground">پیگیری‌ای ندارید.</p> : myFUs.map((fu) => (
-                <div key={fu.id} className="flex items-center gap-3 py-2 border-b border-border last:border-0">
-                  <div className={cx("w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 text-white", fu.type === "Call" ? "bg-blue-500" : fu.type === "Meeting" ? "bg-purple-500" : "bg-emerald-500")}>{fu.type === "Call" ? <Phone size={12} /> : fu.type === "Meeting" ? <Users size={12} /> : <Mail size={12} />}</div>
-                  <div className="flex-1 min-w-0"><p className="text-xs font-semibold truncate">{fu.title}</p><p className="text-xs text-muted-foreground">{fu.contact} · {formatJalaliDT(fu.date)}</p></div>
-                  {isFollowUpOverdue(fu) && <Badge label="از تاریخ گذشته" variant="danger" />}
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-        <div className="space-y-4">
+        <div className="space-y-4 lg:col-span-3">
           <Card className="p-4"><h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">عملیات سریع</h3>
-            <div className="space-y-1">{[["افزودن ملک", "add-property" as Page, <Building2 size={13} />], ["ثبت پیگیری", "create-followup" as Page, <BellRing size={13} />], ["املاک من", "my-properties" as Page, <Building2 size={13} />], ["پروفایل من", "my-profile" as Page, <User size={13} />]].map(([l, p, icon]) => (<button key={l as string} onClick={() => navigate(p as Page)} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-secondary transition-colors text-xs font-medium text-right"><span className="text-primary">{icon as React.ReactNode}</span>{l}</button>))}</div>
+            <div className="space-y-1">{[["افزودن ملک", "add-property" as Page, <Building2 size="1rem" />], ["ثبت پیگیری", "create-followup" as Page, <BellRing size="1rem" />], ["املاک من", "my-properties" as Page, <Building2 size="1rem" />], ["پروفایل من", "my-profile" as Page, <User size="1rem" />]].map(([l, p, icon]) => (<button key={l as string} onClick={() => navigate(p as Page)} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-secondary transition-colors text-xs font-medium text-right"><span className="text-primary">{icon as React.ReactNode}</span>{l}</button>))}</div>
           </Card>
           <Card className="p-4"><h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">عملکرد من</h3>
             <div className="space-y-3">{([["کل وظایف", myTasks.length, false], ["تکمیل‌شده", myTasks.filter(t => t.status === "COMPLETED").length, false], ["وظیفه از تاریخ گذشته", overdueTasksCount, true], ["پیگیری پیش‌رو", upcomingFollowupsCount, false], ["پیگیری تکمیل‌شده", myFUs.filter(f => f.status === "completed").length, false], ["پیگیری از تاریخ گذشته", overdueFollowupsCount, true]] as [string, number, boolean][]).map(([k, v, danger]) => (<div key={k} className="flex justify-between items-center"><span className="text-xs text-muted-foreground">{k}</span><span className={cx("text-xs font-bold", danger && v > 0 && "text-red-600 dark:text-red-300")}>{v.toLocaleString("fa-IR")}</span></div>))}</div>
@@ -288,7 +268,7 @@ function ConsultantDashboard({ navigate, tasks, followups, userName, consultantI
                 return (
                   <div key={act.id} className="py-1.5 border-b border-border last:border-0">
                     <p className="text-xs font-semibold leading-relaxed line-clamp-2">{act.description}</p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5">{act.userName} · {when.date}{when.time ? ` · ${when.time}` : ""}</p>
+                    <p className="text-[0.875rem] text-muted-foreground mt-0.5">{act.userName} · {when.date}{when.time ? ` · ${when.time}` : ""}</p>
                   </div>
                 );
               })}
@@ -296,14 +276,7 @@ function ConsultantDashboard({ navigate, tasks, followups, userName, consultantI
           </Card>
         </div>
       </div>
-      {selectedTask && (
-        <TaskDetailModal
-          task={selectedTask}
-          onClose={() => setSelectedTask(null)}
-          onSave={onSaveTask ? async (patch) => { await onSaveTask(String(selectedTask.id), patch); } : undefined}
-          onDelete={onDeleteTask ? async () => { await onDeleteTask(String(selectedTask.id)); } : undefined}
-        />
-      )}
+
     </div>
   );
 }

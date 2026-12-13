@@ -1,3 +1,4 @@
+import { pushAppHistory, replaceAppHistory } from "./appNavigationGuard";
 import { useCallback, useEffect, useState } from "react";
 
 export function usePageQuery() {
@@ -13,8 +14,8 @@ export function usePageQuery() {
       if (value === null || value === "") url.searchParams.delete(key);
       else url.searchParams.set(key, value);
     }
-    if (replace) window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}`);
-    else window.history.pushState(window.history.state, "", `${url.pathname}${url.search}`);
+    if (replace) replaceAppHistory(window.history.state, `${url.pathname}${url.search}`);
+    else pushAppHistory(window.history.state, `${url.pathname}${url.search}`);
     setSearch(url.search);
   }, []);
   const query = new URLSearchParams(search);

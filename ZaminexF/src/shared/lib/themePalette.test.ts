@@ -40,10 +40,12 @@ const lightTokens = {
 };
 
 const darkTokens = {
-  background: "#0c1524",
+  background: "#141c29",
   foreground: "#e9eff8",
   "foreground-soft": "#c9d5e6",
-  card: "#141f33",
+  card: "#1b2436",
+  "input-background": "#283242",
+  border: "#2a364b",
   popover: "#18243a",
   primary: "#2ad3a6",
   "primary-foreground": "#06231b",
@@ -120,9 +122,9 @@ describe("theme implementation", () => {
     expect(themeCss).toContain('.theme-mode-switch__option[aria-checked="true"]');
     expect(themeCss).not.toContain(".theme-mode-switch--compact");
     expect(themeCss).not.toContain(".theme-mode-switch__label");
-    expect(block(".theme-mode-switch__option")).toContain("width: 30px");
-    expect(block(".theme-mode-switch__option")).toContain("height: 30px");
-    expect(block(".theme-mode-switch__option:focus-visible")).toContain("outline: 2px solid var(--theme-switch-accent)");
+    expect(block(".theme-mode-switch__option")).toContain("width: 2.75rem");
+    expect(block(".theme-mode-switch__option")).toContain("height: 2.75rem");
+    expect(block(".theme-mode-switch__option:focus-visible")).toContain("outline: 0.125rem solid var(--theme-switch-accent)");
   });
 });
 
@@ -134,5 +136,15 @@ describe("theme switch icon contrast", () => {
     expect(contrast(token(selector, "muted-foreground"), token(selector, "surface-muted"))).toBeGreaterThanOrEqual(3);
     expect(block('.theme-mode-switch__option[aria-checked="true"]')).toContain("border-color: var(--theme-switch-accent)");
     expect(block('.theme-mode-switch__option[aria-checked="true"] svg')).toContain("color: var(--theme-switch-accent)");
+  });
+});
+
+describe("editable field boundaries", () => {
+  it.each([":root", ".dark"])("distinguishes controls from every surrounding surface in %s", (selector) => {
+    const boundary = token(selector, "input");
+    expect(boundary).toMatch(/^#[0-9a-f]{6}$/i);
+    for (const surface of ["background", "card", "input-background"]) {
+      expect(contrast(boundary, token(selector, surface)), `${selector}: field boundary against ${surface}`).toBeGreaterThanOrEqual(3);
+    }
   });
 });

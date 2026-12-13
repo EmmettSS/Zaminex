@@ -1,3 +1,4 @@
+from apps.accounts.names import staff_display_name, person_name_from_fields
 from decimal import Decimal
 import re
 
@@ -7,13 +8,13 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Prefetch, Q
+from django.db.models import Prefetch, Q, prefetch_related_objects
 from django.http import FileResponse, Http404
 from django.middleware.csrf import get_token
 from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 
-from apps.accounts.permissions import has_permission, permission_required, require_permission
+from apps.accounts.permissions import has_permission, user_is_general_manager, permission_required, require_permission
 from apps.accounts.presentation import build_initial_data
 from apps.accounts.scoping import team_user_ids, user_in_scope, user_is_admin
 from apps.basics.models import Attribute
@@ -21,13 +22,14 @@ from apps.common.attribute_filters import apply_attribute_filters
 from apps.common.fuzzy_search import apply_fuzzy_search
 from apps.analytics.metrics import annotate_effective_prices, effective_sale_price as _sale_price
 
+from apps.common.numbering import preview_next_number
+
 from .permissions import consultant_required
 from .models import (
     Property,
     PropertyAppraisalReport,
     PropertyAttributeValue,
     PropertyImage,
-    _generate_next_internal_code,
 )
 
 from rest_framework import viewsets, permissions, status
@@ -115,7 +117,7 @@ def _notify_property_pending_review(property_obj, actor) -> None:
     )
 
 
-def _notify_property_decision(property_obj, approved: bool) -> None:
+def _notify_property_decision(property_obj, approved: bool, *, actor=None) -> None:
     consultant = property_obj.consultant
     if consultant is None:
         return
@@ -131,6 +133,7 @@ def _notify_property_decision(property_obj, approved: bool) -> None:
                 "توسط مدیر تأیید و منتشر شد."
             ),
             metadata=metadata,
+            actor=actor,
         )
     else:
         notify_users(
@@ -142,11 +145,17 @@ def _notify_property_decision(property_obj, approved: bool) -> None:
                 f"برای اصلاح بازگردانده شد: {property_obj.rejection_reason}"
             ),
             metadata=metadata,
+            actor=actor,
         )
 
 
 
 class PropertyViewSet(viewsets.ModelViewSet):
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if request.method in {"GET", "HEAD"}:
+            require_permission(request.user, "property.view")
+
     serializer_class = PropertySerializer
     permission_classes = [permissions.IsAuthenticated]
     pagination_class = StandardResultsSetPagination
@@ -155,6 +164,16 @@ class PropertyViewSet(viewsets.ModelViewSet):
         if self.action == "list":
             return PropertyListSerializer
         return PropertySerializer
+
+    def list(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return super().list(request, *args, **kwargs)
+        getattr(request.user, "_prefetched_objects_cache", {}).pop("groups", None)
+        try:
+            prefetch_related_objects([request.user], "groups")
+            return super().list(request, *args, **kwargs)
+        finally:
+            getattr(request.user, "_prefetched_objects_cache", {}).pop("groups", None)
 
     def get_queryset(self):
         user = self.request.user
@@ -171,7 +190,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
             "registration_case",
         )
         if self.action == "list":
-            qs = qs.prefetch_related("consultant__groups", "images", "property_files__deal_type")
+            qs = qs.prefetch_related("consultant__groups", "images", "videos", "property_files__deal_type", "property_files__deal_type_version")
         else:
             qs = qs.select_related(
                 "appraisal_report",
@@ -185,13 +204,19 @@ class PropertyViewSet(viewsets.ModelViewSet):
                 "attribute_values__attribute",
             )
 
-        if not user_is_admin(user):
-            qs = qs.filter(consultant_id__in=team_user_ids(user) or set())
+        if self.action == "retrieve":
+            from apps.crm.services.access import scoped_property_queryset
+            require_permission(user, "property.view")
+            qs = qs.filter(pk__in=scoped_property_queryset(user).values("pk"))
+        elif not user_is_general_manager(user):
+            from apps.crm.services.access import scoped_property_queryset
+            qs = qs.filter(pk__in=scoped_property_queryset(user).values("pk"))
 
         responsibility = (self.request.query_params.get("responsibility") or "").strip().lower()
         if responsibility == "mine":
-            qs = qs.filter(consultant_id=user.pk)
-        elif responsibility == "range" and user_is_admin(user):
+            from apps.crm.services.supply_access import own_property_scope
+            qs = qs.filter(own_property_scope(user))
+        elif responsibility == "range" and user_is_general_manager(user):
             range_id = self.request.query_params.get("sales_range") or self.request.query_params.get("scope")
             if range_id and str(range_id).isdigit():
                 from apps.accounts.models import SalesRange
@@ -231,9 +256,9 @@ class PropertyViewSet(viewsets.ModelViewSet):
         transaction_type = self.request.query_params.get("transactionType")
         if transaction_type:
             if transaction_type.lower() == "sale":
-                qs = qs.filter(property_files__deal_type__family__in=["SALE", "PRE_SALE", "PARTNERSHIP", "EXCHANGE"]).distinct()
+                qs = qs.filter(property_files__deal_type_version__behavior_snapshot__financial_mapping__has_key="sale_price").distinct()
             elif transaction_type.lower() == "rent":
-                qs = qs.filter(property_files__deal_type__family__in=["RENT", "FULL_MORTGAGE"]).distinct()
+                qs = qs.filter(property_files__deal_type_version__behavior_snapshot__financial_mapping__has_any_keys=["deposit", "monthly_rent"]).distinct()
 
         city = self.request.query_params.get("city")
         if city:
@@ -245,16 +270,8 @@ class PropertyViewSet(viewsets.ModelViewSet):
                     | Q(district__city__name__iexact=city)
                 )
 
-        district = self.request.query_params.get("district")
-        if district:
-            if str(district).isdigit():
-                qs = qs.filter(district_id=district)
-            else:
-                qs = qs.filter(
-                    Q(neighborhood__iexact=district)
-                    | Q(district__display_name__iexact=district)
-                    | Q(district__name__iexact=district)
-                )
+        from apps.common.search_locations import apply_district_selection
+        qs = apply_district_selection(qs, self.request.query_params.get("district"))
 
         property_status = self.request.query_params.get("propertyStatus")
         if property_status:
@@ -266,15 +283,20 @@ class PropertyViewSet(viewsets.ModelViewSet):
             qs = self._filter_by_price(qs, price_min, price_max)
 
         consultant_id = self.request.query_params.get("consultantId")
-        if consultant_id and user_is_admin(user):
+        if consultant_id and user_is_general_manager(user):
             qs = qs.filter(consultant_id=consultant_id)
 
-        qs = apply_attribute_filters(
-            qs,
-            self.request.query_params,
-            entity=Attribute.Entity.PROPERTY,
-            values_relation="attribute_values",
-        )
+        if self.request.query_params.get("propertyTypeRef"):
+            from apps.common.search_attributes import apply_search_attributes
+            qs = apply_search_attributes(qs, self.request.query_params)
+        else:
+            qs = apply_attribute_filters(
+                qs, self.request.query_params,
+                entity=Attribute.Entity.PROPERTY, values_relation="attribute_values",
+            )
+
+        from apps.common.search_attributes import apply_area_bounds
+        qs = apply_area_bounds(qs, self.request.query_params)
 
         property_type_ref = self.request.query_params.get("propertyTypeRef")
         if property_type_ref:
@@ -307,7 +329,10 @@ class PropertyViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         user = self.request.user
         require_permission(user, "property.create", "شما اجازه ساخت ملک را ندارید.")
-        is_admin = user_is_admin(user)
+        from apps.crm.services.registration_policy import require_registration_district
+        district = serializer.validated_data.get("district")
+        require_registration_district(user, getattr(district, "pk", None))
+        is_admin = user_is_general_manager(user)
 
         if is_admin:
             consultant = serializer.validated_data.get("consultant")
@@ -330,7 +355,6 @@ class PropertyViewSet(viewsets.ModelViewSet):
         )
         property_obj = serializer.save(
             consultant=consultant,
-            is_shared=False,
             status=initial_status,
             rejection_reason="",
             review_requested_at=review_requested_at,
@@ -338,19 +362,35 @@ class PropertyViewSet(viewsets.ModelViewSet):
         if not is_admin and property_obj.status == Property.Status.DRAFT:
             _notify_property_pending_review(property_obj, user)
 
+    @transaction.atomic
     def perform_update(self, serializer):
+        from apps.basics.identifiers import lock_identifier_graph
+        lock_identifier_graph()
         user = self.request.user
-        is_admin = user_is_admin(user)
-        instance = serializer.instance
+        is_admin = user_is_general_manager(user)
+        instance = Property.objects.select_for_update().get(pk=serializer.instance.pk)
+        from apps.crm.services.supply_workflow import guard_property_appraisal
+        linked_case = guard_property_appraisal(instance, user)
+        serializer.instance = instance
+        from apps.crm.services.registration_policy import require_registration_district
+        district = serializer.validated_data.get("district", instance.district)
+        if linked_case is None:
+            require_registration_district(user, getattr(district, "pk", None))
         require_permission(user, "property.edit", "شما اجازه ویرایش ملک را ندارید.")
         if not can_manage_property(user, instance):
             raise PermissionDenied("شما اجازه ویرایش این ملک را ندارید.")
+        if instance.review_status == Property.ReviewStatus.PENDING and not is_admin:
+            raise ValidationError({"review_status": "ملک در صف بررسی مدیر است و تا ثبت تصمیم، اطلاعات آن قفل است."})
+
+        if linked_case:
+            serializer.save(consultant=instance.consultant)
+            return
 
         if is_admin:
             consultant = serializer.validated_data.get("consultant", instance.consultant)
             if consultant is None:
                 raise ValidationError({"consultant": "انتخاب کارشناس مسئول الزامی است."})
-            serializer.save(consultant=consultant, is_shared=False)
+            serializer.save(consultant=consultant)
             return
 
         new_status = serializer.validated_data.get("status")
@@ -376,7 +416,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
                 raise ValidationError({"consultant": "این کارشناس در رنج شما نیست."})
         else:
             consultant = instance.consultant
-        save_options = {"consultant": consultant, "is_shared": False}
+        save_options = {"consultant": consultant}
         resubmitted = False
 
         if instance.status == Property.Status.DRAFT:
@@ -424,7 +464,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         property_obj = serializer.save(rejection_reason="", review_requested_at=None, review_status=Property.ReviewStatus.APPROVED)
         invalidate_property_caches(property_obj)
-        _notify_property_decision(property_obj, approved=True)
+        _notify_property_decision(property_obj, approved=True, actor=request.user)
         return Response(serializer.data)
 
     @action(detail=True, methods=["post"], url_path="reject")
@@ -452,11 +492,16 @@ class PropertyViewSet(viewsets.ModelViewSet):
         property_obj.save(
             update_fields=["rejection_reason", "review_requested_at", "review_status", "updated_at"]
         )
-        _notify_property_decision(property_obj, approved=False)
+        _notify_property_decision(property_obj, approved=False, actor=request.user)
         return Response(PropertySerializer(property_obj, context=self.get_serializer_context()).data)
 
+    @transaction.atomic
     def destroy(self, request, *args, **kwargs):
+        from apps.basics.identifiers import lock_identifier_graph
+        lock_identifier_graph()
         instance = self.get_object()
+        from apps.crm.services.supply_workflow import guard_property_appraisal
+        guard_property_appraisal(instance, request.user)
         if not has_permission(request.user, "property.delete"):
             return Response(
                 {"detail": "شما اجازه حذف ملک را ندارید."},
@@ -478,10 +523,6 @@ class PropertyViewSet(viewsets.ModelViewSet):
                 {"detail": "شما اجازه ایجاد و واگذاری پیش‌نویس ملک را ندارید."},
                 status=status.HTTP_403_FORBIDDEN,
             )
-        title = request.data.get("title")
-        if not isinstance(title, str) or not title.strip():
-            raise ValidationError({"title": "عنوان ملک الزامی است."})
-
         serializer = PropertySerializer(
             data=request.data,
             partial=True,
@@ -491,7 +532,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
         consultant = serializer.validated_data.get("consultant")
         if consultant is None:
             raise ValidationError({"consultant": "انتخاب کارشناس مسئول الزامی است."})
-        if not user_is_admin(request.user) and not user_in_scope(
+        if not user_is_general_manager(request.user) and not user_in_scope(
             request.user, consultant.pk
         ):
             raise ValidationError({"consultant": "این کارشناس در رنج شما نیست."})
@@ -507,7 +548,6 @@ class PropertyViewSet(viewsets.ModelViewSet):
             ),
             area=serializer.validated_data.get("area", 0),
             address=serializer.validated_data.get("address", ""),
-            is_shared=False,
         )
         output = PropertySerializer(
             property_obj, context=self.get_serializer_context()
@@ -516,7 +556,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"], url_path="next-internal-code")
     def next_internal_code(self, request):
-        return Response({"internalCode": _generate_next_internal_code()})
+        return Response({"internalCode": preview_next_number()})
 
     @action(detail=False, methods=["get"], url_path="options")
     def options(self, request):
@@ -536,6 +576,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
                 "consultant__first_name",
                 "consultant__last_name",
                 "consultant__username",
+                "consultant__consultant_profile__full_name",
             )
         )
 
@@ -566,7 +607,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
                     "isShared": False,
                     "consultantId": row["consultant_id"],
                     "consultantName": (
-                        (full_name or row["consultant__username"] or "نامشخص")
+                        person_name_from_fields(row["consultant__consultant_profile__full_name"], full_name, row["consultant__username"])
                         if row["consultant_id"]
                         else "نامشخص"
                     ),
@@ -581,19 +622,99 @@ class PropertyViewSet(viewsets.ModelViewSet):
             status=status.HTTP_410_GONE,
         )
 
+    @action(detail=True, methods=['post'], url_path='videos')
+    def upload_videos(self, request, pk=None):
+        from apps.crm.views import execute_idempotently
+        return execute_idempotently(request, 'properties.videos.upload', lambda: self._upload_videos_once(request, pk))
+
+    @transaction.atomic
+    def _upload_videos_once(self, request, pk=None):
+        from apps.basics.identifiers import lock_identifier_graph
+        lock_identifier_graph()
+        from .models import PropertyVideo
+        from .serializers import PropertyVideoSerializer
+        from .video_media import validate_property_video, MAX_PROPERTY_VIDEOS
+        prop = self.get_object()
+        from apps.crm.services.supply_workflow import guard_initial_property_media
+        initial_media = guard_initial_property_media(prop, request.user)
+        if not initial_media and (not has_permission(request.user, 'property.edit') or not can_manage_property(request.user, prop)):
+            raise PermissionDenied('اجازه افزودن ویدئو به این ملک را ندارید.')
+        files = request.FILES.getlist('videos')
+        if not files or len(files) > MAX_PROPERTY_VIDEOS:
+            raise ValidationError({'detail': 'از یک تا سه ویدئو انتخاب کنید.'})
+        for file in files:
+            try:
+                validate_property_video(file)
+            except Exception as exc:
+                raise ValidationError({'detail': '; '.join(exc.messages) if hasattr(exc, 'messages') else 'ویدئو نامعتبر است.'}) from exc
+        with transaction.atomic():
+            prop = Property.objects.select_for_update().get(pk=prop.pk)
+            from apps.crm.services.supply_workflow import guard_property_appraisal
+            if not initial_media:
+                guard_property_appraisal(prop, request.user)
+            if prop.review_status == Property.ReviewStatus.PENDING:
+                return Response({'detail': 'رسانه ملک در زمان بررسی مدیر قفل است.'}, status=409)
+            if prop.videos.count() + len(files) > MAX_PROPERTY_VIDEOS:
+                raise ValidationError({'detail': 'حداکثر سه ویدئو برای هر ملک مجاز است.'})
+            created = [PropertyVideo.objects.create(property=prop, file=file) for file in files]
+        invalidate_property_caches(prop)
+        return Response(PropertyVideoSerializer(created, many=True).data, status=201)
+
+    @action(detail=True, methods=['get', 'head'], url_path=r'videos/(?P<video_id>\d+)/content')
+    def video_content(self, request, pk=None, video_id=None):
+        from django.shortcuts import get_object_or_404
+        from .models import PropertyVideo
+        from .video_media import video_response
+        prop = self.get_object()
+        video = get_object_or_404(PropertyVideo, pk=video_id, property=prop)
+        return video_response(request, video.file)
+
+    @action(detail=True, methods=['delete'], url_path=r'videos/(?P<video_id>\d+)')
+    @transaction.atomic
+    def delete_video(self, request, pk=None, video_id=None):
+        from apps.basics.identifiers import lock_identifier_graph
+        lock_identifier_graph()
+        from django.shortcuts import get_object_or_404
+        from .models import PropertyVideo
+        prop = self.get_object()
+        if not has_permission(request.user, 'property.edit') or not can_manage_property(request.user, prop):
+            raise PermissionDenied('اجازه حذف ویدئوی این ملک را ندارید.')
+        with transaction.atomic():
+            prop = Property.objects.select_for_update().get(pk=prop.pk)
+            from apps.crm.services.supply_workflow import guard_property_appraisal
+            guard_property_appraisal(prop, request.user)
+            if prop.review_status == Property.ReviewStatus.PENDING:
+                return Response({'detail': 'رسانه ملک در زمان بررسی مدیر قفل است.'}, status=409)
+            video = get_object_or_404(PropertyVideo.objects.select_for_update(), pk=video_id, property=prop)
+            video.file.delete(save=False)
+            video.delete()
+        invalidate_property_caches(prop)
+        return Response(status=204)
+
     @action(detail=True, methods=["post"], url_path="images")
     def upload_images(self, request, pk=None):
+        # Reuse the CRM command receipt so a retry after a lost response cannot
+        # attach the same image twice. Import locally to keep app imports acyclic.
+        from apps.crm.views import execute_idempotently
+
+        return execute_idempotently(
+            request,
+            "properties.images.upload",
+            lambda: self._upload_images_once(request, pk),
+        )
+
+    @transaction.atomic
+    def _upload_images_once(self, request, pk=None):
+        from apps.basics.identifiers import lock_identifier_graph
+        lock_identifier_graph()
         property_obj = self.get_object()
-        if not has_permission(request.user, "property.edit"):
-            return Response(
-                {"detail": "شما اجازه ویرایش ملک را ندارید."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-        if not can_manage_property(request.user, property_obj):
-            return Response(
-                {"detail": "فقط مالک ملک یا مدیر می‌تواند تصویر اضافه کند."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+        from apps.crm.services.supply_workflow import guard_property_appraisal, guard_initial_property_media
+        if not guard_initial_property_media(property_obj, request.user):
+            guard_property_appraisal(property_obj, request.user)
+            if not has_permission(request.user, "property.edit") or not can_manage_property(request.user, property_obj):
+                raise PermissionDenied("شما اجازه افزودن تصویر به این ملک را ندارید.")
+        if property_obj.review_status == Property.ReviewStatus.PENDING:
+            return Response({"detail": "تصاویر ملک در زمان بررسی مدیر قفل هستند."}, status=status.HTTP_409_CONFLICT)
         files = request.FILES.getlist("images")
         if not files:
             return Response(
@@ -620,6 +741,8 @@ class PropertyViewSet(viewsets.ModelViewSet):
 
         with transaction.atomic():
             property_obj = Property.objects.select_for_update().get(pk=property_obj.pk)
+            if property_obj.review_status == Property.ReviewStatus.PENDING:
+                return Response({"detail": "تصاویر ملک در زمان بررسی مدیر قفل هستند."}, status=status.HTTP_409_CONFLICT)
             if property_obj.images.count() + len(files) > MAX_PROPERTY_IMAGES:
                 return Response(
                     {"detail": f"حداکثر {MAX_PROPERTY_IMAGES} تصویر برای هر ملک مجاز است."},
@@ -637,8 +760,13 @@ class PropertyViewSet(viewsets.ModelViewSet):
         return Response(created_images, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["delete"], url_path=r"images/(?P<image_id>\d+)")
+    @transaction.atomic
     def delete_image(self, request, pk=None, image_id=None):
+        from apps.basics.identifiers import lock_identifier_graph
+        lock_identifier_graph()
         property_obj = self.get_object()
+        from apps.crm.services.supply_workflow import guard_property_appraisal
+        guard_property_appraisal(property_obj, request.user)
         if not has_permission(request.user, "property.edit"):
             return Response(
                 {"detail": "شما اجازه ویرایش ملک را ندارید."},
@@ -649,20 +777,30 @@ class PropertyViewSet(viewsets.ModelViewSet):
                 {"detail": "فقط مالک ملک یا مدیر می‌تواند تصویر را حذف کند."},
                 status=status.HTTP_403_FORBIDDEN,
             )
-        try:
-            image = PropertyImage.objects.get(pk=image_id, property=property_obj)
-        except PropertyImage.DoesNotExist:
-            return Response(
-                {"detail": "تصویر مورد نظر یافت نشد."},
-                status=404,
-            )
-        image.image.delete(save=False)
-        image.delete()
+        with transaction.atomic():
+            property_obj = Property.objects.select_for_update().get(pk=property_obj.pk)
+            if property_obj.review_status == Property.ReviewStatus.PENDING:
+                return Response({"detail": "تصاویر ملک در زمان بررسی مدیر قفل هستند."}, status=status.HTTP_409_CONFLICT)
+            try:
+                image = PropertyImage.objects.select_for_update().get(pk=image_id, property=property_obj)
+            except PropertyImage.DoesNotExist:
+                return Response(
+                    {"detail": "تصویر مورد نظر یافت نشد."},
+                    status=404,
+                )
+            image.image.delete(save=False)
+            image.delete()
+        invalidate_property_caches(property_obj)
         return Response(status=204)
 
     @action(detail=True, methods=["patch"], url_path="images-reorder")
+    @transaction.atomic
     def reorder_images(self, request, pk=None):
+        from apps.basics.identifiers import lock_identifier_graph
+        lock_identifier_graph()
         property_obj = self.get_object()
+        from apps.crm.services.supply_workflow import guard_property_appraisal
+        guard_property_appraisal(property_obj, request.user)
         if not has_permission(request.user, "property.edit"):
             return Response(
                 {"detail": "شما اجازه ویرایش ملک را ندارید."},
@@ -680,15 +818,20 @@ class PropertyViewSet(viewsets.ModelViewSet):
                 status=400,
             )
         changed = 0
-        for item in order_data:
-            img_id = item.get("id")
-            sort_order = item.get("sort_order")
-            if img_id is None or sort_order is None:
-                continue
-            PropertyImage.objects.filter(
-                pk=img_id, property=property_obj
-            ).update(sort_order=sort_order)
-            changed += 1
+        with transaction.atomic():
+            property_obj = Property.objects.select_for_update().get(pk=property_obj.pk)
+            if property_obj.review_status == Property.ReviewStatus.PENDING:
+                return Response({"detail": "ترتیب تصاویر ملک در زمان بررسی مدیر قفل است."}, status=status.HTTP_409_CONFLICT)
+            for item in order_data:
+                if not isinstance(item, dict):
+                    continue
+                img_id = item.get("id")
+                sort_order = item.get("sort_order")
+                if img_id is None or sort_order is None:
+                    continue
+                changed += PropertyImage.objects.filter(
+                    pk=img_id, property=property_obj
+                ).update(sort_order=sort_order)
 
         if changed:
             invalidate_property_caches(property_obj)
@@ -705,8 +848,13 @@ class PropertyViewSet(viewsets.ModelViewSet):
             return self._upload_appraisal_report(request, pk)
         return self._delete_appraisal_report(request, pk)
 
+    @transaction.atomic
     def _upload_appraisal_report(self, request, pk):
+        from apps.basics.identifiers import lock_identifier_graph
+        lock_identifier_graph()
         property_obj = self.get_object()
+        from apps.crm.services.supply_workflow import guard_property_appraisal
+        guard_property_appraisal(property_obj, request.user)
         if not has_permission(request.user, "property.appraisal"):
             return Response(
                 {"detail": "شما اجازه بارگذاری گزارش کارشناسی را ندارید."},
@@ -747,8 +895,13 @@ class PropertyViewSet(viewsets.ModelViewSet):
             status=201,
         )
 
+    @transaction.atomic
     def _delete_appraisal_report(self, request, pk):
+        from apps.basics.identifiers import lock_identifier_graph
+        lock_identifier_graph()
         property_obj = self.get_object()
+        from apps.crm.services.supply_workflow import guard_property_appraisal
+        guard_property_appraisal(property_obj, request.user)
         if not has_permission(request.user, "property.appraisal"):
             return Response(
                 {"detail": "شما اجازه حذف گزارش کارشناسی را ندارید."},
@@ -807,7 +960,7 @@ def property_archive(request, pk):
 
     property_obj = get_object_or_404(Property, pk=pk)
 
-    if not user_is_admin(request.user) and not user_in_scope(
+    if not user_is_general_manager(request.user) and not user_in_scope(
         request.user, property_obj.consultant_id
     ):
         raise DjangoPermissionDenied("شما به این ملک دسترسی ندارید.")
@@ -826,7 +979,7 @@ def property_archive(request, pk):
 def property_list(request):
     user = request.user
 
-    if user_is_admin(user):
+    if user_is_general_manager(user):
         properties_qs = Property.objects.all()
     else:
         properties_qs = Property.objects.filter(
@@ -885,7 +1038,7 @@ def property_list(request):
             "area": p.area or 0,
             "beds": p.rooms or 0,
             "district": p.neighborhood or "",
-            "consultant": (p.consultant.get_full_name() or p.consultant.username) if p.consultant else "نامشخص",
+            "consultant": (staff_display_name(p.consultant)) if p.consultant else "نامشخص",
             "consultantId": str(p.consultant.id) if p.consultant else "",
             "date": p.created_at.strftime("%Y-%m-%d") if p.created_at else "",
             "ownerFirstName": p.owner_first_name or "",
@@ -900,7 +1053,7 @@ def property_list(request):
     initial_data = build_initial_data(
         request,
         "properties"
-        if getattr(user, "role", "") in {"ADMIN", "RANGE_MANAGER"}
+        if getattr(user, "role", "") in {"ADMIN", "GENERAL_MANAGER", "INTERNAL_MANAGER", "RANGE_MANAGER"}
         else "my-properties",
     )
     initial_data["pageProps"] = {
@@ -1013,7 +1166,7 @@ def property_detail(request, pk):
         "beds": property_obj.rooms or 0,
         "district": property_obj.neighborhood or "",
         "consultant": (
-            (property_obj.consultant.get_full_name() or property_obj.consultant.username)
+            (staff_display_name(property_obj.consultant))
             if property_obj.consultant else ""
         ),
         "consultantId": str(property_obj.consultant.id) if property_obj.consultant else "",

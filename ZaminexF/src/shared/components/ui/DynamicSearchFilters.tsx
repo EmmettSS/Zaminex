@@ -1,9 +1,11 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { RangeFilter } from "../search/RangeFilter";
+import { FilterField } from "../search/FilterField";
 import { SelectField } from "./SelectField";
+import { Input } from "./Input";
 import { JalaliDateInput } from "./JalaliDateInput";
-import { useEffect, useState } from "react";
 import { apiFetch } from "../../lib/apiClient";
-
+import { selectedOptions } from "../../lib/searchFilters";
 export type SearchFilterDef = {
   id: number;
   name: string;
@@ -14,152 +16,254 @@ export type SearchFilterDef = {
   isCore: boolean;
   coreField?: string;
   sortOrder: string | number;
+  category?: string;
+  isFacility?: boolean;
+  inputType?: string;
   options: { value: string; displayName: string }[];
 };
-
-export function useSearchSchema(
-  propertyTypeId: string | number | null | undefined,
-  csrfToken?: string
+export function useSearchSchemaState(
+  propertyTypeId?: string | number | null,
+  dealTypeId?: string | number | null,
+  csrfToken?: string,
 ) {
-  const [filters, setFilters] = useState<SearchFilterDef[]>([]);
-
+  const [revision, retry] = useState(0);
+  const [state, setState] = useState<{
+    propertyFilters: SearchFilterDef[];
+    dealFilters: SearchFilterDef[];
+    loading: boolean;
+    error: string;
+  }>({ propertyFilters: [], dealFilters: [], loading: false, error: "" });
   useEffect(() => {
-    if (!propertyTypeId) {
-      setFilters([]);
+    if (!propertyTypeId && !dealTypeId) {
+      setState({
+        propertyFilters: [],
+        dealFilters: [],
+        loading: false,
+        error: "",
+      });
       return;
     }
-    let cancelled = false;
     const controller = new AbortController();
-    (async () => {
-      try {
+    setState({
+      propertyFilters: [],
+      dealFilters: [],
+      loading: true,
+      error: "",
+    });
+    const ids = String(dealTypeId || "")
+      .split(",")
+      .filter(Boolean);
+    const requests = ids.length ? ids : [""];
+    Promise.all(
+      requests.map(async (id) => {
+        const query = new URLSearchParams();
+        if (propertyTypeId) query.set("propertyType", String(propertyTypeId));
+        if (id) query.set("dealType", id);
         const res = await apiFetch(
-          `/basics/api/schema/search/?propertyType=${propertyTypeId}`,
+          `/basics/api/schema/search/?${query}`,
           { method: "GET", signal: controller.signal },
-          csrfToken
+          csrfToken,
         );
-        if (!res.ok) throw new Error();
-        const data = await res.json();
-        if (!cancelled) setFilters(data.propertyFilters ?? []);
-      } catch {
-        if (!cancelled) setFilters([]);
-      }
-    })();
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [propertyTypeId, csrfToken]);
-
-  return filters;
+        if (!res.ok) throw Error();
+        return res.json();
+      }),
+    )
+      .then((data) => {
+        const unique = (defs: SearchFilterDef[]) =>
+          Array.from(new Map(defs.map((def) => [def.name, def])).values());
+        if (!controller.signal.aborted)
+          setState({
+            propertyFilters: unique(
+              data.flatMap((d) => d.propertyFilters || []),
+            ),
+            dealFilters: unique(data.flatMap((d) => d.dealFilters || [])),
+            loading: false,
+            error: "",
+          });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setState({
+            propertyFilters: [],
+            dealFilters: [],
+            loading: false,
+            error: "دریافت ویژگی‌های جست‌وجو انجام نشد.",
+          });
+      });
+    return () => controller.abort();
+  }, [propertyTypeId, dealTypeId, csrfToken, revision]);
+  return { ...state, retry: () => retry((n) => n + 1) };
 }
-
-
-export function buildAttributeParams(values: Record<string, string>): string {
+export function useSearchSchema(
+  type: string | number | null | undefined,
+  csrfToken?: string,
+) {
+  return useSearchSchemaState(type, null, csrfToken).propertyFilters;
+}
+export function buildAttributeParams(values: Record<string, string>) {
   const params = new URLSearchParams();
-  Object.entries(values).forEach(([key, value]) => {
-    if (value !== "" && value != null) params.append(`attr_${key}`, value);
-  });
+  for (const [k, v] of Object.entries(values))
+    if (v !== "" && v != null) params.set("attr_" + k, v);
   return params.toString();
 }
-
-const RANGE_FILTERS = new Set(["range", "range_fast"]);
-
-const INPUT_CLASS =
-  "w-full rounded-xl border border-border bg-input-background px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-ring";
-
-function DynamicSearchFilters({
+const inputClass =
+  "w-full rounded-xl border border-input bg-input-background px-3 py-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
+export function DynamicSearchFilters({
   filters,
   values,
   onChange,
+  errors = {},
 }: {
   filters: SearchFilterDef[];
   values: Record<string, string>;
   onChange: (key: string, value: string) => void;
+  errors?: Record<string, string>;
 }) {
-  if (!filters.length) return null;
-
+  const errorPrefix = React.useId();
   return (
     <>
       {filters.map((f) => {
-        const label = f.unit ? `${f.displayName} (${f.unit})` : f.displayName;
-
-        if (f.dataType === "boolean") {
-          return (
+        const label = f.displayName + (f.unit ? ` (${f.unit})` : "");
+        let control: React.ReactNode;
+        if (f.dataType === "boolean" || f.filterType === "exists")
+          control = (
             <SelectField
-              key={f.name}
-              placeholder={f.displayName}
-              value={values[f.name] ?? ""}
+              label={label}
+              hideLabel
+              placeholder="همه"
+              value={values[f.name] || ""}
               onChange={(v) => onChange(f.name, v)}
               options={[
-                { label: `${f.displayName}: دارد`, value: "true" },
-                { label: `${f.displayName}: ندارد`, value: "false" },
+                { label: "دارد", value: "true" },
+                { label: "ندارد", value: "false" },
               ]}
             />
           );
-        }
-
-        if (f.dataType === "select" || f.dataType === "multiselect") {
-          return (
+        else if (f.dataType === "select")
+          control = (
             <SelectField
-              key={f.name}
-              placeholder={f.displayName}
-              value={values[f.name] ?? ""}
+              label={label}
+              hideLabel
+              placeholder="همه"
+              value={values[f.name] || ""}
               onChange={(v) => onChange(f.name, v)}
-              options={f.options.map((o) => ({ label: o.displayName, value: o.value }))}
+              options={f.options.map((o) => ({
+                label: o.displayName,
+                value: o.value,
+              }))}
             />
           );
-        }
-
-        const numeric = f.dataType === "integer" || f.dataType === "decimal";
-        if (numeric && RANGE_FILTERS.has(f.filterType)) {
-          return (
-            <div key={f.name} className="flex gap-1.5">
-              <input
-                type="number"
-                placeholder={`حداقل ${f.displayName}`}
-                value={values[`${f.name}_min`] ?? ""}
-                onChange={(e) => onChange(`${f.name}_min`, e.target.value)}
-                className={INPUT_CLASS}
-              />
-              <input
-                type="number"
-                placeholder={`حداکثر ${f.displayName}`}
-                value={values[`${f.name}_max`] ?? ""}
-                onChange={(e) => onChange(`${f.name}_max`, e.target.value)}
-                className={INPUT_CLASS}
-              />
-            </div>
+        else if (f.dataType === "multiselect")
+          control = (
+            <fieldset className="space-y-2">
+              <legend className="sr-only">{label}</legend>
+              <div className="flex flex-wrap gap-2">
+                {f.options.map((o) => (
+                  <label
+                    key={o.value}
+                    className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-2.5 py-2 text-xs hover:bg-secondary focus-within:ring-2 focus-within:ring-ring"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedOptions(values[f.name]).includes(
+                        o.value,
+                      )}
+                      onChange={(e) => {
+                        const next = e.target.checked
+                          ? [...selectedOptions(values[f.name]), o.value]
+                          : selectedOptions(values[f.name]).filter(
+                              (v) => v !== o.value,
+                            );
+                        onChange(
+                          f.name,
+                          next.length ? JSON.stringify(next) : "",
+                        );
+                      }}
+                    />
+                    {o.displayName}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          );
+        else {
+          const range = ["range", "range_fast"].includes(f.filterType);
+          const keys = range ? [`${f.name}_min`, `${f.name}_max`] : [f.name];
+          control = range ? (
+            <RangeFilter
+              label={f.displayName}
+              unit={f.unit}
+              dataType={f.dataType}
+              isPrice={f.inputType === "price"}
+              value={{
+                min: values[`${f.name}_min`] || "",
+                max: values[`${f.name}_max`] || "",
+              }}
+              onChange={(next) => {
+                onChange(`${f.name}_min`, next.min);
+                onChange(`${f.name}_max`, next.max);
+              }}
+            />
+          ) : (
+            <fieldset className="min-w-0">
+              <legend className="sr-only">{label}</legend>
+              {keys.map((key) =>
+                f.dataType === "date" ? (
+                  <JalaliDateInput
+                    key={key}
+                    label={label}
+                    value={values[key] || ""}
+                    onChange={(v) => onChange(key, v)}
+                  />
+                ) : (
+                  <Input
+                    key={key}
+                    ariaLabel={label}
+                    isPrice={f.inputType === "price"}
+                    value={values[key] || ""}
+                    onChange={(v) => onChange(key, v)}
+                    className={inputClass}
+                  />
+                ),
+              )}
+            </fieldset>
           );
         }
-
-        if (f.dataType === "date" && RANGE_FILTERS.has(f.filterType)) {
-          return (
-            <div key={f.name} className="flex gap-1.5">
-              <JalaliDateInput
-                value={values[`${f.name}_min`] ?? ""}
-                onChange={(v) => onChange(`${f.name}_min`, v)}
-              />
-              <JalaliDateInput
-                value={values[`${f.name}_max`] ?? ""}
-                onChange={(v) => onChange(`${f.name}_max`, v)}
-              />
-            </div>
-          );
-        }
-
         return (
-          <input
+          <div
             key={f.name}
-            type={numeric ? "number" : "text"}
-            placeholder={label}
-            value={values[f.name] ?? ""}
-            onChange={(e) => onChange(f.name, e.target.value)}
-            className={INPUT_CLASS}
-          />
+            className="min-w-0"
+            role="group"
+            aria-label={`فیلتر ${f.displayName}`}
+            aria-invalid={Boolean(errors[f.name])}
+            aria-describedby={
+              errors[f.name] ? `${errorPrefix}-${f.id}` : undefined
+            }
+          >
+            <FilterField
+              label={label}
+              active={[f.name, `${f.name}_min`, `${f.name}_max`].some((key) =>
+                Boolean(values[key]),
+              )}
+              onClear={() => {
+                for (const key of [f.name, `${f.name}_min`, `${f.name}_max`])
+                  onChange(key, "");
+              }}
+            >
+              {control}
+            </FilterField>
+            {errors[f.name] && (
+              <p
+                id={`${errorPrefix}-${f.id}`}
+                role="alert"
+                className="mt-2 text-xs text-destructive"
+              >
+                {f.displayName}: {errors[f.name]}
+              </p>
+            )}
+          </div>
         );
       })}
     </>
   );
 }
-
-export { DynamicSearchFilters };

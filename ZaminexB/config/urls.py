@@ -2,13 +2,20 @@ from django.contrib import admin
 from django.urls import include, path, re_path
 from apps.common.media import serve_media
 from apps.listings import views as listings_views
-from . import views 
+from . import views
+from apps.crm import offer_views
 
 admin.site.site_header = "مدیریت زمینکس"
 admin.site.site_title = "مدیریت زمینکس"
 admin.site.index_title = "مدیریت زمینکس"
 
 urlpatterns = [
+    path("offers/<str:token>/", offer_views.offer_page, name="request-offers"),
+    path("offers/<str:token>/feedback/<int:introduction_id>/", offer_views.offer_feedback, name="request-offer-feedback"),
+    path("offers/<str:token>/data/", offer_views.offer_data, name="request-offers-data"),
+    path("offers/<str:token>/video/<int:video_id>/", offer_views.offer_video, name="request-offer-video"),
+    path("offers/<str:token>/image/<int:image_id>/", offer_views.offer_image, name="request-offer-image"),
+    path("offers/<str:token>/advisor-photo/", offer_views.advisor_photo, name="request-offer-advisor-photo"),
     path("admin/", admin.site.urls),
     path("", views.dashboard, name="dashboard"),
     path("explore/", listings_views.public_property_file_explorer, name="root-explore"),
@@ -31,3 +38,9 @@ urlpatterns = [
     path("", include("apps.reports.urls")),
     path("media/<path:path>", serve_media, name="protected-media"),
 ]
+
+# Standalone pages avoid DB-dependent company/auth template context.
+handler400 = "config.error_pages.bad_request"
+handler403 = "config.error_pages.permission_denied"
+handler404 = "config.error_pages.not_found"
+handler500 = "config.error_pages.server_error"

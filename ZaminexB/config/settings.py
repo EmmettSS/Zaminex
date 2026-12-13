@@ -84,7 +84,9 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
+    'apps.common.session_middleware.LogoutSafeSessionMiddleware',
+    'config.error_pages.ErrorPageMiddleware',
+    'apps.accounts.crm_entry_middleware.CRMEntryMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -115,6 +117,7 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'config.wsgi.application'
+ASGI_APPLICATION = 'config.asgi.application'
 
 
 
@@ -129,7 +132,7 @@ DATABASE_CONNECT_TIMEOUT = int(os.environ.get("DATABASE_CONNECT_TIMEOUT", "5"))
 if os.environ.get("DATABASE_URL"):
     _database_default = dj_database_url.parse(
         os.environ["DATABASE_URL"],
-        conn_max_age=600,
+        conn_max_age=0 if DEBUG else 600,
         conn_health_checks=True,
     )
     _database_default.setdefault("OPTIONS", {})["connect_timeout"] = (
@@ -146,7 +149,7 @@ else:
             "PASSWORD": DATABASE_PASSWORD,
             "HOST": DATABASE_HOST,
             "PORT": DATABASE_PORT,
-            "CONN_MAX_AGE": 600,
+            "CONN_MAX_AGE": 0 if DEBUG else 600,
             "CONN_HEALTH_CHECKS": True,
             "OPTIONS": {"connect_timeout": DATABASE_CONNECT_TIMEOUT},
         }
@@ -377,3 +380,21 @@ if sys.argv[1:2] == ["test"]:
 
 
 AI_REQUEST_TIMEOUT = int(os.environ.get("AI_REQUEST_TIMEOUT", "180"))
+
+# Keep the secret entrance and applicant capability URLs out of Django logs.
+from copy import deepcopy as _logging_deepcopy
+from django.utils.log import DEFAULT_LOGGING as _DEFAULT_LOGGING
+LOGGING = _logging_deepcopy(_DEFAULT_LOGGING)
+LOGGING['filters']['private_urls'] = {'()': 'apps.accounts.private_logging.PrivateURLFilter'}
+for _handler in LOGGING['handlers'].values():
+    _handler.setdefault('filters', []).append('private_urls')
+
+# Python 3.14 may log an already-handled ASGI disconnect as an error.
+# Filter only that exact asgiref cancellation; real asyncio errors stay visible.
+LOGGING['filters']['expected_asgi_cancel'] = {
+    '()': 'apps.common.logging_filters.ExpectedASGICancellationFilter',
+}
+LOGGING['loggers']['asyncio'] = {
+    'filters': ['expected_asgi_cancel'],
+    'propagate': True,
+}
